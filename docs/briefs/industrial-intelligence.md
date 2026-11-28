@@ -26,7 +26,7 @@ is not integrated into it and does not yet price production lots.
 | Phase | Delivery | Status |
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
-| 0B | Real HTTP SDE schemas/records and ESI specification review | Partial: eight real files and hashes checked; schema recapture and complete taxonomy review pending |
+| 0B | Real HTTP SDE schemas/records and ESI specification review | Structural validation passed for a pinned real sample; full taxonomy and time-unit mapping remain pending |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
@@ -44,7 +44,8 @@ normalized contract, not native SDE HTTP/ZIP JSON. A future adapter must validat
 map fields. Current unit fixtures are synthetic; they are not evidence of real API compatibility.
 
 The module is not imported by Build, bundled for Android or copied into the Pages artifact yet. Add deployment
-packaging when a browser consumer actually imports it. No endpoint, dependency or migration is added.
+packaging when a browser consumer actually imports it. No endpoint or migration is added. Ajv is a development-only
+dependency for validating the official source fixtures; it is not included in the browser or Android runtime.
 
 ### Input
 

@@ -1,0 +1,311 @@
+{
+  "types-587.json": {
+    "table": "types",
+    "record": {
+      "typeID": 587,
+      "groupID": 25,
+      "published": true,
+      "techLevel": 1,
+      "metaGroupID": 1,
+      "metaLevel": 0,
+      "factionID": 500002,
+      "marketGroupID": 64,
+      "portionSize": 1,
+      "volume": 27289,
+      "name": {
+        "en": "Rifter"
+      }
+    }
+  },
+  "types-691.json": {
+    "table": "types",
+    "record": {
+      "typeID": 691,
+      "groupID": 105,
+      "published": true,
+      "marketGroupID": 264,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Rifter Blueprint"
+      }
+    }
+  },
+  "blueprints-691.json": {
+    "table": "blueprints",
+    "record": {
+      "blueprintTypeID": 691,
+      "activities": {
+        "copying": {
+          "time": 4800
+        },
+        "invention": {
+          "materials": [
+            {
+              "quantity": 2,
+              "typeID": 20172
+            },
+            {
+              "quantity": 2,
+              "typeID": 20424
+            }
+          ],
+          "products": [
+            {
+              "probability": 0.3,
+              "quantity": 1,
+              "typeID": 11372
+            },
+            {
+              "probability": 0.3,
+              "quantity": 1,
+              "typeID": 11401
+            }
+          ],
+          "skills": [
+            {
+              "level": 1,
+              "typeID": 11445
+            },
+            {
+              "level": 1,
+              "typeID": 11452
+            },
+            {
+              "level": 1,
+              "typeID": 21791
+            }
+          ],
+          "time": 63900
+        },
+        "manufacturing": {
+          "materials": [
+            {
+              "quantity": 32000,
+              "typeID": 34
+            },
+            {
+              "quantity": 6000,
+              "typeID": 35
+            },
+            {
+              "quantity": 2500,
+              "typeID": 36
+            },
+            {
+              "quantity": 500,
+              "typeID": 37
+            }
+          ],
+          "products": [
+            {
+              "quantity": 1,
+              "typeID": 587
+            }
+          ],
+          "skills": [
+            {
+              "level": 1,
+              "typeID": 3380
+            }
+          ],
+          "time": 6000
+        },
+        "research_material": {
+          "time": 2100
+        },
+        "research_time": {
+          "time": 2100
+        }
+      },
+      "maxProductionLimit": 30
+    }
+  },
+  "groups-25.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 25,
+      "categoryID": 6,
+      "published": true,
+      "name": {
+        "en": "Frigate"
+      }
+    }
+  },
+  "categories-6.json": {
+    "table": "categories",
+    "record": {
+      "categoryID": 6,
+      "published": true,
+      "name": {
+        "en": "Ship"
+      }
+    }
+  },
+  "categories-9.json": {
+    "table": "categories",
+    "record": {
+      "categoryID": 9,
+      "published": true,
+      "name": {
+        "en": "Blueprint"
+      }
+    }
+  },
+  "types-34.json": {
+    "table": "types",
+    "record": {
+      "typeID": 34,
+      "groupID": 18,
+      "published": true,
+      "marketGroupID": 1857,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Tritanium"
+      }
+    }
+  },
+  "types-35.json": {
+    "table": "types",
+    "record": {
+      "typeID": 35,
+      "groupID": 18,
+      "published": true,
+      "marketGroupID": 1857,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Pyerite"
+      }
+    }
+  },
+  "types-36.json": {
+    "table": "types",
+    "record": {
+      "typeID": 36,
+      "groupID": 18,
+      "published": true,
+      "marketGroupID": 1857,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Mexallon"
+      }
+    }
+  },
+  "types-37.json": {
+    "table": "types",
+    "record": {
+      "typeID": 37,
+      "groupID": 18,
+      "published": true,
+      "marketGroupID": 1857,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Isogen"
+      }
+    }
+  },
+  "types-3380.json": {
+    "table": "types",
+    "record": {
+      "typeID": 3380,
+      "groupID": 268,
+      "published": true,
+      "marketGroupID": 369,
+      "portionSize": 1,
+      "volume": 0.01,
+      "name": {
+        "en": "Industry"
+      }
+    }
+  },
+  "metaGroups-1.json": {
+    "table": "metaGroups",
+    "record": {
+      "metaGroupID": 1,
+      "name": {
+        "en": "Tech I"
+      }
+    }
+  },
+  "groups-18.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 18,
+      "categoryID": 4,
+      "published": true,
+      "name": {
+        "en": "Mineral"
+      }
+    }
+  },
+  "groups-30.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 30,
+      "categoryID": 6,
+      "published": true,
+      "name": {
+        "en": "Titan"
+      }
+    }
+  },
+  "groups-105.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 105,
+      "categoryID": 9,
+      "published": true,
+      "name": {
+        "en": "Frigate Blueprint"
+      }
+    }
+  },
+  "groups-268.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 268,
+      "categoryID": 16,
+      "published": true,
+      "name": {
+        "en": "Production"
+      }
+    }
+  },
+  "groups-381.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 381,
+      "categoryID": 6,
+      "published": false,
+      "name": {
+        "en": "Elite Battleship"
+      }
+    }
+  },
+  "groups-485.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 485,
+      "categoryID": 6,
+      "published": true,
+      "name": {
+        "en": "Dreadnought"
+      }
+    }
+  },
+  "groups-5120.json": {
+    "table": "groups",
+    "record": {
+      "groupID": 5120,
+      "categoryID": 6,
+      "published": true,
+      "name": {
+        "en": "Command Carrier"
+      }
+    }
+  }
+}

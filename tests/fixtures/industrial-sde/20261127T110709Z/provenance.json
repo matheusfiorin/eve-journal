@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "release": "20261127T110709Z",
+  "buildNumber": 3754864,
+  "retrievedAt": "2026-11-28T15:36:55.861Z",
+  "manifestSha256": "fa18b25dd11cc2fc45fe009b0879429ffa8f8ce76b52b98aa9b56a39d2a1b996",
+  "captureReportSha256": "3b186bd757810b4f646028fb2bfdba3c99fef3e90d07cc19dc5f4582f81ec7fd",
+  "esi": {
+    "url": "https://esi.evetech.net/meta/openapi.json?compatibility_date=2026-11-19",
+    "sha256": "2fb6fe45c1e8f1830f97d86f266472bb1f237b58aa70d749b4ba8112ff5a1e04",
+    "compatibilityDate": "2026-11-19"
+  },
+  "schemas": {
+    "types": {
+      "file": "schemas/types.schema.json",
+      "sha256": "3120cb9348542a9bca90d1ebea4652e3e92d7c626ea8bdaa028a2f5d8261f5a6",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/types.schema.json",
+      "url": "https://sde.evetech.net/blobs/3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4.schema.json",
+      "retrievedAt": "2026-11-28T15:37:02.590Z"
+    },
+    "groups": {
+      "file": "schemas/groups.schema.json",
+      "sha256": "f554072441a94d891ecff367df64f518570343a31f78477b3ec78e871dad55de",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.schema.json",
+      "url": "https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.schema.json",
+      "retrievedAt": "2026-11-28T15:37:03.032Z"
+    },
+    "categories": {
+      "file": "schemas/categories.schema.json",
+      "sha256": "2b971d1512bad5a3201aa329445c026183ee40ea68c700e3ff189b159393c909",
+      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/categories.schema.json",
+      "url": "https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.schema.json",
+      "retrievedAt": "2026-11-28T15:37:03.326Z"
+    },
+    "blueprints": {
+      "file": "schemas/blueprints.schema.json",
+      "sha256": "ebf64a58ccab8b996d042ef242a208a7ad36354e1c95cd39619121078559ea7a",
+      "tableVersion": "cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/blueprints.schema.json",
+      "url": "https://sde.evetech.net/blobs/cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af.schema.json",
+      "retrievedAt": "2026-11-28T15:37:03.597Z"
+    },
+    "metaGroups": {
+      "file": "schemas/metaGroups.schema.json",
+      "sha256": "ccb457c9d55a18c974ed262ad6fa82ed1959c6bb7ad7811f862529f0211269db",
+      "tableVersion": "14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups.schema.json",
+      "url": "https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.schema.json",
+      "retrievedAt": "2026-11-28T15:37:03.893Z"
+    }
+  },
+  "records": {
+    "types-587.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/587.json",
+      "retrievedAt": "2026-11-28T15:37:04.020Z",
+      "sourceSha256": "c4ea36237e2dc2526b2c55d20339b451657e164b76fab7d79b1a38b379678e5f",
+      "projectionSha256": "af03f778059c55187a43934fa557b8daa60abebfd1ec1121aa64eacc8c924b7e",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-691.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/691.json",
+      "retrievedAt": "2026-11-28T15:37:04.169Z",
+      "sourceSha256": "f01ba41121df884e633b5ae2e1c61cd4e63e98e857c6df884dc978d5879bfa5a",
+      "projectionSha256": "d0fa6e8870d15a223359b40f8137f89da3d9a8f84eb5e70f48933246146d655d",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "blueprints-691.json": {
+      "table": "blueprints",
+      "tableVersion": "cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/691.json",
+      "retrievedAt": "2026-11-28T15:37:04.320Z",
+      "sourceSha256": "e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76",
+      "projectionSha256": "e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "groups-25.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups/25.json",
+      "retrievedAt": "2026-11-28T15:37:04.445Z",
+      "sourceSha256": "684f0e7ec216f63565f55e4e010172e0d93e1ead17581ca45628a73281c56b17",
+      "projectionSha256": "0047d06a49b0f1355e12ac8e85cbb9c4d4ebfea652ebbdb210a424e8f4c54f54",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "categories-6.json": {
+      "table": "categories",
+      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/categories/6.json",
+      "retrievedAt": "2026-11-28T15:37:04.571Z",
+      "sourceSha256": "429c79e137e287ee8b1d241047ef15959387ee3f5f3bee20d4589ec8ac3710bb",
+      "projectionSha256": "cd21434eae3824dbfa7402b6aaa4abb08c0bba367da649e3487971438193b5cf",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "categories-9.json": {
+      "table": "categories",
+      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/categories/9.json",
+      "retrievedAt": "2026-11-28T15:37:04.719Z",
+      "sourceSha256": "76048c72285886d65dbbd3cbe1e11cc3b39a9403b7be0813923e49e9f7af5fff",
+      "projectionSha256": "54d0b9c9a52b3793cb8a0229d7ad88de784929bfa4450b9cce4374e320083ae1",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-34.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/34.json",
+      "retrievedAt": "2026-11-28T15:37:04.870Z",
+      "sourceSha256": "b8fd0a986d22f9c828e88a52aad1332c3ecb7533033b6809df267e86751061a2",
+      "projectionSha256": "652d73c536af40bfc5a6f5e4c213a926fd14ad70e38aa24b24c1361852c20aa2",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-35.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/35.json",
+      "retrievedAt": "2026-11-28T15:37:05.068Z",
+      "sourceSha256": "3774d5610e6c4324ebe6e8f7fed816b7ac9b8945cc8efc94666f551d09051014",
+      "projectionSha256": "176b81d0fe8e214354e47fe0645d19c7d84d7d2b7c176beac18df33fe033bd73",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-36.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/36.json",
+      "retrievedAt": "2026-11-28T15:37:05.220Z",
+      "sourceSha256": "5cce2dca04675d5c443752126679876f718c7450836d859a00c55db6ab11ae00",
+      "projectionSha256": "a9c01c41c750f31c01eeaf787b88b63cdd88710ed232a57ac4e6512a1c4e47aa",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-37.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/37.json",
+      "retrievedAt": "2026-11-28T15:37:05.374Z",
+      "sourceSha256": "8a19ed6a66fd8c3a0deecb6a77626f8321b315eac4942abe1b1d6f0a49de8d1f",
+      "projectionSha256": "20430f2730c828059b3a259de4b38912ff9a6e00826d2df4735804b8d006beb5",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "types-3380.json": {
+      "table": "types",
+      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/3380.json",
+      "retrievedAt": "2026-11-28T15:37:05.667Z",
+      "sourceSha256": "b40d8f1219ce812cb3eced8dafef2ad08c5de4e6503dc18206a276f338ded5da",
+      "projectionSha256": "702c109f7c6db009b191e4ab60731842c3ea7eb592f26ce2a6277d1d120bbccf",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "metaGroups-1.json": {
+      "table": "metaGroups",
+      "tableVersion": "14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups/1.json",
+      "retrievedAt": "2026-11-28T15:37:05.888Z",
+      "sourceSha256": "8c253ef758ddb461512b66131d7bee93a207de1a898ace6ed7c062f8c21c8a06",
+      "projectionSha256": "bf4fed4a2912351db856f7721772c0a06ebc99304d9b199d33f70f0700e5d85c",
+      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
+    },
+    "groups-18.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 18,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "e2cd2c71b3a7f405e21f3f0cca2c409ed2f386e070d639a35e2ed22ed099b03f",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-30.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 30,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "c45f7feb71a92b837bc2461787732fe5f8b630c8c3e75b1a0971ca17040e68bf",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-105.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 105,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "cac19141a2dc15c08002c13e3436ff6166591fd8bb117741fad223b92dcea27b",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-268.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 268,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "2e18032f7362626540cb3408e79934b9853d729b7571d445c32b55f3e08ec87f",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-381.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 381,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "610497158851ea5cb952e714cbe0df675a4c6ddf8e87b9a8d1728e4552694eec",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-485.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 485,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "2d3f09c5c4bcdf172f02395abb9cb6c8db2b892fca99208cbc1542ec7ff70a4e",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    },
+    "groups-5120.json": {
+      "table": "groups",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "recordKey": 5120,
+      "sourceArtifact": "groups",
+      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "projectionSha256": "1abded9cfec5ed19f0faac9193ceb5480b396a2763886903a6dc6d7792f011c3",
+      "projection": "Row selected from the captured table; not an individually downloaded response."
+    }
+  },
+  "artifacts": {
+    "groups": {
+      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+      "sha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
+      "rows": 1633,
+      "note": "Complete saved groups body recovered from an interrupted broader probe. No HTTP header or retrieval-time claim is reconstructed."
+    }
+  }
+}

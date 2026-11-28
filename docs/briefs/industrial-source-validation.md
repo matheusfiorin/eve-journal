@@ -1,8 +1,8 @@
 # Industrial Intelligence: source validation (0B)
 
-Status: partial real capture received; full schema and taxonomy review is pending. Eight files have verified hashes.
-The four SDE schemas were blocked by the initial redirect rule; recapture with the corrected tool is required.
-The internal catalog contract is not native CCP JSON. A source adapter is a later step.
+Status: structural validation passed for a pinned real sample. The completed recapture includes the previously
+blocked schemas. Full classification coverage and manufacturing-time units remain pending. The internal catalog
+contract is not native CCP JSON; no production source adapter is implemented in this delivery.
 
 ## Official sources and capture contract
 
@@ -78,7 +78,30 @@ schema alias to the selected manifest version. Raw captured files are preserved 
 | `categories-9.json` | `76048c72285886d65dbbd3cbe1e11cc3b39a9403b7be0813923e49e9f7af5fff` |
 | `esi-openapi.json` | `2fb6fe45c1e8f1830f97d86f266472bb1f237b58aa70d749b4ba8112ff5a1e04` |
 
-## Preliminary mapping, pending schema review
+## Completed structural capture and selected fixtures
+
+The recapture started at `2026-11-28T15:36:55.861Z`, pinned to the same `20261127T110709Z` release. It completed with
+19 resources: the manifest, five schemas, twelve native records and the ESI OpenAPI document. All saved-file hashes
+were checked. The schemas use JSON Schema draft 2020-12 and identify their native keys through `x-sde-key`.
+The five schema blobs resolve to the versions selected in the manifest, independently of their own byte digests.
+
+The complete `groups.jsonl` body was also saved before a broader probe was interrupted. Its 1,633 records validate
+against the groups schema. Body SHA-256: `d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f`.
+Its capture has no reconstructed HTTP headers or timestamp. Selected rows include the referenced Frigate Blueprint,
+Mineral and Production groups, an unpublished group, and ship groups requiring further classification review.
+
+Minimal evidence lives in `tests/fixtures/industrial-sde/20261127T110709Z/`: five byte-exact schemas, nineteen factual
+record projections, provenance and an explanation of the projection. Descriptions, extra translations and bulk tables
+are not committed. Original-response/table hashes and projected-record hashes are distinct. Table-derived rows are
+explicitly labelled rather than presented as individual HTTP responses.
+
+`tests/industrial-source.test.js` uses Ajv 8.20.0 as a development dependency, with the draft-2020-12 implementation,
+strict keywords, explicit source metadata/numeric formats, no coercion, no defaults and no removal of extra fields.
+It validates the selected source structures and tests synthetic mutations for missing fields, changed types,
+unreviewed properties, optional fields and domain constraints. These tests do not implement the production adapter.
+See [Ajv's JSON Schema version support](https://ajv.js.org/json-schema.html#draft-2020-12).
+
+## Mapping review and unresolved semantics
 
 - `tables` is keyed by table name, with `version`, `record.schemaUrl`, `record.urlTemplate` and
   `jsonl.recordSchemaUrl`. Selected links in this manifest use the exact release.
@@ -87,13 +110,29 @@ schema alias to the selected manifest version. Raw captured files are preserved 
 - Rifter/type 587 has techLevel 1, metaGroupID 1, metaLevel 0 and factionID 500002. A factionID's presence alone must
   not classify a standard T1 hull as a faction variant. Official taxonomy still needs validation.
 - Blueprint 691 uses `activities.manufacturing`, with materials/products/skills/time and item `typeID` fields.
-  It produces one type 587, needs types 34/35/36/37 and skill 3380, and has time 6000. Capture referenced records
-  and confirm schema semantics/units before using it in calculations.
+  It produces one type 587, needs types 34/35/36/37 and skill 3380, and has time 6000. Those references are captured;
+  confirm the remaining semantics/units before using them in calculations.
 - The received OpenAPI is 3.1.0, with info.version and response compatibility header equal to 2026-11-19.
   It describes industry systems/facilities, market prices, regional orders and regional history; operational
   responses from those routes have not been captured by this tool.
 - Adjusted/average prices and facility tax are optional in that specification. Missing values remain unknown,
   never zero. Regional orders have page/X-Pages, remaining/minimum volume and range constraints.
+
+| Source field or condition | Internal mapping requirement |
+|---|---|
+| Native IDs and `name.en` | Explicitly map to `id`/`typeId`, `groupId`/`categoryId` and the selected display name |
+| Optional `published` and `techLevel` | Preserve uncertainty; schema-valid absence is not verified publication or Tech I |
+| `activities.manufacturing` absent vs null | Absence is schema-valid; explicit null is not. Do not confuse this with a complete recipe |
+| Manufacturing lists absent | Schema-valid; do not invent products/materials or assume zero skill requirements without confirmed semantics |
+| `quantity` and `time` integers | The schema has no positive minimum. Apply the catalog's stricter rules independently |
+| Manufacturing `time` | Raw value 6000 is verified. The schema does not annotate the unit; confirm the seconds convention before enabling time calculations |
+| `metaGroupID`/affiliation | Tech I metadata is observed, but complete faction/special classification still needs representative records |
+| Ship group/category | No native `shipClass` flag exists. Unknown/new groups must remain unclassified until reviewed |
+
+The source contains group 5120, Command Carrier. Its existence is evidence against assuming every unseen ship group
+is subcapital; this delivery does not classify it automatically. Real capital/faction/T2/special type coverage and the
+full taxonomy remain required before 0B is complete. Current schema tests establish structural conformance, not
+game-client reconciliation, source-unit semantics or readiness for financial calculation.
 
 ## Completing 0B
 
@@ -106,5 +145,6 @@ schema alias to the selected manifest version. Raw captured files are preserved 
 5. Select minimal real fixtures with provenance, then test missing/changed fields and mapping against the schema.
    Only then finish 0B and begin the source adapter, incremental cache and atomic publication.
 
-Current capture tests use synthetic HTTP fixtures. Catalog tests use synthetic internal records. Runtime results and
-environment-specific diagnostics belong in the PR description, not in this source contract.
+Capture-behaviour tests use synthetic HTTP fixtures. Catalog tests use synthetic internal records. Source-contract
+tests use the labelled official projections and synthetic negative mutations. Runtime results and environment-specific
+diagnostics belong in the PR description, not in this source contract.
