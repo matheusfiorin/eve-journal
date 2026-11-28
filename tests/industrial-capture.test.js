@@ -58,6 +58,35 @@ test('explicit release skips latest; extra probes are deduplicated and get their
   assert.equal(calls.filter(x=>x.endsWith('/typeDogma/587.json')).length,1);
   assert.ok(calls.includes(`${SDE}/tranquility/${RELEASE}/typeDogma.schema.json`));
 });
+test('an interrupted capture retains the last complete checkpoint instead of implying success',async t=>{
+  const opts=await options(t),original=opts.fetchImpl;
+  let stop=false;
+  opts.now=()=>{if(stop)throw new Error('interrupted clock');return new Date('2026-11-27T22:00:00Z');};
+  opts.fetchImpl=async(url,init)=>{
+    if(url.endsWith('/groups.schema.json'))stop=true;
+    return original(url,init);
+  };
+  await assert.rejects(captureIndustrialContracts(opts),/interrupted clock/);
+  const [directory]=await readdir(opts.outputRoot),saved=JSON.parse(await readFile(join(opts.outputRoot,directory,'capture-report.json'),'utf8'));
+  assert.equal(saved.status,'incomplete');assert.equal(saved.completedAt,null);assert.equal(saved.release,RELEASE);
+  assert.deepEqual(saved.resources.map(r=>r.file),['sde-manifest.json','types.schema.json']);
+  for(const r of saved.resources)assert.equal(createHash('sha256').update(await readFile(join(opts.outputRoot,directory,r.file))).digest('hex'),r.sha256);
+});
+test('the initial checkpoint and handled request failures are saved before the next request starts',async t=>{
+  const opts=await options(t),original=opts.fetchImpl;let checkedInitial=false,checkedFailure=false;
+  opts.fetchImpl=async(url,init)=>{
+    const [directory]=await readdir(opts.outputRoot),saved=JSON.parse(await readFile(join(opts.outputRoot,directory,'capture-report.json'),'utf8'));
+    assert.equal(saved.status,'incomplete');assert.equal(saved.completedAt,null);
+    if(url.endsWith('/latest/')){checkedInitial=true;assert.deepEqual(saved.resources,[]);}
+    if(url.endsWith('/types.schema.json'))throw {cause:{code:'ENOTFOUND'}};
+    if(url.endsWith('/groups.schema.json')){checkedFailure=true;assert.equal(saved.failures[0].code,'network_error');}
+    return original(url,init);
+  };
+  const {report,outputDir}=await captureIndustrialContracts(opts);
+  assert.ok(checkedInitial&&checkedFailure);assert.equal(report.status,'incomplete');assert.ok(report.completedAt);
+  assert.deepEqual(JSON.parse(await readFile(join(outputDir,'capture-report.json'),'utf8')),report);
+  assert.ok(!(await readdir(outputDir)).includes('capture-report.pending.json'));
+});
 test('schema redirects accept only the blob bound to the selected manifest table version',async t=>{
   const opts=await options(t), original=opts.fetchImpl,calls=[];
   opts.fetchImpl=(url,init)=>{

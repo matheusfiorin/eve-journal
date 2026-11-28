@@ -50,195 +50,370 @@
       "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups.schema.json",
       "url": "https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.schema.json",
       "retrievedAt": "2026-11-28T15:37:03.893Z"
+    },
+    "marketGroups": {
+      "file": "schemas/marketGroups.schema.json",
+      "sha256": "8f269b18c7f36c42bb69edddc611720688eb554e908550779f6a0e6e8aca31aa",
+      "tableVersion": "69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/marketGroups.schema.json",
+      "url": "https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.schema.json",
+      "retrievedAt": "2026-11-28T18:03:05.264Z",
+      "capture": "taxonomy"
+    },
+    "shipTreeGroups": {
+      "file": "schemas/shipTreeGroups.schema.json",
+      "sha256": "f9c22d755794b37c5d7f2b65ed9c390e1a31c07f9b9cfa7cb8107cd25c7fb070",
+      "tableVersion": "83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/shipTreeGroups.schema.json",
+      "url": "https://sde.evetech.net/blobs/83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc.schema.json",
+      "retrievedAt": "2026-11-28T18:03:06.096Z",
+      "capture": "taxonomy"
+    },
+    "dogmaAttributes": {
+      "file": "schemas/dogmaAttributes.schema.json",
+      "sha256": "beec9bde06d37aec3ddf529a0ac9dd3dfbfcbf33583bb488673b31f49e25253e",
+      "tableVersion": "e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaAttributes.schema.json",
+      "url": "https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.schema.json",
+      "retrievedAt": "2026-11-28T18:03:07.450Z",
+      "capture": "taxonomy"
+    },
+    "dogmaUnits": {
+      "file": "schemas/dogmaUnits.schema.json",
+      "sha256": "eeab25fba9896ad17d0a39df1c5545573d5a991e4be820b5f5cbfb98e4a30593",
+      "tableVersion": "3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaUnits.schema.json",
+      "url": "https://sde.evetech.net/blobs/3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad.schema.json",
+      "retrievedAt": "2026-11-28T18:03:08.139Z",
+      "capture": "taxonomy"
+    },
+    "typeDogma": {
+      "file": "schemas/typeDogma.schema.json",
+      "sha256": "ad2eee7efc7393b991d6bb417564c2430bc7de93f7a0c687d1e5436cd0e087ab",
+      "tableVersion": "23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma.schema.json",
+      "url": "https://sde.evetech.net/blobs/23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8.schema.json",
+      "retrievedAt": "2026-11-28T18:06:06.844Z",
+      "capture": "representatives"
     }
   },
   "records": {
-    "types-587.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/587.json",
-      "retrievedAt": "2026-11-28T15:37:04.020Z",
-      "sourceSha256": "c4ea36237e2dc2526b2c55d20339b451657e164b76fab7d79b1a38b379678e5f",
-      "projectionSha256": "af03f778059c55187a43934fa557b8daa60abebfd1ec1121aa64eacc8c924b7e",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-691.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/691.json",
-      "retrievedAt": "2026-11-28T15:37:04.169Z",
-      "sourceSha256": "f01ba41121df884e633b5ae2e1c61cd4e63e98e857c6df884dc978d5879bfa5a",
-      "projectionSha256": "d0fa6e8870d15a223359b40f8137f89da3d9a8f84eb5e70f48933246146d655d",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "blueprints-691.json": {
-      "table": "blueprints",
-      "tableVersion": "cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/691.json",
-      "retrievedAt": "2026-11-28T15:37:04.320Z",
-      "sourceSha256": "e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76",
-      "projectionSha256": "e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "groups-25.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups/25.json",
-      "retrievedAt": "2026-11-28T15:37:04.445Z",
-      "sourceSha256": "684f0e7ec216f63565f55e4e010172e0d93e1ead17581ca45628a73281c56b17",
-      "projectionSha256": "0047d06a49b0f1355e12ac8e85cbb9c4d4ebfea652ebbdb210a424e8f4c54f54",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "categories-6.json": {
-      "table": "categories",
-      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/categories/6.json",
-      "retrievedAt": "2026-11-28T15:37:04.571Z",
-      "sourceSha256": "429c79e137e287ee8b1d241047ef15959387ee3f5f3bee20d4589ec8ac3710bb",
-      "projectionSha256": "cd21434eae3824dbfa7402b6aaa4abb08c0bba367da649e3487971438193b5cf",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "categories-9.json": {
-      "table": "categories",
-      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/categories/9.json",
-      "retrievedAt": "2026-11-28T15:37:04.719Z",
-      "sourceSha256": "76048c72285886d65dbbd3cbe1e11cc3b39a9403b7be0813923e49e9f7af5fff",
-      "projectionSha256": "54d0b9c9a52b3793cb8a0229d7ad88de784929bfa4450b9cce4374e320083ae1",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-34.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/34.json",
-      "retrievedAt": "2026-11-28T15:37:04.870Z",
-      "sourceSha256": "b8fd0a986d22f9c828e88a52aad1332c3ecb7533033b6809df267e86751061a2",
-      "projectionSha256": "652d73c536af40bfc5a6f5e4c213a926fd14ad70e38aa24b24c1361852c20aa2",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-35.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/35.json",
-      "retrievedAt": "2026-11-28T15:37:05.068Z",
-      "sourceSha256": "3774d5610e6c4324ebe6e8f7fed816b7ac9b8945cc8efc94666f551d09051014",
-      "projectionSha256": "176b81d0fe8e214354e47fe0645d19c7d84d7d2b7c176beac18df33fe033bd73",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-36.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/36.json",
-      "retrievedAt": "2026-11-28T15:37:05.220Z",
-      "sourceSha256": "5cce2dca04675d5c443752126679876f718c7450836d859a00c55db6ab11ae00",
-      "projectionSha256": "a9c01c41c750f31c01eeaf787b88b63cdd88710ed232a57ac4e6512a1c4e47aa",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-37.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/37.json",
-      "retrievedAt": "2026-11-28T15:37:05.374Z",
-      "sourceSha256": "8a19ed6a66fd8c3a0deecb6a77626f8321b315eac4942abe1b1d6f0a49de8d1f",
-      "projectionSha256": "20430f2730c828059b3a259de4b38912ff9a6e00826d2df4735804b8d006beb5",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "types-3380.json": {
-      "table": "types",
-      "tableVersion": "3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/types/3380.json",
-      "retrievedAt": "2026-11-28T15:37:05.667Z",
-      "sourceSha256": "b40d8f1219ce812cb3eced8dafef2ad08c5de4e6503dc18206a276f338ded5da",
-      "projectionSha256": "702c109f7c6db009b191e4ab60731842c3ea7eb592f26ce2a6277d1d120bbccf",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "metaGroups-1.json": {
-      "table": "metaGroups",
-      "tableVersion": "14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups/1.json",
-      "retrievedAt": "2026-11-28T15:37:05.888Z",
-      "sourceSha256": "8c253ef758ddb461512b66131d7bee93a207de1a898ace6ed7c062f8c21c8a06",
-      "projectionSha256": "bf4fed4a2912351db856f7721772c0a06ebc99304d9b199d33f70f0700e5d85c",
-      "projection": "Selected factual fields; name.en only. Source description and other translations omitted."
-    },
-    "groups-18.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 18,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "e2cd2c71b3a7f405e21f3f0cca2c409ed2f386e070d639a35e2ed22ed099b03f",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-30.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 30,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "c45f7feb71a92b837bc2461787732fe5f8b630c8c3e75b1a0971ca17040e68bf",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-105.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 105,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "cac19141a2dc15c08002c13e3436ff6166591fd8bb117741fad223b92dcea27b",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-268.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 268,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "2e18032f7362626540cb3408e79934b9853d729b7571d445c32b55f3e08ec87f",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-381.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 381,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "610497158851ea5cb952e714cbe0df675a4c6ddf8e87b9a8d1728e4552694eec",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-485.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 485,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "2d3f09c5c4bcdf172f02395abb9cb6c8db2b892fca99208cbc1542ec7ff70a4e",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    },
-    "groups-5120.json": {
-      "table": "groups",
-      "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
-      "recordKey": 5120,
-      "sourceArtifact": "groups",
-      "sourceSha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
-      "projectionSha256": "1abded9cfec5ed19f0faac9193ceb5480b396a2763886903a6dc6d7792f011c3",
-      "projection": "Row selected from the captured table; not an individually downloaded response."
-    }
+    "types-587.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/587.json","retrievedAt":"2026-11-28T18:07:42.028Z","capture":"edgeCases","sourceSha256":"c4ea36237e2dc2526b2c55d20339b451657e164b76fab7d79b1a38b379678e5f","projectionSha256":"0d6a4d97a7214fdafce0e7481033a2f770c398e56fa3ce018dc652bad661c817","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-691.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/691.json","retrievedAt":"2026-11-28T18:07:42.150Z","capture":"edgeCases","sourceSha256":"f01ba41121df884e633b5ae2e1c61cd4e63e98e857c6df884dc978d5879bfa5a","projectionSha256":"d0fa6e8870d15a223359b40f8137f89da3d9a8f84eb5e70f48933246146d655d","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "blueprints-691.json": {"table":"blueprints","tableVersion":"cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af","url":"https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/691.json","retrievedAt":"2026-11-28T18:07:42.272Z","capture":"edgeCases","sourceSha256":"e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76","projectionSha256":"e17eb40df79f9365aa8600acc1804f7a5f108040661cf1785317088398f77f76","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "groups-25.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":25,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"0047d06a49b0f1355e12ac8e85cbb9c4d4ebfea652ebbdb210a424e8f4c54f54","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "categories-6.json": {"table":"categories","tableVersion":"d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43","url":"https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl","retrievedAt":"2026-11-28T18:03:04.400Z","capture":"taxonomy","recordKey":6,"sourceArtifact":"categories","sourceSha256":"c83c82a230f98bc3c1ae48a5948b71cb18c52fbd6825720467940b9ced997917","projectionSha256":"cd21434eae3824dbfa7402b6aaa4abb08c0bba367da649e3487971438193b5cf","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "categories-9.json": {"table":"categories","tableVersion":"d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43","url":"https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl","retrievedAt":"2026-11-28T18:03:04.400Z","capture":"taxonomy","recordKey":9,"sourceArtifact":"categories","sourceSha256":"c83c82a230f98bc3c1ae48a5948b71cb18c52fbd6825720467940b9ced997917","projectionSha256":"54d0b9c9a52b3793cb8a0229d7ad88de784929bfa4450b9cce4374e320083ae1","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "types-34.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/34.json","retrievedAt":"2026-11-28T15:37:04.870Z","sourceSha256":"b8fd0a986d22f9c828e88a52aad1332c3ecb7533033b6809df267e86751061a2","projectionSha256":"652d73c536af40bfc5a6f5e4c213a926fd14ad70e38aa24b24c1361852c20aa2","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-35.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/35.json","retrievedAt":"2026-11-28T15:37:05.068Z","sourceSha256":"3774d5610e6c4324ebe6e8f7fed816b7ac9b8945cc8efc94666f551d09051014","projectionSha256":"176b81d0fe8e214354e47fe0645d19c7d84d7d2b7c176beac18df33fe033bd73","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-36.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/36.json","retrievedAt":"2026-11-28T15:37:05.220Z","sourceSha256":"5cce2dca04675d5c443752126679876f718c7450836d859a00c55db6ab11ae00","projectionSha256":"a9c01c41c750f31c01eeaf787b88b63cdd88710ed232a57ac4e6512a1c4e47aa","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-37.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/37.json","retrievedAt":"2026-11-28T15:37:05.374Z","sourceSha256":"8a19ed6a66fd8c3a0deecb6a77626f8321b315eac4942abe1b1d6f0a49de8d1f","projectionSha256":"20430f2730c828059b3a259de4b38912ff9a6e00826d2df4735804b8d006beb5","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-3380.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/3380.json","retrievedAt":"2026-11-28T15:37:05.667Z","sourceSha256":"b40d8f1219ce812cb3eced8dafef2ad08c5de4e6503dc18206a276f338ded5da","projectionSha256":"702c109f7c6db009b191e4ab60731842c3ea7eb592f26ce2a6277d1d120bbccf","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "metaGroups-1.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":1,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"bf4fed4a2912351db856f7721772c0a06ebc99304d9b199d33f70f0700e5d85c","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-18.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":18,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"e2cd2c71b3a7f405e21f3f0cca2c409ed2f386e070d639a35e2ed22ed099b03f","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-30.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":30,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"c45f7feb71a92b837bc2461787732fe5f8b630c8c3e75b1a0971ca17040e68bf","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-105.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":105,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"cac19141a2dc15c08002c13e3436ff6166591fd8bb117741fad223b92dcea27b","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-268.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":268,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"2e18032f7362626540cb3408e79934b9853d729b7571d445c32b55f3e08ec87f","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-381.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":381,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"610497158851ea5cb952e714cbe0df675a4c6ddf8e87b9a8d1728e4552694eec","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-485.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":485,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"2d3f09c5c4bcdf172f02395abb9cb6c8db2b892fca99208cbc1542ec7ff70a4e","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-5120.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":5120,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"1abded9cfec5ed19f0faac9193ceb5480b396a2763886903a6dc6d7792f011c3","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "types-11371.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/11371.json","retrievedAt":"2026-11-28T18:06:07.782Z","capture":"representatives","sourceSha256":"918e4d40506d42c91c8bdcf58ba2cea484a557a05ff25865351e7700ba02c760","projectionSha256":"71223d875be82319fb1c02223b526117b7ae06ef6315cb2f631feed85e6d2026","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-11371.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/11371.json","retrievedAt":"2026-11-28T18:06:07.930Z","capture":"representatives","sourceSha256":"ed641144c5042ec939de51bb5e2a5d0c60a991a73de3fad4113e51dfe66332e4","projectionSha256":"867fa68867017e1e7d39526d6e892082b90263c1c4552637ede5e02a4c1879c9","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-29990.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/29990.json","retrievedAt":"2026-11-28T18:06:08.083Z","capture":"representatives","sourceSha256":"0dc89d8b3033ee7eeb4b1acb2c9ded1242bdb38d676264f4a47e1126c0c54295","projectionSha256":"e30e32449ac9a20293daa8914813fbbe6cb946c277694edcb161b6dbfddeb163","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-29990.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/29990.json","retrievedAt":"2026-11-28T18:06:08.231Z","capture":"representatives","sourceSha256":"5e7623af2d58276913dfe6076a2966e4e5f8a44a793a44acbc89116a10fbe422","projectionSha256":"16bf9565edc76fa1882333933500e0995861804652f766952ef67c1097c3bb76","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-17812.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/17812.json","retrievedAt":"2026-11-28T18:06:08.383Z","capture":"representatives","sourceSha256":"d23a2665f3dffc4c539316faa729f1be5847f7aeaea58d5cbcf483be0cb1bcef","projectionSha256":"1c05de790b6f33677568dc88766caac203f21a68d85ae998efbb273b50a54a83","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-17812.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/17812.json","retrievedAt":"2026-11-28T18:06:08.533Z","capture":"representatives","sourceSha256":"6dc77b676e2e541d161954a95624bc260e3bc1d9ac8ca205e3496a396297f65a","projectionSha256":"e179c9be91439e01a0727660bb5057a03c53edda64be2de373e981c6722d9d8a","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-44996.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/44996.json","retrievedAt":"2026-11-28T18:06:08.688Z","capture":"representatives","sourceSha256":"3485b2cf476e2e003d8515803aeafb8c4dbf5fc7ea0ba86fb0e365d13ae9b6c5","projectionSha256":"0cbeeb0d32de705f4923bdf1f9bff47347aacd5d4f2b9036360d54a50583a6ea","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-44996.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/44996.json","retrievedAt":"2026-11-28T18:06:08.837Z","capture":"representatives","sourceSha256":"f147f26daaf7e025b2ef39b568bcd6ce686745f40a94df75f052469c9364e6ac","projectionSha256":"36da8d4e0361b29113b412bb9c31408443d8f46521a37c22d1ef9172bf443321","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-19720.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/19720.json","retrievedAt":"2026-11-28T18:06:08.995Z","capture":"representatives","sourceSha256":"89303994eda94b6567bf81acd296f126af9193acdcbde921882b337754336921","projectionSha256":"29a274cd08ba823d753d85dae585d562c19b248a5358bb3d9d72cb4025922ed1","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-19720.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/19720.json","retrievedAt":"2026-11-28T18:06:09.143Z","capture":"representatives","sourceSha256":"23e453e8124ca18e987dd1f1c883e29b11f7cc9429c959e58f44b146fbab578a","projectionSha256":"8a6b4d96fe6b56cb018754056551dc9264dd1186503f733be32cd70f14b6d87b","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-20183.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/20183.json","retrievedAt":"2026-11-28T18:06:09.291Z","capture":"representatives","sourceSha256":"397b21b8054e0307051ae77f216ad85f41563f2b0679724ca8b16fd3f73764e4","projectionSha256":"f152d1fe79ef4bb9961a040256bb2ae5de54a943cc6081abf4162c17b8ec1999","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-20183.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/20183.json","retrievedAt":"2026-11-28T18:06:09.439Z","capture":"representatives","sourceSha256":"c0045f4d6fa52ff9789e09d50e22103fe2ebc3b9381b71385837efcae611cd78","projectionSha256":"1c848dff429ad909e6c64e4eb6bf2d2a5a51fbaf469132949810f1646236f46e","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-28606.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/28606.json","retrievedAt":"2026-11-28T18:06:09.591Z","capture":"representatives","sourceSha256":"cbc03daa5745f039d8f7631910e15227026aa673ebe98b3d03b0682a08e06efc","projectionSha256":"ff73790a213bf96cd7514089cb9e4d1738809eb0d3331d8d0b11a65176bee121","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-28606.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/28606.json","retrievedAt":"2026-11-28T18:06:09.784Z","capture":"representatives","sourceSha256":"55f881791e336736bbd814f205506d4ff3fba9802cf292c0f11a6179a32e6ad0","projectionSha256":"96dd48903dddd7158b580ed055a2e977f9b01a22d9bcd591b82580a2adc59f4a","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-34328.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/34328.json","retrievedAt":"2026-11-28T18:06:09.978Z","capture":"representatives","sourceSha256":"d692778efb59ff36dad6010410172fac1e0566e8adc9ee9048dc1cd7b927b7ae","projectionSha256":"dad1127747495611c5f69b71780644ec0ba58c2f39c981686a6e0d573d8a574c","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-34328.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/34328.json","retrievedAt":"2026-11-28T18:06:10.127Z","capture":"representatives","sourceSha256":"dd0c6e7a7352aa43cf27adc57cefb9467ad5954a196c87e49b49599c75a5bed6","projectionSha256":"9a9efff1e3d92aeb8c3b976b054d524e5486887082d10d24f89ff03ada812d99","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-32880.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/32880.json","retrievedAt":"2026-11-28T18:06:10.275Z","capture":"representatives","sourceSha256":"920185bedc294f0b3405966a946da71ceb00c51306a390b8dfe252d871aeedeb","projectionSha256":"1703ee876480314e7b133d15e04556631c4f8ae34e9f484b2bc3b9c1510d4e02","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-32880.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/32880.json","retrievedAt":"2026-11-28T18:06:10.423Z","capture":"representatives","sourceSha256":"ac825ca4e2c9a6de1ce1801b7c5dee7d60d498ffef1ab5cd5f18f782926852b7","projectionSha256":"0c66f2f8e3d327c32236073376c30d6779149615ba021634a96f4af18b576f10","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "typeDogma-587.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/587.json","retrievedAt":"2026-11-28T18:06:10.571Z","capture":"representatives","sourceSha256":"d7eb3872da0af7a9284594b61602b1cc6fe96359000b7c2f2b56c79a83cfd804","projectionSha256":"70281cee75f32172343b3538439b58e5c9146af41cc0d203cdb57afbe438ac94","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-19721.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/19721.json","retrievedAt":"2026-11-28T18:06:10.789Z","capture":"representatives","sourceSha256":"5252a98982929c9ea1a1355e647d17a4fc93ad35ef976bad1e3299ba21267385","projectionSha256":"7855f7ee4ea544d797ee1b20cc7a79237a4213715441c1dfa49265c1ae52b087","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "blueprints-19721.json": {"table":"blueprints","tableVersion":"cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af","url":"https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/19721.json","retrievedAt":"2026-11-28T18:06:11.080Z","capture":"representatives","sourceSha256":"25b38e7314740e22449c8869fbe84a2105a5040fe3ef330b3c8b584f835f90d9","projectionSha256":"25b38e7314740e22449c8869fbe84a2105a5040fe3ef330b3c8b584f835f90d9","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-20184.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/20184.json","retrievedAt":"2026-11-28T18:06:11.299Z","capture":"representatives","sourceSha256":"34137464ca4ed0c1fe02fe4dae5d0461073022ee6f4c5bd6214a25fac8395839","projectionSha256":"f1d43a0559208b1c06833d93e95928ea5f1b8b0658f6210f502288ae1f8ba225","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "blueprints-20184.json": {"table":"blueprints","tableVersion":"cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af","url":"https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/20184.json","retrievedAt":"2026-11-28T18:06:11.519Z","capture":"representatives","sourceSha256":"ada1f6be77f46ac60221c7d3ae5b570e87ee2577666e7c88098d108970afde86","projectionSha256":"ada1f6be77f46ac60221c7d3ae5b570e87ee2577666e7c88098d108970afde86","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "blueprints-32881.json": {"table":"blueprints","tableVersion":"cb15f95c63521cd3226716044514417a72dadf9fbca266f6eee328840a4ca3af","url":"https://sde.evetech.net/tranquility/20261127T110709Z/blueprints/32881.json","retrievedAt":"2026-11-28T18:06:11.737Z","capture":"representatives","sourceSha256":"7d91137f2690668286f1d98c8514fbeb57fa026cd28fbba566d72ec7838acb54","projectionSha256":"7d91137f2690668286f1d98c8514fbeb57fa026cd28fbba566d72ec7838acb54","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "types-47466.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/47466.json","retrievedAt":"2026-11-28T18:07:42.785Z","capture":"edgeCases","sourceSha256":"90e235ba92f1be9278ed3b27181460c48fa81fc75ff47a7c854724b9d93fc004","projectionSha256":"bd6d16a29bc624e8f221ddf0febc787265ba999a44f0d2877937cd84cd2ea92a","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-47466.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/47466.json","retrievedAt":"2026-11-28T18:07:42.930Z","capture":"edgeCases","sourceSha256":"df97dfb1dda61aeb8e5b34880a41c0523be7355dd76985900b0afc55608ca90f","projectionSha256":"b7a41cb514cfe68fc20ff50cfb810dfe40237a62d4c1912f62bad1c8ab174946","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-33151.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/33151.json","retrievedAt":"2026-11-28T18:07:43.080Z","capture":"edgeCases","sourceSha256":"3cce6fdf022f2ec40f32cd43838531f0dd6ee11b41686b3240c776a86732b8af","projectionSha256":"d09a075ac46cbcb410e918452f9208312853c9b55d3a22fe15985d37127bb13c","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-33151.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/33151.json","retrievedAt":"2026-11-28T18:07:43.274Z","capture":"edgeCases","sourceSha256":"3e42e2ad822ddb6bac7c7abae7175372dd344b6472a475039fb9d100c829f457","projectionSha256":"969ce705fad86adba95a1a96edd96d246da1c43d43ca5620f17ab872a844cb57","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-17932.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/17932.json","retrievedAt":"2026-11-28T18:07:43.424Z","capture":"edgeCases","sourceSha256":"54fd80be87e087d1530509eaf04f02e3d65f557c2918c393ac9411ddcb983edc","projectionSha256":"b73461dbad69dd536b18dbd8b376c6c2c26d78b93181055581418729a3089f5e","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-17932.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/17932.json","retrievedAt":"2026-11-28T18:07:43.571Z","capture":"edgeCases","sourceSha256":"1d2591b946feaedb817c452d364c595d7e905828fb7846905d11058da091ebff","projectionSha256":"a801913bc7f03a7820516756c94e3c99bab1b45164cd2b6f98913be6d4fd70d0","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "types-596.json": {"table":"types","tableVersion":"3dc7b00c365b3ad41774beffb27a741036745e8eae3f8b4ae0aff70f57fbc8d4","url":"https://sde.evetech.net/tranquility/20261127T110709Z/types/596.json","retrievedAt":"2026-11-28T18:07:43.719Z","capture":"edgeCases","sourceSha256":"1c41a13c8751716b5fc172484dd437fd210d05699f5e7592944e873b61016de9","projectionSha256":"1e97f1591b8f1efe9e7a3f251c09c3d88a337d6800e62d420271c399bc31daa2","projection":"Selected factual fields; name.en only. Source description and other translations omitted."},
+    "typeDogma-596.json": {"table":"typeDogma","tableVersion":"23d7c048ba35fdcad13669b8578ab54fab512432dbe86fccc2b1ec0b025384d8","url":"https://sde.evetech.net/tranquility/20261127T110709Z/typeDogma/596.json","retrievedAt":"2026-11-28T18:07:43.865Z","capture":"edgeCases","sourceSha256":"53d8ed9e905569790316ef9971e7dea659aac684fdca12be952348e9e9e96165","projectionSha256":"414168c0f5dbb4cba3130f01aea98444cf865823878c47f09fc9ae1b1137b4e1","projection":"Selected dogmaAttributes 422/1692/1785 only; all source dogmaEffects retained."},
+    "groups-324.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":324,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"5857a613e53dffb24acb28ee78845da7f350d6679b3500af906de2e97599d04e","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-963.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":963,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"bf3f93b4213066121aa8e9b1c04f20e2e30df4ec603a69ec011340a042bd8a96","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-898.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":898,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"470b2c6ceea7d43eb142b5d78c916cb8b1b29054603f7e91baada9f0426bbe1f","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-513.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":513,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"15f1d704fef7aa335fa0b0ead28f822b4899f16a8d60c1bc9cff38e32342871b","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-941.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":941,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"d4cb9f9f954b7a41c7676fa7b3d1a8eb3b55283fe7387296ef54b8ef2ee1b400","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-537.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":537,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"a107a281e34b4fc31d74d54d8b041c236db13c31a6783514743eeefc376eff02","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-525.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":525,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"5fe8ea46202f5803ca0b13170ca1ba8f79618f03d694ed4697830e7a4341b63b","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-27.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":27,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"3f3c90edfeab611b0d036958a918f99a20ac2039d5b7e55259b21c5b9a6443b6","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-419.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":419,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"7e53445728658b8305bec500bcac5728199eb71feabadbf53ca39745fd284924","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "groups-237.json": {"table":"groups","tableVersion":"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35","url":"https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl","retrievedAt":"2026-11-28T18:03:03.885Z","capture":"taxonomy","recordKey":237,"sourceArtifact":"groups","sourceSha256":"d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f","projectionSha256":"e5b84b25f8bef43b128199dd1fff951bab96178b2fd7a68738fdb9b05f207615","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "categories-4.json": {"table":"categories","tableVersion":"d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43","url":"https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl","retrievedAt":"2026-11-28T18:03:04.400Z","capture":"taxonomy","recordKey":4,"sourceArtifact":"categories","sourceSha256":"c83c82a230f98bc3c1ae48a5948b71cb18c52fbd6825720467940b9ced997917","projectionSha256":"5fdc60b4ca17dfe3f248e9c8f140e2fa0b742948bec45e3817f35da9a20c6e8f","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "categories-16.json": {"table":"categories","tableVersion":"d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43","url":"https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl","retrievedAt":"2026-11-28T18:03:04.400Z","capture":"taxonomy","recordKey":16,"sourceArtifact":"categories","sourceSha256":"c83c82a230f98bc3c1ae48a5948b71cb18c52fbd6825720467940b9ced997917","projectionSha256":"ace169cd27c9ddcc7b2bfae5f7b0126e150576af94964a1a04da1f10d8de45f3","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-2.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":2,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"f3c2e061fec9aed0fdc301d6d08f08281f09866f2677da9683ad5dcb4e4aaf8d","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-3.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":3,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"00f3c02f14a534719742dce01cbe15772d4c69e219a2f4598560cc018db35d6e","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-4.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":4,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"35ef95015621a0d9fd6df61b60b4d9e07c4b84afa0a0894c2a45e2d422b709cd","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-5.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":5,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"2f84273b80559256e1f8604a9fb817efa7767b57fc46ceb5bda5f524028ff9b0","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-6.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":6,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"dd9dc102199a206fb8fc4d7a8c26ed51d6ef5ec40374498fc6b3bf9a53081409","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-14.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":14,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"f0c226eadb2a783dbebf23f24d83888dbe5e19d4b2dd2530b5fc39fb941e10c3","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-15.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":15,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"003fbb9e7e4c07623217c4f87cef78f1d1a7d9aa28c0b08db26e7973a04a0f46","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-17.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":17,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"cb6c90b97952c762fa868d0e4d31799f203e0365694eac7c2ad45899f4b72899","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-19.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":19,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"41bea4968babcca721c817a49a3b5d6bba86868408b881c44498ed9940cda3ba","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-52.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":52,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"65d172728355be235cd4abd93cb504a8604ca23575aeb8bfd4a88fca361e3330","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-53.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":53,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"847199c8a3e67c8c57a0080f13a052fefc1f6ff3babe8d702fb18fdac0d231b1","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-54.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":54,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"133bb5d087a3c7bc2aa11f407ebeab088da7f122660a05175c3e2016f4995abb","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-62.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":62,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"6c4f81a7e74ad2dfc7f6d20f78b7190c3cbc1aedcfc292130efbd475955747f0","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "metaGroups-63.json": {"table":"metaGroups","tableVersion":"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b","url":"https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl","retrievedAt":"2026-11-28T18:03:04.908Z","capture":"taxonomy","recordKey":63,"sourceArtifact":"metaGroups","sourceSha256":"2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8","projectionSha256":"4dded7faab3f0a558a4932fd9a2add710cd572dfd8fd704b4ebc86819a4d9f39","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "dogmaAttributes-422.json": {"table":"dogmaAttributes","tableVersion":"e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d","url":"https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.jsonl","retrievedAt":"2026-11-28T18:03:07.769Z","capture":"taxonomy","recordKey":422,"sourceArtifact":"dogmaAttributes","sourceSha256":"bd14441feeb888cba5a22d7fa653b38c78d662f968646136778aaace1c05238e","projectionSha256":"b2e327f8708bda5d87149b1559025fa15c4f139b092c97b25209b5746d54681d","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "dogmaAttributes-1692.json": {"table":"dogmaAttributes","tableVersion":"e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d","url":"https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.jsonl","retrievedAt":"2026-11-28T18:03:07.769Z","capture":"taxonomy","recordKey":1692,"sourceArtifact":"dogmaAttributes","sourceSha256":"bd14441feeb888cba5a22d7fa653b38c78d662f968646136778aaace1c05238e","projectionSha256":"c0bb9edfd82ff2e1878ea7d1d9b069ccb67f1e09e18d2123e160a2a47cf9f430","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "dogmaAttributes-1785.json": {"table":"dogmaAttributes","tableVersion":"e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d","url":"https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.jsonl","retrievedAt":"2026-11-28T18:03:07.769Z","capture":"taxonomy","recordKey":1785,"sourceArtifact":"dogmaAttributes","sourceSha256":"bd14441feeb888cba5a22d7fa653b38c78d662f968646136778aaace1c05238e","projectionSha256":"e0d78120094d10584216769726a96a4e25646a59f86feaa1ff5c3865e4dd60bf","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "dogmaUnits-137.json": {"table":"dogmaUnits","tableVersion":"3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad","url":"https://sde.evetech.net/blobs/3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad.jsonl","retrievedAt":"2026-11-28T18:03:08.487Z","capture":"taxonomy","recordKey":137,"sourceArtifact":"dogmaUnits","sourceSha256":"3999f0f0cedc49c7b72aaf1cadae8d3034e0994f0d7ed19b85e34da333d32777","projectionSha256":"73eb42197db90a81a0083350aa85f6874974427dafef02dd9561a95a873254a5","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "dogmaUnits-140.json": {"table":"dogmaUnits","tableVersion":"3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad","url":"https://sde.evetech.net/blobs/3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad.jsonl","retrievedAt":"2026-11-28T18:03:08.487Z","capture":"taxonomy","recordKey":140,"sourceArtifact":"dogmaUnits","sourceSha256":"3999f0f0cedc49c7b72aaf1cadae8d3034e0994f0d7ed19b85e34da333d32777","projectionSha256":"a6e7bbc1e956cc172946861f475682e59033408159d62b26f71c34dc0017f977","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "shipTreeGroups-8.json": {"table":"shipTreeGroups","tableVersion":"83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc","url":"https://sde.evetech.net/blobs/83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc.jsonl","retrievedAt":"2026-11-28T18:03:06.462Z","capture":"taxonomy","recordKey":8,"sourceArtifact":"shipTreeGroups","sourceSha256":"d348a690d1317f35e2ca2bec72d8c12219c885624d1c94c87e7bcfc48db6c3ac","projectionSha256":"918fd1fd4869a938afa603384dccdbda6c4a7b88d094826d85070c1fc6c87fe4","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "shipTreeGroups-25.json": {"table":"shipTreeGroups","tableVersion":"83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc","url":"https://sde.evetech.net/blobs/83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc.jsonl","retrievedAt":"2026-11-28T18:03:06.462Z","capture":"taxonomy","recordKey":25,"sourceArtifact":"shipTreeGroups","sourceSha256":"d348a690d1317f35e2ca2bec72d8c12219c885624d1c94c87e7bcfc48db6c3ac","projectionSha256":"9510625937e41213a4986705bb682746f786978fdd3144e405c07c462157d439","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-4.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":4,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"a18394c750cc22c376bf0180c096fcf71b50f1a198d79bf819a9ce4e890c5410","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1381.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1381,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"3d858f94d23569edd30158859e426ae8aab89acc9b7f7dd1ad4f4a02d6451fa7","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1612.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1612,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"a39ae3a10857d49bbe397620073a53770149ebb1ac3b49d3508724cc72d7ae12","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-64.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":64,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"93e1fed2d7cb615389316ed96c0a358d7af616d58bdd558512d5b94e6aacb837","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-5.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":5,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"d4d8940aa94d1c102f16e6ca8c86378c465e972c7c833a59b5b5555518760246","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1361.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1361,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"8da5c3de929bf8797206ccfc00bd1d3b9b08f36ed3dcc288bb53759d110ce1a6","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-264.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":264,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"675cdc1b3e75ff6b129b049325e299f0aeb8dc4fca4a61e34e713c7be79fd905","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-205.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":205,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"38e3147958e40b75a32db63685507a39dc4932d8ebc95a5e8c6b6ab0f69ac3f2","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-204.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":204,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"4afaf651d0cecf1ea523ad920529153a27a91cbed294669bc3ba9ee662996fc4","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-2.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":2,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"d6d8ea6c0124307d73c0f96bf956fb335b5c91c338b201702599e55f6df37438","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1857.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1857,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"1400f9a3e8c06182ff26b694054283348eb99fb4cb4e6d843d3bb339839ed6d1","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-533.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":533,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"b199baaa658533aded60e6487124a5b464fdd891ffbb6a6f6925004148ff5421","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-475.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":475,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"5780675c9360b798a7c9bf51801a4084e49381744f86dd00a33ac000026d97c6","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-369.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":369,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"4e1b3a344a1912a64c7de606443ba9aff1a7071a96b88149a2613f7b39a87225","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-150.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":150,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"9417086c64909677e53d5df5dd04d8d117d94128c63b4f4b65229b14b1ef9de6","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-436.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":436,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"c43394d6c14833ee3a33cd73676fc9d6503f3a056db13dc35143b7eb4cac17a9","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-432.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":432,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"f9bbae8f45f3dcc69c379c8bfd20c2a7c3bf3ba43720e47486caf1376c9bae45","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1364.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1364,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"af3984e6e38f539498b481fa679d20716e2a17ee6c69c54368ab781f651bbca2","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1142.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1142,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"23522e0c447ea3be3bb4a6e074dd206d4c9fe23f9b3bbeda0fa6109880ccd75c","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1138.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1138,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"d12a5829d0fe2b7fef07c74fae25fed706f5620937e0005d77f0935e883eaa5c","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1368.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1368,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"c79f7398d4aecf44bd149fdf7ff69e70c53cf30893cbaafb8bb32f44e5e0e1d2","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1367.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1367,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"d3278b4cb720f2551d769bc2952091e00d500e3b88a11ecb03b1ab7107632408","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-3773.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":3773,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"2ee1fb5ad55ce706b10ac44a39a6e01c44df841e9a8eed94681f05baa9180a5f","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1366.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1366,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"7646d24a79fa1d0e6dd41b4bcbead8c7efee42f8b952521ba757db2162836445","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1362.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1362,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"d633718f6c11e71a91d2c9fd956939c2c28c20b798cf493ef7a3a19844a2ae41","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1620.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1620,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"36cc72f9dc3c328acc097d1f4e44045e0ecdf04909a045616fc7746f1f521ca8","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-762.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":762,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"dfea3172f8134b0c12239ae27034743cdd3f87064fdc390508af54f46ee6601a","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-3509.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":3509,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"5a4a2cb6eba7c3383a2d643561cc09ed84f67ec8490e22ae5b47bd28363b5272","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-761.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":761,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"b4d605c773429b3ae172acb3ad40d2c5df1000f86cd9585869e12cef8867722b","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-767.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":767,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"6ab01fb43a23c5eb832f172091717c6f212b8c490e20936604e72bde2a03e094","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-766.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":766,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"687d50b610895059c7b826e492b58fa389423970b47adbc8635141796fbfb156","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-2336.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":2336,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"eb9bb569848e613432666e497dac358594897f5a1d8b7ad3a776e2b8961aee6e","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-2335.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":2335,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"5555de60e2e0160a8ab95142f52c4daabbd7e0b2ea084477b905777f397333df","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1382.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1382,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"3b7ca2a2bfcfd155fb15d9d881b417da924c0aa82eef89947f4471ec31c6bedc","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1950.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1950,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"fb2abb17300a1a129fa492a1fd8a9d13138dde04fd53969c8d2af95df25af68d","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1616.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1616,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"ef6196cbc2c378cd9f1cd88c6eb6db7cbe1f969c990364eca34a2bfb63deed72","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-783.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":783,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"0075c4aa1fb84c3a682b878f634fb48aaada09016acab2dc458b146e4b629965","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-782.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":782,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"a3f4d4170ae40b51fe74572395b5a42d57d98e9d5242bf51cb0dcf950a48bc01","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-788.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":788,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"9b41b07cc234da92fdd6496bef6912339368734cd522270ae21f1db48b742c47","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-787.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":787,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"a946246f1285857a1a29309b26f4f61e57a69397b7fcf07210139d7a08e7a9a6","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-3867.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":3867,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"099bf64babd05de0e9ba1f4b56ee1588ba652b8430da1fb5e2639fed1029bed5","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1704.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1704,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"910216abdb9f0df36d849925821dc55914d9bb4391f8f9aac313a0205e2bf021","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1703.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1703,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"81c71f30e044ce298222291d8cda89150369dce738a3ec41ae3f72a3ee6716ec","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1374.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1374,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"cc78befc1376e252cb81f6a770dcbe26774c1b39370944b772eb17c29172ca97","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1365.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1365,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"a504c965fcf3f92a3e4857e5a0c1e392b5fd1c83b00c0b456fea118222b62767","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1816.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1816,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"6c6dc13ace469c46bdb2b4d06d43c985ab147a65c9a3794f666a733d9831165a","projection":"Factual row projection from the captured table; name.en only when localized."},
+    "marketGroups-1815.json": {"table":"marketGroups","tableVersion":"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc","url":"https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl","retrievedAt":"2026-11-28T18:03:05.759Z","capture":"taxonomy","recordKey":1815,"sourceArtifact":"marketGroups","sourceSha256":"7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6","projectionSha256":"db79963225ed84c23f557e629360c23ba86de3a7b97254730f324e91d92b376a","projection":"Factual row projection from the captured table; name.en only when localized."}
   },
   "artifacts": {
     "groups": {
-      "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+      "url": "https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
       "tableVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
       "sha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f",
       "rows": 1633,
-      "note": "Complete saved groups body recovered from an interrupted broader probe. No HTTP header or retrieval-time claim is reconstructed."
+      "retrievedAt": "2026-11-28T18:03:03.885Z",
+      "headers": {
+        "etag": "\"82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/groups.jsonl",
+          "to": "https://sde.evetech.net/blobs/82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "categories": {
+      "url": "https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/categories.jsonl",
+      "tableVersion": "d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43",
+      "sha256": "c83c82a230f98bc3c1ae48a5948b71cb18c52fbd6825720467940b9ced997917",
+      "rows": 48,
+      "retrievedAt": "2026-11-28T18:03:04.400Z",
+      "headers": {
+        "etag": "\"d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/categories.jsonl",
+          "to": "https://sde.evetech.net/blobs/d18645f30d42450d55a25d8e8cd1c9f57e16fd491c97b00f2233d5daec10fa43.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "metaGroups": {
+      "url": "https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups.jsonl",
+      "tableVersion": "14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b",
+      "sha256": "2aa1a6984f884c9001badce2ef761715077912b851cfb2502e265857b8c014e8",
+      "rows": 15,
+      "retrievedAt": "2026-11-28T18:03:04.908Z",
+      "headers": {
+        "etag": "\"14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/metaGroups.jsonl",
+          "to": "https://sde.evetech.net/blobs/14a63d134948a9b9079280a9f9428989a8d02f1c237b51a1ced012b1ab8ca27b.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "dogmaAttributes": {
+      "url": "https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaAttributes.jsonl",
+      "tableVersion": "e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d",
+      "sha256": "bd14441feeb888cba5a22d7fa653b38c78d662f968646136778aaace1c05238e",
+      "rows": 2929,
+      "retrievedAt": "2026-11-28T18:03:07.769Z",
+      "headers": {
+        "etag": "\"e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaAttributes.jsonl",
+          "to": "https://sde.evetech.net/blobs/e69a316b2d6b5a80bea8512f373d2494bc1ce41c940d4dea9138b39499d3006d.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "dogmaUnits": {
+      "url": "https://sde.evetech.net/blobs/3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaUnits.jsonl",
+      "tableVersion": "3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad",
+      "sha256": "3999f0f0cedc49c7b72aaf1cadae8d3034e0994f0d7ed19b85e34da333d32777",
+      "rows": 60,
+      "retrievedAt": "2026-11-28T18:03:08.487Z",
+      "headers": {
+        "etag": "\"3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/dogmaUnits.jsonl",
+          "to": "https://sde.evetech.net/blobs/3a20cac885bd2ead6f3cf9dfbe1d25a380a239ec6e3fca9b03fe881ae1b8ccad.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "shipTreeGroups": {
+      "url": "https://sde.evetech.net/blobs/83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/shipTreeGroups.jsonl",
+      "tableVersion": "83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc",
+      "sha256": "d348a690d1317f35e2ca2bec72d8c12219c885624d1c94c87e7bcfc48db6c3ac",
+      "rows": 52,
+      "retrievedAt": "2026-11-28T18:03:06.462Z",
+      "headers": {
+        "etag": "\"83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/shipTreeGroups.jsonl",
+          "to": "https://sde.evetech.net/blobs/83b4ba5a7903bdd3c99c41e28e8068998ee9a2efea4ef5f2a6ff8eb7bf8ae7cc.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    },
+    "marketGroups": {
+      "url": "https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl",
+      "requestedUrl": "https://sde.evetech.net/tranquility/20261127T110709Z/marketGroups.jsonl",
+      "tableVersion": "69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc",
+      "sha256": "7beffe72c2c694bd9a3e0274e52790c818e238c172f698585b35c9e35168ece6",
+      "rows": 2125,
+      "retrievedAt": "2026-11-28T18:03:05.759Z",
+      "headers": {
+        "etag": "\"69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc\"",
+        "content-type": "application/jsonl",
+        "content-encoding": "gzip",
+        "cache-control": "public, max-age=31536000, immutable"
+      },
+      "redirects": [
+        {
+          "url": "https://sde.evetech.net/tranquility/20261127T110709Z/marketGroups.jsonl",
+          "to": "https://sde.evetech.net/blobs/69a38fee7f8abbc314607eaab6ece957ea6fbda8a1e6fbe5515e5a7218c195bc.jsonl",
+          "status": 302
+        }
+      ],
+      "capture": "taxonomy",
+      "note": "Complete, hash-verified table body; fixtures contain only the selected factual rows."
+    }
+  },
+  "captures": {
+    "taxonomy": {
+      "reportSha256": "7fa693d63d6ee95eadb51562d95e8780379db07c947bcb67d1e26bbbe6833bd5",
+      "manifestSha256": "fa18b25dd11cc2fc45fe009b0879429ffa8f8ce76b52b98aa9b56a39d2a1b996",
+      "startedAt": "2026-11-28T18:03:02.494Z",
+      "completedAt": "2026-11-28T18:03:08.487Z",
+      "resources": 16
+    },
+    "representatives": {
+      "reportSha256": "91d5dd9d08a5b84c6b38312c95698b7d0fbf9459cbaec835f4d593283ef4d6f4",
+      "manifestSha256": "fa18b25dd11cc2fc45fe009b0879429ffa8f8ce76b52b98aa9b56a39d2a1b996",
+      "startedAt": "2026-11-28T18:06:05.117Z",
+      "completedAt": "2026-11-28T18:06:12.874Z",
+      "resources": 37
+    },
+    "edgeCases": {
+      "reportSha256": "0b04ce2cd32389aa3849337404ed4cd85cd1d16696bc6dfce45c0a3749cbb811",
+      "manifestSha256": "fa18b25dd11cc2fc45fe009b0879429ffa8f8ce76b52b98aa9b56a39d2a1b996",
+      "startedAt": "2026-11-28T18:07:40.221Z",
+      "completedAt": "2026-11-28T18:07:45.019Z",
+      "resources": 21
     }
   }
 }

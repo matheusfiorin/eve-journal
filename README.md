@@ -104,7 +104,7 @@ Industrial Intelligence is being developed incrementally: [scope, decisions and 
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the real-data review still required before implementing the source adapter.
 Source-contract tests now use provenance-tracked official field projections and pinned JSON Schemas; classification
-coverage and manufacturing-time semantics still need review.
+coverage and current-client reconciliation still need review; the seconds convention has a documented CCP source.
 
 ## Security and observability
 

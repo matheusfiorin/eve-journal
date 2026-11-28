@@ -1,311 +1,133 @@
 {
-  "types-587.json": {
-    "table": "types",
-    "record": {
-      "typeID": 587,
-      "groupID": 25,
-      "published": true,
-      "techLevel": 1,
-      "metaGroupID": 1,
-      "metaLevel": 0,
-      "factionID": 500002,
-      "marketGroupID": 64,
-      "portionSize": 1,
-      "volume": 27289,
-      "name": {
-        "en": "Rifter"
-      }
-    }
-  },
-  "types-691.json": {
-    "table": "types",
-    "record": {
-      "typeID": 691,
-      "groupID": 105,
-      "published": true,
-      "marketGroupID": 264,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Rifter Blueprint"
-      }
-    }
-  },
-  "blueprints-691.json": {
-    "table": "blueprints",
-    "record": {
-      "blueprintTypeID": 691,
-      "activities": {
-        "copying": {
-          "time": 4800
-        },
-        "invention": {
-          "materials": [
-            {
-              "quantity": 2,
-              "typeID": 20172
-            },
-            {
-              "quantity": 2,
-              "typeID": 20424
-            }
-          ],
-          "products": [
-            {
-              "probability": 0.3,
-              "quantity": 1,
-              "typeID": 11372
-            },
-            {
-              "probability": 0.3,
-              "quantity": 1,
-              "typeID": 11401
-            }
-          ],
-          "skills": [
-            {
-              "level": 1,
-              "typeID": 11445
-            },
-            {
-              "level": 1,
-              "typeID": 11452
-            },
-            {
-              "level": 1,
-              "typeID": 21791
-            }
-          ],
-          "time": 63900
-        },
-        "manufacturing": {
-          "materials": [
-            {
-              "quantity": 32000,
-              "typeID": 34
-            },
-            {
-              "quantity": 6000,
-              "typeID": 35
-            },
-            {
-              "quantity": 2500,
-              "typeID": 36
-            },
-            {
-              "quantity": 500,
-              "typeID": 37
-            }
-          ],
-          "products": [
-            {
-              "quantity": 1,
-              "typeID": 587
-            }
-          ],
-          "skills": [
-            {
-              "level": 1,
-              "typeID": 3380
-            }
-          ],
-          "time": 6000
-        },
-        "research_material": {
-          "time": 2100
-        },
-        "research_time": {
-          "time": 2100
-        }
-      },
-      "maxProductionLimit": 30
-    }
-  },
-  "groups-25.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 25,
-      "categoryID": 6,
-      "published": true,
-      "name": {
-        "en": "Frigate"
-      }
-    }
-  },
-  "categories-6.json": {
-    "table": "categories",
-    "record": {
-      "categoryID": 6,
-      "published": true,
-      "name": {
-        "en": "Ship"
-      }
-    }
-  },
-  "categories-9.json": {
-    "table": "categories",
-    "record": {
-      "categoryID": 9,
-      "published": true,
-      "name": {
-        "en": "Blueprint"
-      }
-    }
-  },
-  "types-34.json": {
-    "table": "types",
-    "record": {
-      "typeID": 34,
-      "groupID": 18,
-      "published": true,
-      "marketGroupID": 1857,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Tritanium"
-      }
-    }
-  },
-  "types-35.json": {
-    "table": "types",
-    "record": {
-      "typeID": 35,
-      "groupID": 18,
-      "published": true,
-      "marketGroupID": 1857,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Pyerite"
-      }
-    }
-  },
-  "types-36.json": {
-    "table": "types",
-    "record": {
-      "typeID": 36,
-      "groupID": 18,
-      "published": true,
-      "marketGroupID": 1857,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Mexallon"
-      }
-    }
-  },
-  "types-37.json": {
-    "table": "types",
-    "record": {
-      "typeID": 37,
-      "groupID": 18,
-      "published": true,
-      "marketGroupID": 1857,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Isogen"
-      }
-    }
-  },
-  "types-3380.json": {
-    "table": "types",
-    "record": {
-      "typeID": 3380,
-      "groupID": 268,
-      "published": true,
-      "marketGroupID": 369,
-      "portionSize": 1,
-      "volume": 0.01,
-      "name": {
-        "en": "Industry"
-      }
-    }
-  },
-  "metaGroups-1.json": {
-    "table": "metaGroups",
-    "record": {
-      "metaGroupID": 1,
-      "name": {
-        "en": "Tech I"
-      }
-    }
-  },
-  "groups-18.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 18,
-      "categoryID": 4,
-      "published": true,
-      "name": {
-        "en": "Mineral"
-      }
-    }
-  },
-  "groups-30.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 30,
-      "categoryID": 6,
-      "published": true,
-      "name": {
-        "en": "Titan"
-      }
-    }
-  },
-  "groups-105.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 105,
-      "categoryID": 9,
-      "published": true,
-      "name": {
-        "en": "Frigate Blueprint"
-      }
-    }
-  },
-  "groups-268.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 268,
-      "categoryID": 16,
-      "published": true,
-      "name": {
-        "en": "Production"
-      }
-    }
-  },
-  "groups-381.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 381,
-      "categoryID": 6,
-      "published": false,
-      "name": {
-        "en": "Elite Battleship"
-      }
-    }
-  },
-  "groups-485.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 485,
-      "categoryID": 6,
-      "published": true,
-      "name": {
-        "en": "Dreadnought"
-      }
-    }
-  },
-  "groups-5120.json": {
-    "table": "groups",
-    "record": {
-      "groupID": 5120,
-      "categoryID": 6,
-      "published": true,
-      "name": {
-        "en": "Command Carrier"
-      }
-    }
-  }
+  "types-587.json": {"table":"types","record":{"typeID":587,"groupID":25,"published":true,"techLevel":1,"metaGroupID":1,"metaLevel":0,"factionID":500002,"marketGroupID":64,"shipTreeGroupID":8,"portionSize":1,"volume":27289,"name":{"en":"Rifter"}}},
+  "types-691.json": {"table":"types","record":{"typeID":691,"groupID":105,"published":true,"marketGroupID":264,"portionSize":1,"volume":0.01,"name":{"en":"Rifter Blueprint"}}},
+  "blueprints-691.json": {"table":"blueprints","record":{"blueprintTypeID":691,"activities":{"copying":{"time":4800},"invention":{"materials":[{"quantity":2,"typeID":20172},{"quantity":2,"typeID":20424}],"products":[{"probability":0.3,"quantity":1,"typeID":11372},{"probability":0.3,"quantity":1,"typeID":11401}],"skills":[{"level":1,"typeID":11445},{"level":1,"typeID":11452},{"level":1,"typeID":21791}],"time":63900},"manufacturing":{"materials":[{"quantity":32000,"typeID":34},{"quantity":6000,"typeID":35},{"quantity":2500,"typeID":36},{"quantity":500,"typeID":37}],"products":[{"quantity":1,"typeID":587}],"skills":[{"level":1,"typeID":3380}],"time":6000},"research_material":{"time":2100},"research_time":{"time":2100}},"maxProductionLimit":30}},
+  "groups-25.json": {"table":"groups","record":{"groupID":25,"categoryID":6,"published":true,"name":{"en":"Frigate"}}},
+  "categories-6.json": {"table":"categories","record":{"categoryID":6,"published":true,"name":{"en":"Ship"}}},
+  "categories-9.json": {"table":"categories","record":{"categoryID":9,"published":true,"name":{"en":"Blueprint"}}},
+  "types-34.json": {"table":"types","record":{"typeID":34,"groupID":18,"published":true,"marketGroupID":1857,"portionSize":1,"volume":0.01,"name":{"en":"Tritanium"}}},
+  "types-35.json": {"table":"types","record":{"typeID":35,"groupID":18,"published":true,"marketGroupID":1857,"portionSize":1,"volume":0.01,"name":{"en":"Pyerite"}}},
+  "types-36.json": {"table":"types","record":{"typeID":36,"groupID":18,"published":true,"marketGroupID":1857,"portionSize":1,"volume":0.01,"name":{"en":"Mexallon"}}},
+  "types-37.json": {"table":"types","record":{"typeID":37,"groupID":18,"published":true,"marketGroupID":1857,"portionSize":1,"volume":0.01,"name":{"en":"Isogen"}}},
+  "types-3380.json": {"table":"types","record":{"typeID":3380,"groupID":268,"published":true,"marketGroupID":369,"portionSize":1,"volume":0.01,"name":{"en":"Industry"}}},
+  "metaGroups-1.json": {"table":"metaGroups","record":{"metaGroupID":1,"name":{"en":"Tech I"}}},
+  "groups-18.json": {"table":"groups","record":{"groupID":18,"categoryID":4,"published":true,"name":{"en":"Mineral"}}},
+  "groups-30.json": {"table":"groups","record":{"groupID":30,"categoryID":6,"published":true,"name":{"en":"Titan"}}},
+  "groups-105.json": {"table":"groups","record":{"groupID":105,"categoryID":9,"published":true,"name":{"en":"Frigate Blueprint"}}},
+  "groups-268.json": {"table":"groups","record":{"groupID":268,"categoryID":16,"published":true,"name":{"en":"Production"}}},
+  "groups-381.json": {"table":"groups","record":{"groupID":381,"categoryID":6,"published":false,"name":{"en":"Elite Battleship"}}},
+  "groups-485.json": {"table":"groups","record":{"groupID":485,"categoryID":6,"published":true,"name":{"en":"Dreadnought"}}},
+  "groups-5120.json": {"table":"groups","record":{"groupID":5120,"categoryID":6,"published":true,"name":{"en":"Command Carrier"}}},
+  "types-11371.json": {"table":"types","record":{"typeID":11371,"groupID":324,"published":true,"techLevel":2,"metaGroupID":2,"metaLevel":5,"factionID":500002,"marketGroupID":436,"shipTreeGroupID":11,"variationParentTypeID":587,"portionSize":1,"volume":27289,"name":{"en":"Wolf"}}},
+  "typeDogma-11371.json": {"table":"typeDogma","record":{"typeID":11371,"dogmaAttributes":[{"attributeID":422,"value":2}],"dogmaEffects":[{"effectID":508,"isDefault":false},{"effectID":998,"isDefault":false},{"effectID":1099,"isDefault":false},{"effectID":2611,"isDefault":false},{"effectID":4902,"isDefault":false}]}},
+  "types-29990.json": {"table":"types","record":{"typeID":29990,"groupID":963,"published":true,"techLevel":3,"metaGroupID":14,"metaLevel":5,"factionID":500002,"marketGroupID":1142,"shipTreeGroupID":22,"portionSize":1,"volume":80000,"name":{"en":"Loki"}}},
+  "typeDogma-29990.json": {"table":"typeDogma","record":{"typeID":29990,"dogmaAttributes":[{"attributeID":422,"value":3}],"dogmaEffects":[{"effectID":4190,"isDefault":false},{"effectID":6009,"isDefault":false},{"effectID":6911,"isDefault":false}]}},
+  "types-17812.json": {"table":"types","record":{"typeID":17812,"groupID":25,"published":true,"techLevel":1,"metaGroupID":4,"metaLevel":7,"factionID":500002,"marketGroupID":3773,"shipTreeGroupID":9,"portionSize":1,"volume":16500,"name":{"en":"Republic Fleet Firetail"}}},
+  "typeDogma-17812.json": {"table":"typeDogma","record":{"typeID":17812,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1692,"value":4}],"dogmaEffects":[{"effectID":508,"isDefault":false},{"effectID":1099,"isDefault":false},{"effectID":12038,"isDefault":false}]}},
+  "types-44996.json": {"table":"types","record":{"typeID":44996,"groupID":898,"published":true,"techLevel":2,"metaGroupID":2,"metaLevel":5,"factionID":500006,"marketGroupID":1620,"shipTreeGroupID":27,"portionSize":1,"volume":450000,"name":{"en":"Marshal"}}},
+  "typeDogma-44996.json": {"table":"typeDogma","record":{"typeID":44996,"dogmaAttributes":[{"attributeID":422,"value":2}],"dogmaEffects":[{"effectID":550,"isDefault":false},{"effectID":604,"isDefault":false},{"effectID":2008,"isDefault":false},{"effectID":2252,"isDefault":false},{"effectID":2253,"isDefault":false},{"effectID":2503,"isDefault":false},{"effectID":2805,"isDefault":false},{"effectID":3447,"isDefault":false},{"effectID":5610,"isDefault":false},{"effectID":6868,"isDefault":false},{"effectID":6869,"isDefault":false},{"effectID":6870,"isDefault":false},{"effectID":6871,"isDefault":false},{"effectID":6877,"isDefault":false},{"effectID":6878,"isDefault":false},{"effectID":6879,"isDefault":false},{"effectID":6880,"isDefault":false},{"effectID":6881,"isDefault":false},{"effectID":8151,"isDefault":false},{"effectID":8377,"isDefault":false}]}},
+  "types-19720.json": {"table":"types","record":{"typeID":19720,"groupID":485,"published":true,"techLevel":1,"metaGroupID":1,"metaLevel":0,"factionID":500003,"marketGroupID":762,"shipTreeGroupID":32,"portionSize":1,"volume":18500000,"name":{"en":"Revelation"}}},
+  "typeDogma-19720.json": {"table":"typeDogma","record":{"typeID":19720,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1785,"value":1}],"dogmaEffects":[{"effectID":1615,"isDefault":false},{"effectID":1617,"isDefault":false},{"effectID":6104,"isDefault":false},{"effectID":6501,"isDefault":false},{"effectID":6502,"isDefault":false},{"effectID":6503,"isDefault":false}]}},
+  "types-20183.json": {"table":"types","record":{"typeID":20183,"groupID":513,"published":true,"techLevel":1,"metaGroupID":1,"metaLevel":0,"factionID":500003,"marketGroupID":767,"shipTreeGroupID":37,"portionSize":1,"volume":18500000,"name":{"en":"Providence"}}},
+  "typeDogma-20183.json": {"table":"typeDogma","record":{"typeID":20183,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1785,"value":1}],"dogmaEffects":[{"effectID":1615,"isDefault":false},{"effectID":1668,"isDefault":false},{"effectID":1672,"isDefault":false},{"effectID":5901,"isDefault":false}]}},
+  "types-28606.json": {"table":"types","record":{"typeID":28606,"groupID":941,"published":true,"techLevel":1,"metaLevel":0,"factionID":500014,"marketGroupID":2336,"shipTreeGroupID":45,"portionSize":1,"volume":10250000,"name":{"en":"Orca"}}},
+  "typeDogma-28606.json": {"table":"typeDogma","record":{"typeID":28606,"dogmaAttributes":[{"attributeID":422,"value":1}],"dogmaEffects":[{"effectID":2134,"isDefault":false},{"effectID":2251,"isDefault":false},{"effectID":3739,"isDefault":false},{"effectID":3740,"isDefault":false},{"effectID":3744,"isDefault":false},{"effectID":6783,"isDefault":false},{"effectID":6786,"isDefault":false},{"effectID":6789,"isDefault":false},{"effectID":8261,"isDefault":false},{"effectID":8263,"isDefault":false},{"effectID":8264,"isDefault":false},{"effectID":8278,"isDefault":false},{"effectID":8279,"isDefault":false},{"effectID":8294,"isDefault":false},{"effectID":8295,"isDefault":false},{"effectID":8311,"isDefault":false}]}},
+  "types-34328.json": {"table":"types","record":{"typeID":34328,"groupID":513,"published":true,"techLevel":1,"metaLevel":0,"factionID":500014,"marketGroupID":1950,"shipTreeGroupID":37,"portionSize":1,"volume":17550000,"name":{"en":"Bowhead"}}},
+  "typeDogma-34328.json": {"table":"typeDogma","record":{"typeID":34328,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1785,"value":1}],"dogmaEffects":[{"effectID":1615,"isDefault":false},{"effectID":5998,"isDefault":false},{"effectID":6001,"isDefault":false}]}},
+  "types-32880.json": {"table":"types","record":{"typeID":32880,"groupID":25,"published":true,"techLevel":1,"metaGroupID":1,"metaLevel":0,"factionID":500014,"marketGroupID":1616,"shipTreeGroupID":41,"portionSize":1,"volume":29500,"name":{"en":"Venture"}}},
+  "typeDogma-32880.json": {"table":"typeDogma","record":{"typeID":32880,"dogmaAttributes":[{"attributeID":422,"value":1}],"dogmaEffects":[{"effectID":3526,"isDefault":false},{"effectID":5058,"isDefault":false},{"effectID":5139,"isDefault":false},{"effectID":8313,"isDefault":false},{"effectID":8315,"isDefault":false}]}},
+  "typeDogma-587.json": {"table":"typeDogma","record":{"typeID":587,"dogmaAttributes":[{"attributeID":422,"value":1}],"dogmaEffects":[{"effectID":5779,"isDefault":false},{"effectID":7248,"isDefault":false}]}},
+  "types-19721.json": {"table":"types","record":{"typeID":19721,"groupID":537,"published":true,"marketGroupID":783,"portionSize":1,"volume":0.01,"name":{"en":"Revelation Blueprint"}}},
+  "blueprints-19721.json": {"table":"blueprints","record":{"blueprintTypeID":19721,"activities":{"copying":{"time":1600000},"invention":{"materials":[{"quantity":85,"typeID":20411},{"quantity":85,"typeID":20421}],"products":[{"probability":0.18,"quantity":1,"typeID":77417}],"skills":[{"level":1,"typeID":11433},{"level":1,"typeID":11444},{"level":1,"typeID":23087}],"time":1980000},"manufacturing":{"materials":[{"quantity":1,"typeID":57487},{"quantity":1,"typeID":57488},{"quantity":2,"typeID":21019},{"quantity":2,"typeID":21021},{"quantity":2,"typeID":21023},{"quantity":2,"typeID":21025},{"quantity":2,"typeID":21035},{"quantity":2,"typeID":21037},{"quantity":2,"typeID":24560},{"quantity":2,"typeID":57474},{"quantity":4,"typeID":21009},{"quantity":4,"typeID":21013},{"quantity":4,"typeID":21017},{"quantity":4,"typeID":24558},{"quantity":15,"typeID":21011},{"quantity":15,"typeID":21039},{"quantity":16,"typeID":57470},{"quantity":200,"typeID":57486},{"quantity":400,"typeID":57478}],"products":[{"quantity":1,"typeID":19720}],"skills":[{"level":3,"typeID":22242}],"time":2000000},"research_material":{"time":28000},"research_time":{"time":28000}},"maxProductionLimit":1}},
+  "types-20184.json": {"table":"types","record":{"typeID":20184,"groupID":525,"published":true,"marketGroupID":788,"portionSize":1,"volume":0.01,"name":{"en":"Providence Blueprint"}}},
+  "blueprints-20184.json": {"table":"blueprints","record":{"blueprintTypeID":20184,"activities":{"copying":{"time":1200000},"invention":{"materials":[{"quantity":64,"typeID":20415},{"quantity":64,"typeID":20421}],"products":[{"probability":0.18,"quantity":1,"typeID":28851}],"skills":[{"level":1,"typeID":11444},{"level":1,"typeID":11529},{"level":1,"typeID":23087}],"time":1485000},"manufacturing":{"materials":[{"quantity":15,"typeID":21009},{"quantity":5,"typeID":21017},{"quantity":40,"typeID":21027},{"quantity":5,"typeID":21037},{"quantity":16,"typeID":57470},{"quantity":1,"typeID":57474},{"quantity":400,"typeID":57478},{"quantity":200,"typeID":57486},{"quantity":1,"typeID":57487}],"products":[{"quantity":1,"typeID":20183}],"skills":[{"level":1,"typeID":22242}],"time":1500000},"research_material":{"time":21000},"research_time":{"time":21000}},"maxProductionLimit":1}},
+  "blueprints-32881.json": {"table":"blueprints","record":{"blueprintTypeID":32881,"activities":{"copying":{"time":4800},"invention":{"materials":[{"quantity":2,"typeID":20410},{"quantity":2,"typeID":20413}],"products":[{"probability":0.3,"quantity":1,"typeID":33698},{"probability":0.3,"quantity":1,"typeID":39583}],"skills":[{"level":1,"typeID":11447},{"level":1,"typeID":11450},{"level":1,"typeID":23121}],"time":63900},"manufacturing":{"materials":[{"quantity":1750,"typeID":36},{"quantity":4200,"typeID":35},{"quantity":22400,"typeID":34}],"products":[{"quantity":1,"typeID":32880}],"skills":[{"level":1,"typeID":3380}],"time":6000},"research_material":{"time":2100},"research_time":{"time":2100}},"maxProductionLimit":30}},
+  "types-47466.json": {"table":"types","record":{"typeID":47466,"groupID":27,"published":true,"techLevel":1,"metaLevel":4,"factionID":500017,"marketGroupID":1620,"shipTreeGroupID":26,"portionSize":1,"volume":470000,"name":{"en":"Praxis"}}},
+  "typeDogma-47466.json": {"table":"typeDogma","record":{"typeID":47466,"dogmaAttributes":[{"attributeID":422,"value":1}],"dogmaEffects":[{"effectID":5014,"isDefault":false},{"effectID":5030,"isDefault":false},{"effectID":5035,"isDefault":false},{"effectID":5229,"isDefault":false},{"effectID":7055,"isDefault":false}]}},
+  "types-33151.json": {"table":"types","record":{"typeID":33151,"groupID":419,"published":true,"techLevel":1,"metaGroupID":4,"metaLevel":7,"factionID":500004,"marketGroupID":3867,"shipTreeGroupID":25,"variationParentTypeID":16229,"portionSize":1,"volume":270000,"name":{"en":"Brutix Navy Issue"}}},
+  "typeDogma-33151.json": {"table":"typeDogma","record":{"typeID":33151,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1692,"value":4}],"dogmaEffects":[{"effectID":5341,"isDefault":false},{"effectID":5380,"isDefault":false},{"effectID":6173,"isDefault":false},{"effectID":6783,"isDefault":false}]}},
+  "types-17932.json": {"table":"types","record":{"typeID":17932,"groupID":25,"published":true,"techLevel":1,"metaGroupID":4,"metaLevel":8,"factionID":500011,"marketGroupID":1365,"shipTreeGroupID":8,"portionSize":1,"volume":27289,"name":{"en":"Dramiel"}}},
+  "typeDogma-17932.json": {"table":"typeDogma","record":{"typeID":17932,"dogmaAttributes":[{"attributeID":422,"value":1},{"attributeID":1692,"value":4}],"dogmaEffects":[{"effectID":1228,"isDefault":false},{"effectID":2215,"isDefault":false},{"effectID":4515,"isDefault":false},{"effectID":7117,"isDefault":false},{"effectID":12887,"isDefault":false}]}},
+  "types-596.json": {"table":"types","record":{"typeID":596,"groupID":237,"published":true,"techLevel":1,"metaLevel":0,"factionID":500003,"marketGroupID":1816,"shipTreeGroupID":4,"portionSize":1,"volume":28100,"name":{"en":"Impairor"}}},
+  "typeDogma-596.json": {"table":"typeDogma","record":{"typeID":596,"dogmaAttributes":[{"attributeID":422,"value":1}],"dogmaEffects":[{"effectID":4990,"isDefault":false},{"effectID":4991,"isDefault":false},{"effectID":4994,"isDefault":false},{"effectID":4995,"isDefault":false},{"effectID":4996,"isDefault":false},{"effectID":4997,"isDefault":false},{"effectID":5795,"isDefault":false}]}},
+  "groups-324.json": {"table":"groups","record":{"groupID":324,"categoryID":6,"published":true,"name":{"en":"Assault Frigate"}}},
+  "groups-963.json": {"table":"groups","record":{"groupID":963,"categoryID":6,"published":true,"name":{"en":"Strategic Cruiser"}}},
+  "groups-898.json": {"table":"groups","record":{"groupID":898,"categoryID":6,"published":true,"name":{"en":"Black Ops"}}},
+  "groups-513.json": {"table":"groups","record":{"groupID":513,"categoryID":6,"published":true,"name":{"en":"Freighter"}}},
+  "groups-941.json": {"table":"groups","record":{"groupID":941,"categoryID":6,"published":true,"name":{"en":"Industrial Command Ship"}}},
+  "groups-537.json": {"table":"groups","record":{"groupID":537,"categoryID":9,"published":true,"name":{"en":"Dreadnought Blueprint"}}},
+  "groups-525.json": {"table":"groups","record":{"groupID":525,"categoryID":9,"published":true,"name":{"en":"Freighter Blueprint"}}},
+  "groups-27.json": {"table":"groups","record":{"groupID":27,"categoryID":6,"published":true,"name":{"en":"Battleship"}}},
+  "groups-419.json": {"table":"groups","record":{"groupID":419,"categoryID":6,"published":true,"name":{"en":"Combat Battlecruiser"}}},
+  "groups-237.json": {"table":"groups","record":{"groupID":237,"categoryID":6,"published":true,"name":{"en":"Corvette"}}},
+  "categories-4.json": {"table":"categories","record":{"categoryID":4,"published":true,"name":{"en":"Material"}}},
+  "categories-16.json": {"table":"categories","record":{"categoryID":16,"published":true,"name":{"en":"Skill"}}},
+  "metaGroups-2.json": {"table":"metaGroups","record":{"metaGroupID":2,"iconSuffix":"t2","name":{"en":"Tech II"}}},
+  "metaGroups-3.json": {"table":"metaGroups","record":{"metaGroupID":3,"iconSuffix":"storyline","name":{"en":"Storyline"}}},
+  "metaGroups-4.json": {"table":"metaGroups","record":{"metaGroupID":4,"iconSuffix":"faction","name":{"en":"Faction"}}},
+  "metaGroups-5.json": {"table":"metaGroups","record":{"metaGroupID":5,"iconSuffix":"officer","name":{"en":"Officer"}}},
+  "metaGroups-6.json": {"table":"metaGroups","record":{"metaGroupID":6,"iconSuffix":"deadspace","name":{"en":"Deadspace"}}},
+  "metaGroups-14.json": {"table":"metaGroups","record":{"metaGroupID":14,"iconSuffix":"t3","name":{"en":"Tech III"}}},
+  "metaGroups-15.json": {"table":"metaGroups","record":{"metaGroupID":15,"iconSuffix":"abyssal","name":{"en":"Abyssal"}}},
+  "metaGroups-17.json": {"table":"metaGroups","record":{"metaGroupID":17,"iconSuffix":"premium","name":{"en":"Premium"}}},
+  "metaGroups-19.json": {"table":"metaGroups","record":{"metaGroupID":19,"iconSuffix":"limited","name":{"en":"Limited Time"}}},
+  "metaGroups-52.json": {"table":"metaGroups","record":{"metaGroupID":52,"iconSuffix":"struct_faction","name":{"en":"Structure Faction"}}},
+  "metaGroups-53.json": {"table":"metaGroups","record":{"metaGroupID":53,"iconSuffix":"struct_t2","name":{"en":"Structure Tech II"}}},
+  "metaGroups-54.json": {"table":"metaGroups","record":{"metaGroupID":54,"iconSuffix":"struct","name":{"en":"Structure Tech I"}}},
+  "metaGroups-62.json": {"table":"metaGroups","record":{"metaGroupID":62,"iconSuffix":"academy","name":{"en":"Academy"}}},
+  "metaGroups-63.json": {"table":"metaGroups","record":{"metaGroupID":63,"iconSuffix":"aberrant","name":{"en":"Aberrant"}}},
+  "dogmaAttributes-422.json": {"table":"dogmaAttributes","record":{"attributeID":422,"dataType":4,"defaultValue":1,"highIsGood":true,"published":true,"stackable":true,"unitID":140,"name":"techLevel"}},
+  "dogmaAttributes-1692.json": {"table":"dogmaAttributes","record":{"attributeID":1692,"dataType":4,"defaultValue":0,"highIsGood":true,"published":false,"stackable":true,"name":"metaGroupID"}},
+  "dogmaAttributes-1785.json": {"table":"dogmaAttributes","record":{"attributeID":1785,"dataType":5,"defaultValue":0,"highIsGood":true,"published":false,"stackable":true,"unitID":137,"name":"isCapitalSize"}},
+  "dogmaUnits-137.json": {"table":"dogmaUnits","record":{"unitID":137,"name":"Boolean"}},
+  "dogmaUnits-140.json": {"table":"dogmaUnits","record":{"unitID":140,"name":"Level"}},
+  "shipTreeGroups-8.json": {"table":"shipTreeGroups","record":{"groupID":8,"elements":[{"position":1,"elementID":30},{"position":2,"elementID":22},{"position":3,"elementID":23},{"position":4,"elementID":24},{"position":5,"elementID":25},{"position":6,"elementID":28},{"position":7,"elementID":29}],"icon":"res:/UI/Texture/Classes/ShipTree/groupIcons/frigate.png","iconLarge":"res:/UI/Texture/Classes/ShipTree/groupIcons/frigate_64.png","iconSmall":"res:/UI/Texture/Shared/Brackets/frigate_16.png","iconSmallNPC":"res:/UI/Texture/Shared/Brackets/npcfrigate_16.png","preReqSkills":[{"factionID":500001,"skills":[{"skillTypeID":3330,"display":true,"level":1}]},{"factionID":500002,"skills":[{"skillTypeID":3329,"display":true,"level":1}]},{"factionID":500003,"skills":[{"skillTypeID":3331,"display":true,"level":1}]},{"factionID":500004,"skills":[{"skillTypeID":3328,"display":true,"level":1}]},{"factionID":500010,"skills":[{"skillTypeID":3328,"display":true,"level":3},{"skillTypeID":3330,"display":true,"level":3}]},{"factionID":500011,"skills":[{"skillTypeID":3328,"display":true,"level":3},{"skillTypeID":3329,"display":true,"level":3}]},{"factionID":500012,"skills":[{"skillTypeID":3329,"display":true,"level":3},{"skillTypeID":3331,"display":true,"level":3}]},{"factionID":500016,"skills":[{"skillTypeID":3328,"display":true,"level":3},{"skillTypeID":3331,"display":true,"level":3}]},{"factionID":500017,"skills":[{"skillTypeID":3327,"display":false,"level":1}]},{"factionID":500018,"skills":[{"skillTypeID":3328,"display":true,"level":3},{"skillTypeID":3330,"display":true,"level":3}]},{"factionID":500019,"skills":[{"skillTypeID":3330,"display":true,"level":3},{"skillTypeID":3331,"display":true,"level":3}]},{"factionID":500020,"skills":[{"skillTypeID":3328,"display":true,"level":3},{"skillTypeID":3329,"display":true,"level":3}]},{"factionID":500026,"skills":[{"skillTypeID":47867,"display":true,"level":1}]},{"factionID":500027,"skills":[{"skillTypeID":55031,"display":true,"level":1}]}],"name":{"en":"Frigate"}}},
+  "shipTreeGroups-25.json": {"table":"shipTreeGroups","record":{"groupID":25,"elements":[{"position":1,"elementID":31},{"position":2,"elementID":22},{"position":3,"elementID":23},{"position":4,"elementID":25}],"icon":"res:/UI/Texture/Classes/ShipTree/groupIcons/battleCruiser.png","iconLarge":"res:/UI/Texture/Classes/ShipTree/groupIcons/battleCruiser_64.png","iconSmall":"res:/UI/Texture/Shared/Brackets/battleCruiser_16.png","iconSmallNPC":"res:/UI/Texture/Shared/Brackets/npcbattleCruiser_16.png","preReqSkills":[{"factionID":500001,"skills":[{"skillTypeID":33096,"display":true,"level":2}]},{"factionID":500002,"skills":[{"skillTypeID":33098,"display":true,"level":2}]},{"factionID":500003,"skills":[{"skillTypeID":33095,"display":true,"level":2}]},{"factionID":500004,"skills":[{"skillTypeID":33097,"display":true,"level":2}]}],"name":{"en":"Navy Battlecruiser"}}},
+  "marketGroups-4.json": {"table":"marketGroups","record":{"marketGroupID":4,"hasTypes":false,"name":{"en":"Ships"}}},
+  "marketGroups-1381.json": {"table":"marketGroups","record":{"marketGroupID":1381,"hasTypes":false,"parentGroupID":4,"name":{"en":"Capital Ships"}}},
+  "marketGroups-1612.json": {"table":"marketGroups","record":{"marketGroupID":1612,"hasTypes":false,"parentGroupID":4,"name":{"en":"Special Edition Ships"}}},
+  "marketGroups-64.json": {"table":"marketGroups","record":{"marketGroupID":64,"hasTypes":true,"parentGroupID":5,"name":{"en":"Minmatar"}}},
+  "marketGroups-5.json": {"table":"marketGroups","record":{"marketGroupID":5,"hasTypes":false,"parentGroupID":1361,"name":{"en":"Standard Frigates"}}},
+  "marketGroups-1361.json": {"table":"marketGroups","record":{"marketGroupID":1361,"hasTypes":false,"parentGroupID":4,"name":{"en":"Frigates"}}},
+  "marketGroups-264.json": {"table":"marketGroups","record":{"marketGroupID":264,"hasTypes":true,"parentGroupID":205,"name":{"en":"Minmatar"}}},
+  "marketGroups-205.json": {"table":"marketGroups","record":{"marketGroupID":205,"hasTypes":false,"parentGroupID":204,"name":{"en":"Frigates"}}},
+  "marketGroups-204.json": {"table":"marketGroups","record":{"marketGroupID":204,"hasTypes":false,"parentGroupID":2,"name":{"en":"Ships"}}},
+  "marketGroups-2.json": {"table":"marketGroups","record":{"marketGroupID":2,"hasTypes":false,"name":{"en":"Blueprints & Reactions"}}},
+  "marketGroups-1857.json": {"table":"marketGroups","record":{"marketGroupID":1857,"hasTypes":true,"parentGroupID":533,"name":{"en":"Minerals"}}},
+  "marketGroups-533.json": {"table":"marketGroups","record":{"marketGroupID":533,"hasTypes":false,"parentGroupID":475,"name":{"en":"Materials"}}},
+  "marketGroups-475.json": {"table":"marketGroups","record":{"marketGroupID":475,"hasTypes":false,"name":{"en":"Manufacture & Research"}}},
+  "marketGroups-369.json": {"table":"marketGroups","record":{"marketGroupID":369,"hasTypes":true,"parentGroupID":150,"name":{"en":"Production"}}},
+  "marketGroups-150.json": {"table":"marketGroups","record":{"marketGroupID":150,"hasTypes":false,"name":{"en":"Skills"}}},
+  "marketGroups-436.json": {"table":"marketGroups","record":{"marketGroupID":436,"hasTypes":true,"parentGroupID":432,"name":{"en":"Minmatar"}}},
+  "marketGroups-432.json": {"table":"marketGroups","record":{"marketGroupID":432,"hasTypes":false,"parentGroupID":1364,"name":{"en":"Assault Frigates"}}},
+  "marketGroups-1364.json": {"table":"marketGroups","record":{"marketGroupID":1364,"hasTypes":false,"parentGroupID":1361,"name":{"en":"Advanced Frigates"}}},
+  "marketGroups-1142.json": {"table":"marketGroups","record":{"marketGroupID":1142,"hasTypes":true,"parentGroupID":1138,"name":{"en":"Minmatar"}}},
+  "marketGroups-1138.json": {"table":"marketGroups","record":{"marketGroupID":1138,"hasTypes":false,"parentGroupID":1368,"name":{"en":"Strategic Cruisers"}}},
+  "marketGroups-1368.json": {"table":"marketGroups","record":{"marketGroupID":1368,"hasTypes":false,"parentGroupID":1367,"name":{"en":"Advanced Cruisers"}}},
+  "marketGroups-1367.json": {"table":"marketGroups","record":{"marketGroupID":1367,"hasTypes":false,"parentGroupID":4,"name":{"en":"Cruisers"}}},
+  "marketGroups-3773.json": {"table":"marketGroups","record":{"marketGroupID":3773,"hasTypes":true,"parentGroupID":1366,"name":{"en":"Minmatar"}}},
+  "marketGroups-1366.json": {"table":"marketGroups","record":{"marketGroupID":1366,"hasTypes":false,"parentGroupID":1362,"name":{"en":"Navy Faction"}}},
+  "marketGroups-1362.json": {"table":"marketGroups","record":{"marketGroupID":1362,"hasTypes":false,"parentGroupID":1361,"name":{"en":"Faction Frigates"}}},
+  "marketGroups-1620.json": {"table":"marketGroups","record":{"marketGroupID":1620,"hasTypes":true,"parentGroupID":1612,"name":{"en":"Special Edition Battleships"}}},
+  "marketGroups-762.json": {"table":"marketGroups","record":{"marketGroupID":762,"hasTypes":true,"parentGroupID":3509,"name":{"en":"Amarr"}}},
+  "marketGroups-3509.json": {"table":"marketGroups","record":{"marketGroupID":3509,"hasTypes":false,"parentGroupID":761,"name":{"en":"Standard Dreadnoughts"}}},
+  "marketGroups-761.json": {"table":"marketGroups","record":{"marketGroupID":761,"hasTypes":false,"parentGroupID":1381,"name":{"en":"Dreadnoughts"}}},
+  "marketGroups-767.json": {"table":"marketGroups","record":{"marketGroupID":767,"hasTypes":true,"parentGroupID":766,"name":{"en":"Amarr"}}},
+  "marketGroups-766.json": {"table":"marketGroups","record":{"marketGroupID":766,"hasTypes":false,"parentGroupID":1381,"name":{"en":"Freighters"}}},
+  "marketGroups-2336.json": {"table":"marketGroups","record":{"marketGroupID":2336,"hasTypes":true,"parentGroupID":2335,"name":{"en":"ORE"}}},
+  "marketGroups-2335.json": {"table":"marketGroups","record":{"marketGroupID":2335,"hasTypes":false,"parentGroupID":1382,"name":{"en":"Industrial Command Ships"}}},
+  "marketGroups-1382.json": {"table":"marketGroups","record":{"marketGroupID":1382,"hasTypes":false,"parentGroupID":4,"name":{"en":"Haulers and Industrial Ships"}}},
+  "marketGroups-1950.json": {"table":"marketGroups","record":{"marketGroupID":1950,"hasTypes":true,"parentGroupID":766,"name":{"en":"ORE"}}},
+  "marketGroups-1616.json": {"table":"marketGroups","record":{"marketGroupID":1616,"hasTypes":true,"parentGroupID":5,"name":{"en":"ORE"}}},
+  "marketGroups-783.json": {"table":"marketGroups","record":{"marketGroupID":783,"hasTypes":true,"parentGroupID":782,"name":{"en":"Amarr"}}},
+  "marketGroups-782.json": {"table":"marketGroups","record":{"marketGroupID":782,"hasTypes":false,"parentGroupID":204,"name":{"en":"Dreadnoughts"}}},
+  "marketGroups-788.json": {"table":"marketGroups","record":{"marketGroupID":788,"hasTypes":true,"parentGroupID":787,"name":{"en":"Amarr"}}},
+  "marketGroups-787.json": {"table":"marketGroups","record":{"marketGroupID":787,"hasTypes":false,"parentGroupID":204,"name":{"en":"Freighters"}}},
+  "marketGroups-3867.json": {"table":"marketGroups","record":{"marketGroupID":3867,"hasTypes":true,"parentGroupID":1704,"name":{"en":"Gallente"}}},
+  "marketGroups-1704.json": {"table":"marketGroups","record":{"marketGroupID":1704,"hasTypes":false,"parentGroupID":1703,"name":{"en":"Navy Faction"}}},
+  "marketGroups-1703.json": {"table":"marketGroups","record":{"marketGroupID":1703,"hasTypes":false,"parentGroupID":1374,"name":{"en":"Faction Battlecruisers"}}},
+  "marketGroups-1374.json": {"table":"marketGroups","record":{"marketGroupID":1374,"hasTypes":false,"parentGroupID":4,"name":{"en":"Battlecruisers"}}},
+  "marketGroups-1365.json": {"table":"marketGroups","record":{"marketGroupID":1365,"hasTypes":true,"parentGroupID":1362,"name":{"en":"Pirate Faction"}}},
+  "marketGroups-1816.json": {"table":"marketGroups","record":{"marketGroupID":1816,"hasTypes":true,"parentGroupID":1815,"name":{"en":"Amarr"}}},
+  "marketGroups-1815.json": {"table":"marketGroups","record":{"marketGroupID":1815,"hasTypes":false,"parentGroupID":4,"name":{"en":"Corvettes"}}}
 }

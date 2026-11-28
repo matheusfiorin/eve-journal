@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "x-sde-key": "groupID",
+  "type": "object",
+  "properties": {
+    "groupID": {
+      "type": "integer",
+      "format": "int32"
+    },
+    "description": {
+      "$ref": "#/$defs/Localized"
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ShipTreeGroupsElements"
+      }
+    },
+    "icon": {
+      "type": "string"
+    },
+    "iconLarge": {
+      "type": "string"
+    },
+    "iconSmall": {
+      "type": "string"
+    },
+    "iconSmallNPC": {
+      "type": "string"
+    },
+    "name": {
+      "$ref": "#/$defs/Localized"
+    },
+    "preReqSkills": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ShipTreeGroupsPreReqSkills"
+      }
+    }
+  },
+  "required": [
+    "groupID",
+    "elements",
+    "icon",
+    "iconLarge",
+    "iconSmall",
+    "iconSmallNPC",
+    "name",
+    "preReqSkills"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "Localized": {
+      "type": "object",
+      "properties": {
+        "de": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        },
+        "es": {
+          "type": "string"
+        },
+        "fr": {
+          "type": "string"
+        },
+        "ja": {
+          "type": "string"
+        },
+        "ko": {
+          "type": "string"
+        },
+        "ru": {
+          "type": "string"
+        },
+        "zh": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "en"
+      ],
+      "additionalProperties": false
+    },
+    "ShipTreeGroupsElements": {
+      "x-sde-key": "position",
+      "type": "object",
+      "properties": {
+        "position": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "elementID": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "position",
+        "elementID"
+      ],
+      "additionalProperties": false
+    },
+    "ShipTreeGroupsPreReqSkills": {
+      "x-sde-key": "factionID",
+      "type": "object",
+      "properties": {
+        "factionID": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShipTreeGroupsPreReqSkillsSkills"
+          }
+        }
+      },
+      "required": [
+        "factionID",
+        "skills"
+      ],
+      "additionalProperties": false
+    },
+    "ShipTreeGroupsPreReqSkillsSkills": {
+      "x-sde-key": "skillTypeID",
+      "type": "object",
+      "properties": {
+        "skillTypeID": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "display": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "required": [
+        "skillTypeID",
+        "display",
+        "level"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

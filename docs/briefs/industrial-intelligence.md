@@ -26,7 +26,7 @@ is not integrated into it and does not yet price production lots.
 | Phase | Delivery | Status |
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
-| 0B | Real HTTP SDE schemas/records and ESI specification review | Structural validation passed for a pinned real sample; full taxonomy and time-unit mapping remain pending |
+| 0B | Real HTTP SDE schemas/records and ESI specification review | Complete taxonomy tables and representative metadata validated; conservative mapping documented; group-policy/client reconciliation and remaining ESI review pending |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
@@ -41,7 +41,8 @@ Runtime checks and session evidence belong in the PR description.
 
 `buildIndustrialCatalog(snapshot)` is pure: no HTTP, file writes, global clock or DOM. Its input is an internal
 normalized contract, not native SDE HTTP/ZIP JSON. A future adapter must validate the source schema and explicitly
-map fields. Current unit fixtures are synthetic; they are not evidence of real API compatibility.
+map fields. Catalog unit fixtures are synthetic; separate source-contract tests use labelled official projections.
+Neither suite is a production source adapter or a financial/game-client reconciliation.
 
 The module is not imported by Build, bundled for Android or copied into the Pages artifact yet. Add deployment
 packaging when a browser consumer actually imports it. No endpoint or migration is added. Ajv is a development-only

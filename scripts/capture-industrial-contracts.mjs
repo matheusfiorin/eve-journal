@@ -1,6 +1,6 @@
 // Diagnostic evidence capture for phase 0B. No normalization, schema homologation or production pipeline writes.
 import {createHash, randomUUID} from 'node:crypto';
-import {mkdir, writeFile} from 'node:fs/promises';
+import {mkdir, writeFile, rename} from 'node:fs/promises';
 import {resolve, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -87,6 +87,13 @@ export async function captureIndustrialContracts({outputRoot,fetchImpl=globalThi
     startedAt:at,completedAt:null,release:null,esiCompatibilityDate:ESI_DATE,
     bodyRepresentation:'Fetch-decoded response bytes; SHA-256 hashes the exact saved file, not gzip transport bytes.',
     resources:[],failures:[]};
+  // Retain an incomplete, readable checkpoint if a later request or local write is interrupted.
+  async function checkpoint(){
+    const pending=join(outputDir,'capture-report.pending.json');
+    await writeFile(pending,JSON.stringify(report,null,2)+'\n');
+    await rename(pending,join(outputDir,'capture-report.json'));
+  }
+  await checkpoint();
   let totalBytes=0;
   async function capture(file,url,{manifest=false,table=null,schema=false}={}){
     try{
@@ -98,10 +105,11 @@ export async function captureIndustrialContracts({outputRoot,fetchImpl=globalThi
         bytes:data.bytes.length,sha256:hash(data.bytes),headers:data.headers,redirects:data.redirects,
         ...(table?{table:table.name,tableVersion:table.version,release:report.release}:{})};report.resources.push(resource);
       let json;try{json=JSON.parse(data.bytes.toString('utf8').replace(/^\uFEFF/,''));}catch{fail('invalid_json',`${file} is not JSON; raw bytes were preserved.`);}
+      await checkpoint();
       return {json,resource};
     }catch(error){
       if(!(error instanceof CaptureError))throw error;
-      report.failures.push({file,url,code:error.code,message:error.message});return null;
+      report.failures.push({file,url,code:error.code,message:error.message});await checkpoint();return null;
     }
   }
   const manifest=await capture('sde-manifest.json',`${SDE}/tranquility/${release??'latest'}/`,{manifest:true});
@@ -110,11 +118,11 @@ export async function captureIndustrialContracts({outputRoot,fetchImpl=globalThi
     if(!plain(manifest.json)||!validRelease(found)||(release&&found!==release)||(pathRelease&&pathRelease!==found)){
       report.failures.push({file:'sde-manifest.json',code:'invalid_release',message:'Manifest release is absent, invalid or inconsistent with its URL. Review the saved manifest.'});
     }else{
-      report.release=found;const base=`${SDE}/tranquility/${found}/`, sources=new Map();
+      report.release=found;await checkpoint();const base=`${SDE}/tranquility/${found}/`, sources=new Map();
       for(const name of tables){
         const version=manifest.json.tables?.[name]?.version;
         if(typeof version!=='string'||!version.trim()){
-          report.failures.push({file:`${name}.schema.json`,code:'invalid_table_version',message:'Selected table has no manifest version; no resource identity can be established.'});continue;
+          report.failures.push({file:`${name}.schema.json`,code:'invalid_table_version',message:'Selected table has no manifest version; no resource identity can be established.'});await checkpoint();continue;
         }
         const table={name,version};sources.set(name,table);
         await capture(`${name}.schema.json`,`${base}${name}.schema.json`,{table,schema:true});
@@ -122,10 +130,11 @@ export async function captureIndustrialContracts({outputRoot,fetchImpl=globalThi
       for(const [name,id] of records)if(sources.has(name))await capture(`${name}-${id}.json`,`${base}${name}/${id}.json`,{table:sources.get(name)});
     }
   }
+  await checkpoint();
   await capture('esi-openapi.json',`${ESI}/meta/openapi.json?compatibility_date=${ESI_DATE}`);
   report.completedAt=now().toISOString();
   if(report.release&&report.failures.length===0)report.status='captured';
-  await writeFile(join(outputDir,'capture-report.json'),JSON.stringify(report,null,2)+'\n',{flag:'wx'});
+  await checkpoint();
   return {outputDir,report};
 }
 

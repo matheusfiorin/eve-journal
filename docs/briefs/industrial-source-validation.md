@@ -1,8 +1,9 @@
 # Industrial Intelligence: source validation (0B)
 
-Status: structural validation passed for a pinned real sample. The completed recapture includes the previously
-blocked schemas. Full classification coverage and manufacturing-time units remain pending. The internal catalog
-contract is not native CCP JSON; no production source adapter is implemented in this delivery.
+Status: structural validation passed for pinned schemas, complete taxonomy tables and representative records.
+Conservative classification requirements are documented below. Group-policy review, current-client reconciliation
+and remaining ESI semantics are pending. The internal catalog contract is not native CCP JSON; the production source
+adapter belongs to the next phase and is not implemented in this delivery.
 
 ## Official sources and capture contract
 
@@ -24,6 +25,9 @@ node scripts/capture-industrial-contracts.mjs --output ../industrial-captures
 ```
 
 The output root is required. Each run creates a unique subdirectory without overwriting earlier evidence.
+An incomplete report is checkpointed before requests and after each resource/failure, replacing the report only after
+its new JSON is written. An interrupted run keeps its last completed checkpoint with `completedAt: null`; it must not
+be treated as a completed capture. Files absent from that checkpoint still require independent verification.
 `--release YYYYMMDDTHHMMSSZ` pins a known retained release; repeated `--record TABLE:ID` adds up to 24 probes and
 their table schemas. If a release disappears, start another capture instead of mixing generations.
 
@@ -85,18 +89,19 @@ The recapture started at `2026-11-28T15:36:55.861Z`, pinned to the same `2026112
 were checked. The schemas use JSON Schema draft 2020-12 and identify their native keys through `x-sde-key`.
 The five schema blobs resolve to the versions selected in the manifest, independently of their own byte digests.
 
-The complete `groups.jsonl` body was also saved before a broader probe was interrupted. Its 1,633 records validate
+The complete `groups.jsonl` body was initially saved before a broader probe was interrupted. Its 1,633 records validate
 against the groups schema. Body SHA-256: `d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f`.
-Its capture has no reconstructed HTTP headers or timestamp. Selected rows include the referenced Frigate Blueprint,
-Mineral and Production groups, an unpublished group, and ship groups requiring further classification review.
+No HTTP headers or timestamp were reconstructed for that interrupted capture. A later complete taxonomy capture
+contains the identical groups body and supplies verified retrieval metadata for the selected group projections.
 
-Minimal evidence lives in `tests/fixtures/industrial-sde/20261127T110709Z/`: five byte-exact schemas, nineteen factual
+Minimal evidence lives in `tests/fixtures/industrial-sde/20261127T110709Z/`: ten byte-exact schemas, 131 factual
 record projections, provenance and an explanation of the projection. Descriptions, extra translations and bulk tables
 are not committed. Original-response/table hashes and projected-record hashes are distinct. Table-derived rows are
 explicitly labelled rather than presented as individual HTTP responses.
 
 `tests/industrial-source.test.js` uses Ajv 8.20.0 as a development dependency, with the draft-2020-12 implementation,
-strict keywords, explicit source metadata/numeric formats, no coercion, no defaults and no removal of extra fields.
+strict keywords, explicit `x-sde-key`/`x-enum-varnames` metadata and numeric formats, no coercion, no defaults and no
+removal of extra fields. The enum-name annotation does not replace or disable its underlying numeric enum constraint.
 It validates the selected source structures and tests synthetic mutations for missing fields, changed types,
 unreviewed properties, optional fields and domain constraints. These tests do not implement the production adapter.
 See [Ajv's JSON Schema version support](https://ajv.js.org/json-schema.html#draft-2020-12).
@@ -108,7 +113,7 @@ See [Ajv's JSON Schema version support](https://ajv.js.org/json-schema.html#draf
 - Native IDs are `typeID`, `groupID`, `categoryID` and `blueprintTypeID`; names are language objects.
   Explicit normalization is necessary; do not assume Portuguese translations exist.
 - Rifter/type 587 has techLevel 1, metaGroupID 1, metaLevel 0 and factionID 500002. A factionID's presence alone must
-  not classify a standard T1 hull as a faction variant. Official taxonomy still needs validation.
+  not classify a standard T1 hull as a faction variant. The wider observed taxonomy is recorded below.
 - Blueprint 691 uses `activities.manufacturing`, with materials/products/skills/time and item `typeID` fields.
   It produces one type 587, needs types 34/35/36/37 and skill 3380, and has time 6000. Those references are captured;
   confirm the remaining semantics/units before using them in calculations.
@@ -125,25 +130,109 @@ See [Ajv's JSON Schema version support](https://ajv.js.org/json-schema.html#draf
 | `activities.manufacturing` absent vs null | Absence is schema-valid; explicit null is not. Do not confuse this with a complete recipe |
 | Manufacturing lists absent | Schema-valid; do not invent products/materials or assume zero skill requirements without confirmed semantics |
 | `quantity` and `time` integers | The schema has no positive minimum. Apply the catalog's stricter rules independently |
-| Manufacturing `time` | Raw value 6000 is verified. The schema does not annotate the unit; confirm the seconds convention before enabling time calculations |
-| `metaGroupID`/affiliation | Tech I metadata is observed, but complete faction/special classification still needs representative records |
-| Ship group/category | No native `shipClass` flag exists. Unknown/new groups must remain unclassified until reviewed |
+| Manufacturing `time` | Map to `timeSeconds` without scaling, using the documented seconds convention below; reconcile the current-client baseline before approving calculations |
+| `metaGroupID`/affiliation | Explicit metagroup and ancestry evidence are separate from faction affiliation; missing metadata remains absent |
+| Ship group/category | No native `shipClass` flag exists. Use reviewed inventory-group semantics and corroborating dogma/ancestry; unknown/new groups remain unclassified |
 
 The source contains group 5120, Command Carrier. Its existence is evidence against assuming every unseen ship group
-is subcapital; this delivery does not classify it automatically. Real capital/faction/T2/special type coverage and the
-full taxonomy remain required before 0B is complete. Current schema tests establish structural conformance, not
-game-client reconciliation, source-unit semantics or readiness for financial calculation.
+is subcapital; this delivery does not classify it automatically. Representative capital/faction/T2/T3/special records
+are now captured, but broader group policy and current-client checks still need review. Source tests establish structural conformance, not
+game-client reconciliation or readiness for financial calculation.
+
+## Complete taxonomy capture and representative evidence
+
+Three complementary captures on `2026-11-28`, all pinned to release `20261127T110709Z`, completed without failures:
+
+| Started at (UTC) | Saved resources | Purpose |
+|---|---|---|
+| `18:03:02.489` | 16 | Eight complete taxonomy tables plus their schemas |
+| `18:06:05.117` | 37 | Representative types, dogma, recipes, manifest, schemas and OpenAPI |
+| `18:07:40.221` | 21 | Additional special/faction/corvette types and dogma, with standard capture resources |
+
+Every saved response hash and manifest/table version was checked. The eight tables contain 6,892 schema-valid
+records: groups 1,633; categories 48; metagroups 15; market groups 2,125; ship-tree groups 52; ship-tree elements 30;
+dogma attributes 2,929; dogma units 60. The representative captures add 30 and 14 validated native record responses,
+including repeated standard probes. These totals are not unique ship counts or full recipe-reference closure.
+For whole-table evidence, the public probe also bound JSONL redirects to the exact
+`/blobs/<manifest table version>.jsonl` resource; requested/final URLs are retained. This does not change the stricter
+individual-record redirect rule of the committed capture tool.
+
+The selected type observations are:
+
+| Type | Type ID | Tech / meta group | Capital override 1785 | Evidence relevant to mapping |
+|---|---|---|---|---|
+| Rifter | 587 | 1 / 1 | absent | Standard frigate ancestry; faction affiliation is present |
+| Venture | 32880 | 1 / 1 | absent | Standard frigate ancestry; inventory group 25 also contains combat frigates |
+| Wolf | 11371 | 2 / 2 | absent | Explicit T2, corroborated by dogma attribute 422 |
+| Loki | 29990 | 3 / 14 | absent | Explicit T3, corroborated by dogma attribute 422 |
+| Republic Fleet Firetail | 17812 | 1 / 4 | absent | Navy faction ancestry and explicit faction metagroup |
+| Dramiel | 17932 | 1 / 4 | absent | Pirate faction ancestry and explicit faction metagroup |
+| Brutix Navy Issue | 33151 | 1 / 4 | absent | Navy battlecruiser ancestry and explicit faction metagroup |
+| Praxis | 47466 | 1 / absent | absent | Special-edition market ancestor 1612 |
+| Marshal | 44996 | 2 / 2 | absent | Special-edition market ancestor 1612, independently of tech |
+| Revelation | 19720 | 1 / 1 | 1 | Capital market ancestor 1381 |
+| Providence | 20183 | 1 / 1 | 1 | Freighter branch under capital ancestor 1381 |
+| Bowhead | 34328 | 1 / absent | 1 | Freighter branch under capital ancestor 1381 |
+| Orca | 28606 | 1 / absent | absent | Industrial-command branch 2335 under 1382 |
+| Impairor | 596 | 1 / absent | absent | Corvette market branch; recipe availability is not established by this type record |
+
+### Requirements for the future mapper
+
+- Validate each native table against its pinned schema and retain provenance before normalizing. Category ID 6 is
+  the observed ship category; ID 9 is blueprints. Keep inventory groups separate from ship-tree groups: their ID 25
+  means Frigate and Navy Battlecruiser respectively. Use `types.groupID` for inventory classification and the explicit
+  `shipTreeGroupID` relationship for the tree; matching numeric values across namespaces is insufficient.
+- Use explicit `techLevel`; dogma attribute 422 corroborates it in the samples. Metagroups 1/2/14 describe T1/T2/T3,
+  and metagroup 4 describes faction. Conflicting explicit metadata must produce an issue, not a preferred silent default.
+- Special ancestry is a separate dimension: both Praxis and Marshal descend from market group 1612. The native
+  `techLevel` alone cannot distinguish standard and special ships. A validated ancestry walk needs all parents,
+  cycle detection and the correct root; absent parents are unknown, not proof of a standard variant.
+- Metagroup 4 and corroborating dogma 1692 establish faction in the samples; `factionID` does not. Standard T1 requires
+  positive reviewed metadata, including exclusion of special ancestry. Missing metagroup, as observed for Orca,
+  Bowhead and Impairor, must not be silently replaced with 1 or `standard`. Keep an unknown variant until an explicit
+  reviewed rule establishes it. Unknown/new metagroups and contradictory evidence also remain unresolved.
+- Dogma attribute 1785 is named `isCapitalSize`, has unit 137 (`Boolean`) and a definition default of 0. The capital
+  examples explicitly override it with 1 and descend from market group 1381. This includes freighters; combat-group
+  IDs alone do not cover capital classification. Their inclusion in the MVP remains disabled.
+- Numeric schema validity does not establish a Boolean capital flag: reject values outside 0/1 and conflicting or
+  duplicate attribute overrides. The source schema permits these shapes; domain validation must be stricter.
+- An absent override stays absent in the captured/normalized evidence; a default in an attribute definition is not
+  a received per-type zero. It cannot rescue a missing or failed type-dogma request. Subcapital classification needs
+  reviewed group/family evidence without conflicting capital indicators. Do not classify every remaining ship by
+  subtraction, and do not enable an unknown group from a single member or a translated name. If a normalized group's
+  `shipClass` cannot represent its included members consistently, retain unknown classification and report the conflict.
+- Preserve missing publication, recipe fields and reference data as unknown. The selected capital recipes do not
+  contain all referenced input types; only the Rifter fixture establishes complete material/skill name references.
+
+These are conservative requirements for implementation review. Source tests verify the observed relationships and
+fail-closed schema behaviour; they do not normalize native records or implement a classifier inside the tests.
+
+## Manufacturing time: unit evidence
+
+CCP Greyscale's [EVE Industry - All you want to know](https://www.eveonline.com/news/view/eve-industry-all-you-want-to-know)
+(2014-07-17, Blueprint Data) explicitly describes base build times in seconds. The captured Rifter blueprint has a raw
+manufacturing `time` of 6000, consistent with that convention: 100 minutes of base time. The mapping decision is to
+preserve that number as `timeSeconds`, without multiplying by 60 or dividing by 1000. The JSON Schema itself does not
+annotate the unit, and a schema assertion cannot establish it independently.
+
+That historical reference supports the unit, not a universal current rank formula or current taxes/bonuses. Do not
+reconstruct today's recipes from the old rank rules. Before finishing 0B, reconcile the captured base time with the
+current client, separating ME/TE, skills, facility bonuses and the number of runs. Base time is not the final job time.
 
 ## Completing 0B
 
-1. Obtain complete real files, confirm one release, all table versions, resource identities and hashes.
-2. Inspect schema keys/required/optional fields and explicitly map publication, names, classifications, recipes,
-   quantities, skills and time. An absent activity is not a complete empty recipe.
-3. Establish official metadata for T1/T2/T3, faction/special and capital/subcapital, including dogma when needed.
-   Add representative real positive and negative records, without classifying by translated names or prices.
-4. Confirm ESI units, pagination, freshness, limits and dependencies for the later pricing/index/facility/book/history stages.
-5. Select minimal real fixtures with provenance, then test missing/changed fields and mapping against the schema.
-   Only then finish 0B and begin the source adapter, incremental cache and atomic publication.
+Completed evidence: pinned manifests/versions/hashes, source schemas and optional/required fields, complete taxonomy
+tables, representative type/dogma/recipe records, selected provenance-tracked projections and negative schema tests.
+
+Before closing 0B:
+
+1. Review the documented classification policy, particularly missing metagroups, absent/invalid dogma overrides,
+   reviewed subcapital families and the group-level representation. Preserve unknowns until a positive rule is reviewed.
+2. Reconcile a manufacturing baseline in the current client, separating base time from ME/TE, skills, facilities
+   and runs. The seconds convention has a primary source; a final job-time calculation is not yet reconciled.
+3. Confirm remaining ESI units, pagination, freshness, limits and dependencies for pricing/index/facility/book/history.
+
+After that review, begin the source adapter, explicit normalization tests, incremental cache and atomic publication.
 
 Capture-behaviour tests use synthetic HTTP fixtures. Catalog tests use synthetic internal records. Source-contract
 tests use the labelled official projections and synthetic negative mutations. Runtime results and environment-specific
