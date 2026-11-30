@@ -1,8 +1,8 @@
 # Industrial Intelligence: source validation (0B)
 
 Status: structural validation passed for pinned schemas, complete taxonomy tables and representative records.
-Conservative classification requirements are documented below. Group-policy review, current-client reconciliation
-and remaining ESI semantics are pending. The internal catalog contract is not native CCP JSON; the production source
+Classification policy v1, five ESI specification contracts and public response samples are documented and tested.
+Current-client reconciliation and financial unit checks remain pending. The internal catalog contract is not native CCP JSON; the production source
 adapter belongs to the next phase and is not implemented in this delivery.
 
 ## Official sources and capture contract
@@ -94,7 +94,7 @@ against the groups schema. Body SHA-256: `d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82c
 No HTTP headers or timestamp were reconstructed for that interrupted capture. A later complete taxonomy capture
 contains the identical groups body and supplies verified retrieval metadata for the selected group projections.
 
-Minimal evidence lives in `tests/fixtures/industrial-sde/20261127T110709Z/`: ten byte-exact schemas, 131 factual
+Minimal evidence lives in `tests/fixtures/industrial-sde/20261127T110709Z/`: ten byte-exact schemas, 143 factual
 record projections, provenance and an explanation of the projection. Descriptions, extra translations and bulk tables
 are not committed. Original-response/table hashes and projected-record hashes are distinct. Table-derived rows are
 explicitly labelled rather than presented as individual HTTP responses.
@@ -178,6 +178,10 @@ The selected type observations are:
 
 ### Requirements for the future mapper
 
+The [classification policy v1](industrial-classification.md) and its source-backed inventory-group registry specify
+the decision order, special/faction precedence, unknown handling and group-level conflict behaviour. The registry
+is application policy; its publication does not implement the adapter or enable calculations.
+
 - Validate each native table against its pinned schema and retain provenance before normalizing. Category ID 6 is
   the observed ship category; ID 9 is blueprints. Keep inventory groups separate from ship-tree groups: their ID 25
   means Frigate and Navy Battlecruiser respectively. Use `types.groupID` for inventory classification and the explicit
@@ -224,15 +228,14 @@ current client, separating ME/TE, skills, facility bonuses and the number of run
 Completed evidence: pinned manifests/versions/hashes, source schemas and optional/required fields, complete taxonomy
 tables, representative type/dogma/recipe records, selected provenance-tracked projections and negative schema tests.
 
-Before closing 0B:
+Classification criteria are specified in [policy v1](industrial-classification.md). The [ESI contract review](industrial-esi-contracts.md)
+covers five specification routes, typed fields, optional values, pagination, dated cache/rate metadata and five public
+response sets. Its tests distinguish native observed samples from synthetic cases; they do not publish financial quotes.
+Financial units, cache/pagination transitions and client reconciliation remain explicit later acceptance checks.
 
-1. Review the documented classification policy, particularly missing metagroups, absent/invalid dogma overrides,
-   reviewed subcapital families and the group-level representation. Preserve unknowns until a positive rule is reviewed.
-2. Reconcile a manufacturing baseline in the current client, separating base time from ME/TE, skills, facilities
-   and runs. The seconds convention has a primary source; a final job-time calculation is not yet reconciled.
-3. Confirm remaining ESI units, pagination, freshness, limits and dependencies for pricing/index/facility/book/history.
-
-After that review, begin the source adapter, explicit normalization tests, incremental cache and atomic publication.
+Before closing 0B, reconcile the manufacturing baseline in the current client, separating base time from ME/TE,
+skills, facilities and runs. The seconds convention has a primary source; a final job-time calculation is not yet
+reconciled. Then implement the source adapter, explicit normalization tests, incremental cache and atomic publication.
 
 Capture-behaviour tests use synthetic HTTP fixtures. Catalog tests use synthetic internal records. Source-contract
 tests use the labelled official projections and synthetic negative mutations. Runtime results and environment-specific

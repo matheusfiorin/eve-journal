@@ -129,5 +129,17 @@
   "marketGroups-1374.json": {"table":"marketGroups","record":{"marketGroupID":1374,"hasTypes":false,"parentGroupID":4,"name":{"en":"Battlecruisers"}}},
   "marketGroups-1365.json": {"table":"marketGroups","record":{"marketGroupID":1365,"hasTypes":true,"parentGroupID":1362,"name":{"en":"Pirate Faction"}}},
   "marketGroups-1816.json": {"table":"marketGroups","record":{"marketGroupID":1816,"hasTypes":true,"parentGroupID":1815,"name":{"en":"Amarr"}}},
-  "marketGroups-1815.json": {"table":"marketGroups","record":{"marketGroupID":1815,"hasTypes":false,"parentGroupID":4,"name":{"en":"Corvettes"}}}
+  "marketGroups-1815.json": {"table":"marketGroups","record":{"marketGroupID":1815,"hasTypes":false,"parentGroupID":4,"name":{"en":"Corvettes"}}},
+  "groups-26.json": {"table":"groups","record":{"groupID":26,"categoryID":6,"published":true,"name":{"en":"Cruiser"}}},
+  "groups-28.json": {"table":"groups","record":{"groupID":28,"categoryID":6,"published":true,"name":{"en":"Hauler"}}},
+  "groups-31.json": {"table":"groups","record":{"groupID":31,"categoryID":6,"published":true,"name":{"en":"Shuttle"}}},
+  "groups-420.json": {"table":"groups","record":{"groupID":420,"categoryID":6,"published":true,"name":{"en":"Destroyer"}}},
+  "groups-463.json": {"table":"groups","record":{"groupID":463,"categoryID":6,"published":true,"name":{"en":"Mining Barge"}}},
+  "groups-547.json": {"table":"groups","record":{"groupID":547,"categoryID":6,"published":true,"name":{"en":"Carrier"}}},
+  "groups-659.json": {"table":"groups","record":{"groupID":659,"categoryID":6,"published":true,"name":{"en":"Supercarrier"}}},
+  "groups-883.json": {"table":"groups","record":{"groupID":883,"categoryID":6,"published":true,"name":{"en":"Capital Industrial Ship"}}},
+  "groups-902.json": {"table":"groups","record":{"groupID":902,"categoryID":6,"published":true,"name":{"en":"Jump Freighter"}}},
+  "groups-1201.json": {"table":"groups","record":{"groupID":1201,"categoryID":6,"published":true,"name":{"en":"Attack Battlecruiser"}}},
+  "groups-1538.json": {"table":"groups","record":{"groupID":1538,"categoryID":6,"published":true,"name":{"en":"Force Auxiliary"}}},
+  "groups-4594.json": {"table":"groups","record":{"groupID":4594,"categoryID":6,"published":true,"name":{"en":"Lancer Dreadnought"}}}
 }

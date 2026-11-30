@@ -18,10 +18,12 @@ taxonomy capture supersedes the earlier interrupted group-table probe as the evi
 Top-level capture-report/retrieval fields identify the initial capture; per-record and complementary-capture metadata
 identify the additions. They must not be read as one retrieval time for all projected records.
 
-The 131 factual projections include fourteen ship types spanning T1/T2/T3, navy/pirate faction, special editions,
+The 143 factual projections include fourteen ship types spanning T1/T2/T3, navy/pirate faction, special editions,
 combat capitals, freighters, industrial command ships and a corvette. The source's inventory `groupID` namespace is
 distinct from the ship-tree `groupID` namespace. These are investigation examples, not a production ship allowlist
 or evidence that all ships in a native group have been semantically classified.
+Additional published inventory-group rows support the separate application family registry under `docs/briefs/`.
+That registry is reviewed application policy, not a CCP-provided classification field.
 
 Type-dogma projections retain only attributes 422, 1692 and 1785 (technology, meta group and capital size), with their
 original values and presence/absence, plus all source dogma effects. Their projection notes explicitly identify that

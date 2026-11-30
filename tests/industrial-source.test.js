@@ -182,3 +182,20 @@ test('numeric dogma schema validity does not establish Boolean flags or unambigu
   const duplicate=row('typeDogma-19720.json');duplicate.dogmaAttributes.push({attributeID:1785,value:0});
   assert.ok(validators.typeDogma(duplicate),'the schema does not prevent conflicting duplicate overrides');
 });
+
+test('the reviewed family registry has unique IDs backed by published native ship groups and the captured version',async()=>{
+  const policy=JSON.parse(await readFile(new URL('../docs/briefs/industrial-classification-policy.json',import.meta.url),'utf8'));
+  assert.equal(policy.source.reviewedRelease,provenance.release);
+  assert.equal(policy.source.groupsVersion,provenance.schemas.groups.tableVersion);
+  assert.equal(policy.source.groupsBodySha256,provenance.artifacts.groups.sha256);
+  const ids=new Set();
+  for(const entry of policy.reviewedGroups){
+    assert.ok(!ids.has(entry.groupId),'ambiguous group policy');ids.add(entry.groupId);
+    const native=row(`groups-${entry.groupId}.json`);assert.equal(native.categoryID,policy.categoryId);assert.equal(native.published,true);
+    assert.equal(entry.sourceName,native.name.en,'review source naming changes rather than silently reusing the policy');
+  }
+  for(const id of [19720,20183,34328]){
+    const type=row(`types-${id}.json`),group=policy.reviewedGroups.find(g=>g.groupId===type.groupID);
+    assert.equal(group.shipClass,'capital');assert.equal(row(`typeDogma-${id}.json`).dogmaAttributes.find(a=>a.attributeID===1785).value,1);
+  }
+});

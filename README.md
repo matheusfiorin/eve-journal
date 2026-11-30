@@ -103,8 +103,8 @@ Industrial Intelligence is being developed incrementally: [scope, decisions and 
 `industrial-catalog.js` validates that internal contract with synthetic unit tests; it is not yet connected to Build or the SDE HTTP collector.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the real-data review still required before implementing the source adapter.
-Source-contract tests now use provenance-tracked official field projections and pinned JSON Schemas; classification
-coverage and current-client reconciliation still need review; the seconds convention has a documented CCP source.
+Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification
+policy and ESI specification review are documented; current-client reconciliation and later operational ESI checks remain pending.
 
 ## Security and observability
 

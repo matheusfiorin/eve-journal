@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "kind": "application-policy",
+  "scope": "initial manufacturing catalog",
+  "categoryId": 6,
+  "source": {
+    "reviewedRelease": "20261127T110709Z",
+    "groupsVersion": "82e6a9786ac87d5390cb585850ae343530d53455ae82f602a35f6f633a6dbe35",
+    "groupsBodySha256": "d3cfe6b5a1b5a58ee2fb4cb679e9a6b4eac82cc11cea62a42f100448c484f48f"
+  },
+  "reviewedGroups": [
+    {
+      "groupId": 25,
+      "shipClass": "subcapital",
+      "sourceName": "Frigate"
+    },
+    {
+      "groupId": 26,
+      "shipClass": "subcapital",
+      "sourceName": "Cruiser"
+    },
+    {
+      "groupId": 27,
+      "shipClass": "subcapital",
+      "sourceName": "Battleship"
+    },
+    {
+      "groupId": 28,
+      "shipClass": "subcapital",
+      "sourceName": "Hauler"
+    },
+    {
+      "groupId": 30,
+      "shipClass": "capital",
+      "sourceName": "Titan"
+    },
+    {
+      "groupId": 31,
+      "shipClass": "subcapital",
+      "sourceName": "Shuttle"
+    },
+    {
+      "groupId": 419,
+      "shipClass": "subcapital",
+      "sourceName": "Combat Battlecruiser"
+    },
+    {
+      "groupId": 420,
+      "shipClass": "subcapital",
+      "sourceName": "Destroyer"
+    },
+    {
+      "groupId": 463,
+      "shipClass": "subcapital",
+      "sourceName": "Mining Barge"
+    },
+    {
+      "groupId": 485,
+      "shipClass": "capital",
+      "sourceName": "Dreadnought"
+    },
+    {
+      "groupId": 513,
+      "shipClass": "capital",
+      "sourceName": "Freighter"
+    },
+    {
+      "groupId": 547,
+      "shipClass": "capital",
+      "sourceName": "Carrier"
+    },
+    {
+      "groupId": 659,
+      "shipClass": "capital",
+      "sourceName": "Supercarrier"
+    },
+    {
+      "groupId": 883,
+      "shipClass": "capital",
+      "sourceName": "Capital Industrial Ship"
+    },
+    {
+      "groupId": 902,
+      "shipClass": "capital",
+      "sourceName": "Jump Freighter"
+    },
+    {
+      "groupId": 941,
+      "shipClass": "subcapital",
+      "sourceName": "Industrial Command Ship"
+    },
+    {
+      "groupId": 1201,
+      "shipClass": "subcapital",
+      "sourceName": "Attack Battlecruiser"
+    },
+    {
+      "groupId": 1538,
+      "shipClass": "capital",
+      "sourceName": "Force Auxiliary"
+    },
+    {
+      "groupId": 4594,
+      "shipClass": "capital",
+      "sourceName": "Lancer Dreadnought"
+    },
+    {
+      "groupId": 5120,
+      "shipClass": "capital",
+      "sourceName": "Command Carrier"
+    }
+  ]
+}

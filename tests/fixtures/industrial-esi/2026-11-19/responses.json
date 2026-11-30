@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "sourceReportSha256": "2119fd51295324ec3254085f18d467a7fe64b65910fd00797ea88f023c44798a",
+  "startedAt": "2026-11-30T13:00:23.189Z",
+  "completedAt": "2026-11-30T13:00:33.593Z",
+  "compatibilityDate": "2026-11-19",
+  "tenant": "tranquility",
+  "regionIsDiagnosticExample": true,
+  "bookCompleteness": "not-established",
+  "resources": {
+    "industry-systems": {
+      "url": "https://esi.evetech.net/industry/systems?compatibility_date=2026-11-19",
+      "path": "/industry/systems",
+      "query": {},
+      "status": 200,
+      "retrievedAt": "2026-11-30T13:00:32.144Z",
+      "headers": {
+        "content-type": "application/json; charset=UTF-8",
+        "cache-control": "public",
+        "expires": "Mon, 30 Nov 2026 13:48:57 GMT",
+        "etag": "\"49917f3fdb79fb56c594c09deb1fde49433925b90d8223c5eebb66ea\"",
+        "last-modified": "Mon, 30 Nov 2026 12:48:57 GMT",
+        "date": "Mon, 30 Nov 2026 13:00:31 GMT",
+        "x-compatibility-date": "2020-01-01",
+        "x-ratelimit-group": "industry",
+        "x-ratelimit-limit": "150/15m",
+        "x-ratelimit-remaining": "147",
+        "x-ratelimit-used": "2"
+      },
+      "sourceSha256": "dbdc696a1f25519c656114b4bfda7d46157d42b2e5e841b383053f109663ee54",
+      "sourceBytes": 1957418,
+      "sourceRows": 5485,
+      "samples": [
+        {
+          "index": 0,
+          "record": {
+            "cost_indices": [
+              {
+                "activity": "manufacturing",
+                "cost_index": 0.0022
+              },
+              {
+                "activity": "researching_time_efficiency",
+                "cost_index": 0.0014
+              },
+              {
+                "activity": "researching_material_efficiency",
+                "cost_index": 0.0014
+              },
+              {
+                "activity": "copying",
+                "cost_index": 0.0014
+              },
+              {
+                "activity": "invention",
+                "cost_index": 0.0014
+              },
+              {
+                "activity": "reaction",
+                "cost_index": 0.0014
+              }
+            ],
+            "solar_system_id": 30020141
+          },
+          "recordSha256": "b1bf5b5945b40f1ff39f7f34c1df062a1e2f2f1089ee8f6555625f8938310232"
+        }
+      ]
+    },
+    "industry-facilities": {
+      "url": "https://esi.evetech.net/industry/facilities?compatibility_date=2026-11-19",
+      "path": "/industry/facilities",
+      "query": {},
+      "status": 200,
+      "retrievedAt": "2026-11-30T13:00:32.381Z",
+      "headers": {
+        "content-type": "application/json; charset=UTF-8",
+        "cache-control": "public",
+        "expires": "Mon, 30 Nov 2026 13:47:59 GMT",
+        "etag": "\"76c284b2b1096523c3509a8707ba06487b6711a39e665775882217be\"",
+        "last-modified": "Mon, 30 Nov 2026 12:47:59 GMT",
+        "date": "Mon, 30 Nov 2026 13:00:32 GMT",
+        "x-compatibility-date": "2020-01-01",
+        "x-ratelimit-group": "industry",
+        "x-ratelimit-limit": "150/15m",
+        "x-ratelimit-remaining": "145",
+        "x-ratelimit-used": "2"
+      },
+      "sourceSha256": "1d66926842c9ab1f3f1a9d462a0bda60cd4cfac482347fbaefb76427c9e665c3",
+      "sourceBytes": 248163,
+      "sourceRows": 2321,
+      "observedTaxPresent": 0,
+      "samples": [
+        {
+          "index": 0,
+          "record": {
+            "facility_id": 60006400,
+            "owner_id": 1000065,
+            "region_id": 10000043,
+            "solar_system_id": 30003488,
+            "type_id": 1928
+          },
+          "recordSha256": "88561a5130b0a19d23b4fcaaf802c1369573780e5f5894603f3be28e4be87998"
+        }
+      ]
+    },
+    "reference-prices": {
+      "url": "https://esi.evetech.net/markets/prices?compatibility_date=2026-11-19",
+      "path": "/markets/prices",
+      "query": {},
+      "status": 200,
+      "retrievedAt": "2026-11-30T13:00:33.054Z",
+      "headers": {
+        "content-type": "application/json; charset=UTF-8",
+        "cache-control": "public",
+        "expires": "Mon, 30 Nov 2026 13:46:50 GMT",
+        "etag": "\"7186163f5e0cd8cde24778ac04b3c5b6919901f7250baeb4a11d7bce\"",
+        "last-modified": "Mon, 30 Nov 2026 12:46:50 GMT",
+        "date": "Mon, 30 Nov 2026 13:00:32 GMT",
+        "x-compatibility-date": "2020-01-01",
+        "x-esi-error-limit-remain": "100",
+        "x-esi-error-limit-reset": "28"
+      },
+      "sourceSha256": "337ddd9e0bd55466b5fcc41f16f9b36c8f32b5bc143d9a69d2211c9391ccf2fb",
+      "sourceBytes": 1117937,
+      "sourceRows": 16116,
+      "samples": [
+        {
+          "index": 5,
+          "record": {
+            "adjusted_price": 3.171215823677064,
+            "average_price": 3.93,
+            "type_id": 34
+          },
+          "recordSha256": "d8ef9afc3227bfb1f8e12a06f6dce0e2024d391f97f29fba32ca6e591b8c652e"
+        },
+        {
+          "index": 198,
+          "record": {
+            "adjusted_price": 349757.7595888831,
+            "average_price": 284515.89,
+            "type_id": 587
+          },
+          "recordSha256": "4e8470f3f2657093773872c956f88401019d1281e250c46a620ba6cf10b7d0ca"
+        }
+      ]
+    },
+    "orders-first-page": {
+      "url": "https://esi.evetech.net/markets/10000002/orders?order_type=all&type_id=34&page=1&compatibility_date=2026-11-19",
+      "path": "/markets/10000002/orders",
+      "query": {
+        "order_type": "all",
+        "type_id": "34",
+        "page": "1"
+      },
+      "status": 200,
+      "retrievedAt": "2026-11-30T13:00:33.328Z",
+      "headers": {
+        "content-type": "application/json; charset=UTF-8",
+        "cache-control": "public",
+        "expires": "Mon, 30 Nov 2026 13:02:16 GMT",
+        "etag": "\"98c32c1ea7fd52fdeff3588ccaa78313ab9c2c291ef339267562b448\"",
+        "last-modified": "Mon, 30 Nov 2026 12:57:16 GMT",
+        "date": "Mon, 30 Nov 2026 13:00:33 GMT",
+        "x-pages": "1",
+        "x-compatibility-date": "2020-01-01",
+        "x-ratelimit-group": "market-order",
+        "x-ratelimit-limit": "12000/15m",
+        "x-ratelimit-remaining": "11998",
+        "x-ratelimit-used": "2"
+      },
+      "sourceSha256": "b20fb049ab773643125881713875e22aad818a713d30a9663e9730bc930993db",
+      "sourceBytes": 46542,
+      "sourceRows": 194,
+      "samples": [
+        {
+          "index": 120,
+          "record": {
+            "duration": 90,
+            "is_buy_order": true,
+            "issued": "2026-11-29T08:02:29Z",
+            "location_id": 60001810,
+            "min_volume": 1,
+            "order_id": 7481389662,
+            "price": 3.8,
+            "range": "station",
+            "system_id": 30000133,
+            "type_id": 34,
+            "volume_remain": 41850000,
+            "volume_total": 41850000
+          },
+          "recordSha256": "b9650a3ccd4d57112f3d5b6066998cd2c74c2ce9430d9c9c6b4c477d1180e1f4"
+        },
+        {
+          "index": 0,
+          "record": {
+            "duration": 90,
+            "is_buy_order": false,
+            "issued": "2026-11-14T01:10:26Z",
+            "location_id": 60005593,
+            "min_volume": 1,
+            "order_id": 7469927705,
+            "price": 9.99,
+            "range": "region",
+            "system_id": 30000119,
+            "type_id": 34,
+            "volume_remain": 220034,
+            "volume_total": 294665
+          },
+          "recordSha256": "815004b069959e4839b63ebb1b8413458c694137abcbe86f864c72c814fda256"
+        }
+      ]
+    },
+    "regional-history": {
+      "url": "https://esi.evetech.net/markets/10000002/history?type_id=587&compatibility_date=2026-11-19",
+      "path": "/markets/10000002/history",
+      "query": {
+        "type_id": "587"
+      },
+      "status": 200,
+      "retrievedAt": "2026-11-30T13:00:33.592Z",
+      "headers": {
+        "content-type": "application/json; charset=UTF-8",
+        "cache-control": "public",
+        "expires": "Tue, 01 Dec 2026 11:05:00 GMT",
+        "etag": "W/\"1767da9be194e27a1629a4e57fb8ce31339fc276d09c93776d1ce5a6\"",
+        "last-modified": "Mon, 30 Nov 2026 11:14:16 GMT",
+        "date": "Mon, 30 Nov 2026 13:00:33 GMT",
+        "x-compatibility-date": "2020-01-01",
+        "x-esi-error-limit-remain": "100",
+        "x-esi-error-limit-reset": "27"
+      },
+      "sourceSha256": "fd4f0a38e48c6a4909abc76e1a0136cddb045de31fc5c9097ce44f602ddb8255",
+      "sourceBytes": 45892,
+      "sourceRows": 425,
+      "samples": [
+        {
+          "index": 0,
+          "record": {
+            "average": 408927.06,
+            "date": "2025-10-01",
+            "highest": 410500,
+            "lowest": 384800,
+            "order_count": 38,
+            "volume": 85
+          },
+          "recordSha256": "a2ae272436e41c4af9a85ef6436047979de0aa22910b15a012dfad2a3c28b9c4"
+        },
+        {
+          "index": 424,
+          "record": {
+            "average": 208300,
+            "date": "2026-11-29",
+            "highest": 208300,
+            "lowest": 208300,
+            "order_count": 68,
+            "volume": 260
+          },
+          "recordSha256": "25f0eed937e876322bd015487c5cdc67679bb883861a67e3b31865413c8a4b6b"
+        }
+      ]
+    }
+  }
+}

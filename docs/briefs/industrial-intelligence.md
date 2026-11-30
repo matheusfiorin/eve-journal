@@ -26,7 +26,7 @@ is not integrated into it and does not yet price production lots.
 | Phase | Delivery | Status |
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
-| 0B | Real HTTP SDE schemas/records and ESI specification review | Complete taxonomy tables and representative metadata validated; conservative mapping documented; group-policy/client reconciliation and remaining ESI review pending |
+| 0B | Real HTTP SDE schemas/records and ESI specification review | Source/taxonomy validated; classification policy v1, five ESI contracts and public samples reviewed/tested; current-client time baseline pending; financial unit/state-transition checks remain explicit |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
@@ -36,6 +36,8 @@ is not integrated into it and does not yet price production lots.
 Source capture instructions, immutable provenance and preliminary native-field mapping are in
 [industrial-source-validation.md](industrial-source-validation.md). Capturing files does not homologate their schemas.
 Runtime checks and session evidence belong in the PR description.
+Classification decisions are specified in [policy v1](industrial-classification.md); ESI fields, freshness,
+pagination and later operational acceptance checks are in [industrial-esi-contracts.md](industrial-esi-contracts.md).
 
 ## Internal contract: industrial-catalog.js
 
