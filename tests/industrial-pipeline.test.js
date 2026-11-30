@@ -75,6 +75,13 @@ test('orphan 304 and a changed 304 validator reject without publishing',async t=
   env.state.intercept=url=>url.endsWith('/types.schema.json')?new Response(null,{status:304,headers:{etag:'"different"'}}):null;
   await assert.rejects(env.build({revalidate:true}),{code:'invalid_304'});assert.equal((await env.current()).pointer.generation,first.pointer.generation);
 });
+test('a 304 cannot answer an unconditional request even when a body was previously cached',async t=>{
+  const env=await environment(t);
+  env.state.intercept=url=>url.endsWith('/types.schema.json')?new Response(env.state.bodies['types.schema.json']):null;
+  const first=await env.build();
+  env.state.intercept=url=>url.endsWith('/types.schema.json')?new Response(null,{status:304}):null;
+  await assert.rejects(env.build({revalidate:true}),{code:'invalid_304'});assert.equal((await env.current()).pointer.generation,first.pointer.generation);
+});
 test('a failed partial update keeps the old pointer and catalog readable',async t=>{
   const env=await environment(t),first=await env.build();env.state.release='20261128T110709Z';env.state.versions.types='b'.repeat(64);env.state.versions.groups='c'.repeat(64);
   env.state.intercept=url=>url.endsWith('/groups.jsonl')?new Response('unavailable',{status:503,headers:{'Retry-After':'60'}}):null;
@@ -134,5 +141,6 @@ test('the collector requires explicit valid options and the CLI rejects ambiguou
   await assert.rejects(collectIndustrialSource({cacheDir:'',release:'20260231T110709Z'}),{code:'invalid_options'});
   await assert.rejects(main([]),/Explicit --cache/);
   await assert.rejects(main(['--cache','same','--output','same']),/must be separate/);
+  await assert.rejects(main(['--cache','same','--output','same/..nested']),/must be separate/);
   await assert.rejects(main(['--cache','one','--output','two','--release','x','--release','y']),/Duplicate option/);
 });

@@ -115,6 +115,7 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
         const received=await request(url,{fetchImpl,timeoutMs:limits.timeoutMs,version,suffix},cached?.headers?.etag);
         if(received.response.status===304){
           await received.response.body?.cancel();if(!cached)fail('orphan_304','304 has no verified cached body.');
+          if(!cached.headers.etag)fail('invalid_304','304 answered a request without a conditional validator.');
           const headers=publicHeaders(received.response);
           if(headers.etag&&cached.headers?.etag&&headers.etag!==cached.headers.etag)fail('invalid_304','304 changed its body validator.');
           resource={...cached,cache:'not-modified',validatedAt:now().toISOString()};

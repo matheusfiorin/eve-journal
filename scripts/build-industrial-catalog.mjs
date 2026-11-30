@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-import {resolve,relative,isAbsolute} from 'node:path';
+import {resolve,relative,isAbsolute,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildIndustrialGeneration} from './lib/industrial-publication.mjs';
 
@@ -14,7 +14,7 @@ export async function main(args=process.argv.slice(2)){
   }
   if(!options.cacheDir||!options.outputDir)throw new Error('Explicit --cache and --output directories are required.');
   options.cacheDir=resolve(options.cacheDir);options.outputDir=resolve(options.outputDir);
-  const contains=(a,b)=>{const path=relative(a,b);return path===''||(!path.startsWith('..')&&!isAbsolute(path));};
+  const contains=(a,b)=>{const path=relative(a,b);return path===''||(path!=='..'&&!path.startsWith('..'+sep)&&!isAbsolute(path));};
   if(contains(options.cacheDir,options.outputDir)||contains(options.outputDir,options.cacheDir))throw new Error('Cache and output directories must be separate.');
   if(options.policyPath){policyPath=resolve(options.policyPath);delete options.policyPath;}
   options.policy=JSON.parse(await readFile(policyPath,'utf8'));
