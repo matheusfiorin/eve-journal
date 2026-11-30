@@ -26,7 +26,7 @@ is not integrated into it and does not yet price production lots.
 | Phase | Delivery | Status |
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
-| 0B | Real HTTP SDE schemas/records and ESI specification review | Source/taxonomy validated; classification policy v1, five ESI contracts and public samples reviewed/tested; current-client time baseline pending; financial unit/state-transition checks remain explicit |
+| 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |

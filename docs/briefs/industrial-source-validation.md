@@ -2,7 +2,8 @@
 
 Status: structural validation passed for pinned schemas, complete taxonomy tables and representative records.
 Classification policy v1, five ESI specification contracts and public response samples are documented and tested.
-Current-client reconciliation and financial unit checks remain pending. The internal catalog contract is not native CCP JSON; the production source
+The single Rifter time baseline is reconciled from a collaborator's client observation; financial unit and broader
+formula checks remain pending. The internal catalog contract is not native CCP JSON; the production source
 adapter belongs to the next phase and is not implemented in this delivery.
 
 ## Official sources and capture contract
@@ -220,8 +221,29 @@ preserve that number as `timeSeconds`, without multiplying by 60 or dividing by 
 annotate the unit, and a schema assertion cannot establish it independently.
 
 That historical reference supports the unit, not a universal current rank formula or current taxes/bonuses. Do not
-reconstruct today's recipes from the old rank rules. Before finishing 0B, reconcile the captured base time with the
-current client, separating ME/TE, skills, facility bonuses and the number of runs. Base time is not the final job time.
+reconstruct today's recipes from the old rank rules. Base time is separate from the final job time.
+
+### Collaborator-reported client check
+
+On `2026-11-30`, the collaborator explicitly confirmed that the following manufacturing values were observed in the
+EVE client for the Rifter Blueprint. This is a reported manual observation, not an automated client capture. No
+manufacturing screenshot, client-build identifier or installation identity was retained with the report. The times
+were reported in hours/minutes; a seconds-resolution client reading was not supplied.
+
+| Condition or value | Reported observation / comparison |
+|---|---|
+| Blueprint / product | Rifter Blueprint 691 / Rifter 587 |
+| Runs | 1 |
+| Blueprint TE | 0% |
+| Base time | 1h 40min = 6,000 seconds, matching the pinned native recipe |
+| Skill | Industry I, with a reported 4% time reduction |
+| Installation bonus | None reported |
+| Client time | 1h 36min as reported, without a separate seconds reading |
+| Reconciliation | `6000 × (1 - 0.04) = 5760 seconds = 1h 36min`; agreement at the reported time precision |
+
+This closes the manual time/unit baseline check for phase 0B for this declared scenario. No additional modifiers
+are inferred. General skill/TE/facility formulas, other recipes and financial profiles retain their later-stage
+reconciliation requirements. Research duration and manufacturing duration remain separate activities.
 
 ## Completing 0B
 
@@ -233,9 +255,10 @@ covers five specification routes, typed fields, optional values, pagination, dat
 response sets. Its tests distinguish native observed samples from synthetic cases; they do not publish financial quotes.
 Financial units, cache/pagination transitions and client reconciliation remain explicit later acceptance checks.
 
-Before closing 0B, reconcile the manufacturing baseline in the current client, separating base time from ME/TE,
-skills, facilities and runs. The seconds convention has a primary source; a final job-time calculation is not yet
-reconciled. Then implement the source adapter, explicit normalization tests, incremental cache and atomic publication.
+The collaborator-reported baseline above completes the manual check for this source-review delivery. Phase 0B is
+complete for review with that limited evidence and the documented later acceptance checks. The next delivery is the
+source adapter, explicit normalization tests, incremental cache and atomic publication; review/merge is separate from
+implementation status and no broader financial result is implied by this baseline.
 
 Capture-behaviour tests use synthetic HTTP fixtures. Catalog tests use synthetic internal records. Source-contract
 tests use the labelled official projections and synthetic negative mutations. Runtime results and environment-specific

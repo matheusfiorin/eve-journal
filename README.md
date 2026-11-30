@@ -102,9 +102,10 @@ The page is static ES modules with no build step. `app.js` boots the app and rou
 Industrial Intelligence is being developed incrementally: [scope, decisions and the normalized catalog contract](docs/briefs/industrial-intelligence.md).
 `industrial-catalog.js` validates that internal contract with synthetic unit tests; it is not yet connected to Build or the SDE HTTP collector.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
-its provenance report and the real-data review still required before implementing the source adapter.
+its provenance report and the source-review acceptance criteria for the upcoming adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification
-policy and ESI specification review are documented; current-client reconciliation and later operational ESI checks remain pending.
+policy and ESI specification review are documented. A collaborator-reported Rifter client-time baseline agrees with
+the captured source for its declared scenario; broader financial reconciliation and collector checks remain later gates.
 
 ## Security and observability
 

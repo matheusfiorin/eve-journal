@@ -1,6 +1,6 @@
 # Industrial classification: policy v1
 
-Status: criteria specified for the future adapter; implementation and game-client reconciliation are separate work.
+Status: criteria specified for the future adapter; implementation and broader game-client reconciliation are separate work.
 The [family registry](industrial-classification-policy.json) is an application decision backed by the pinned source
 groups, not a native CCP `shipClass` field. It records its policy version, reviewed release/table/body hash and twenty
 reviewed inventory groups. Its `sourceName` labels support human review; they are not runtime string-matching rules.

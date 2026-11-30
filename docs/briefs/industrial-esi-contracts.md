@@ -133,6 +133,7 @@ acceptance checks explicit:
    multi-page refresh, 304 body reuse, rate-limit holds and incomplete publication when implementing the collector,
    preserving each region/type/facility selection, filters, observation interval and independent freshness.
 2. Confirm actual units/rate conventions and one reconciled client scenario before approving cost, net proceeds or
-   time calculations. The Rifter time check remains pending separately; schema tests do not replace it.
+   time calculations. The [reported Rifter client-time baseline](industrial-source-validation.md#collaborator-reported-client-check)
+   agrees for its declared scenario; schema tests and that single check do not approve broader financial formulas.
 3. Implement the adapters and their semantic tests in the following stages. The current tests validate contracts,
    not a collector, a cache, business normalization or financial results.
