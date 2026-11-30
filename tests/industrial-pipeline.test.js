@@ -49,12 +49,30 @@ test('downloads one pinned manifest and nine complete tables; verified publicati
   assert.equal(published.provenance.policy.version,1);assert.equal(published.pointer.generation,result.pointer.generation);
   assert.equal((await readdir(env.options.outputDir)).includes('.publish.lock'),false);
 });
+test('latest can resolve once through a pinned manifest redirect without changing resource release',async t=>{
+  const env=await environment(t);
+  env.state.intercept=url=>url.endsWith('/latest/')?new Response(null,{status:302,headers:{location:`/tranquility/${env.state.release}/`}}):null;
+  await env.build();const published=await env.current();
+  assert.equal(env.state.calls.length,20);assert.equal(published.provenance.manifest.url,`https://sde.evetech.net/tranquility/${env.state.release}/`);
+  assert.ok(published.provenance.resources.every(row=>row.confirmedForRelease===env.state.release));
+});
 test('unchanged versions reuse hash-verified bytes and retain original retrieval times across releases',async t=>{
   const env=await environment(t),first=await env.build();env.state.calls=[];env.state.release='20261128T110709Z';
   const next=await env.build({now:()=>new Date('2026-11-30T13:00:00Z')});
   assert.equal(env.state.calls.length,1);assert.ok(next.resources.every(row=>row.cache==='version-reuse'));
   assert.equal(resource(next,'types').retrievedAt,resource(first,'types').retrievedAt);
   assert.equal(resource(next,'types').confirmedForRelease,env.state.release);assert.equal(next.catalog.source.release,env.state.release);
+});
+test('concurrent collectors can share a cache while publishing separate complete generations',async t=>{
+  const env=await environment(t),otherOutput=join(env.directory,'second-published');
+  const outcomes=await Promise.allSettled([env.build(),env.build({outputDir:otherOutput})]);
+  for(const outcome of outcomes)assert.equal(outcome.status,'fulfilled',outcome.reason?.message);
+  const [first,second]=outcomes.map(outcome=>outcome.value);
+  const [published,other]=await Promise.all([env.current(),readPublishedIndustrialCatalog({outputDir:otherOutput})]);
+  assert.notEqual(first.pointer.generation,second.pointer.generation);
+  assert.deepEqual(published.catalog,other.catalog);
+  assert.equal(published.catalog.entries.find(row=>row.productTypeId===587).status,'recipe-ready');
+  const reused=await env.build();assert.ok(reused.resources.every(row=>row.cache==='version-reuse'));
 });
 test('a changed table downloads only its schema and data with all tables tied to the selected manifest',async t=>{
   const env=await environment(t);await env.build();env.state.calls=[];env.state.release='20261128T110709Z';env.state.versions.types='a'.repeat(64);

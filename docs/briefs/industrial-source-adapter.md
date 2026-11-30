@@ -31,7 +31,7 @@ has been written and verified. A successful local publication does not mean all 
   the projection. Unknown schema keywords, types or additional properties fail closed; no coercion/default insertion.
   Reject duplicate primary keys, invalid UTF-8, malformed JSONL and exceeded budgets. Diagnose nonpositive source
   sentinel keys and omit those records from the positive-ID normalized contract; retain their original raw bytes.
-- Stream decoded table bytes to closed temporary files, then atomically link immutable SHA-256-addressed blobs into
+- Stream decoded table bytes to closed temporary files, then atomically rename immutable SHA-256-addressed blobs into
   the local cache. Cache metadata is replaced atomically. Verify byte length, digest and source identity before reuse.
   Unchanged versions retain original retrieval timestamps; a new manifest confirms membership in its own release.
   `304` requires an existing verified body and a compatible validator, and records validation time separately.
@@ -44,8 +44,10 @@ Default decoded limits are 256 MiB/table, 768 MiB/generation, 2 MiB/schema or ma
 1,000,000 records/table and 30 seconds/request including its stream. The programmatic collector accepts smaller or
 larger explicit positive limits for a bounded deployment. There is no automatic retry storm: HTTP failure, including
 429/503, stops the run and reports Retry-After. Cache/output directories are trusted local storage on one filesystem;
-the cache needs hard-link support and output needs atomic rename. Corrupt cache blobs fail closed when an existing
+both cache and output need atomic rename; hard links are not required. Corrupt cache blobs fail closed when an existing
 content address conflicts; they are not automatically deleted or overwritten.
+Atomic JSON replacement retries transient Windows sharing/permission errors at most five times (310 ms total delay),
+then fails while retaining the previous file. This never deletes the destination, changes permissions or retries HTTP.
 
 ## Normalization and classification
 
@@ -62,7 +64,7 @@ for the shared catalog's completeness diagnostics.
 Follow market parents to the Ships root (4), with cycle/missing-parent and 128-node bounds. Special branch 1612 has
 priority; explicit meta group 4 identifies faction variants. Standard T1 requires meta group 1, a reviewed family,
 consistent tech metadata and a positive ordinary market branch: 5/6/7/8 for frigates/cruisers/battleships/haulers,
-393–396 for racial shuttles, 469 for battlecruisers, 464 for destroyers, 494 for mining barges, and 2335 for industrial
+393-396 for racial shuttles, 469 for battlecruisers, 464 for destroyers, 494 for mining barges, and 2335 for industrial
 command ships. Reviewed capital families additionally require capital ancestry 1381. Broad ancestors such as all
 frigates never prove ordinary status. Unreviewed families/branches and sparse metadata stay unknown.
 

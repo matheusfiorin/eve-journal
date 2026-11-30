@@ -27,7 +27,7 @@ is not integrated into it and does not yet price production lots.
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
-| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented in a dependent draft; full live collection and incremental acceptance pending; see adapter brief |
+| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; maintainer review pending |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |

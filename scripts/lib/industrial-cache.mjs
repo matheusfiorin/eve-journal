@@ -1,5 +1,5 @@
 // Public SDE reads and content-addressed cache. Nothing here publishes a generation or changes app settings.
-import {mkdir,readFile,writeFile,open,rename,unlink,link} from 'node:fs/promises';
+import {mkdir,readFile,writeFile,open,rename,unlink} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {join} from 'node:path';
@@ -9,7 +9,14 @@ export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 export const DEFAULT_LIMITS={tableBytes:256*1024*1024,totalBytes:768*1024*1024,lineBytes:8*1024*1024,rows:1000000,timeoutMs:30000};
 export async function atomicJSON(path,value){
   const temp=path+'.'+randomUUID()+'.pending';
-  try{await writeFile(temp,JSON.stringify(value)+'\n',{flag:'wx'});await rename(temp,path);}
+  try{
+    await writeFile(temp,JSON.stringify(value)+'\n',{flag:'wx'});
+    // A Windows reader can briefly hold the destination open. Keep the old file until replacement succeeds.
+    for(let attempt=0;;attempt++)try{await rename(temp,path);break;}catch(error){
+      if(!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt===5)throw error;
+      await new Promise(resolve=>setTimeout(resolve,10*2**attempt));
+    }
+  }
   finally{await unlink(temp).catch(error=>{if(error.code!=='ENOENT')throw error;});}
 }
 async function digestFile(path,max){
@@ -120,9 +127,10 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
           if(headers.etag&&cached.headers?.etag&&headers.etag!==cached.headers.etag)fail('invalid_304','304 changed its body validator.');
           resource={...cached,cache:'not-modified',validatedAt:now().toISOString()};
         }else{
-          const temp=join(cacheDir,randomUUID()+'.pending'),hash=createHash('sha256');let bytes=0,handle;
+          const temp=join(cacheDir,randomUUID()+'.pending'),hash=createHash('sha256');let bytes=0,handle,stage='temporary-open';
           try{
             handle=await open(temp,'wx');
+            stage='body-read';
             for await(const chunk of received.response.body){
               bytes+=chunk.length;if(bytes>max||totalBytes+bytes>limits.totalBytes)fail('size_limit','Source resource exceeded its decoded-byte budget.');
               hash.update(chunk);await handle.writeFile(chunk);
@@ -130,15 +138,26 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
             await handle.close();handle=null;const digest=hash.digest('hex');
             if(cached&&cached.sha256!==digest)fail('version_identity_changed','An unchanged table version returned different bytes.');
             const path=join(cacheDir,'blobs',digest+'.body');
-            // Linking a closed temporary file exposes the complete blob in one filesystem operation.
-            try{await link(temp,path);}catch(error){
-              if(error.code!=='EEXIST')throw error;
-              const existing=await digestFile(path,max);if(existing.sha256!==digest)fail('cache_corrupt','A content-addressed blob is corrupt.');
+            stage='blob-publication';
+            // Closed-file rename also works in workspaces that disallow hard links. Never overwrite a known corrupt blob.
+            let present=false;
+            try{
+              const existing=await digestFile(path,max);present=true;
+              if(existing.sha256!==digest||existing.bytes!==bytes)fail('cache_corrupt','A content-addressed blob is corrupt.');
+            }catch(error){if(error.code!=='ENOENT')throw error;}
+            if(!present)try{await rename(temp,path);}catch(error){
+              // Another collector may have inserted the same immutable content address in the meantime.
+              let existing;try{existing=await digestFile(path,max);}catch{throw error;}
+              if(existing.sha256!==digest||existing.bytes!==bytes)fail('cache_corrupt','A content-addressed blob is corrupt.');
             }
             resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers:publicHeaders(received.response),
               redirects:received.redirects,retrievedAt:now().toISOString(),cache:'download'};
-            const {path:localPath,cache,...stored}=resource;await atomicJSON(entryPath,stored);
-          }catch(error){if(error instanceof SourceError)throw error;fail('download_write_error','Source download or local cache write failed.');}
+            const {path:localPath,cache,...stored}=resource;stage='cache-index';await atomicJSON(entryPath,stored);
+          }catch(error){
+            if(error instanceof SourceError)throw error;
+            const code=error?.code??error?.cause?.code,safeCode=typeof code==='string'&&/^[A-Z0-9_]{1,40}$/.test(code)?` (${code})`:'';
+            fail('download_write_error',`Source download or local cache write failed during ${stage}${safeCode}.`);
+          }
           finally{await handle?.close();await unlink(temp).catch(error=>{if(error.code!=='ENOENT')throw error;});}
         }
       }
