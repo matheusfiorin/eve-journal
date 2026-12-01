@@ -4,7 +4,7 @@ import {mkdtemp,readFile,writeFile,mkdir,readdir,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {SOURCE_TABLES} from '../scripts/lib/industrial-source.mjs';
-import {collectIndustrialSource} from '../scripts/lib/industrial-cache.mjs';
+import {collectIndustrialSource,sha256} from '../scripts/lib/industrial-cache.mjs';
 import {buildIndustrialGeneration,readPublishedIndustrialCatalog} from '../scripts/lib/industrial-publication.mjs';
 import {main} from '../scripts/build-industrial-catalog.mjs';
 const root=new URL('./fixtures/industrial-sde/20261127T110709Z/',import.meta.url);
@@ -152,8 +152,72 @@ test('untrusted pointer paths reject before reading outside the generations dire
 test('manifest release disagreement, invalid UTF-8 and transport failures abort with no publication',async t=>{
   const env=await environment(t);await assert.rejects(env.build({release:'20261128T110709Z'}),{code:'mixed_release'});
   env.state.intercept=url=>url.endsWith('/types.jsonl')?new Response(new Uint8Array([0xff,0xfe])):null;
-  await assert.rejects(env.build(),{code:'cache_read_error'});
+  await assert.rejects(env.build(),{code:'invalid_jsonl'});
   env.state.intercept=()=>{throw new Error('network unavailable');};await assert.rejects(env.build(),{code:'network_error'});
+});
+
+test('invalid schemas and late invalid JSONL never become cache aliases and a fixed server recovers',async t=>{
+  for(const suffix of ['schema.json','jsonl']){
+    const env=await environment(t),key='types.'+suffix,good=env.state.bodies[key];
+    const bad=suffix==='jsonl'?good+'{broken}\n':'{broken';env.state.bodies[key]=bad;
+    await assert.rejects(env.build(),{code:suffix==='jsonl'?'invalid_jsonl':'invalid_schema'});
+    const alias=join(env.options.cacheDir,'entries',`types-${env.state.versions.types}-${suffix}.json`);
+    await assert.rejects(readFile(alias),{code:'ENOENT'});
+    assert.equal(await readFile(join(env.options.cacheDir,'blobs',sha256(bad)+'.body'),'utf8'),bad);
+    env.state.bodies[key]=good;assert.equal((await env.build()).catalog.entries.find(row=>row.productTypeId===587).status,'recipe-ready');
+    assert.ok((await env.build({revalidate:true})).resources.every(row=>row.cache==='not-modified'));
+  }
+});
+test('legacy semantically invalid cache aliases are not reused or sent with If-None-Match',async t=>{
+  for(const suffix of ['schema.json','jsonl']){
+    const env=await environment(t);await env.build();
+    const path=join(env.options.cacheDir,'entries',`types-${env.state.versions.types}-${suffix}.json`),entry=JSON.parse(await readFile(path,'utf8'));
+    const bad='{broken}',hash=sha256(bad);await writeFile(join(env.options.cacheDir,'blobs',hash+'.body'),bad);
+    await writeFile(path,JSON.stringify({...entry,sha256:hash,bytes:Buffer.byteLength(bad)}));env.state.calls=[];
+    const result=await env.build({revalidate:true});assert.equal(result.catalog.entries.find(row=>row.productTypeId===587).status,'recipe-ready');
+    const request=env.state.calls.find(call=>call.url.endsWith('/types.'+suffix));assert.equal(request.headers['If-None-Match'],undefined);
+    assert.notEqual(JSON.parse(await readFile(path,'utf8')).sha256,hash);assert.equal(await readFile(join(env.options.cacheDir,'blobs',hash+'.body'),'utf8'),bad);
+  }
+});
+test('new native required fields validate before projection without becoming projection requirements',async t=>{
+  const env=await environment(t),schema=structuredClone(schemas.types);schema.required.push('portionSize');schema.$defs.Localized.required.push('fr');
+  env.state.bodies['types.schema.json']=JSON.stringify(schema);
+  const rows=env.state.bodies['types.jsonl'].trim().split(/\r?\n/).map(text=>JSON.parse(text));
+  for(const row of rows){row.portionSize??=1;row.name.fr='synthetic translated fixture';}
+  env.state.bodies['types.jsonl']=rows.map(row=>JSON.stringify(row)).join('\n');
+  assert.equal((await env.build()).catalog.entries.find(row=>row.productTypeId===587).status,'recipe-ready');
+  delete rows[0].portionSize;env.state.versions.types='f'.repeat(64);env.state.bodies['types.jsonl']=rows.map(row=>JSON.stringify(row)).join('\n');
+  await assert.rejects(env.build(),{code:'invalid_record'});
+});
+test('failed generation writes remove only the new unpublished directory and preserve older generations',async t=>{
+  const env=await environment(t),first=await env.build(),generations=join(env.options.outputDir,'generations');
+  await mkdir(join(generations,'unrelated-evidence'));const previous=(await readdir(generations)).sort();
+  await assert.rejects(env.build({writeFileImpl:async(path,...args)=>{
+    if(path.endsWith('catalog.json'))throw Object.assign(new Error('synthetic disk failure'),{code:'EIO'});
+    return writeFile(path,...args);
+  }}),{code:'EIO'});
+  assert.deepEqual((await readdir(generations)).sort(),previous);assert.equal((await env.current()).pointer.generation,first.pointer.generation);
+});
+function delayedBody(text,{gap=30,parts=4,reset=false}={}){
+  const bytes=new TextEncoder().encode(text),step=Math.ceil(bytes.length/parts);let position=0,cancelled=false;
+  return new ReadableStream({async pull(controller){
+    await new Promise(resolve=>setTimeout(resolve,gap));if(cancelled)return;
+    if(reset){controller.error(new Error('synthetic socket reset; private detail'));return;}
+    if(position>=bytes.length){controller.close();return;}controller.enqueue(bytes.slice(position,position+step));position+=step;
+  },cancel(){cancelled=true;}});
+}
+test('a progressing body can exceed the response-header timeout while staying inside idle and total budgets',async t=>{
+  const env=await environment(t);env.state.intercept=url=>url.endsWith('/types.jsonl')?new Response(delayedBody(env.state.bodies['types.jsonl'])):null;
+  assert.equal((await env.build({limits:{timeoutMs:15,idleTimeoutMs:200,downloadTimeoutMs:2000}})).catalog.entries.find(row=>row.productTypeId===587).status,'recipe-ready');
+});
+test('socket resets are network errors, while idle, header and overall budget expiry are timeouts',async t=>{
+  for(const mode of ['reset','idle','headers','total']){
+    const env=await environment(t),baseline=await env.build();
+    env.state.intercept=url=>mode==='headers'&&url.endsWith('/latest/')?new Promise(()=>{}):url.endsWith('/types.jsonl')
+      ?new Response(delayedBody(env.state.bodies['types.jsonl'],{reset:mode==='reset',gap:mode==='idle'?80:15,parts:mode==='total'?50:4})):null;
+    await assert.rejects(env.build({revalidate:true,limits:{timeoutMs:40,idleTimeoutMs:mode==='idle'?25:200,downloadTimeoutMs:mode==='total'?70:2000}}),{code:mode==='reset'?'network_error':'timeout'});
+    assert.equal((await env.current()).pointer.generation,baseline.pointer.generation);
+  }
 });
 test('the collector requires explicit valid options and the CLI rejects ambiguous directories',async()=>{
   await assert.rejects(collectIndustrialSource({cacheDir:'',release:'20260231T110709Z'}),{code:'invalid_options'});

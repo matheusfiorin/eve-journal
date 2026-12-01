@@ -27,7 +27,7 @@ is not integrated into it and does not yet price production lots.
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
-| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; maintainer review pending |
+| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
@@ -55,7 +55,8 @@ dependency used by the offline Node producer and official source tests; it is no
 ### Input
 
 - `source`: `provider: 'ccp-sde'`, `tenant: 'tranquility'`, unique `release: YYYYMMDDTHHMMSSZ` and a real ISO
-  calendar `retrievedAt` timestamp with an explicit timezone.
+  calendar `retrievedAt` timestamp with an explicit timezone, at or after the selected release instant. This global
+  snapshot time does not replace the original body-retrieval times of reused resources in adapter provenance.
 - `tables`: `types`, `groups`, `categories`, `blueprints`, each with `release`, normalized string `version` and
   `rows`. Reused tables must be confirmed as part of the selected release, not merely relabelled.
 - IDs and quantities are positive safe JavaScript integers. Duplicate record IDs reject the ambiguous generation.
@@ -80,6 +81,9 @@ translated names, prices or a pilot's budget. A native `factionID` alone does no
 - `entries` are ordered by product/blueprint and retain base quantities, time, skills and classification.
 - `recipe-ready` means structurally complete, not profitable, available in a market, verified in game, permitted
   by the pilot's skills/facility or backed by an owned BPO/BPC.
+- Material references must resolve to published non-blueprint types with a known category kind; required skills
+  must resolve to the skill category. Wrong kinds or false/unknown material publication produce explicit incomplete
+  diagnostics, without dropping recipe slots or substituting missing quantities.
 - `incomplete` retains missing/invalid metadata with explicit `issues`. Invalid material IDs stay as
   `{typeId:null, name:null, quantity:...}`; invalid skill IDs/levels stay null in their original slot. Known values
   are retained. Sorting places nulls last and breaks duplicate-ID ties by quantity or skill level.

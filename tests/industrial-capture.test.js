@@ -5,9 +5,15 @@ import {mkdtemp,readFile,rm,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {createHash} from 'node:crypto';
-import {captureIndustrialContracts,parseCaptureArgs,ESI_DATE} from '../scripts/capture-industrial-contracts.mjs';
+import {captureIndustrialContracts,parseCaptureArgs,captureErrorMessage,ESI_DATE} from '../scripts/capture-industrial-contracts.mjs';
 
 const RELEASE='20261119T120000Z', OTHER='20261120T120000Z', SDE='https://sde.evetech.net';
+test('unexpected capture errors distinguish safe filesystem codes from programming errors',()=>{
+  for(const code of ['EACCES','ENOSPC','ENOTDIR'])assert.match(captureErrorMessage({code,message:'private path'}),new RegExp(code));
+  assert.match(captureErrorMessage(new TypeError('private detail')),/unexpected error/);
+  assert.equal(captureErrorMessage({code:'ERR_INVALID_ARG_TYPE',message:'private detail'}),'Capture failed with an unexpected error (ERR_INVALID_ARG_TYPE).');
+  assert.equal(captureErrorMessage({code:'secret?token=value',message:'private detail'}),'Capture failed with an unexpected error.');
+});
 const VERSIONS={types:'a'.repeat(64),groups:'b'.repeat(64),categories:'c'.repeat(64),blueprints:'d'.repeat(64),typeDogma:'e'.repeat(64)};
 const tables=()=>Object.fromEntries(Object.entries(VERSIONS).map(([name,version])=>[name,{version}]));
 const json=(value,headers={})=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json',...headers}});

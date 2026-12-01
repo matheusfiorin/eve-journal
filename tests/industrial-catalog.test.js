@@ -67,10 +67,28 @@ test('a different release in any required table aborts the generation rather tha
 });
 
 test('same build-like table version never replaces the unique release identifier', () => {
-  const a = build(), b = snapshot(); b.source.release = '20261126T130000Z';
+  const a = build(), b = snapshot(); b.source.release = '20261126T130000Z';b.source.retrievedAt='2026-11-26T13:05:00Z';
   for (const table of Object.values(b.tables)) table.release = b.source.release;
   assert.notEqual(a.source.release, buildIndustrialCatalog(b).source.release);
   assert.deepEqual(a.source.tableVersions, buildIndustrialCatalog(b).source.tableVersions);
+});
+
+test('recipe references require a skill kind and a published non-blueprint material',()=>{
+  assert.ok(first(s=>{s.tables.blueprints.rows[0].manufacturing.skills=[{typeId:1,level:1}];}).issues.includes('invalid_skill_type'));
+  assert.ok(first(s=>{s.tables.blueprints.rows[0].manufacturing.materials=[{typeId:101,quantity:1}];}).issues.includes('invalid_material_type'));
+  assert.ok(first(s=>{s.tables.types.rows.find(row=>row.id===34).published=false;}).issues.includes('unpublished_material_type'));
+  assert.ok(first(s=>{delete s.tables.types.rows.find(row=>row.id===34).published;}).issues.includes('unknown_material_publication'));
+  const good=first(s=>{
+    s.tables.categories.rows.push({id:16,kind:'skill'});s.tables.groups.rows.push({id:500,categoryId:16});
+    s.tables.types.rows.push({id:3380,groupId:500,name:'Industry',published:true});
+    s.tables.blueprints.rows[0].manufacturing.skills=[{typeId:3380,level:1}];
+  });assert.equal(good.status,'recipe-ready');
+});
+test('snapshot retrieval must be at or after release, including offset timestamps',()=>{
+  for(const retrievedAt of ['2020-01-01T00:00:00Z','2026-11-26T11:59:59Z','2026-11-26T13:59:59+02:00'])
+    assert.throws(()=>build(s=>{s.source.retrievedAt=retrievedAt;}),{code:'invalid_source'});
+  for(const retrievedAt of ['2026-11-26T12:00:00Z','2026-11-26T14:00:00+02:00'])
+    assert.equal(build(s=>{s.source.retrievedAt=retrievedAt;}).counts.ready,1);
 });
 
 test('missing source, tables or versions cannot create a valid snapshot', () => {

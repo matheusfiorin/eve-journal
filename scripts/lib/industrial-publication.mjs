@@ -1,7 +1,7 @@
 // The current pointer is the sole mutable publication. Partial generations remain unreachable.
-import {mkdir,open,readFile,writeFile,unlink} from 'node:fs/promises';
+import {mkdir,open,readFile,writeFile,unlink,realpath,rm} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {join} from 'node:path';
+import {join,resolve,dirname,basename} from 'node:path';
 import {collectIndustrialSource,atomicJSON,sha256} from './industrial-cache.mjs';
 import {normalizeIndustrialSource,validRelease,fail} from './industrial-source.mjs';
 import {buildIndustrialCatalog} from '../../industrial-catalog.js';
@@ -23,7 +23,7 @@ export async function readPublishedIndustrialCatalog({outputDir}){
       ||values['provenance.json'].release!==pointer.release)fail('invalid_publication','Published releases disagree.');
   return {pointer,snapshot:values['snapshot.json'],catalog:values['catalog.json'],provenance:values['provenance.json']};
 }
-export async function buildIndustrialGeneration({outputDir,policy,...sourceOptions}){
+export async function buildIndustrialGeneration({outputDir,policy,writeFileImpl=writeFile,...sourceOptions}){
   if(typeof outputDir!=='string'||!outputDir.trim())fail('invalid_options','An explicit output directory is required.');
   await mkdir(outputDir,{recursive:true});
   const lockPath=join(outputDir,'.publish.lock'),owner=randomUUID();let lock;
@@ -35,17 +35,32 @@ export async function buildIndustrialGeneration({outputDir,policy,...sourceOptio
     const provenance={...collected.provenance,policy:{version:policy.version,sha256:sha256(JSON.stringify(policy))},
       sourceTableVersions:normalized.sourceTableVersions,diagnostics:normalized.diagnostics};
     const generation=collected.release+'-'+randomUUID(),directory=join(outputDir,'generations',generation);
-    await mkdir(directory,{recursive:true});
-    const values={'snapshot.json':normalized.snapshot,'catalog.json':catalog,'provenance.json':provenance},artifacts={};
-    for(const name of FILES){
-      const bytes=Buffer.from(JSON.stringify(values[name])+'\n');await writeFile(join(directory,name),bytes,{flag:'wx'});
-      artifacts[name]={sha256:sha256(bytes),bytes:bytes.length};
+    await mkdir(dirname(directory),{recursive:true});await mkdir(directory);
+    try{
+      const values={'snapshot.json':normalized.snapshot,'catalog.json':catalog,'provenance.json':provenance},artifacts={};
+      for(const name of FILES){
+        const bytes=Buffer.from(JSON.stringify(values[name])+'\n');await writeFileImpl(join(directory,name),bytes,{flag:'wx'});
+        artifacts[name]={sha256:sha256(bytes),bytes:bytes.length};
+      }
+      const pointer={version:1,generation,release:collected.release,createdAt:collected.retrievedAt,artifacts};
+      // Read back all artifacts before replacing the old pointer; readers also verify their digests.
+      for(const name of FILES)if(sha256(await readFile(join(directory,name)))!==artifacts[name].sha256)fail('invalid_publication','Generation write verification failed.');
+      await atomicJSON(join(outputDir,'current.json'),pointer);
+      return {pointer,catalog,diagnostics:normalized.diagnostics,resources:collected.provenance.resources};
+    }catch(error){
+      // Delete only this run's real generation directory, and only when the pointer proves it is unpublished.
+      try{
+        let current=null;
+        try{current=JSON.parse(await readFile(join(outputDir,'current.json'),'utf8'));}catch(readError){if(readError.code!=='ENOENT')throw readError;}
+        if(current?.generation!==generation){
+          const root=await realpath(join(outputDir,'generations')),target=await realpath(directory);
+          if(dirname(target)!==root||basename(target)!==generation||!GENERATION.test(generation)
+            ||resolve(target)!==resolve(root,generation))throw new Error('Unsafe generation cleanup path.');
+          await rm(target,{recursive:true});
+        }
+      }catch{ /* Leave evidence when ownership/publication cannot be proven; keep the original failure. */ }
+      throw error;
     }
-    const pointer={version:1,generation,release:collected.release,createdAt:collected.retrievedAt,artifacts};
-    // Read back all artifacts before replacing the old pointer; readers also verify their digests.
-    for(const name of FILES)if(sha256(await readFile(join(directory,name)))!==artifacts[name].sha256)fail('invalid_publication','Generation write verification failed.');
-    await atomicJSON(join(outputDir,'current.json'),pointer);
-    return {pointer,catalog,diagnostics:normalized.diagnostics,resources:collected.provenance.resources};
   }finally{
     await lock?.close();
     if(await readFile(lockPath,'utf8').catch(error=>{if(error.code==='ENOENT')return null;throw error;})===owner)await unlink(lockPath);

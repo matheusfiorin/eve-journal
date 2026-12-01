@@ -24,20 +24,53 @@ export function sourceValidator(){
   };
 }
 
+// This contract describes our projection, not CCP's native schema or its future required fields.
+export function projectionValidator(){
+  const integer={type:'integer',minimum:-2147483648,maximum:2147483647},number={type:'number'},bool={type:'boolean'},string={type:'string'};
+  const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false});
+  const list=items=>({type:'array',items}),name=object({en:string},['en']);
+  const amount=object({typeID:integer,quantity:integer},['typeID','quantity']),skill=object({typeID:integer,level:integer},['typeID','level']);
+  const job=object({time:integer,products:list(amount),materials:list(amount),skills:list(skill)},['time']);
+  const shapes={
+    types:object({typeID:integer,groupID:integer,name,published:bool,techLevel:integer,metaGroupID:integer,factionID:integer,marketGroupID:integer},['typeID','groupID','name']),
+    groups:object({groupID:integer,categoryID:integer,name,published:bool},['groupID','categoryID','name']),
+    categories:object({categoryID:integer,name,published:bool},['categoryID','name']),
+    blueprints:object({blueprintTypeID:integer,maxProductionLimit:integer,activities:object({manufacturing:job})},['blueprintTypeID','activities']),
+    typeDogma:object({typeID:integer,dogmaAttributes:list(object({attributeID:integer,value:number},['attributeID','value']))},['typeID','dogmaAttributes']),
+    marketGroups:object({marketGroupID:integer,parentGroupID:integer,name,hasTypes:bool},['marketGroupID','name']),
+    metaGroups:object({metaGroupID:integer,name},['metaGroupID','name']),
+    dogmaAttributes:object({attributeID:integer,name:string,dataType:integer,defaultValue:number,unitID:integer,highIsGood:bool,published:bool,stackable:bool},['attributeID']),
+    dogmaUnits:object({unitID:integer,name:string},['unitID'])
+  };
+  const ajv=new Ajv2020({strict:true,coerceTypes:false,useDefaults:false,removeAdditional:false});
+  const validators=Object.fromEntries(Object.entries(shapes).map(([table,schema])=>[table,ajv.compile(schema)]));
+  return (table,row)=>{if(!validators[table]?.(row))fail('invalid_projection',`Projected ${table} record failed the internal contract.`);};
+}
+
 // Retain only fields used by this adapter after validating the entire native row. Raw bytes remain in the cache.
 export function projectSource(table,row){
   const fields={types:['typeID','groupID','published','techLevel','metaGroupID','factionID','marketGroupID'],
     groups:['groupID','categoryID','published'],categories:['categoryID','published'],
     blueprints:['blueprintTypeID','activities','maxProductionLimit'],marketGroups:['marketGroupID','parentGroupID','hasTypes'],
     metaGroups:['metaGroupID'],dogmaAttributes:['attributeID','dataType','defaultValue','unitID','highIsGood','published','stackable'],dogmaUnits:['unitID']};
-  if(table==='typeDogma')return {typeID:row.typeID,dogmaAttributes:row.dogmaAttributes.filter(a=>[422,1692,1785].includes(a.attributeID)),dogmaEffects:row.dogmaEffects};
+  if(table==='typeDogma')return {typeID:row.typeID,dogmaAttributes:row.dogmaAttributes.filter(a=>[422,1692,1785].includes(a.attributeID))
+    .map(a=>({attributeID:a.attributeID,value:a.value}))};
   const value=Object.fromEntries(fields[table].filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]));
   if(Object.hasOwn(row,'name'))value.name=typeof row.name==='string'?row.name:{en:row.name.en};
-  if(table==='blueprints')value.activities=Object.hasOwn(row.activities,'manufacturing')?{manufacturing:row.activities.manufacturing}:{};
+  if(table==='blueprints'){
+    const job=row.activities.manufacturing;value.activities={};
+    if(job!==undefined){
+      const manufacturing={time:job.time};
+      for(const [field,keys] of [['products',['typeID','quantity']],['materials',['typeID','quantity']],['skills',['typeID','level']]]){
+        if(Object.hasOwn(job,field))manufacturing[field]=job[field].map(item=>Object.fromEntries(keys.map(key=>[key,item[key]])));
+      }
+      value.activities.manufacturing=manufacturing;
+    }
+  }
   return value;
 }
 
-export function normalizeIndustrialSource({release,retrievedAt,tables,schemas,policy}){
+export function normalizeIndustrialSource({release,retrievedAt,tables,policy}){
   const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
   const day=typeof retrievedAt==='string'?retrievedAt.slice(0,10):'',date=Date.parse(day+'T00:00:00Z');
   if(!validRelease(release)||!iso.test(retrievedAt??'')||!Number.isFinite(Date.parse(retrievedAt))||!Number.isFinite(date)
@@ -49,15 +82,15 @@ export function normalizeIndustrialSource({release,retrievedAt,tables,schemas,po
     if(!positive(entry.groupId)||!['capital','subcapital'].includes(entry.shipClass)||classes.has(entry.groupId))fail('invalid_policy','Ambiguous family registry.');
     classes.set(entry.groupId,entry.shipClass);
   }
-  const indexes={},diagnostics=[],compile=sourceValidator();
+  const indexes={},diagnostics=[],validate=projectionValidator();
   const issue=(code,table,id,detail=null)=>diagnostics.push({code,table,id,...(detail===null?{}:{detail})});
   for(const [name,key] of Object.entries(SOURCE_TABLES)){
     const table=tables?.[name];
     if(!plain(table)||table.release!==release)fail('mixed_release',`${name} must belong to the selected manifest.`);
     if(!/^[a-f0-9]{64}$/.test(table.version)||!Array.isArray(table.rows))fail('invalid_table',`${name} needs a version and validated rows.`);
-    const index=new Map(),validate=compile(name,schemas?.[name]);
+    const index=new Map();
     for(const row of table.rows){
-      validate(row);
+      validate(name,row);
       if(!plain(row)||!Number.isSafeInteger(row[key])||index.has(row[key]))fail('duplicate_or_invalid_id',`Ambiguous ${name} identity.`);
       index.set(row[key],row);
       if(!positive(row[key]))issue('nonpositive_source_id',name,row[key]);

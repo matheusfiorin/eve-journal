@@ -6,7 +6,8 @@ import {join} from 'node:path';
 import {SOURCE_TABLES,sourceValidator,projectSource,validRelease,fail,SourceError} from './industrial-source.mjs';
 const ORIGIN='https://sde.evetech.net',HASH=/^[a-f0-9]{64}$/;
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
-export const DEFAULT_LIMITS={tableBytes:256*1024*1024,totalBytes:768*1024*1024,lineBytes:8*1024*1024,rows:1000000,timeoutMs:30000};
+export const DEFAULT_LIMITS={tableBytes:256*1024*1024,totalBytes:768*1024*1024,lineBytes:8*1024*1024,rows:1000000,
+  timeoutMs:30000,idleTimeoutMs:30000,downloadTimeoutMs:600000};
 export async function atomicJSON(path,value){
   const temp=path+'.'+randomUUID()+'.pending';
   try{
@@ -38,30 +39,46 @@ function publicHeaders(response){
     const value=response.headers.get(name);if(value!==null)result[name]=value;
   }return result;
 }
-async function request(initial,{fetchImpl,timeoutMs,...options},etag=null){
-  let url=initial;const redirects=[];
+async function request(initial,{fetchImpl,timeoutMs,idleTimeoutMs,downloadTimeoutMs,...options},etag=null){
+  let url=initial;const redirects=[],started=performance.now();
+  const remaining=()=>downloadTimeoutMs-(performance.now()-started);
+  const bounded=async(operation,ms,controller,label)=>{
+    const budget=Math.min(ms,remaining());if(budget<=0)fail('timeout','Public SDE resource exceeded its total time budget.');
+    let timer;try{return await Promise.race([Promise.resolve().then(operation),new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>{const error=new SourceError('timeout',`Public SDE ${label} timed out.`);reject(error);controller.abort(error);},budget);
+    })]);}finally{clearTimeout(timer);}
+  };
   for(let hop=0;hop<6;hop++){
-    url=identity(url,initial,options);let response;
-    try{response=await fetchImpl(url,{method:'GET',redirect:'manual',credentials:'omit',signal:AbortSignal.timeout(timeoutMs),
-      headers:{Accept:'application/json, application/x-ndjson','User-Agent':'eve-journal industrial source adapter (+https://github.com/matheusfiorin/eve-journal)',...(etag?{'If-None-Match':etag}:{})}});}
-    catch{fail('network_error','Public SDE request failed.');}
+    url=identity(url,initial,options);let response;const controller=new AbortController();
+    try{response=await bounded(()=>fetchImpl(url,{method:'GET',redirect:'manual',credentials:'omit',signal:controller.signal,
+      headers:{Accept:'application/json, application/x-ndjson','User-Agent':'eve-journal industrial source adapter (+https://github.com/matheusfiorin/eve-journal)',...(etag?{'If-None-Match':etag}:{})}}),timeoutMs,controller,'response headers');}
+    catch(error){if(error instanceof SourceError)throw error;controller.abort();fail('network_error','Public SDE request failed.');}
+    const cancel=()=>{controller.abort();response.body?.cancel().catch(()=>{});};
     if([301,302,303,307,308].includes(response.status)){
-      const location=response.headers.get('location');await response.body?.cancel();
+      const location=response.headers.get('location');cancel();
       if(!location)fail('unsafe_redirect','Missing redirect location.');
       let next;try{next=new URL(location,url).href;}catch{fail('unsafe_redirect','Invalid redirect location.');}
       identity(next,initial,options);redirects.push({url,to:next,status:response.status});url=next;continue;
     }
     if(![200,304].includes(response.status)){
-      const retry=response.headers.get('retry-after');await response.body?.cancel();
+      const retry=response.headers.get('retry-after');cancel();
       fail('http_error',`Public SDE HTTP ${response.status}; Retry-After: ${retry??'absent'}.`);
     }
-    return {response,url,redirects};
+    const body=async function*(){
+      if(!response.body)return;const reader=response.body.getReader();let done=false;
+      try{for(;;){
+        const part=await bounded(()=>reader.read(),idleTimeoutMs,controller,'body read');
+        if(part.done){done=true;break;}yield part.value;
+      }}catch(error){if(error instanceof SourceError)throw error;fail('network_error','Public SDE body stream failed.');}
+      finally{if(!done){controller.abort();reader.cancel().catch(()=>{});}try{reader.releaseLock();}catch{}}
+    };
+    return {response,url,redirects,body,cancel};
   }
   fail('redirect_limit','Too many SDE redirects.');
 }
-async function smallJSON(response,maxBytes){
+async function smallJSON(source,maxBytes){
   const chunks=[];let size=0;
-  try{for await(const part of response.body){size+=part.length;if(size>maxBytes)fail('size_limit','Source JSON is oversized.');chunks.push(Buffer.from(part));}}
+  try{for await(const part of source){size+=part.length;if(size>maxBytes)fail('size_limit','Source JSON is oversized.');chunks.push(Buffer.from(part));}}
   catch(error){if(error instanceof SourceError)throw error;fail('network_error','Source stream failed.');}
   const bytes=Buffer.concat(chunks);let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{fail('invalid_json','Malformed source JSON.');}
   return {bytes,value};
@@ -85,7 +102,7 @@ export async function readSourceRows(path,{table,validate,limits}){
       if(Buffer.byteLength(pending)>limits.lineBytes)fail('size_limit','Source record is oversized.');
     }
     pending+=decoder.decode();if(pending.length)consume(pending);
-  }catch(error){if(error instanceof SourceError)throw error;fail('cache_read_error','Could not read a cached source table.');}
+  }catch(error){if(error instanceof SourceError)throw error;if(error.code==='ERR_ENCODING_INVALID_ENCODED_DATA')fail('invalid_jsonl','Malformed source UTF-8.');fail('cache_read_error','Could not read a cached source table.');}
   return rows;
 }
 
@@ -93,10 +110,12 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
   if(typeof cacheDir!=='string'||!cacheDir.trim()||typeof fetchImpl!=='function'||(release!==null&&!validRelease(release)))fail('invalid_options','Explicit cache directory and a valid optional release are required.');
   const limits={...DEFAULT_LIMITS,...requested};
   for(const value of Object.values(limits))if(!Number.isSafeInteger(value)||value<=0)fail('invalid_options','Source limits must be positive safe integers.');
+  for(const [key,value] of Object.entries(limits))if(key.endsWith('Ms')&&value>2147483647)fail('invalid_options','Timeout budgets exceed the supported timer range.');
   await mkdir(join(cacheDir,'blobs'),{recursive:true});await mkdir(join(cacheDir,'entries'),{recursive:true});
-  const initial=`${ORIGIN}/tranquility/${release??'latest'}/`,manifestRequest=await request(initial,{fetchImpl,timeoutMs:limits.timeoutMs,manifest:true,release});
-  if(manifestRequest.response.status!==200)fail('orphan_304','A fresh manifest body is required.');
-  const manifestData=await smallJSON(manifestRequest.response,Math.min(limits.totalBytes,2*1024*1024)),manifest=manifestData.value;
+  const timing={timeoutMs:limits.timeoutMs,idleTimeoutMs:limits.idleTimeoutMs,downloadTimeoutMs:limits.downloadTimeoutMs};
+  const initial=`${ORIGIN}/tranquility/${release??'latest'}/`,manifestRequest=await request(initial,{fetchImpl,...timing,manifest:true,release});
+  if(manifestRequest.response.status!==200){manifestRequest.cancel();fail('orphan_304','A fresh manifest body is required.');}
+  const manifestData=await smallJSON(manifestRequest.body(),Math.min(limits.totalBytes,2*1024*1024)),manifest=manifestData.value;
   const urlRelease=/\/tranquility\/(\d{8}T\d{6}Z)\/$/.exec(new URL(manifestRequest.url).pathname)?.[1];
   if(!manifest||!validRelease(manifest.release)||(release&&manifest.release!==release)||(urlRelease&&urlRelease!==manifest.release))fail('mixed_release','Manifest body and selected URL disagree.');
   release=manifest.release;let totalBytes=manifestData.bytes.length;
@@ -117,11 +136,23 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
           if(actual.sha256===entry.sha256&&actual.bytes===entry.bytes)cached={...entry,path};
         }
       }catch(error){if(error.code!=='ENOENT'&&!(error instanceof SyntaxError)&&!(error instanceof SourceError))fail('cache_read_error','Could not inspect source cache.');}
-      let resource=cached?{...cached,cache:'version-reuse'}:null;
+      const validateBody=async resource=>{
+        if(!schema)return readSourceRows(resource.path,{table:name,validate:compile(name,schemas[name]),limits});
+        let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readFile(resource.path)));}
+        catch(error){if(error.code&&error.code!=='ERR_ENCODING_INVALID_ENCODED_DATA')throw error;fail('invalid_schema','Malformed source schema.');}
+        compile(name,value);return value;
+      };
+      let parsed,validated=false;
+      if(cached)try{parsed=await validateBody(cached);validated=true;}catch(error){
+        // Legacy invalid aliases are ignored, never sent as conditional validators or trusted version identities.
+        if(!['invalid_schema','invalid_jsonl','invalid_record','duplicate_or_invalid_id'].includes(error.code))throw error;
+        cached=null;
+      }
+      let resource=cached?{...cached,cache:'version-reuse'}:null,storeEntry=null;
       if(!cached||revalidate){
-        const received=await request(url,{fetchImpl,timeoutMs:limits.timeoutMs,version,suffix},cached?.headers?.etag);
+        const received=await request(url,{fetchImpl,...timing,version,suffix},cached?.headers?.etag);
         if(received.response.status===304){
-          await received.response.body?.cancel();if(!cached)fail('orphan_304','304 has no verified cached body.');
+          received.cancel();if(!cached)fail('orphan_304','304 has no verified cached body.');
           if(!cached.headers.etag)fail('invalid_304','304 answered a request without a conditional validator.');
           const headers=publicHeaders(received.response);
           if(headers.etag&&cached.headers?.etag&&headers.etag!==cached.headers.etag)fail('invalid_304','304 changed its body validator.');
@@ -131,9 +162,9 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
           try{
             handle=await open(temp,'wx');
             stage='body-read';
-            for await(const chunk of received.response.body){
+            for await(const chunk of received.body()){
               bytes+=chunk.length;if(bytes>max||totalBytes+bytes>limits.totalBytes)fail('size_limit','Source resource exceeded its decoded-byte budget.');
-              hash.update(chunk);await handle.writeFile(chunk);
+              hash.update(chunk);stage='temporary-write';await handle.writeFile(chunk);stage='body-read';
             }
             await handle.close();handle=null;const digest=hash.digest('hex');
             if(cached&&cached.sha256!==digest)fail('version_identity_changed','An unchanged table version returned different bytes.');
@@ -152,7 +183,7 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
             }
             resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers:publicHeaders(received.response),
               redirects:received.redirects,retrievedAt:now().toISOString(),cache:'download'};
-            const {path:localPath,cache,...stored}=resource;stage='cache-index';await atomicJSON(entryPath,stored);
+            const {path:localPath,cache,...stored}=resource;storeEntry=stored;
           }catch(error){
             if(error instanceof SourceError)throw error;
             const code=error?.code??error?.cause?.code,safeCode=typeof code==='string'&&/^[A-Z0-9_]{1,40}$/.test(code)?` (${code})`:'';
@@ -162,13 +193,9 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
         }
       }
       totalBytes+=resource.bytes;if(totalBytes>limits.totalBytes)fail('size_limit','Source generation exceeded its byte budget.');
-      if(schema){
-        let value;try{value=JSON.parse(await readFile(resource.path,'utf8'));}catch{fail('invalid_schema','Malformed source schema.');}
-        compile(name,value);schemas[name]=value;
-      }else{
-        const rows=await readSourceRows(resource.path,{table:name,validate:compile(name,schemas[name]),limits});
-        tables[name]={release,version,rows};
-      }
+      if(!validated)parsed=await validateBody(resource);
+      if(schema)schemas[name]=parsed;else tables[name]={release,version,rows:parsed};
+      if(storeEntry)await atomicJSON(entryPath,storeEntry);
       const {path:localPath,...publicResource}=resource;resources.push({...publicResource,confirmedForRelease:release});
     }
   }

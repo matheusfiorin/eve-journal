@@ -10,7 +10,7 @@ const policy=JSON.parse(await readFile(new URL('../docs/briefs/industrial-classi
 const schemas=Object.fromEntries(await Promise.all(Object.keys(SOURCE_TABLES).map(async name=>[name,await read(`schemas/${name}.schema.json`)])));
 function input(){return {release:provenance.release,retrievedAt:'2026-11-30T12:00:00.000Z',policy:structuredClone(policy),schemas:structuredClone(schemas),
   tables:Object.fromEntries(Object.keys(SOURCE_TABLES).map(name=>[name,{release:provenance.release,version:provenance.schemas[name].tableVersion,
-    rows:Object.values(records).filter(value=>value.table===name).map(value=>structuredClone(value.record))}]))};}
+    rows:Object.values(records).filter(value=>value.table===name).map(value=>projectSource(name,structuredClone(value.record)))}]))};}
 const find=(value,table,id)=>value.tables[table].rows.find(row=>row[SOURCE_TABLES[table]]===id);
 const normalize=value=>normalizeIndustrialSource(value);
 const ship=(result,id)=>result.snapshot.tables.types.rows.find(row=>row.id===id);
@@ -35,8 +35,8 @@ test('source metadata distinguishes ordinary, faction, special, T2/T3 and capita
   assert.equal(group(result,513).shipClass,'capital');assert.equal(ship(result,34328).variant,null,'missing explicit meta group stays unknown');
   assert.equal(ship(result,596).variant,null,'starter ship is not implicitly ordinary');
 });
-test('projections remain schema-valid and preserve the recipe absence contract',()=>{
-  const source=input();for(const [name,table] of Object.entries(source.tables))table.rows=table.rows.map(row=>projectSource(name,row));
+test('projected records obey their own contract and preserve the recipe absence contract',()=>{
+  const source=input();
   assert.equal(rifter(normalize(source)).status,'recipe-ready');
   delete find(source,'blueprints',691).activities.manufacturing.skills;
   assert.ok(rifter(normalize(source)).issues.includes('missing_skills'));
@@ -89,7 +89,7 @@ test('group version drift requires policy review and cannot silently classify a 
 });
 test('schema-invalid rows, duplicate keys, mixed generations and changed attribute definitions reject the generation',()=>{
   const invalid=input();find(invalid,'types',587).unexpected=true;
-  assert.throws(()=>normalize(invalid),{code:'invalid_record'});
+  assert.throws(()=>normalize(invalid),{code:'invalid_projection'});
   const duplicate=input();duplicate.tables.types.rows.push(structuredClone(find(duplicate,'types',587)));
   assert.throws(()=>normalize(duplicate),{code:'duplicate_or_invalid_id'});
   const mixed=input();mixed.tables.groups.release='20261128T110709Z';assert.throws(()=>normalize(mixed),{code:'mixed_release'});
