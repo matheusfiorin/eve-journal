@@ -173,10 +173,11 @@ export const POCHVEN_REGION = 10000070, ZARZAKH = 30100000;
 // The largest ship a hole passes, from its jump mass in kg (D-09).
 const holeSize = jump => !(jump > 0) ? null : jump <= 5e6 ? 'S' : jump <= 62e6 ? 'M' : jump <= 375e6 ? 'L' : jump <= 1e9 ? 'XL' : 'cap';
 // Needs the SDE files mapSolarSystems, mapRegions, mapConstellations, types, groups, categories, dogmaAttributes and typeDogma.
-// The class comes from wormholeClassID on the system, then its constellation, then its region (Q-05: the SDE's field name is
-// unconfirmed), else from the mapLocationWormholeClasses table keyed the same way. statics is scripts/data/wh-statics.json
+// The class comes from wormholeClassID on the system, then its constellation, then its region (Q-05: confirmed against the
+// JSONL SDE of Dec 2026), else from the older mapLocationWormholeClasses table keyed the same way. The effect comes from the
+// system's mapSecondarySuns row (its effect beacon type), and shattered from the constellations in the statics file. statics is scripts/data/wh-statics.json
 // ({systems:{id:[typeName, ...]}}) and may be empty.
-export function jspace({mapSolarSystems, mapRegions = [], mapConstellations = [], mapLocationWormholeClasses = [], types, groups, categories, dogmaAttributes, typeDogma}, statics = {systems:{}}) {
+export function jspace({mapSolarSystems, mapRegions = [], mapConstellations = [], mapLocationWormholeClasses = [], mapSecondarySuns = [], types, groups, categories, dogmaAttributes, typeDogma}, statics = {systems:{}}) {
   const typeById = byKey(types), groupById = byKey(groups), categoryById = byKey(categories), nameOf = id => sdeName(typeById.get(id)?.name);
   const groupOf = t => sdeName(groupById.get(t.groupID)?.name), categoryOf = t => sdeName(categoryById.get(groupById.get(t.groupID)?.categoryID)?.name);
   const attr = Object.fromEntries(Object.entries(WH_ATTRS).map(([k, n]) => [k, dogmaAttributes.find(a => a.name === n)?._key]));
@@ -187,12 +188,15 @@ export function jspace({mapSolarSystems, mapRegions = [], mapConstellations = []
   const whClass = s => s.wormholeClassID ?? constellations.get(s.constellationID)?.wormholeClassID ?? regions.get(s.regionID)?.wormholeClassID
     ?? table.get(s._key) ?? table.get(s.constellationID) ?? table.get(s.regionID);
 
+  const effectOf = new Map(mapSecondarySuns.map(r => [r.solarSystemID, r.effectBeaconTypeID ?? r.typeID]));
+  const shattered = new Set(statics.shatteredConstellations || []);
   const whTypes = {};
   for (const t of types) if (groupOf(t) === 'Wormhole') {
     const [time] = values(t._key, attr.time), [total] = values(t._key, attr.total), [regen] = values(t._key, attr.regen), [jump] = values(t._key, attr.jump);
     // Several target values mark a hole that opens into several classes; none at all is a K162.
     const targets = [...new Set(values(t._key, attr.target).filter(v => v > 0).map(v => CLASS_CODE[v]).filter(Boolean))];
-    whTypes[sdeName(t.name)] = [targets.length ? targets : [...ANY_DEST], Math.round((time || 0) / 60 * 100) / 100, total || 0, jump || 0, regen || 0, holeSize(jump)];
+    // The SDE names them "Wormhole C247"; pilots, scanners and the statics table say "C247".
+    whTypes[sdeName(t.name).replace(/^Wormhole /, '')] = [targets.length ? targets : [...ANY_DEST], Math.round((time || 0) / 60 * 100) / 100, total || 0, jump || 0, regen || 0, holeSize(jump)];
   }
   for (const [id, list] of Object.entries(statics.systems || {})) for (const type of list) if (!whTypes[type]) throw new Error(`static ${type} of system ${id} is not a wormhole type in the SDE`);
 
@@ -205,8 +209,8 @@ export function jspace({mapSolarSystems, mapRegions = [], mapConstellations = []
     const code = special || CLASS_CODE[whClass(s)];
     if (inJ) { seen++; if (code) classed++; }
     if (!code) continue;
-    const sun = nameOf(s.secondarySun?.typeID) || '', name = sdeName(s.name);
-    systems[s._key] = [name, code, EFFECTS.find(([re]) => re.test(sun))?.[1] || 0, inJ ? [...(statics.systems?.[s._key] || [])] : [], s.regionID, s.constellationID, inJ && (code === 'c13' || /^J0/.test(name)) ? 1 : 0];
+    const sun = nameOf(effectOf.get(s._key)) || '', name = sdeName(s.name);
+    systems[s._key] = [name, code, EFFECTS.find(([re]) => re.test(sun))?.[1] || 0, inJ ? [...(statics.systems?.[s._key] || [])] : [], s.regionID, s.constellationID, inJ && (code === 'c13' || shattered.has(s.constellationID) || (!shattered.size && /^J0/.test(name))) ? 1 : 0];
   }
   // A class field the SDE renamed would otherwise ship an empty map without a word.
   if (seen && !classed) throw new Error(`no J-space system has a wormhole class; sample system keys: ${Object.keys(mapSolarSystems[0] || {}).join(',')}`);
@@ -271,7 +275,7 @@ async function main() {
   meta.starters = [];
   let map = null, chain = null;
   try {
-    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations'], ['dogmaAttributes', 'typeDogma', 'mapLocationWormholeClasses']);
+    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations'], ['dogmaAttributes', 'typeDogma', 'mapLocationWormholeClasses', 'mapSecondarySuns']);
     try {
       map = universe(data);
       const linked = Object.values(map.systems).filter(s => s[3].length).length;

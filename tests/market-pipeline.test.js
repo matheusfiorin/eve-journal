@@ -137,7 +137,7 @@ test('the pipeline and the Worker pin the same ESI compatibility date',async()=>
 
 // ---- S01: J-space document, built from a slice of the SDE's JSONL files (tests/fixtures/sde-jspace) ----
 const SDE_DIR=new URL('./fixtures/sde-jspace/',import.meta.url);
-const sdeSlice=async()=>Object.fromEntries(await Promise.all(['mapSolarSystems','mapStargates','mapRegions','mapConstellations','mapLocationWormholeClasses','types','groups','categories','dogmaAttributes','typeDogma'].map(async f=>[f,(await readFile(new URL(`${f}.jsonl`,SDE_DIR),'utf8')).split('\n').filter(Boolean).map(l=>JSON.parse(l))])));
+const sdeSlice=async()=>Object.fromEntries(await Promise.all(['mapSolarSystems','mapStargates','mapRegions','mapConstellations','mapLocationWormholeClasses','mapSecondarySuns','types','groups','categories','dogmaAttributes','typeDogma'].map(async f=>[f,(await readFile(new URL(`${f}.jsonl`,SDE_DIR),'utf8')).split('\n').filter(Boolean).map(l=>JSON.parse(l))])));
 test('jspace() classes C1–C6, C13, Thera, Drifter, Pochven, Zarzakh from a fixture SDE; excludes 32xxxxxx',async()=>{
  const j=jspace(await sdeSlice());const code=id=>j.systems[id]?.[1];
  assert.deepEqual([31000001,31000010,31000020,31000030,31000040,31000050].map(code),['c1','c2','c3','c4','c5','c6'],'region, system and constellation fields all resolve');
@@ -175,7 +175,9 @@ test('jspace() rejects a static not in the SDE wormhole types',async()=>{
  assert.deepEqual(jspace(sde,{systems:{31000001:['H121','K162']}}).systems[31000001][3],['H121','K162']);assert.equal(jspace(sde).systems[31000001][3].length,0,'works with an empty table');
  assert.throws(()=>jspace(sde,{systems:{31000001:['ZZZ9']}}),/static ZZZ9 .* not a wormhole type/);
  const vendored=JSON.parse(await readFile(new URL('../scripts/data/wh-statics.json',import.meta.url),'utf8'));
- assert.deepEqual(Object.keys(vendored).sort(),['commit','licence','source','systems']);assert.doesNotThrow(()=>jspace(sde,vendored));
+ assert.deepEqual(Object.keys(vendored).sort(),['commit','licence','shatteredConstellations','source','systems']);
+ // The fixture SDE holds 10 types, so the vendored table is checked for shape here; jspace() checks every static against the real SDE on each pipeline run.
+ assert.ok(Object.keys(vendored.systems).length>=2600);assert.ok(Object.values(vendored.systems).flat().every(t=>/^[A-Z]\d{3}$/.test(t)));assert.ok(vendored.shatteredConstellations.length>0);
 });
 test('jspace document under 150 KB gzipped',async()=>{
  const sde=await sdeSlice(),size=doc=>gzipSync(JSON.stringify(doc)).length;

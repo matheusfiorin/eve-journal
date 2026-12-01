@@ -584,6 +584,21 @@ NFR-02 now names FCM data-only messages as an allowed transport.
 
 **Serves:** FR-04, FR-06, FR-08, FR-12, NFR-04, NFR-10, MC-11.
 
+## D-33: Data checked against the real SDE (Accepted, 1 Dec 2026). Answers Q-05; closes T-S01-01 and T-S01-06
+A check ran `jspace()` on the current JSONL SDE with the vendored statics.
+- **Q-05.** The class is `wormholeClassID` on systems, constellations and regions. The old table is only a fallback.
+- **Effects.** They come from `mapSecondarySuns.effectBeaconTypeID`, not from a field on the system.
+- **Type names.** SDE names carry a "Wormhole " prefix, which is stripped.
+- **Shattered.** It comes from the vendored `shatteredConstellations` (8 constellations, 105 systems). The `J0` name rule
+  is kept only as a fallback.
+- **Zarzakh.** It has stargates (to Turnur and others), confirming D-24.
+- **Type attributes.** The SDE is authoritative. 25 of 100 types differ from Wanderer's `wormholes.json`; the list is in
+  `scripts/data/README.md`.
+- **Result.** 2,604 J-space systems, 104 types, 430 ships, 18 structure types including the Metenox and Ansiblex. The
+  document is 26 KB gzipped.
+
+**Serves:** MC-01, MC-02, MC-11, FR-01, FR-02, NFR-09.
+
 ---
 
 ## Open questions (need an answer before the named spec merges)
@@ -593,5 +608,5 @@ NFR-02 now names FCM data-only messages as an allowed transport.
 | Q-02 (answered, D-32) | Current in-game time stage texts and thresholds (D-07) | S02 | owner (check in game) |
 | Q-03 | Does ESI `universe/system_kills` include J-space systems today? (D-18) | S11 | implementer (one ESI call) |
 | Q-04 (answered, D-32) | Should tracking default to on for the pilot who creates the chain? (D-10 says off) | S07 | owner |
-| Q-05 | Which SDE field or table holds the wormhole class in the current JSONL SDE? (D-24) | S01 | implementer (T-S01-02) |
+| Q-05 (answered, D-33) | Which SDE field or table holds the wormhole class in the current JSONL SDE? (D-24) | S01 | implementer (T-S01-02) |
 | Q-06 (answered, D-32) | Which client language(s) do the pilots use? English is assumed (D-28) | S03 | owner |
