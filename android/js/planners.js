@@ -23,7 +23,7 @@ import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
 
 // The gate map is about 1 MB: it is loaded once with universe.load and kept, with its graph.
-let universe = null, g = null, meta = null, orders = null, rawRegions = [];
+let universe = null, g = null, meta = null, orders = null, rawRegions = [], jspace = null;
 const need = () => { if (!g) throw new Error('Load the universe first (universe.load).'); return g; };
 const systemOut = s => s && {id:s.id, name:s.name, sec:s.sec, region:s.region};
 // Region 0's merged data (MarketData.metaData: traffic, risk, activity, skill ids, ores…): loaded with market.meta, kept.
@@ -36,6 +36,9 @@ const ctx = {graph:need, meta:needMeta, book:needBook, regions:() => rawRegions}
 const api = {
   'universe.load': ({universe:u}) => { universe = u; g = route.graph(u); return {systems:g.systems.size, version:u?.version ?? null}; },
   'universe.loaded': () => ({loaded:Boolean(g), systems:g ? g.systems.size : 0}),
+  // The J-space document (S01) is separate from the gate map: it is held as is, and nothing here needs the universe first.
+  'jspace.load': ({jspace:j}) => { jspace = j || null; return {systems:j ? Object.keys(j.systems || {}).length : 0, types:j ? Object.keys(j.types || {}).length : 0, version:j?.version ?? null}; },
+  'jspace.loaded': () => ({loaded:Boolean(jspace), version:jspace?.version ?? null}),
   // Region 0's data for the Plan screens; `stamp` lets the app skip a reload when nothing changed.
   'market.meta': ({meta:m, stamp = null}) => { meta = m || {}; meta.__stamp = stamp; return {stamp}; },
   'market.book': ({regions = [], stamp = null}) => { rawRegions = regions; orders = market.book(regions); orders.__stamp = stamp; return {items:orders.items.size, stations:orders.stations.size}; },

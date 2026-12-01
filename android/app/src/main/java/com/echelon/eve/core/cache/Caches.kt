@@ -54,6 +54,25 @@ class UniverseCache(private val dir: File) {
     fun versions(): List<String> = dir.listFiles()?.map { it.name }?.filter { it.startsWith("universe-") }?.map { it.removePrefix("universe-").removeSuffix(".json") } ?: emptyList()
 }
 
+/**
+ * The J-space document (wormhole systems, hole types, ship and structure tables), keyed by version like [UniverseCache]
+ * but under its own file prefix: UniverseCache.put() deletes every other `universe-*` file, so a second entry there would
+ * be wiped by the next universe update (G-08).
+ */
+class JspaceCache(private val dir: File) {
+    private fun file(version: String) = File(dir, "jspace-${version.replace(Regex("[^A-Za-z0-9._-]"), "_")}.json")
+    fun get(version: String): String? = runCatching { file(version).takeIf { it.exists() }?.readText() }.getOrNull()
+    fun put(version: String, json: String) {
+        runCatching {
+            dir.mkdirs()
+            val keep = file(version)
+            atomicWrite(keep, json)
+            dir.listFiles { f -> f.name.startsWith("jspace-") && f != keep }?.forEach { it.delete() }
+        }
+    }
+    fun versions(): List<String> = dir.listFiles()?.map { it.name }?.filter { it.startsWith("jspace-") && it.endsWith(".json") }?.map { it.removePrefix("jspace-").removeSuffix(".json") } ?: emptyList()
+}
+
 /** Write to a temporary file, then rename, so a crash mid-write never leaves half a document behind. */
 internal fun atomicWrite(target: File, text: String) {
     val tmp = File(target.parentFile, "${target.name}.tmp")

@@ -1,0 +1,29 @@
+{"_key":34001,"name":{"en":"K162"},"groupID":988,"published":false}
+{"_key":34002,"name":{"en":"H121"},"groupID":988,"published":false}
+{"_key":34003,"name":{"en":"C125"},"groupID":988,"published":false}
+{"_key":34004,"name":{"en":"O883"},"groupID":988,"published":false}
+{"_key":34005,"name":{"en":"X877"},"groupID":988,"published":false}
+{"_key":34006,"name":{"en":"N432"},"groupID":988,"published":false}
+{"_key":34007,"name":{"en":"V911"},"groupID":988,"published":false}
+{"_key":34008,"name":{"en":"W237"},"groupID":988,"published":false}
+{"_key":34009,"name":{"en":"B274"},"groupID":988,"published":false}
+{"_key":34010,"name":{"en":"R943"},"groupID":988,"published":false}
+{"_key":30574,"name":{"en":"Red Giant Effect Beacon Class 1"},"groupID":920,"published":false}
+{"_key":30575,"name":{"en":"Pulsar Effect Beacon Class 2"},"groupID":920,"published":false}
+{"_key":30576,"name":{"en":"Magnetar Effect Beacon Class 3"},"groupID":920,"published":false}
+{"_key":30577,"name":{"en":"Wolf Rayet Effect Beacon Class 4"},"groupID":920,"published":false}
+{"_key":30578,"name":{"en":"Black Hole Effect Beacon Class 5"},"groupID":920,"published":false}
+{"_key":30579,"name":{"en":"Cataclysmic Variable Effect Beacon Class 6"},"groupID":920,"published":false}
+{"_key":587,"name":{"en":"Rifter"},"groupID":25,"published":true,"mass":1067000}
+{"_key":11993,"name":{"en":"Cerberus"},"groupID":26,"published":true,"mass":12000000}
+{"_key":23757,"name":{"en":"Archon"},"groupID":547,"published":true,"mass":1100000000}
+{"_key":20183,"name":{"en":"Providence"},"groupID":513,"published":true,"mass":1200000000}
+{"_key":11567,"name":{"en":"Avatar"},"groupID":30,"published":true,"mass":2200000000}
+{"_key":99999,"name":{"en":"Hidden Hull"},"groupID":25,"published":false,"mass":1}
+{"_key":35832,"name":{"en":"Astrahus"},"groupID":1657,"published":true}
+{"_key":35827,"name":{"en":"Sotiyo"},"groupID":1404,"published":true}
+{"_key":35835,"name":{"en":"Athanor"},"groupID":1406,"published":true}
+{"_key":81826,"name":{"en":"Metenox Moon Drill"},"groupID":4744,"published":true}
+{"_key":35841,"name":{"en":"Ansiblex Jump Gate"},"groupID":1408,"published":true}
+{"_key":99998,"name":{"en":"Test Structure"},"groupID":1657,"published":false}
+{"_key":3001,"name":{"en":"Heat Sink I"},"groupID":53,"published":true,"mass":5}
