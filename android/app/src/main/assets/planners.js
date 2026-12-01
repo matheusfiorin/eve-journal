@@ -37,7 +37,7 @@
   var secClass = (sec) => secShown(sec) >= 0.5 ? "hi" : secShown(sec) > 0 ? "low" : "null";
   function graph(universe2) {
     const systems = /* @__PURE__ */ new Map(), stations = /* @__PURE__ */ new Map();
-    for (const [id, [name, sec, region, links, belts = 0, pos = null, p2 = null, constellation = null]] of Object.entries(universe2?.systems || {})) systems.set(Number(id), { id: Number(id), name, sec, region, links, belts, pos, p2, constellation });
+    for (const [id, [name, sec, region, links, belts = 0, pos2 = null, p2 = null, constellation = null]] of Object.entries(universe2?.systems || {})) systems.set(Number(id), { id: Number(id), name, sec, region, links, belts, pos: pos2, p2, constellation });
     for (const [id, system, flags, name] of universe2?.stations || []) stations.set(id, { id, system, flags, name });
     const g2 = { systems, stations, regions: universe2?.regions || {}, constellations: universe2?.constellations || {} };
     numbered(g2);
@@ -146,37 +146,37 @@
       path(t) {
         let i = index.get(t);
         if (i === void 0 || dist[i] === Infinity) return null;
-        const list = [];
-        for (; i !== src; i = prev[i]) list.push(ids[i]);
-        list.push(from);
-        return list.reverse();
+        const list2 = [];
+        for (; i !== src; i = prev[i]) list2.push(ids[i]);
+        list2.push(from);
+        return list2.reverse();
       },
       // The overlay edge used for each step of path(t) (null for a gate), so a caller can say how each jump is made.
       via(t) {
         let i = index.get(t);
         if (i === void 0 || dist[i] === Infinity) return null;
-        const list = [];
-        for (; i !== src; i = prev[i]) list.push(pe ? pe[i] : null);
-        return list.reverse();
+        const list2 = [];
+        for (; i !== src; i = prev[i]) list2.push(pe ? pe[i] : null);
+        return list2.reverse();
       }
     };
   }
   function overlay(g2, { nodes = [], edges = [] } = {}) {
-    const b = numbered(g2), own = /* @__PURE__ */ new Map(), added = /* @__PURE__ */ new Map(), ids = b.ids.slice();
+    const b = numbered(g2), own2 = /* @__PURE__ */ new Map(), added = /* @__PURE__ */ new Map(), ids = b.ids.slice();
     for (const n of nodes) {
       if (b.index.has(n.id) || added.has(n.id)) continue;
       added.set(n.id, ids.length);
       ids.push(n.id);
-      own.set(n.id, { id: n.id, name: n.name ?? String(n.id), sec: n.sec ?? -1, region: n.region ?? null, links: [], belts: 0, pos: null, p2: null, constellation: null });
+      own2.set(n.id, { id: n.id, name: n.name ?? String(n.id), sec: n.sec ?? -1, region: n.region ?? null, links: [], belts: 0, pos: null, p2: null, constellation: null });
     }
     const index = { get: (id) => added.get(id) ?? b.index.get(id), has: (id) => added.has(id) || b.index.has(id) }, extra = /* @__PURE__ */ new Map();
-    let count2 = 0;
+    let count3 = 0;
     const add = (from, to, e, a, bb) => {
       const i = index.get(from), j = index.get(to);
       if (i === void 0 || j === void 0) return;
       if (!extra.has(i)) extra.set(i, []);
       extra.get(i).push({ ...e, a, b: bb, to: j });
-      count2++;
+      count3++;
     };
     for (const e of edges) {
       add(e.a, e.b, e, e.a, e.b);
@@ -185,22 +185,22 @@
     const hi = new Uint8Array(ids.length);
     hi.set(b.hi);
     const systems = {
-      get: (id) => own.get(id) ?? g2.systems.get(id),
-      has: (id) => own.has(id) || g2.systems.has(id),
+      get: (id) => own2.get(id) ?? g2.systems.get(id),
+      has: (id) => own2.has(id) || g2.systems.has(id),
       get size() {
-        return g2.systems.size + own.size;
+        return g2.systems.size + own2.size;
       },
       *values() {
         yield* g2.systems.values();
-        yield* own.values();
+        yield* own2.values();
       },
       *keys() {
         yield* g2.systems.keys();
-        yield* own.keys();
+        yield* own2.keys();
       }
     };
     const g22 = { systems, stations: g2.stations, regions: g2.regions, constellations: g2.constellations, base: g2 };
-    NUMBERED.set(g22, { index, ids, start: b.start, to: b.to, hi, extra, heapCost: new Float64Array(b.to.length + count2 + 1), heapNode: new Int32Array(b.to.length + count2 + 1) });
+    NUMBERED.set(g22, { index, ids, start: b.start, to: b.to, hi, extra, heapCost: new Float64Array(b.to.length + count3 + 1), heapNode: new Int32Array(b.to.length + count3 + 1) });
     return g22;
   }
   var systemIndex = (g2) => numbered(g2).index;
@@ -222,33 +222,33 @@
     return dist;
   }
   function leg(g2, from, to, cache = /* @__PURE__ */ new Map(), { safe = true } = {}) {
-    const key = safe ? from : `${from}:unsafe`;
-    if (!cache.has(key)) cache.set(key, paths(g2, from, { safe }));
-    const list = cache.get(key).path(to);
-    if (!list) return null;
-    const systems = list.map((id) => g2.systems.get(id));
-    return { from, to, systems, jumps: list.length - 1, risky: systems.slice(1).filter((s) => secClass(s.sec) !== "hi").length };
+    const key2 = safe ? from : `${from}:unsafe`;
+    if (!cache.has(key2)) cache.set(key2, paths(g2, from, { safe }));
+    const list2 = cache.get(key2).path(to);
+    if (!list2) return null;
+    const systems = list2.map((id) => g2.systems.get(id));
+    return { from, to, systems, jumps: list2.length - 1, risky: systems.slice(1).filter((s) => secClass(s.sec) !== "hi").length };
   }
   function facilities(g2, from, flag, indexOf, { maxJumps = 10, limit = 3 } = {}) {
     const route = paths(g2, from), seen = /* @__PURE__ */ new Set(), out4 = [];
     for (const station of g2.stations.values()) {
       const system = g2.systems.get(station.system);
       if (!(station.flags & flag) || seen.has(system.id) || secClass(system.sec) !== "hi") continue;
-      const list = route.path(system.id);
-      if (!list || list.length - 1 > maxJumps || list.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const list2 = route.path(system.id);
+      if (!list2 || list2.length - 1 > maxJumps || list2.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
       const index = indexOf(system.id);
       if (!Number.isFinite(index)) continue;
       seen.add(system.id);
-      out4.push({ station, system, jumps: list.length - 1, index });
+      out4.push({ station, system, jumps: list2.length - 1, index });
     }
     return out4.sort((a, b) => a.index - b.index || a.jumps - b.jumps).slice(0, limit);
   }
   function nearest(g2, from, places, cache = /* @__PURE__ */ new Map()) {
     let best = null;
     const cost = (r) => r.jumps + r.risky * LOW_SEC_PENALTY;
-    for (const place of places) {
-      const route = place?.system ? leg(g2, from, place.system, cache) : null;
-      if (route && (!best || cost(route) < cost(best.route))) best = { place, route };
+    for (const place2 of places) {
+      const route = place2?.system ? leg(g2, from, place2.system, cache) : null;
+      if (route && (!best || cost(route) < cost(best.route))) best = { place: place2, route };
     }
     return best;
   }
@@ -311,19 +311,19 @@
     const g22 = overlay(g2, { nodes, edges });
     const f = typeof filter.edge === "function" ? filter : chainFilter({ jspaceCost, ...filter }, g22);
     const opts = { weight: f.weight, edge: f.edge };
-    let list, vias;
+    let list2, vias;
     if (kind) {
       const n = nearestBy(g22, from, kind, { ...opts, exits });
       if (!n) return null;
-      list = n.path;
+      list2 = n.path;
       vias = n.via;
     } else {
       const run = paths(g22, from, opts);
-      list = run.path(to);
-      if (!list) return null;
+      list2 = run.path(to);
+      if (!list2) return null;
       vias = run.via(to);
     }
-    const path = list.map((id, i) => {
+    const path = list2.map((id, i) => {
       const e = i ? vias[i - 1] : null, step = { id, name: g22.systems.get(id)?.name ?? String(id) };
       if (i) step.via = e ? e.kind === "thera" ? "thera" : "wormhole" : "gate";
       if (e && f.warn?.(e)) step.warn = true;
@@ -333,7 +333,7 @@
   }
   var slug = (name) => encodeURIComponent(name.replaceAll(" ", "_"));
   var dotlanSystem = (name) => `https://evemaps.dotlan.net/system/${slug(name)}`;
-  var dotlanRoute = (names) => `https://evemaps.dotlan.net/route/${names.map(slug).join(":")}`;
+  var dotlanRoute = (names2) => `https://evemaps.dotlan.net/route/${names2.map(slug).join(":")}`;
 
   // exploration.js
   var exploration_exports = {};
@@ -420,40 +420,40 @@
   var DOCK_SECONDS = 240;
   function sites(g2, from, { values, rate, hold, activity = {}, maxJumps = 10, lowsec = false, session = 7200, limit = 8 }) {
     const route = paths(g2, from, { safe: !lowsec }), out4 = [];
-    const fill = hold / rate, efficiency = fill / (fill + DOCK_SECONDS);
+    const fill2 = hold / rate, efficiency = fill2 / (fill2 + DOCK_SECONDS);
     for (const system of g2.systems.values()) {
       if (!system.belts || !lowsec && secClass(system.sec) !== "hi" || secClass(system.sec) === "null") continue;
-      const list = route.path(system.id);
-      if (!list || list.length - 1 > maxJumps) continue;
-      if (!lowsec && list.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const list2 = route.path(system.id);
+      if (!list2 || list2.length - 1 > maxJumps) continue;
+      if (!lowsec && list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
       const ores = oresAt(system.sec, system.region).map((n) => values.get(n)).filter((v) => v?.perM3 > 0).sort((a, b) => b.perM3 - a.perM3);
       if (!ores.length) continue;
       const iskHour = rate * 3600 * efficiency * ores[0].perM3;
       const [kills = 0, , jumps = 0] = activity[system.id] || [];
-      const travel = (list.length - 1) * 60;
+      const travel = (list2.length - 1) * 60;
       const risk = 1 / (1 + kills) * (secClass(system.sec) === "hi" ? 1 : 0.6);
       const crowd = jumps > 1e3 ? 0.7 : jumps > 300 ? 0.85 : 1;
       const score = iskHour * risk * crowd * Math.max(0, session - travel) / session;
-      out4.push({ system, jumps: list.length - 1, ores, iskHour, kills, traffic: jumps, risk, crowd, score, lowsec: list.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi") });
+      out4.push({ system, jumps: list2.length - 1, ores, iskHour, kills, traffic: jumps, risk, crowd, score, lowsec: list2.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi") });
     }
     return out4.sort((a, b) => b.score - a.score).slice(0, limit);
   }
-  function ledger(rows, ores, values, names = (id) => `System ${id}`) {
+  function ledger(rows, ores, values, names2 = (id) => `System ${id}`) {
     const grade = new Map(ores.flatMap((o) => Object.entries(o.grades).map(([id, bonus]) => [Number(id), { ore: o, bonus }])));
     const bySystem = /* @__PURE__ */ new Map();
     let units = 0, m3 = 0, isk = 0;
-    for (const row of rows || []) {
-      const g2 = grade.get(row.type_id);
+    for (const row2 of rows || []) {
+      const g2 = grade.get(row2.type_id);
       if (!g2) continue;
-      const value = row.quantity * (values.get(g2.ore.n)?.perUnit || 0) * (1 + g2.bonus), vol = row.quantity * g2.ore.vol;
-      units += row.quantity;
+      const value = row2.quantity * (values.get(g2.ore.n)?.perUnit || 0) * (1 + g2.bonus), vol = row2.quantity * g2.ore.vol;
+      units += row2.quantity;
       m3 += vol;
       isk += value;
-      const s = bySystem.get(row.solar_system_id) || { id: row.solar_system_id, name: names(row.solar_system_id), m3: 0, isk: 0, days: /* @__PURE__ */ new Set() };
+      const s = bySystem.get(row2.solar_system_id) || { id: row2.solar_system_id, name: names2(row2.solar_system_id), m3: 0, isk: 0, days: /* @__PURE__ */ new Set() };
       s.m3 += vol;
       s.isk += value;
-      s.days.add(row.date);
-      bySystem.set(row.solar_system_id, s);
+      s.days.add(row2.date);
+      bySystem.set(row2.solar_system_id, s);
     }
     return { units, m3, isk, days: new Set((rows || []).map((r) => r.date)).size, systems: [...bySystem.values()].map((s) => ({ ...s, days: s.days.size })).sort((a, b) => b.isk - a.isk) };
   }
@@ -468,10 +468,10 @@
     for (const system of g2.systems.values()) {
       const band = secClass(system.sec);
       if (!bands.has(band)) continue;
-      const list = route.path(system.id);
-      if (!list || list.length - 1 > maxJumps) continue;
-      if (!bands.has("low") && !bands.has("null") && list.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
-      const jumps = list.length - 1;
+      const list2 = route.path(system.id);
+      if (!list2 || list2.length - 1 > maxJumps) continue;
+      if (!bands.has("low") && !bands.has("null") && list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const jumps = list2.length - 1;
       const day = traffic[system.id] ?? (hour.jumps?.[system.id] || 0) * 24;
       const dead = kills[system.id] ?? (hour.kills?.[system.id] || 0) * 6;
       const quiet = 1 / (1 + day / 150);
@@ -486,7 +486,7 @@
   }
   function visitedMap(...sources) {
     const out4 = /* @__PURE__ */ new Map();
-    for (const list of sources) for (const [id, at] of list || []) if (!(out4.get(id) >= at)) out4.set(id, at);
+    for (const list2 of sources) for (const [id, at] of list2 || []) if (!(out4.get(id) >= at)) out4.set(id, at);
     return out4;
   }
   var PLAN = [
@@ -503,28 +503,28 @@
     ["cloaking", 4, "Covert Ops Cloaking Device: warp cloaked, the way to survive low and null"],
     ["covertOps", 1, "Astero or covert-ops frigates for low-sec, null-sec and wormholes"]
   ];
-  function nextSkills(level, count2 = 4) {
-    return PLAN.filter(([key, lvl]) => level(key) < lvl).slice(0, count2).map(([key, lvl, why]) => ({ key, from: level(key), level: lvl, why }));
+  function nextSkills(level, count3 = 4) {
+    return PLAN.filter(([key2, lvl]) => level(key2) < lvl).slice(0, count3).map(([key2, lvl, why]) => ({ key: key2, from: level(key2), level: lvl, why }));
   }
   var EXPLORERS = { caldariFrigate: { race: "Caldari", ship: "Heron", id: 605 }, gallenteFrigate: { race: "Gallente", ship: "Imicus", id: 607 }, amarrFrigate: { race: "Amarr", ship: "Magnate", id: 29248 }, minmatarFrigate: { race: "Minmatar", ship: "Probe", id: 586 } };
   function explorerFor(level) {
-    return Object.entries(EXPLORERS).map(([key, e]) => ({ ...e, key, level: level(key) })).sort((a, b) => b.level - a.level)[0];
+    return Object.entries(EXPLORERS).map(([key2, e]) => ({ ...e, key: key2, level: level(key2) })).sort((a, b) => b.level - a.level)[0];
   }
   function shortcuts(g2, from, signatures, { maxJumps = 15, limit = 8 } = {}) {
     const route = paths(g2, from, { safe: false }), out4 = [];
     for (const s of signatures || []) {
       if (s.signature_type !== "wormhole" || !g2.systems.has(s.in_system_id)) continue;
-      const list = route.path(s.in_system_id);
-      if (!list || list.length - 1 > maxJumps) continue;
+      const list2 = route.path(s.in_system_id);
+      if (!list2 || list2.length - 1 > maxJumps) continue;
       out4.push({
         hub: s.out_system_name,
         system: g2.systems.get(s.in_system_id),
-        jumps: list.length - 1,
+        jumps: list2.length - 1,
         size: s.max_ship_size,
         hours: s.remaining_hours,
         type: s.wh_type,
         signature: s.in_signature,
-        lowsec: list.some((id) => secClass(g2.systems.get(id).sec) !== "hi")
+        lowsec: list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")
       });
     }
     return out4.sort((a, b) => a.jumps - b.jumps).slice(0, limit);
@@ -564,7 +564,7 @@
   var ALPHA_TAX = 0.02;
   var RESEARCH_SECONDS = [0, 105, 250, 595, 1414, 3360, 8e3, 19e3, 45255, 107700, 256e3];
   function skillLevels(skills, ids = {}) {
-    return Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, levelOf(skills, id)]));
+    return Object.fromEntries(Object.entries(ids).map(([key2, id]) => [key2, levelOf(skills, id)]));
   }
   var isAlpha = (skills) => Boolean(skills?.skills?.some((s) => s.active_skill_level < s.trained_skill_level));
   var SLOT_SKILLS = { massProduction: 3387, advancedMassProduction: 24625, labOperation: 3406, advancedLabOperation: 24624 };
@@ -574,10 +574,10 @@
   function materialsFor(base, runs, me) {
     return Math.max(runs, Math.ceil(Math.round(base * runs * (1 - me / 100) * 100) / 100));
   }
-  var researchTarget = (rank2) => rank2 <= 3 ? 10 : rank2 <= 6 ? 8 : 6;
-  function researchTime(rank2, from, to, l = {}) {
+  var researchTarget = (rank3) => rank3 <= 3 ? 10 : rank3 <= 6 ? 8 : 6;
+  function researchTime(rank3, from, to, l = {}) {
     let seconds = 0;
-    for (let n = from + 1; n <= to; n++) seconds += RESEARCH_SECONDS[n] * rank2;
+    for (let n = from + 1; n <= to; n++) seconds += RESEARCH_SECONDS[n] * rank3;
     return seconds * (1 - 0.05 * (l.metallurgy || 0)) * (1 - 0.03 * (l.advancedIndustry || 0));
   }
   function researchCost(eiv, from, to, index, alpha = false) {
@@ -598,8 +598,8 @@
     const bill = bills[0];
     if (!bill) return null;
     const ask = (type) => bill.asks[s.m.findIndex(([t]) => t === type)].price;
-    const own = owned2?.(s.bp) || null, copy = own?.kind === "bpc", price = own ? 0 : s.price, te = own?.te || 0;
-    const from = own?.me || 0, me = copy ? from : Math.max(from, researchTarget(s.rank)), maxRuns = copy ? Math.max(1, own.runs || 1) : Infinity;
+    const own2 = owned2?.(s.bp) || null, copy = own2?.kind === "bpc", price = own2 ? 0 : s.price, te = own2?.te || 0;
+    const from = own2?.me || 0, me = copy ? from : Math.max(from, researchTarget(s.rank)), maxRuns = copy ? Math.max(1, own2.runs || 1) : Infinity;
     const perUnit = s.t / s.q;
     const hub = Object.entries(product.byRegion || {}).sort((a, b) => b[1] - a[1])[0]?.[0];
     const sell = product.sells.find((x) => region(x.loc) === hub) || product.sells[0];
@@ -634,7 +634,7 @@
       ...s,
       price,
       listPrice: s.price,
-      owned: own,
+      owned: own2,
       me,
       research,
       unitsPerDay,
@@ -662,8 +662,8 @@
   }
   var RISK = { thin: 0.5, spike: 0.6, crowded: 0.8, slow: 0.7, margin: 0.7 };
   var confidence = (pick) => pick.flags.reduce((c, f) => c * (RISK[f] || 1), 1);
-  function rank(list, budget) {
-    return list.filter((x) => x && x.profit > 0 && x.payback < 60).map((x) => ({ ...x, flags: x.flags || [], affordable: !(budget >= 0) || x.invest <= budget })).map((x) => ({ ...x, score: x.profitDay / Math.max(1, x.payback) * confidence(x) })).sort((a, b) => b.affordable - a.affordable || a.flags.includes("skills") - b.flags.includes("skills") || b.score - a.score);
+  function rank(list2, budget) {
+    return list2.filter((x) => x && x.profit > 0 && x.payback < 60).map((x) => ({ ...x, flags: x.flags || [], affordable: !(budget >= 0) || x.invest <= budget })).map((x) => ({ ...x, score: x.profitDay / Math.max(1, x.payback) * confidence(x) })).sort((a, b) => b.affordable - a.affordable || a.flags.includes("skills") - b.flags.includes("skills") || b.score - a.score);
   }
   function portfolio(picks, { slots: free = 1, budget = Infinity } = {}) {
     const chosen = [];
@@ -698,20 +698,20 @@
     ["massProduction", 5, true, "6 manufacturing slots; unlocks Advanced Mass Production"],
     ["labOperation", 5, true, "6 research slots"]
   ];
-  function nextSkills2(l, alpha, count2 = 4) {
-    return SKILL_PLAN.filter(([key, level, omega]) => (l[key] || 0) < level && !(omega && alpha)).slice(0, count2).map(([key, level, omega, why]) => ({ key, from: l[key] || 0, level, omega, why }));
+  function nextSkills2(l, alpha, count3 = 4) {
+    return SKILL_PLAN.filter(([key2, level, omega]) => (l[key2] || 0) < level && !(omega && alpha)).slice(0, count3).map(([key2, level, omega, why]) => ({ key: key2, from: l[key2] || 0, level, omega, why }));
   }
   function wingAssign(crew) {
     const taken = /* @__PURE__ */ new Set(), plans = crew.map(() => ({ chosen: [], spent: 0, profitDay: 0 }));
-    const fill = (only) => crew.forEach((c, i) => {
+    const fill2 = (only) => crew.forEach((c, i) => {
       const plan2 = plans[i], got = portfolio(c.ranked.filter((x) => !taken.has(x.bp) && (!only || x.owned)), { slots: c.slots - plan2.chosen.length, budget: (c.budget ?? Infinity) - plan2.spent });
       for (const x of got.chosen) taken.add(x.bp);
       plan2.chosen.push(...got.chosen);
       plan2.spent += got.spent;
       plan2.profitDay += got.profitDay;
     });
-    fill(true);
-    fill(false);
+    fill2(true);
+    fill2(false);
     return plans;
   }
 
@@ -866,13 +866,13 @@
     return out4;
   }
   var FLOOR = { hi: 2e-4, low: 5e-3, null: 0.02 };
-  function systemRisk(system, { history = {}, traffic = {}, live = /* @__PURE__ */ new Map(), value = 0, hull = "t1", via = [], now = Date.now() } = {}) {
+  function systemRisk(system, { history = {}, traffic = {}, live: live2 = /* @__PURE__ */ new Map(), value = 0, hull = "t1", via = [], now = Date.now() } = {}) {
     const sec = secClass(system.sec), h = HULLS[hull];
     const [d24 = 0, d168 = 0] = history[system.id] || [];
     const rate = 0.6 * d24 / 24 + 0.4 * d168 / 168, passing = Math.max(traffic[system.id] || 0, 30);
     const attract = sec === "hi" ? Math.min(8, Math.max(0.05, (value / 1e8) ** 0.7)) : 1 + Math.min(value / 1e9, 2);
     const background = Math.min(0.9, Math.max(rate / passing, FLOOR[sec]) * attract * h.tank);
-    const camp = live.get(system.id);
+    const camp = live2.get(system.id);
     let fresh = 0;
     if (camp) {
       const known = via.length && Object.keys(camp.gates).some((k) => k !== "?");
@@ -957,23 +957,23 @@
   }
   function plan(g2, waypoints, ctx2, { mode = "balanced", lowsec = false, avoid = /* @__PURE__ */ new Set(), optimize = false, end = "fixed" } = {}) {
     const allow = new Set(waypoints), weight = weigher(g2, ctx2, { mode, lowsec, avoid, allow }), searches = /* @__PURE__ */ new Map();
-    const search = (from) => {
+    const search2 = (from) => {
       if (!searches.has(from)) searches.set(from, paths(g2, from, { weight }));
       return searches.get(from);
     };
     let order2 = waypoints.map((_, i) => i);
     if (optimize && waypoints.length > 2) {
-      const cost = waypoints.map((a) => waypoints.map((b) => a === b ? 0 : search(a).cost(b) ?? 1e9));
+      const cost = waypoints.map((a) => waypoints.map((b) => a === b ? 0 : search2(a).cost(b) ?? 1e9));
       order2 = bestOrder(cost, { end });
     }
     const stops = order2.map((i) => waypoints[i]);
     if (end === "return") stops.push(waypoints[0]);
     const route = [stops[0]], legs = [];
     for (let i = 1; i < stops.length; i++) {
-      const list = search(stops[i - 1]).path(stops[i]);
-      if (!list) return { stops, legs, unreachable: [stops[i - 1], stops[i]] };
-      legs.push({ from: stops[i - 1], to: stops[i], jumps: list.length - 1 });
-      route.push(...list.slice(1));
+      const list2 = search2(stops[i - 1]).path(stops[i]);
+      if (!list2) return { stops, legs, unreachable: [stops[i - 1], stops[i]] };
+      legs.push({ from: stops[i - 1], to: stops[i], jumps: list2.length - 1 });
+      route.push(...list2.slice(1));
     }
     const steps = route.map((id, i) => {
       const system = g2.systems.get(id), via = [route[i - 1], route[i + 1]].filter((x) => x !== void 0 && x !== id);
@@ -1014,7 +1014,7 @@
     return typeof range === "number" && (sameSystem || jumps <= range);
   }
   var rangeOf = (r) => typeof r === "string" && /^\d+$/.test(r) ? Number(r) : r;
-  var perms = (list) => list.length <= 1 ? [list] : list.flatMap((x, i) => perms([...list.slice(0, i), ...list.slice(i + 1)]).map((p) => [x, ...p]));
+  var perms = (list2) => list2.length <= 1 ? [list2] : list2.flatMap((x, i) => perms([...list2.slice(0, i), ...list2.slice(i + 1)]).map((p) => [x, ...p]));
   var orders = (items, firsts) => {
     const head = items.filter((c) => firsts.includes(c)), tail = items.filter((c) => !firsts.includes(c));
     return perms(head).flatMap((a) => perms(tail).map((b) => [...a, ...b]));
@@ -1038,7 +1038,7 @@
     }
     const shipNo = new Map(ships.map((s, i) => [s.pilot, i]));
     const home = ships.map((s) => ({ sys: s.system ?? sysOf(s.station), loc: s.station ?? null }));
-    const own = ships.map(() => new Float64Array(T)), picks = [], pNo = /* @__PURE__ */ new Map(), stock = [], stray = [];
+    const own2 = ships.map(() => new Float64Array(T)), picks = [], pNo = /* @__PURE__ */ new Map(), stock = [], stray = [];
     for (const lot of lots) {
       const t = tNo.get(lot.type), qty = lot.qty > 0 ? lot.qty : 0;
       if (lot.from?.kind === "hangar") {
@@ -1049,10 +1049,10 @@
           stock.push(new Float64Array(T));
         }
         stock[pNo.get(loc)][t] += qty;
-      } else if (shipNo.has(lot.from?.pilot)) own[shipNo.get(lot.from.pilot)][t] += qty;
+      } else if (shipNo.has(lot.from?.pilot)) own2[shipNo.get(lot.from.pilot)][t] += qty;
       else stray.push({ type: lot.type, qty, reason: "no ship" });
     }
-    const free = ships.map((s, i) => Math.max(0, (s.capacity || 0) - own[i].reduce((v, q, t) => v + q * m3[t], 0)));
+    const free = ships.map((s, i) => Math.max(0, (s.capacity || 0) - own2[i].reduce((v, q, t) => v + q * m3[t], 0)));
     const ord = [], byType = typeIds.map(() => []), top = new Float64Array(T), quoted = new Uint8Array(T), floored = new Uint8Array(T);
     for (let t = 0; t < T; t++) {
       const min = floorOf.get(typeIds[t]) ?? 0;
@@ -1077,14 +1077,14 @@
     for (const s of g2.systems.values()) if (secClass(s.sec) !== "hi") low.add(s.id);
     const hiOnly = (id) => low.has(id) || !g2.systems.has(id) ? Infinity : 1;
     const searches = /* @__PURE__ */ new Map(), lists = /* @__PURE__ */ new Map();
-    const search = (from) => {
+    const search2 = (from) => {
       let p = searches.get(from);
       if (!p) searches.set(from, p = o.lowsec ? paths(g2, from, { safe: true }) : paths(g2, from, { weight: hiOnly }));
       return p;
     };
     const path = (a, b) => {
       const k = `${a}:${b}`;
-      if (!lists.has(k)) lists.set(k, a === b ? [a] : search(a).path(b));
+      if (!lists.has(k)) lists.set(k, a === b ? [a] : search2(a).path(b));
       return lists.get(k);
     };
     const jumps = (a, b) => {
@@ -1093,8 +1093,8 @@
     };
     const reach = (a, b) => {
       if (a === b) return 0;
-      if (!o.lowsec) return search(a).cost(b) ?? Infinity;
-      const p = search(a).path(b);
+      if (!o.lowsec) return search2(a).cost(b) ?? Infinity;
+      const p = search2(a).path(b);
       return p ? p.length - 1 : Infinity;
     };
     const idx = systemIndex(g2), far = /* @__PURE__ */ new Map(), hopsFrom = /* @__PURE__ */ new Map();
@@ -1109,7 +1109,7 @@
     const fillsAt = (r, loc, sys, reg) => inRange(r.range, { sameStation: loc === r.loc, sameSystem: sys !== void 0 && sys === r.sys, sameRegion: reg !== void 0 && reg === r.reg, jumps: typeof r.range === "number" ? apart(r.sys, sys) : Infinity });
     const starts = [...new Set([...home.map((h) => h.sys), ...picks.map((p) => p.sys)].filter((x) => x !== void 0))];
     const Q = new Float64Array(T);
-    for (const a of [...own, ...stock]) a.forEach((q, t) => {
+    for (const a of [...own2, ...stock]) a.forEach((q, t) => {
       Q[t] += q;
     });
     const bySys = /* @__PURE__ */ new Map(), fixed = /* @__PURE__ */ new Map();
@@ -1158,8 +1158,8 @@
     const byRaw = [...pool].sort((a, b) => b.v - a.v || a.d - b.d || a.loc - b.loc);
     const cands = [...fixed].slice(0, MASK_BITS).map(([loc, sys]) => ({ loc, sys })), taken = new Set(cands.map((c) => c.loc));
     const room = Math.max(0, Math.min(o.candidates, MASK_BITS - cands.length));
-    for (let i = 0, k = 0; k < room && i < pool.length; i++) for (const list of [byNet, byRaw]) {
-      const c = list[i];
+    for (let i = 0, k = 0; k < room && i < pool.length; i++) for (const list2 of [byNet, byRaw]) {
+      const c = list2[i];
       if (k < room && !taken.has(c.loc)) {
         taken.add(c.loc);
         cands.push({ loc: c.loc, sys: c.sys });
@@ -1171,7 +1171,7 @@
       c.reg = regionOf(c.sys, c.loc);
       for (let i = 0; i < ord.length; i++) if (fillsAt(ord[i], c.loc, c.sys, c.reg)) cmask[i] |= 1 << k;
     });
-    const live = byType.map((list) => list.filter((i) => cmask[i]));
+    const live2 = byType.map((list2) => list2.filter((i) => cmask[i]));
     const candAt = new Map(cands.map((c, k) => [c.loc, k]));
     for (let t = 0; t < T; t++) if (quoted[t] && !floored[t] && !buyer[t]) notes.push({ kind: "no-buyer", type: typeIds[t], maxJumps: o.maxJumps });
     for (const p of picks) if (p.sys === void 0 || !home.some((h) => jumps(h.sys, p.sys) <= o.maxJumps)) notes.push({ kind: "unreachable", station: p.loc });
@@ -1185,8 +1185,8 @@
       else {
         const chunks = [];
         for (let t = 0; t < T; t++) {
-          let skip = own[s][t], left = hq[t];
-          for (const i of live[t]) {
+          let skip = own2[s][t], left = hq[t];
+          for (const i of live2[t]) {
             if (left <= 0) break;
             if (!(cmask[i] & union)) continue;
             let q = rem2[i];
@@ -1211,9 +1211,9 @@
       }
       const fills = [], took = [];
       for (let t = 0; t < T; t++) {
-        let supply = own[s][t] + want[t], mine = own[s][t], fromHangar = 0;
+        let supply = own2[s][t] + want[t], mine = own2[s][t], fromHangar = 0;
         if (supply <= 0) continue;
-        for (const i of live[t]) {
+        for (const i of live2[t]) {
           if (supply <= 0) break;
           if (!(cmask[i] & union)) continue;
           const left = rem2[i];
@@ -1278,14 +1278,14 @@
         hangAt[k] += hangAt[k + 1];
       }
       let kept = 0;
-      for (let t = 0; t < T; t++) kept += (own[s][t] - sold[t]) * worth[t];
+      for (let t = 0; t < T; t++) kept += (own2[s][t] - sold[t]) * worth[t];
       const route = [tr.w[0].sys], value = [0];
       let picked2 = false;
       for (let i = 1; i < tr.w.length; i++) {
         const w = tr.w[i], next = w.kind === "stop" ? w.k : w.kind === "home" ? n : 0, v = kept + ownAt[next] + (picked2 ? hangAt[next] : 0);
-        const list = path(tr.w[i - 1].sys, w.sys) || [];
-        for (let j = 1; j < list.length; j++) {
-          route.push(list[j]);
+        const list2 = path(tr.w[i - 1].sys, w.sys) || [];
+        for (let j = 1; j < list2.length; j++) {
+          route.push(list2[j]);
           value.push(v);
         }
         if (pickLocs.includes(w.loc)) picked2 = true;
@@ -1339,9 +1339,9 @@
       visit(0);
       return out4;
     }
-    const shortlist = (list) => {
-      const out4 = new Set([...list].sort((a, b) => b.score - a.score).slice(0, o.keep)), byJumps = /* @__PURE__ */ new Map();
-      for (const e of list) if (!byJumps.has(e.jumps) || e.net > byJumps.get(e.jumps).net) byJumps.set(e.jumps, e);
+    const shortlist = (list2) => {
+      const out4 = new Set([...list2].sort((a, b) => b.score - a.score).slice(0, o.keep)), byJumps = /* @__PURE__ */ new Map();
+      for (const e of list2) if (!byJumps.has(e.jumps) || e.net > byJumps.get(e.jumps).net) byJumps.set(e.jumps, e);
       let most2 = -Infinity;
       for (const [, e] of [...byJumps].sort((a, b) => a[0] - b[0])) if (e.net > most2) {
         most2 = e.net;
@@ -1398,16 +1398,16 @@
       if (r.score > top1) top1 = r.score;
       return r;
     };
-    const shipValue = own.map((a) => a.reduce((v, q, t) => v + q * worth[t], 0));
+    const shipValue = own2.map((a) => a.reduce((v, q, t) => v + q * worth[t], 0));
     const byValue = [...ships.keys()].sort((a, b) => shipValue[b] - shipValue[a] || a - b);
-    const bestOf = (list) => list.reduce((b, e) => !b || e.score > b.score ? e : b, null);
+    const bestOf = (list2) => list2.reduce((b, e) => !b || e.score > b.score ? e : b, null);
     const reply = (before, s) => {
       const parts = before.map((e2) => allocate(e2.s, e2.from, maskOf(e2.stops), rem, hang));
       const e = bestOf(solo(s, rem, hang));
       for (let i = parts.length - 1; i >= 0; i--) undo(parts[i], rem, hang);
       return e;
     };
-    const strip = (e) => ({ s: e.s, from: e.from, stops: e.stops });
+    const strip2 = (e) => ({ s: e.s, from: e.from, stops: e.stops });
     const stay = (s) => ({ s, from: home[s].loc != null && pNo.has(home[s].loc) ? [pNo.get(home[s].loc)] : [], stops: candAt.has(home[s].loc) ? [candAt.get(home[s].loc)] : [] });
     const here = (ships.length <= 3 ? perms(byValue) : [byValue]).map((seq) => record(seq.map(stay), false, true)).reduce((b, r) => !b || r.net > b.net + 1e-6 ? r : b, null);
     if (ships.length && o.together) {
@@ -1423,9 +1423,9 @@
       };
       visit(0);
     } else if (ships.length === 1) {
-      for (const e of shortlist(solo(0, rem, hang))) record([strip(e)]);
+      for (const e of shortlist(solo(0, rem, hang))) record([strip2(e)]);
     } else if (ships.length === 2) {
-      const [A, B] = [0, 1].map((s) => shortlist(solo(s, rem, hang)).map(strip));
+      const [A, B] = [0, 1].map((s) => shortlist(solo(s, rem, hang)).map(strip2));
       for (const a of A) for (const b of B) {
         record([a, b]);
         record([b, a]);
@@ -1435,7 +1435,7 @@
         let better = false;
         for (const k of [0, 1]) {
           const first = best2.seq[k], other = best2.seq[1 - k].s, e = reply([first], other);
-          const r = e && record([first, strip(e)]);
+          const r = e && record([first, strip2(e)]);
           if (r?.score > best2.score + 1e-6) better = true;
         }
         if (!better) break;
@@ -1444,7 +1444,7 @@
       const seq = [];
       for (const s of byValue) {
         const e = reply(seq, s);
-        if (e) seq.push(strip(e));
+        if (e) seq.push(strip2(e));
       }
       record(seq);
     }
@@ -1462,11 +1462,11 @@
     const picked = [[here, "here", "Sell here"], [best, "best", "Best"], [most, "most", "Most ISK"]];
     for (const r of frontier.filter((r2) => !picked.some(([x]) => x === r2)).sort((a, b) => b.score - a.score).slice(0, 3)) picked.push([r, `j${r.jumps}`, `${r.jumps} jumps`]);
     const plans = [], seen = /* @__PURE__ */ new Map(), thin = /* @__PURE__ */ new Map();
-    for (const [r, key, label] of picked) {
+    for (const [r, key2, label] of picked) {
       if (!r) continue;
-      const plan2 = build(r, key, label), sig = JSON.stringify(plan2.ships.map((x) => [x.route, x.stops]));
+      const plan2 = build(r, key2, label), sig = JSON.stringify(plan2.ships.map((x) => [x.route, x.stops]));
       if (seen.has(sig)) {
-        seen.get(sig).also.push(key);
+        seen.get(sig).also.push(key2);
         continue;
       }
       seen.set(sig, plan2);
@@ -1477,7 +1477,7 @@
     const unsold = [...stray];
     for (let t = 0; t < T; t++) if (Q[t] > 0 && (!quoted[t] || floored[t] || !buyer[t])) unsold.push({ type: typeIds[t], qty: Q[t], reason: why(t) });
     return { plans, unsold, notes };
-    function build(r, key, label) {
+    function build(r, key2, label) {
       const res = run(r.seq, r.together, () => true), out4 = ships.map((sh, s) => ({ pilot: sh.pilot, name: sh.name, route: [home[s].sys], stops: [], jumps: 0, net: 0, expectedLoss: 0 }));
       const left = stock.map((a) => a.slice()), used = new Float64Array(ships.length), visited = /* @__PURE__ */ new Set(), unsold2 = [];
       let umask = 0;
@@ -1499,8 +1499,8 @@
           used[s] += k.q * m3[k.t];
           visited.add(k.p);
           const stop = x.stops.find((st) => st.station === picks[k.p].loc);
-          const row = stop.pickups.find((y) => y.type === typeIds[k.t]);
-          if (row) row.qty += k.q;
+          const row2 = stop.pickups.find((y) => y.type === typeIds[k.t]);
+          if (row2) row2.qty += k.q;
           else stop.pickups.push({ type: typeIds[k.t], qty: k.q });
         }
         const n = p.e.stops.length, ownSold = new Float64Array(T);
@@ -1509,15 +1509,15 @@
           let k = 0;
           while (k < n && !(cmask[f.i] & 1 << p.e.stops[k])) k++;
           const stop = at[p.tr.w.findIndex((w) => w.kind === "stop" && w.k === k)], r0 = ord[f.i];
-          const row = stop.sales.find((y) => y.order === r0.id);
-          if (row) {
-            row.qty += f.q;
-            row.net += f.q * r0.net;
+          const row2 = stop.sales.find((y) => y.order === r0.id);
+          if (row2) {
+            row2.qty += f.q;
+            row2.net += f.q * r0.net;
           } else stop.sales.push({ type: typeIds[f.t], qty: f.q, price: r0.price, order: r0.id, orderLoc: r0.loc, net: f.q * r0.net });
           ownSold[f.t] += f.own;
           sold[f.t] += f.q;
         }
-        for (let t = 0; t < T; t++) if (own[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own[s][t] - ownSold[t], reason: why(t), pilot: ships[s].pilot });
+        for (let t = 0; t < T; t++) if (own2[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own2[s][t] - ownSold[t], reason: why(t), pilot: ships[s].pilot });
       }
       const full = (p, t) => res.parts.some((q) => q.e.from.includes(p) && free[q.e.s] - used[q.e.s] < m3[t]);
       left.forEach((a, p) => a.forEach((q, t) => {
@@ -1527,11 +1527,11 @@
       unsold2.push(...stray);
       for (let t = 0; t < T; t++) {
         if (!sold[t]) continue;
-        const book2 = live[t].reduce((v, i) => v + (cmask[i] & umask ? ord[i].volume : 0), 0), share = sold[t] / book2;
-        if (share > 0.5 && !(thin.get(t)?.share >= share)) thin.set(t, { kind: "thin", type: typeIds[t], qty: sold[t], volume: book2, share, plan: key });
+        const book2 = live2[t].reduce((v, i) => v + (cmask[i] & umask ? ord[i].volume : 0), 0), share = sold[t] / book2;
+        if (share > 0.5 && !(thin.get(t)?.share >= share)) thin.set(t, { kind: "thin", type: typeIds[t], qty: sold[t], volume: book2, share, plan: key2 });
       }
       const kept = unsold2.reduce((v, u) => v + u.qty * (tNo.has(u.type) ? worth[tNo.get(u.type)] : 0), 0);
-      return { key, label, also: [], jumps: res.jumps, net: res.net, expectedLoss: res.loss, score: res.score, soldShare: res.net + kept > 0 ? res.net / (res.net + kept) : 0, together: !!r.together, ships: out4, unsold: unsold2 };
+      return { key: key2, label, also: [], jumps: res.jumps, net: res.net, expectedLoss: res.loss, score: res.score, soldShare: res.net + kept > 0 ? res.net / (res.net + kept) : 0, together: !!r.together, ships: out4, unsold: unsold2 };
     }
     function why(t, hangar) {
       if (!quoted[t]) return "no quotes";
@@ -1584,23 +1584,23 @@
           continue;
         }
       }
-      const same = !slot && out4[r.group].find((m) => m.type === r.type);
-      if (same) same.qty += r.qty;
+      const same2 = !slot && out4[r.group].find((m) => m.type === r.type);
+      if (same2) same2.qty += r.qty;
       else out4[r.group].push(r);
     }
     return out4;
   }
   function eft({ ship, title, items, nameOf, catOf }) {
     const g2 = fitGroups(items, catOf), n = (id) => nameOf(id);
-    const slots2 = (key) => g2[key].map((m) => m.charge ? `${n(m.type)}, ${n(m.charge)}` : n(m.type));
-    const stacks = (key) => g2[key].map((m) => `${n(m.type)} x${m.qty}`);
+    const slots2 = (key2) => g2[key2].map((m) => m.charge ? `${n(m.type)}, ${n(m.charge)}` : n(m.type));
+    const stacks = (key2) => g2[key2].map((m) => `${n(m.type)} x${m.qty}`);
     const blocks = [slots2("low"), slots2("mid"), slots2("high"), slots2("rig"), slots2("sub"), stacks("drones"), stacks("fighters"), stacks("cargo")].filter((b) => b.length);
     return `[${n(ship)}, ${title || n(ship)}]
 ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   }
   function fitCounts(items, catOf) {
     const g2 = fitGroups(items, catOf);
-    return Object.fromEntries(SLOTS.map(([key]) => [key, FITTED.includes(key) ? g2[key].length : g2[key].reduce((t, m) => t + m.qty, 0)]));
+    return Object.fromEntries(SLOTS.map(([key2]) => [key2, FITTED.includes(key2) ? g2[key2].length : g2[key2].reduce((t, m) => t + m.qty, 0)]));
   }
 
   // jobs.js
@@ -1621,14 +1621,14 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return { progress, remaining: Math.max(0, end - now), ready, paused: job.status === "paused", active: job.status === "active" && !ready };
   }
   function wingJobs(pilots, now = Date.now()) {
-    const list = pilots.flatMap((p) => (p.jobs || []).filter((j) => ["active", "ready", "paused"].includes(j.status)).map((job) => ({ pilot: p.name, job, activity: ACTIVITIES[job.activity_id] || "Industry", kind: slotKind(job.activity_id), ...jobState(job, now) })));
-    list.sort((a, b) => b.ready - a.ready || a.paused - b.paused || a.remaining - b.remaining);
-    const running = list.filter((x) => x.active);
+    const list2 = pilots.flatMap((p) => (p.jobs || []).filter((j) => ["active", "ready", "paused"].includes(j.status)).map((job) => ({ pilot: p.name, job, activity: ACTIVITIES[job.activity_id] || "Industry", kind: slotKind(job.activity_id), ...jobState(job, now) })));
+    list2.sort((a, b) => b.ready - a.ready || a.paused - b.paused || a.remaining - b.remaining);
+    const running = list2.filter((x) => x.active);
     const usage = pilots.map((p) => {
-      const mine = list.filter((x) => x.pilot === p.name && !x.ready), total = p.levels ? slots(p.levels) : null;
+      const mine = list2.filter((x) => x.pilot === p.name && !x.ready), total = p.levels ? slots(p.levels) : null;
       return { pilot: p.name, build: mine.filter((x) => x.kind === "build").length, science: mine.filter((x) => x.kind === "science").length, total };
     });
-    return { list, ready: list.filter((x) => x.ready).length, running: running.length, next: running[0] || null, usage };
+    return { list: list2, ready: list2.filter((x) => x.ready).length, running: running.length, next: running[0] || null, usage };
   }
 
   // orders.js
@@ -1644,20 +1644,20 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   function checkOrder(order2, regions) {
     const t = regions?.find((r) => r.region === order2.region_id)?.data?.types?.[order2.type_id];
     if (!t) return { state: "unchecked" };
-    const list = order2.is_buy_order ? t.b : t.s;
-    if (!Array.isArray(list)) return { state: "unchecked" };
+    const list2 = order2.is_buy_order ? t.b : t.s;
+    if (!Array.isArray(list2)) return { state: "unchecked" };
     const gap = (price) => order2.is_buy_order ? price - order2.price : order2.price - price;
-    const here = list.find((row) => row[0] === order2.location_id);
+    const here = list2.find((row2) => row2[0] === order2.location_id);
     if (here) return gap(here[1]) > EPS ? { state: "outbid", by: gap(here[1]), scope: "station" } : { state: "best" };
-    const top = list.reduce((best, row) => best === null || gap(row[1]) > gap(best) ? row[1] : best, null);
+    const top = list2.reduce((best, row2) => best === null || gap(row2[1]) > gap(best) ? row2[1] : best, null);
     return top !== null && gap(top) > EPS ? { state: "outbid", by: gap(top), scope: "region" } : { state: "best" };
   }
   var DAY = 864e5;
   var daysLeft = (order2, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(order2.issued) + order2.duration * DAY - now) / DAY));
   var outcome = (order2) => order2.state === "cancelled" ? "cancelled" : order2.volume_remain === 0 ? "filled" : "expired";
-  function historySummary(list, now = Date.now(), days = 30) {
+  function historySummary(list2, now = Date.now(), days = 30) {
     const since = now - days * DAY, out4 = { filled: 0, expired: 0, cancelled: 0, sold: 0, bought: 0 };
-    for (const o of list || []) {
+    for (const o of list2 || []) {
       const issued = Date.parse(o.issued), end = issued + o.duration * DAY;
       if (!(issued >= since || end >= since && end <= now)) continue;
       out4[outcome(o)]++;
@@ -1678,6 +1678,1051 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return null;
   }
 
+  // chain.js
+  var TYPES = ["wormhole", "gate", "bridge"];
+  var MASS = ["normal", "half", "verge"];
+  var TIME = ["fresh", "decaying", "eol", "critical"];
+  var SIZES2 = ["S", "M", "L", "XL", "capital"];
+  var STATUS = ["none", "home", "friendly", "lookingFor", "warning", "target", "dangerous"];
+  var KINDS = ["sig", "anomaly", "structure", "ship", "deployable", "drone", "starbase"];
+  var GROUPS = ["wormhole", "gas", "relic", "data", "ore", "combat"];
+  var DESTS = ["hs", "ls", "ns", "c1", "c2", "c3", "c4", "c5", "c6", "c13", "c14", "c15", "c16", "c17", "c18", "thera", "pochven", "c1_c2_c3", "c4_c5"];
+  var STRUCT_STATES = ["anchoring", "reinforced"];
+  var CAPS = {
+    systems: 300,
+    links: 600,
+    sigsPerSys: 200,
+    sigs: 3e3,
+    passPerLink: 20,
+    passages: 2e3,
+    notes: 2e3,
+    notesTotal: 20480,
+    structsPerSys: 20,
+    structs: 200,
+    batch: 50,
+    rows: 100,
+    chunks: 50,
+    labels: 3,
+    name: 24,
+    label: 16,
+    sigName: 100,
+    structNotes: 500,
+    lazy: 6e4,
+    tomb: 5e3,
+    opIds: 1e3,
+    pend: 20
+  };
+  var GRID = { max: 5e3, nodeW: 10, nodeH: 4, col: 14, row: 6 };
+  var ZARZAKH2 = 301e5;
+  var isJ2 = (id) => id >= 31e6 && id <= 31999999;
+  var H = 36e5;
+  var DAY2 = 24 * H;
+  var STAGE_H = { fresh: Infinity, decaying: 24, eol: 4, critical: 1 };
+  var LAZY = 1e4;
+  var empty = (epoch = 0) => ({ seq: 0, epoch, home: null, hv: 0, systems: {}, links: {}, sigs: {}, passages: {}, structs: {}, tomb: {}, ops: [], pend: {} });
+  var own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+  var count = (o) => {
+    let n = 0;
+    for (const k in o) n++;
+    return n;
+  };
+  var need = (...c) => {
+    for (let i = 0; i < c.length; i += 2) if (!c[i]) return c[i + 1];
+    return null;
+  };
+  var int = (v, lo = 0, hi = Number.MAX_SAFE_INTEGER) => Number.isInteger(v) && v >= lo && v <= hi;
+  var sid = (v) => int(v, 1, 2147483647);
+  var pos = (v) => int(v, -GRID.max, GRID.max);
+  var bool = (v) => typeof v === "boolean";
+  var str = (v, max, min = 0) => typeof v === "string" && v.length >= min && v.length <= max;
+  var nul = (f) => (v) => v === null || f(v);
+  var oneOf = (list2) => (v) => list2.includes(v);
+  var arr = (a) => Array.isArray(a) ? a : [];
+  var list = (f, max, min = 1) => (v) => Array.isArray(v) && v.length >= min && v.length <= max && v.every(f);
+  var RX = { sig: /^[A-Z]{3}-\d{3}$/, wh: /^(K162|[A-Z]\d{3})$/, lid: /^(\d{1,10})-(\d{1,10})-(\d{1,4})$/, key: /^[A-Za-z0-9][\w:.,-]*$/, tag: /^[A-Za-z0-9]$/ };
+  var key = (v, max) => str(v, max, 1) && RX.key.test(v);
+  var sigId = (v) => typeof v === "string" && RX.sig.test(v);
+  var wh = (v) => typeof v === "string" && RX.wh.test(v);
+  var lid = (v) => typeof v === "string" && RX.lid.test(v);
+  var mass = (v) => v === null || typeof v === "number" && v >= 0 && v < 1e13;
+  var SYS_F = {
+    name: nul((v) => str(v, CAPS.name, 1)),
+    temp: nul((v) => str(v, CAPS.name, 1)),
+    tag: nul((v) => typeof v === "string" && RX.tag.test(v)),
+    status: oneOf(STATUS),
+    labels: list((v) => str(v, CAPS.label, 1), CAPS.labels, 0),
+    notes: (v) => str(v, CAPS.notes),
+    locked: bool,
+    x: pos,
+    y: pos
+  };
+  var LINK_F = { type: oneOf(TYPES), wh: nul(wh), dest: nul(oneOf(DESTS)), mass: oneOf(MASS), time: oneOf(TIME), size: nul(oneOf(SIZES2)), saveMass: bool, collapsed: nul((v) => int(v)) };
+  var SIG_F = { kind: oneOf(KINDS), group: nul(oneOf(GROUPS)), name: nul((v) => str(v, CAPS.sigName)), type: nul(wh), link: nul(lid) };
+  var STRUCT_F = { typeId: sid, name: (v) => str(v, 100, 1), owner: nul((v) => str(v, 100)), notes: nul((v) => str(v, CAPS.structNotes)), state: nul(oneOf(STRUCT_STATES)), until: nul((v) => int(v)) };
+  var fields = (f, spec, only) => {
+    if (!f || typeof f !== "object" || Array.isArray(f)) return "fields missing";
+    const ks = Object.keys(f);
+    if (!ks.length) return "nothing to change";
+    for (const k of ks) {
+      if (!own(spec, k) || only && !only.includes(k)) return `unknown field ${k}`;
+      if (!spec[k](f[k])) return `invalid ${k}`;
+    }
+    return null;
+  };
+  var row = (r) => !!r && typeof r === "object" && sigId(r.id) && SIG_F.kind(r.kind) && (r.group === void 0 || SIG_F.group(r.group)) && (r.name === void 0 || SIG_F.name(r.name));
+  var move = (m) => !!m && sid(m.id) && pos(m.x) && pos(m.y);
+  var CHECK = {
+    "sys.add": (o) => need(sid(o.id), "bad system id", (o.x === void 0 || pos(o.x)) && (o.y === void 0 || pos(o.y)), "position out of range", o.from === void 0 || sid(o.from), "bad source system"),
+    "sys.set": (o) => need(sid(o.id), "bad system id") || fields(o.fields, SYS_F),
+    "sys.move": (o) => need(list(move, CAPS.batch)(o.moves), "moves need 1 to 50 systems with positions within ±5000"),
+    "sys.del": (o) => need(list(sid, CAPS.batch)(o.ids), "delete 1 to 50 systems at a time"),
+    "link.add": (o) => need(
+      sid(o.a) && sid(o.b),
+      "bad system id",
+      o.a !== o.b,
+      "a link needs two different systems",
+      TYPES.includes(o.type),
+      "unknown link type",
+      o.wh === void 0 || wh(o.wh),
+      "bad wormhole type",
+      o.size === void 0 || SIZES2.includes(o.size),
+      "unknown size",
+      o.dest === void 0 || DESTS.includes(o.dest),
+      "unknown destination",
+      o.second === void 0 || bool(o.second),
+      "bad second",
+      o.inferred === void 0 || bool(o.inferred),
+      "bad inferred",
+      o.id === void 0 || lid(o.id),
+      "bad link id",
+      o.sys === void 0 || list(move, 2)(o.sys),
+      "bad placement"
+    ),
+    "link.split": (o) => need(lid(o.id), "bad link id", sid(o.via), "bad system id", o.x === void 0 || pos(o.x) && pos(o.y), "position out of range", o.ids === void 0 || list(lid, 2, 2)(o.ids), "bad link ids"),
+    "link.set": (o) => need(lid(o.id), "bad link id", o.estimated === void 0 || bool(o.estimated), "bad estimated", o.at === void 0 || int(o.at), "bad time") || fields(o.fields, LINK_F),
+    "link.del": (o) => need(lid(o.id), "bad link id"),
+    "sig.paste": (o) => {
+      const ok = [o.added, o.updated, o.rows].every((a) => a === void 0 || Array.isArray(a)), rows = [...arr(o.added), ...arr(o.updated), ...arr(o.rows)], ch = o.chunk;
+      return need(
+        sid(o.sys),
+        "bad system id",
+        key(o.pasteId, 48),
+        "bad paste id",
+        !!ch && int(ch.n, 1, CAPS.chunks) && int(ch.i, 0, ch.n - 1),
+        "bad chunk",
+        ok,
+        "bad rows",
+        rows.length <= CAPS.rows,
+        "too many rows in one chunk (up to 100)",
+        rows.every(row),
+        "bad signature row",
+        o.removed === void 0 || list(sigId, CAPS.sigsPerSys, 0)(o.removed),
+        "bad removed ids",
+        o.removed === void 0 || ch.i === ch.n - 1,
+        "removals travel on the last chunk only",
+        o.after === void 0 || int(o.after, 0, CAPS.lazy),
+        "bad delay"
+      );
+    },
+    "sig.set": (o) => need(sid(o.sys), "bad system id", sigId(o.id), "bad signature id") || fields(o.fields, SIG_F, ["group", "name", "type", "link"]),
+    // housekeeping releases a held paste with sig.del {pasteId}, which may carry no ids at all
+    "sig.del": (o) => need(sid(o.sys), "bad system id", list(sigId, CAPS.sigsPerSys, o.pasteId === void 0 ? 1 : 0)(o.ids), "bad signature ids", int(o.after, 0, CAPS.lazy), "bad delay", o.pasteId === void 0 || key(o.pasteId, 48), "bad paste id"),
+    "sig.undo": (o) => need(sid(o.sys), "bad system id", list(sigId, CAPS.sigsPerSys)(o.ids), "bad signature ids"),
+    "sig.purge": (o) => need(sid(o.sys), "bad system id", list(sigId, CAPS.sigsPerSys)(o.ids), "bad signature ids"),
+    "pass.add": (o) => need(lid(o.link), "bad link id", str(o.pilot, 40, 1) || sid(o.pilot), "bad pilot", sid(o.shipType), "bad ship type", mass(o.mass), "bad mass", o.id === void 0 || key(o.id, 40), "bad passage id"),
+    "pass.set": (o) => need(lid(o.link), "bad link id", key(o.id, 40), "bad passage id", mass(o.mass), "bad mass"),
+    "home.set": (o) => need(o.id === null || sid(o.id), "bad system id"),
+    "struct.set": (o) => need(sid(o.sys), "bad system id", key(o.id, 40), "bad structure id") || fields(o.fields, STRUCT_F),
+    "struct.del": (o) => need(sid(o.sys), "bad system id", key(o.id, 40), "bad structure id"),
+    "chain.clear": () => null
+  };
+  function validate(o) {
+    if (!o || typeof o !== "object") return "not an op";
+    if (!own(CHECK, o.op)) return "unknown op";
+    return need(key(o.opId, 96), "bad op id", int(o.base), "bad base", int(o.epoch), "bad epoch") || CHECK[o.op](o);
+  }
+  var CACHE = /* @__PURE__ */ new WeakMap();
+  var meta = (c) => {
+    let m = CACHE.get(c);
+    if (!m) CACHE.set(c, m = { ops: new Set(c.ops), tombN: count(c.tomb) });
+    return m;
+  };
+  var stale = (S, k) => own(S.c.tomb, k) && S.c.tomb[k] > S.op.base;
+  var bury = (S, k) => {
+    const t = S.c.tomb;
+    if (own(t, k)) delete t[k];
+    else S.m.tombN++;
+    t[k] = S.seq;
+    if (S.m.tombN > CAPS.tomb) {
+      for (const o in t) {
+        delete t[o];
+        break;
+      }
+      S.m.tombN--;
+    }
+  };
+  var unbury = (S, k) => {
+    if (own(S.c.tomb, k)) {
+      delete S.c.tomb[k];
+      S.m.tombN--;
+    }
+  };
+  var gone = (S, k) => stale(S, k) ? { dropped: "deleted" } : null;
+  var setFields = (S, e, f) => {
+    let n = 0;
+    for (const k in f) if ((e.v[k] || 0) <= S.seq) {
+      if (f[k] === null || f[k] === void 0) delete e[k];
+      else e[k] = Array.isArray(f[k]) ? [...f[k]] : f[k];
+      e.v[k] = S.seq;
+      n++;
+    }
+    return n;
+  };
+  var stamp = (S, e) => {
+    e.at = S.now;
+    e.by = S.by;
+  };
+  var clampP = (v) => Math.max(-GRID.max, Math.min(GRID.max, v));
+  var overlaps = (c, x, y) => {
+    for (const k in c.systems) {
+      const s = c.systems[k];
+      if (Math.abs(s.x - x) < GRID.nodeW && Math.abs(s.y - y) < GRID.nodeH) return true;
+    }
+    return false;
+  };
+  function placeAt(c, x, y0) {
+    x = clampP(x);
+    y0 = clampP(y0);
+    for (let y = y0; y <= GRID.max; y += GRID.row) if (!overlaps(c, x, y)) return [x, y];
+    for (let y = y0 - GRID.row; y >= -GRID.max; y -= GRID.row) if (!overlaps(c, x, y)) return [x, y];
+    return [x, y0];
+  }
+  var place = (c, from) => {
+    const f = c.systems[from];
+    return f ? placeAt(c, f.x + GRID.col, f.y) : placeAt(c, 0, 0);
+  };
+  var newSys = (S, id, x, y) => {
+    S.c.systems[id] = { id, status: "none", labels: [], notes: "", locked: false, x, y, at: S.now, by: S.by, idle: S.now, v: {} };
+    unbury(S, "s" + id);
+    S.touch("systems", id);
+  };
+  var degree = (c, id) => {
+    let n = 0;
+    for (const k in c.links) {
+      const l = c.links[k];
+      if (l.a === id || l.b === id) n++;
+    }
+    return n;
+  };
+  var onPair = (c, a, b) => {
+    for (const k in c.links) {
+      const l = c.links[k];
+      if (!l.collapsed && (l.a === a && l.b === b || l.a === b && l.b === a)) return l;
+    }
+    return null;
+  };
+  var nextLid = (c, a, b) => {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    for (let n = 0; ; n++) {
+      const id = `${lo}-${hi}-${n}`;
+      if (!c.links[id]) return id;
+    }
+  };
+  var notesTotal = (c) => {
+    let n = 0;
+    for (const k in c.systems) n += c.systems[k].notes.length;
+    return n;
+  };
+  var live = (g2) => {
+    let n = 0;
+    for (const k in g2) if (!g2[k].gone) n++;
+    return n;
+  };
+  var liveAll = (c) => {
+    let n = 0;
+    for (const s in c.sigs) n += live(c.sigs[s]);
+    return n;
+  };
+  function mc09(S, type, a, b) {
+    const d = S.data, j = d.isJ || isJ2;
+    if (type === "gate" && d.adjacent && !d.adjacent(a, b)) return "these systems are not joined by a gate";
+    if (type === "wormhole" && (a === ZARZAKH2 || b === ZARZAKH2)) return "Zarzakh has no wormholes";
+    if (type === "bridge" && (j(a) || j(b))) return "bridges only join known space";
+    return null;
+  }
+  function delLink(S, id) {
+    const { c } = S, l = c.links[id];
+    for (const end of [l.a, l.b]) for (const k in c.sigs[end] || {}) {
+      const g2 = c.sigs[end][k];
+      if (g2.link === id) {
+        delete g2.link;
+        S.touch("sigs", end + ":" + k);
+      }
+    }
+    delete c.passages[id];
+    delete c.links[id];
+    bury(S, "l" + id);
+    S.touch("links", id);
+    for (const end of [l.a, l.b]) if (c.systems[end] && !degree(c, end)) c.systems[end].idle = S.now;
+  }
+  function delSys(S, id) {
+    const { c } = S;
+    for (const k in c.links) {
+      const l = c.links[k];
+      if (l.a === id || l.b === id) delLink(S, k);
+    }
+    for (const k in c.sigs[id] || {}) S.touch("sigs", id + ":" + k);
+    delete c.sigs[id];
+    delete c.structs[id];
+    delete c.systems[id];
+    bury(S, "s" + id);
+    S.touch("systems", id);
+    if (c.home === id) {
+      c.home = null;
+      S.touch("home");
+    }
+  }
+  function remove(S, sys, ids, after) {
+    const g2 = S.c.sigs[sys];
+    let n = 0;
+    for (const id of ids) {
+      const e = own(g2, id) ? g2[id] : null;
+      if (!e || e.gone) continue;
+      e.gone = S.now;
+      e.after = after;
+      n++;
+      S.touch("sigs", sys + ":" + id);
+      if (e.link) S.touch("links", e.link);
+    }
+    return n;
+  }
+  var sysGate = (S, id) => S.c.systems[id] ? null : gone(S, "s" + id) || { error: "unknown system" };
+  var OPS = {
+    "sys.add"(S) {
+      const { c, op } = S;
+      if (c.systems[op.id]) return { noop: true };
+      if (count(c.systems) >= CAPS.systems) return { error: "the chain is full (300 systems)" };
+      const [x, y] = op.x !== void 0 && op.y !== void 0 ? [op.x, op.y] : place(c, op.from);
+      newSys(S, op.id, x, y);
+      S.out.x = x;
+      S.out.y = y;
+    },
+    "sys.set"(S) {
+      const { c, op } = S, f = op.fields, s = c.systems[op.id];
+      if (!s) return sysGate(S, op.id);
+      if (s.locked && f.locked !== false && ("x" in f || "y" in f)) return { error: "the system is locked" };
+      if ("notes" in f && notesTotal(c) - s.notes.length + f.notes.length > CAPS.notesTotal) return { error: "notes are full (20 KB per chain)" };
+      if (!setFields(S, s, f)) return { noop: true };
+      if (!s.labels) s.labels = [];
+      if (s.notes === void 0) s.notes = "";
+      stamp(S, s);
+      S.touch("systems", op.id);
+    },
+    "sys.move"(S) {
+      const { c, op } = S, moves = [], skipped = [];
+      for (const m of op.moves) {
+        const s = c.systems[m.id];
+        if (!s) continue;
+        if (s.locked) skipped.push(m.id);
+        else moves.push({ id: m.id, x: m.x, y: m.y });
+      }
+      if (!moves.length) return skipped.length ? { error: "the system is locked" } : { dropped: "gone" };
+      for (const m of moves) {
+        const s = c.systems[m.id];
+        setFields(S, s, { x: m.x, y: m.y });
+        stamp(S, s);
+        S.touch("systems", m.id);
+      }
+      S.out.moves = moves;
+      if (skipped.length) S.out.skipped = skipped;
+    },
+    "sys.del"(S) {
+      const { c, op } = S, ids = [], skipped = [];
+      for (const id of new Set(op.ids)) {
+        const s = c.systems[id];
+        if (!s) continue;
+        if (s.locked) skipped.push(id);
+        else ids.push(id);
+      }
+      if (!ids.length) return skipped.length ? { error: "the system is locked" } : { dropped: "gone" };
+      for (const id of ids) delSys(S, id);
+      S.out.ids = ids;
+      if (skipped.length) S.out.skipped = skipped;
+    },
+    "link.add"(S) {
+      const { c, op } = S, { a, b } = op;
+      if (op.id !== void 0) {
+        const [, x, y] = RX.lid.exec(op.id);
+        if (+x !== Math.min(a, b) || +y !== Math.max(a, b)) return { error: "the link id does not match its systems" };
+        if (c.links[op.id]) return { noop: true, id: op.id };
+      }
+      const existing = onPair(c, a, b);
+      if (existing && !op.second && op.id === void 0) return { noop: true, id: existing.id };
+      const err = mc09(S, op.type, a, b);
+      if (err) return { error: err };
+      if (count(c.links) >= CAPS.links) return { error: "the chain is full (600 links)" };
+      const missing = [a, b].filter((id2) => !c.systems[id2]);
+      if (missing.length && count(c.systems) + missing.length > CAPS.systems) return { error: "the chain is full (300 systems)" };
+      const placed = [];
+      for (const id2 of missing) {
+        const p = arr(op.sys).find((p2) => p2.id === id2), [x, y] = p ? [p.x, p.y] : place(c, id2 === a ? b : a);
+        newSys(S, id2, x, y);
+        placed.push({ id: id2, x, y });
+      }
+      const id = op.id ?? nextLid(c, a, b);
+      c.links[id] = {
+        id,
+        a,
+        b,
+        type: op.type,
+        ...op.wh ? { wh: op.wh } : {},
+        ...op.dest ? { dest: op.dest } : {},
+        ...op.size ? { size: op.size } : {},
+        mass: "normal",
+        time: "fresh",
+        timeAt: S.now,
+        timeEstimated: false,
+        born: S.now,
+        saveMass: false,
+        inferred: !!op.inferred,
+        at: S.now,
+        by: S.by,
+        v: {}
+      };
+      unbury(S, "l" + id);
+      delete c.systems[a].idle;
+      delete c.systems[b].idle;
+      S.touch("links", id);
+      S.out.id = id;
+      if (placed.length) S.out.sys = placed;
+      return { id };
+    },
+    // D-20's two-hops-in-one-poll fix: a→b becomes a→via→b. The a side keeps the hole's state (it is the hole the
+    // pilot saw first); sigs at each end follow their end, passages stay with the first hop.
+    "link.split"(S) {
+      const { c, op } = S, l = c.links[op.id], via = op.via;
+      if (!l) return gone(S, "l" + op.id) || { error: "unknown link" };
+      if (via === l.a || via === l.b) return { error: "pick a system that is not already an end of this link" };
+      const err = mc09(S, l.type, l.a, via) || mc09(S, l.type, via, l.b);
+      if (err) return { error: err };
+      const ex1 = onPair(c, l.a, via), ex2 = onPair(c, via, l.b);
+      if (count(c.links) - 1 + !ex1 + !ex2 > CAPS.links) return { error: "the chain is full (600 links)" };
+      if (!c.systems[via]) {
+        if (count(c.systems) >= CAPS.systems) return { error: "the chain is full (300 systems)" };
+        const A = c.systems[l.a], B = c.systems[l.b], [x, y] = op.x !== void 0 ? [op.x, op.y] : placeAt(c, Math.round((A.x + B.x) / 2), Math.round((A.y + B.y) / 2));
+        newSys(S, via, x, y);
+        S.out.x = x;
+        S.out.y = y;
+      }
+      const base = { at: S.now, by: S.by, inferred: false, v: {} };
+      const { id: _i, a: _a, b: _b, v: _v, at: _t, by: _y, inferred: _n, collapsed: _c, ...keep } = l;
+      const l1 = ex1 || (c.links[op.ids?.[0] ?? nextLid(c, l.a, via)] = { ...keep, ...base, id: op.ids?.[0] ?? nextLid(c, l.a, via), a: l.a, b: via });
+      const l2 = ex2 || (c.links[op.ids?.[1] ?? nextLid(c, via, l.b)] = {
+        id: op.ids?.[1] ?? nextLid(c, via, l.b),
+        a: via,
+        b: l.b,
+        type: l.type,
+        mass: "normal",
+        time: "fresh",
+        timeAt: S.now,
+        timeEstimated: false,
+        born: S.now,
+        saveMass: false,
+        ...base
+      });
+      for (const [end, to] of [[l.a, l1.id], [l.b, l2.id]]) for (const k in c.sigs[end] || {}) {
+        const g2 = c.sigs[end][k];
+        if (g2.link === l.id) {
+          g2.link = to;
+          S.touch("sigs", end + ":" + k);
+        }
+      }
+      if (c.passages[l.id]) {
+        c.passages[l1.id] = [...c.passages[l1.id] || [], ...c.passages[l.id]].slice(-CAPS.passPerLink);
+        delete c.passages[l.id];
+      }
+      for (const n of [l1, l2]) {
+        unbury(S, "l" + n.id);
+        S.touch("links", n.id);
+      }
+      for (const e of [l.a, via, l.b]) delete c.systems[e].idle;
+      delLink(S, l.id);
+      S.out.ids = [l1.id, l2.id];
+    },
+    "link.set"(S) {
+      const { c, op } = S, l = c.links[op.id], f = op.fields;
+      if (!l) return gone(S, "l" + op.id) || { error: "unknown link" };
+      if (op.estimated) {
+        if (S.by !== "room") return { error: "only housekeeping sends estimates" };
+        if (Object.keys(f).some((k) => k !== "time" && k !== "collapsed")) return { error: "an estimate changes only the time stage or collapse" };
+        let n = 0;
+        if (f.time && TIME.indexOf(f.time) > TIME.indexOf(l.time) && (l.v.time || 0) <= S.seq) {
+          l.time = f.time;
+          l.timeAt = op.at ?? S.now;
+          l.timeEstimated = true;
+          l.v.time = S.seq;
+          n++;
+        }
+        if (f.collapsed != null && !l.collapsed) {
+          l.collapsed = f.collapsed;
+          n++;
+        }
+        if (!n) return { noop: true };
+        S.touch("links", op.id);
+        return;
+      }
+      if ("collapsed" in f) return { error: "only housekeeping marks a link collapsed" };
+      if (f.type && f.type !== l.type) {
+        const err = mc09(S, f.type, l.a, l.b);
+        if (err) return { error: err };
+      }
+      const time = "time" in f && (l.v.time || 0) <= S.seq;
+      if (!setFields(S, l, f)) return { noop: true };
+      if (time) {
+        l.timeAt = S.now;
+        l.timeEstimated = false;
+        delete l.collapsed;
+      }
+      l.inferred = false;
+      stamp(S, l);
+      S.touch("links", op.id);
+    },
+    "link.del"(S) {
+      if (!S.c.links[S.op.id]) return gone(S, "l" + S.op.id) || { dropped: "gone" };
+      delLink(S, S.op.id);
+    },
+    // Rows are S03's merge result for this chunk (added and updated); D-31 holds the removals until every chunk is in.
+    "sig.paste"(S) {
+      const { c, op } = S, sys = op.sys;
+      if (!c.systems[sys]) return sysGate(S, sys);
+      const rows = [...arr(op.added), ...arr(op.updated), ...arr(op.rows)], have = c.sigs[sys] || {}, { i, n } = op.chunk;
+      const p = n > 1 && own(c.pend, op.pasteId) ? c.pend[op.pasteId] : null, got = new Set(p ? p.got : []);
+      got.add(i);
+      const removed = op.removed || p?.removed, after = op.after ?? p?.after ?? LAZY, due = got.size >= n ? removed || [] : [];
+      const ids = new Set(rows.map((r) => r.id)), adds = [...ids].filter((id) => !own(have, id) || have[id].gone).length;
+      const drops = due.filter((id) => own(have, id) && !have[id].gone && !ids.has(id)).length;
+      if (live(have) + adds - drops > CAPS.sigsPerSys) return { error: "too many signatures in this system (200)" };
+      if (liveAll(c) + adds - drops > CAPS.sigs) return { error: "too many signatures on the chain (3,000)" };
+      if (!rows.length && n === 1 && !due.length) return { noop: true };
+      const g2 = c.sigs[sys] || (c.sigs[sys] = {});
+      for (const r of rows) {
+        const e = own(g2, r.id) ? g2[r.id] : g2[r.id] = { id: r.id, at: S.now, by: S.by, v: {} }, f = { kind: r.kind };
+        if ("group" in r) f.group = r.group;
+        if ("name" in r) f.name = r.name;
+        setFields(S, e, f);
+        delete e.gone;
+        delete e.after;
+        if (e.link) {
+          S.touch("links", e.link);
+          if (e.group !== "wormhole") delete e.link;
+        }
+        stamp(S, e);
+        S.touch("sigs", sys + ":" + r.id);
+      }
+      if (n > 1 && got.size < n) {
+        const q = p || (c.pend[op.pasteId] = { sys, n, got: [], at: S.now });
+        q.got = [...got];
+        if (op.removed) {
+          q.removed = op.removed;
+          q.after = after;
+        }
+        if (count(c.pend) > CAPS.pend) for (const k in c.pend) {
+          delete c.pend[k];
+          break;
+        }
+      } else if (p) delete c.pend[op.pasteId];
+      if (due.length) remove(S, sys, due.filter((id) => !ids.has(id)), after);
+    },
+    "sig.set"(S) {
+      const { c, op } = S, f = op.fields;
+      if (!c.systems[op.sys]) return sysGate(S, op.sys);
+      const g2 = c.sigs[op.sys], e = own(g2, op.id) ? g2[op.id] : null;
+      if (!e) return { error: "unknown signature" };
+      const group = "group" in f ? f.group : e.group;
+      if (f.link) {
+        const l = c.links[f.link];
+        if (!l) return { error: "unknown link" };
+        if (l.a !== op.sys && l.b !== op.sys) return { error: "that link does not leave this system" };
+        if (group !== "wormhole") return { error: "only a wormhole signature can be linked" };
+      }
+      const old = e.link;
+      if (!setFields(S, e, f)) return { noop: true };
+      if (e.group !== "wormhole") delete e.link;
+      if (e.link) {
+        for (const k in g2) if (k !== op.id && g2[k].link === e.link) {
+          delete g2[k].link;
+          S.touch("sigs", op.sys + ":" + k);
+        }
+      }
+      for (const t of /* @__PURE__ */ new Set([old, e.link])) if (t) S.touch("links", t);
+      stamp(S, e);
+      S.touch("sigs", op.sys + ":" + op.id);
+    },
+    "sig.del"(S) {
+      const { c, op } = S, held = op.pasteId !== void 0 && own(c.pend, op.pasteId);
+      if (held) delete c.pend[op.pasteId];
+      if (!c.systems[op.sys]) return held ? void 0 : sysGate(S, op.sys);
+      if (!remove(S, op.sys, op.ids, op.after) && !held) return { noop: true };
+    },
+    "sig.undo"(S) {
+      const { c, op } = S;
+      if (!c.systems[op.sys]) return sysGate(S, op.sys);
+      const g2 = c.sigs[op.sys];
+      let n = 0;
+      for (const id of op.ids) {
+        const e = own(g2, id) ? g2[id] : null;
+        if (!e?.gone) continue;
+        delete e.gone;
+        delete e.after;
+        n++;
+        S.touch("sigs", op.sys + ":" + id);
+        if (e.link) S.touch("links", e.link);
+      }
+      if (!n) return { noop: true };
+    },
+    "sig.purge"(S) {
+      const { c, op } = S, g2 = c.sigs[op.sys];
+      if (S.by !== "room") return { error: "only housekeeping purges signatures" };
+      let n = 0;
+      for (const id of op.ids) {
+        const e = own(g2, id) ? g2[id] : null;
+        if (!e?.gone) continue;
+        if (e.link) S.touch("links", e.link);
+        delete g2[id];
+        n++;
+        S.touch("sigs", op.sys + ":" + id);
+      }
+      if (!n) return { noop: true };
+      if (!count(g2)) delete c.sigs[op.sys];
+    },
+    "pass.add"(S) {
+      const { c, op } = S;
+      if (!c.links[op.link]) return gone(S, "l" + op.link) || { error: "unknown link" };
+      const id = op.id ?? "p" + S.seq, ps = c.passages[op.link] || (c.passages[op.link] = []);
+      if (ps.some((p) => p.id === id)) return { noop: true };
+      ps.push({ id, pilot: op.pilot, shipType: op.shipType, mass: op.mass, at: S.now });
+      if (ps.length > CAPS.passPerLink) ps.shift();
+      S.touch("links", op.link);
+      let total = 0;
+      for (const k in c.passages) total += c.passages[k].length;
+      for (; total > CAPS.passages; total--) {
+        let best = null;
+        for (const k in c.passages) {
+          const h = c.passages[k][0];
+          if (h && (!best || h.at < best[1].at)) best = [k, h];
+        }
+        c.passages[best[0]].shift();
+        if (!c.passages[best[0]].length) delete c.passages[best[0]];
+        S.touch("links", best[0]);
+      }
+      S.out.id = id;
+    },
+    "pass.set"(S) {
+      const { c, op } = S;
+      if (!c.links[op.link]) return gone(S, "l" + op.link) || { error: "unknown link" };
+      const p = (c.passages[op.link] || []).find((p2) => p2.id === op.id);
+      if (!p) return { error: "unknown passage" };
+      p.mass = op.mass;
+      p.edited = true;
+      S.touch("links", op.link);
+    },
+    "home.set"(S) {
+      const { c, op } = S;
+      if (op.id !== null && !c.systems[op.id]) return sysGate(S, op.id);
+      if (c.hv > S.seq || c.home === op.id) return { noop: true };
+      const old = c.home;
+      c.home = op.id;
+      c.hv = S.seq;
+      S.touch("home");
+      for (const id of [old, op.id]) if (id != null && c.systems[id]) S.touch("systems", id);
+    },
+    "struct.set"(S) {
+      const { c, op } = S, k = "t" + op.sys + "/" + op.id;
+      if (!c.systems[op.sys]) return sysGate(S, op.sys);
+      const g2 = c.structs[op.sys] || {};
+      let e = own(g2, op.id) ? g2[op.id] : null;
+      if (!e) {
+        if (stale(S, k)) return { dropped: "deleted" };
+        if (!op.fields.typeId || !op.fields.name) return { error: "a new structure needs a type and a name" };
+        if (count(g2) >= CAPS.structsPerSys) return { error: "too many structures in this system (20)" };
+        let total = 0;
+        for (const s in c.structs) total += count(c.structs[s]);
+        if (total >= CAPS.structs) return { error: "too many structures on the chain (200)" };
+        c.structs[op.sys] = g2;
+        e = g2[op.id] = { id: op.id, at: S.now, by: S.by, v: {} };
+        unbury(S, k);
+      }
+      if (!setFields(S, e, op.fields)) return { noop: true };
+      stamp(S, e);
+      S.touch("systems", op.sys);
+    },
+    "struct.del"(S) {
+      const { c, op } = S, g2 = c.structs[op.sys];
+      if (!own(g2, op.id)) return gone(S, "t" + op.sys + "/" + op.id) || { dropped: "gone" };
+      delete g2[op.id];
+      if (!count(g2)) delete c.structs[op.sys];
+      bury(S, "t" + op.sys + "/" + op.id);
+      S.touch("systems", op.sys);
+    },
+    // D-22: a new epoch instead of per-entity tombstones; every op written against the old epoch is dropped.
+    "chain.clear"(S) {
+      const { c } = S;
+      for (const id in c.systems) S.touch("systems", id);
+      for (const id in c.links) S.touch("links", id);
+      for (const s in c.sigs) for (const k in c.sigs[s]) S.touch("sigs", s + ":" + k);
+      Object.assign(c, { epoch: c.epoch + 1, home: null, hv: 0, systems: {}, links: {}, sigs: {}, passages: {}, structs: {}, tomb: {}, pend: {} });
+      S.m.tombN = 0;
+      S.touch("home");
+    }
+  };
+  function apply(c, op, { seq, by = null, now = 0, data, touch } = {}) {
+    const error = validate(op);
+    if (error) return { chain: c, emitted: [], error };
+    if (op.epoch < c.epoch) return { chain: c, emitted: [], dropped: "old epoch" };
+    if (op.epoch > c.epoch) return { chain: c, emitted: [], error: "unknown chain epoch" };
+    const m = meta(c);
+    if (m.ops.has(op.opId)) return { chain: c, emitted: [], dropped: "duplicate" };
+    const S = { c, op, m, seq: seq ?? c.seq + 1, by, now, data: data || {}, touch: touch || (() => {
+    }), out: { ...op } };
+    const r = OPS[op.op](S) || {}, id = r.id ? { id: r.id } : {};
+    if (r.error) return { chain: c, emitted: [], error: r.error, ...id };
+    if (r.dropped) return { chain: c, emitted: [], dropped: r.dropped };
+    if (r.noop) return { chain: c, emitted: [], ...id };
+    c.seq = Math.max(c.seq, S.seq);
+    m.ops.add(op.opId);
+    c.ops.push(op.opId);
+    if (c.ops.length > CAPS.opIds) m.ops.delete(c.ops.shift());
+    Object.assign(S.out, { seq: S.seq, by, at: now });
+    return { chain: c, emitted: [S.out], ...id };
+  }
+  function infer(prev, next, ctx2 = {}) {
+    const A = prev?.system, B = next?.system, j = ctx2.isJ || isJ2;
+    if (!ctx2.tracking) return { kind: "none", reason: "tracking is off" };
+    if (!A || !B) return { kind: "none", reason: "unknown system" };
+    if (A === B) return { kind: "none", reason: "same system" };
+    const shipChanged = ctx2.shipItemChanged ?? (prev.shipItem != null && next.shipItem != null && prev.shipItem !== next.shipItem);
+    if (shipChanged) return j(B) ? { kind: "ask", reason: "ship changed, now in J-space" } : { kind: "none", reason: "ship changed in known space" };
+    if (ctx2.adjacent?.(A, B)) return { kind: "gate", reason: "gate neighbours" };
+    if (A === ZARZAKH2 || B === ZARZAKH2) return { kind: "ask", reason: "Zarzakh has no wormholes" };
+    if (j(A) || j(B)) return { kind: "wormhole", reason: "J-space" };
+    if (ctx2.onChain?.(A) && ctx2.onChain?.(B)) return { kind: "wormhole", reason: "both on the chain" };
+    return { kind: "ask", reason: "known-space hop off the chain" };
+  }
+  var LONGEST = /* @__PURE__ */ new WeakMap();
+  var longest = (types) => {
+    let h = LONGEST.get(types);
+    if (h === void 0) {
+      h = 0;
+      for (const k in types) h = Math.max(h, types[k]?.[1] || 0);
+      LONGEST.set(types, h || (h = 48));
+    }
+    return h;
+  };
+  function timeLeft(l, types = {}, now = 0, maxH) {
+    if (l.type !== "wormhole") return { under: null, estimated: false, stage: l.time || "fresh", end: null };
+    const L = l.wh && l.wh !== "K162" && types[l.wh]?.[1] || maxH || longest(types), si = TIME.indexOf(l.time);
+    let end = l.born + L * H;
+    if (si > 0) {
+      const e = l.timeAt + STAGE_H[l.time] * H;
+      end = end > l.timeAt ? Math.min(end, e) : e;
+    } else if (l.timeAt > l.born && !l.timeEstimated) end = Math.max(end, l.timeAt + DAY2);
+    const under = Math.max(0, (end - now) / H);
+    let st = Math.max(si, 0);
+    while (st < 3 && under <= STAGE_H[TIME[st + 1]]) st++;
+    return { under, estimated: !!l.timeEstimated || st !== si, stage: TIME[st], end };
+  }
+  function layout(c, { root, pinned = [] } = {}) {
+    const ids = Object.keys(c.systems).map(Number).sort((a, b) => a - b), out4 = {};
+    if (!ids.length) return out4;
+    const pin = new Set(pinned.map(Number).filter((id) => c.systems[id]));
+    for (const id of ids) if (c.systems[id].locked) pin.add(id);
+    const nb = new Map(ids.map((id) => [id, []]));
+    for (const k in c.links) {
+      const l = c.links[k];
+      if (nb.has(l.a) && nb.has(l.b)) {
+        nb.get(l.a).push(l.b);
+        nb.get(l.b).push(l.a);
+      }
+    }
+    for (const v of nb.values()) v.sort((a, b) => a - b);
+    root = c.systems[root] ? +root : c.systems[c.home] ? c.home : ids[0];
+    const kids = /* @__PURE__ */ new Map(), depth = /* @__PURE__ */ new Map(), order2 = [], seen = /* @__PURE__ */ new Set(), roots = [];
+    const bfs = (r) => {
+      const q = [r];
+      seen.add(r);
+      depth.set(r, 0);
+      roots.push(r);
+      for (let i = 0; i < q.length; i++) {
+        const u = q[i], ch = [];
+        order2.push(u);
+        for (const w of nb.get(u)) if (!seen.has(w)) {
+          seen.add(w);
+          depth.set(w, depth.get(u) + 1);
+          ch.push(w);
+          q.push(w);
+        }
+        kids.set(u, ch);
+      }
+    };
+    bfs(root);
+    for (const id of ids) if (!seen.has(id)) bfs(id);
+    const row2 = /* @__PURE__ */ new Map();
+    let next = 0;
+    for (const r of roots) {
+      const st = [[r, false]];
+      while (st.length) {
+        const [u, done] = st.pop(), ch = kids.get(u);
+        if (!ch.length) row2.set(u, next++);
+        else if (!done) {
+          st.push([u, true]);
+          for (let i = ch.length - 1; i >= 0; i--) st.push([ch[i], false]);
+        } else row2.set(u, Math.floor((row2.get(ch[0]) + row2.get(ch[ch.length - 1])) / 2));
+      }
+      next++;
+    }
+    const r0 = c.systems[root], at = (id) => [r0.x + depth.get(id) * GRID.col, r0.y + (row2.get(id) - row2.get(root)) * GRID.row];
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const id of order2) if (!pin.has(id)) {
+      const [x, y] = at(id);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+    const shift = (lo, hi) => hi > GRID.max ? Math.max(GRID.max - hi, -GRID.max - lo) : lo < -GRID.max ? Math.min(-GRID.max - lo, GRID.max - hi) : 0;
+    const dx = x0 === Infinity ? 0 : shift(x0, x1), dy = y0 === Infinity ? 0 : shift(y0, y1);
+    const occ = /* @__PURE__ */ new Map(), cell = (x, y) => Math.floor(x / GRID.col) + "," + Math.floor(y / GRID.row);
+    const hit = (x, y) => {
+      const cx = Math.floor(x / GRID.col), cy = Math.floor(y / GRID.row);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of occ.get(cx + i + "," + (cy + j)) || []) if (Math.abs(p.x - x) < GRID.nodeW && Math.abs(p.y - y) < GRID.nodeH) return true;
+      return false;
+    };
+    const put = (id, x, y) => {
+      out4[id] = { x, y };
+      const k = cell(x, y);
+      (occ.get(k) || occ.set(k, []).get(k)).push({ x, y });
+    };
+    for (const id of pin) put(id, c.systems[id].x, c.systems[id].y);
+    for (const id of order2) {
+      if (pin.has(id)) continue;
+      let [x, y] = at(id);
+      x = clampP(x + dx);
+      y = clampP(y + dy);
+      for (let n = 0; hit(x, y) && n < 2 * GRID.max / GRID.row + 2; n++) {
+        y += GRID.row;
+        if (y > GRID.max) y = -GRID.max;
+      }
+      put(id, x, y);
+    }
+    return out4;
+  }
+  var DEF = { systems: { status: "none", labels: [], notes: "", locked: false, v: {} }, links: { mass: "normal", time: "fresh", timeEstimated: false, saveMass: false, inferred: false, v: {} }, sigs: { v: {} }, structs: { v: {} } };
+  var same = (a, b) => a === b || typeof a === "object" && a !== null && JSON.stringify(a) === JSON.stringify(b);
+  var strip = (o, d) => {
+    const r = {};
+    for (const k in o) if (!(own(d, k) && same(o[k], d[k]))) r[k] = o[k];
+    return r;
+  };
+  var fill = (o, d) => ({ ...JSON.parse(JSON.stringify(d)), ...o });
+  var groups = (m, d) => Object.entries(m).map(([s, g2]) => [+s, Object.values(g2).map((x) => strip(x, d))]);
+  function snapshot(c) {
+    return JSON.parse(JSON.stringify({
+      v: 1,
+      seq: c.seq,
+      epoch: c.epoch,
+      home: c.home,
+      hv: c.hv,
+      systems: Object.values(c.systems).map((s) => strip(s, DEF.systems)),
+      links: Object.values(c.links).map((l) => strip(l, DEF.links)),
+      sigs: groups(c.sigs, DEF.sigs),
+      passages: Object.entries(c.passages),
+      structs: groups(c.structs, DEF.structs),
+      tomb: c.tomb,
+      ops: c.ops,
+      pend: c.pend
+    }));
+  }
+  function fromSnapshot(json) {
+    const s = typeof json === "string" ? JSON.parse(json) : JSON.parse(JSON.stringify(json));
+    if (s?.v !== 1) throw new Error("unknown chain snapshot version");
+    const c = Object.assign(empty(s.epoch), { seq: s.seq, home: s.home ?? null, hv: s.hv || 0, tomb: s.tomb || {}, ops: s.ops || [], pend: s.pend || {} });
+    for (const x of s.systems || []) c.systems[x.id] = fill(x, DEF.systems);
+    for (const x of s.links || []) c.links[x.id] = fill(x, DEF.links);
+    for (const [sys, g2] of s.sigs || []) c.sigs[sys] = Object.fromEntries(g2.map((x) => [x.id, fill(x, DEF.sigs)]));
+    for (const [sys, g2] of s.structs || []) c.structs[sys] = Object.fromEntries(g2.map((x) => [x.id, fill(x, DEF.structs)]));
+    c.passages = Object.fromEntries(s.passages || []);
+    return c;
+  }
+  var omit = (o, ...ks) => {
+    const r = {};
+    for (const k in o) if (!ks.includes(k)) r[k] = o[k];
+    return r;
+  };
+  function sysView(c, id) {
+    const s = c.systems[id];
+    return { ...omit(s, "v", "idle"), labels: [...s.labels], home: c.home === s.id, sigs: live(c.sigs[id] || {}), structs: Object.values(c.structs[id] || {}).map((t) => omit(t, "v")) };
+  }
+  function linkView(c, id, o = {}) {
+    const l = c.links[id], ps = c.passages[id] || [];
+    const end = (sys) => {
+      const g2 = c.sigs[sys] || {};
+      for (const k in g2) if (g2[k].link === id && !g2[k].gone) return k;
+      return null;
+    };
+    let passed = 0, unknown = 0;
+    for (const p of ps) {
+      const m = p.mass ?? o.shipMass?.[p.shipType];
+      if (m == null) unknown++;
+      else passed += m;
+    }
+    const v = { ...omit(l, "v"), sigA: end(l.a), sigB: end(l.b), passages: ps.map((p) => ({ ...p })), passed, unknown };
+    if (o.now != null) v.left = timeLeft(l, o.types || {}, o.now, o.maxLifetimeH);
+    return v;
+  }
+  var sigView = (c, sys, id) => ({ ...omit(c.sigs[sys][id], "v"), sys });
+  function view(c, o = {}) {
+    const sigs = [];
+    for (const s in c.sigs) for (const k in c.sigs[s]) sigs.push(sigView(c, +s, k));
+    return { seq: c.seq, epoch: c.epoch, home: c.home, systems: Object.keys(c.systems).map((id) => sysView(c, id)), links: Object.keys(c.links).map((id) => linkView(c, id, o)), sigs };
+  }
+  function applyView(c, ops, o = {}) {
+    const t = { systems: /* @__PURE__ */ new Set(), links: /* @__PURE__ */ new Set(), sigs: /* @__PURE__ */ new Set() }, errors = [];
+    let home = false;
+    const touch = (k, id) => {
+      if (k === "home") home = true;
+      else t[k].add(String(id));
+    };
+    for (const op of ops) {
+      const r = apply(c, op, { seq: op.seq, by: op.by ?? null, now: op.at ?? 0, data: o.data, touch });
+      if (r.error) errors.push({ opId: op.opId, error: r.error });
+    }
+    const changed = { systems: [], links: [], sigs: [] }, removed = { systems: [], links: [], sigs: [] };
+    for (const id of t.systems) if (c.systems[id]) changed.systems.push(sysView(c, id));
+    else removed.systems.push(Number(id));
+    for (const id of t.links) if (c.links[id]) changed.links.push(linkView(c, id, o));
+    else removed.links.push(id);
+    for (const k of t.sigs) {
+      const [s, id] = k.split(":");
+      if (own(c.sigs[s], id)) changed.sigs.push(sigView(c, +s, id));
+      else removed.sigs.push({ sys: +s, id });
+    }
+    return { seq: c.seq, epoch: c.epoch, ...home ? { home: c.home } : {}, changed, removed, ...errors.length ? { errors } : {} };
+  }
+  function search(names2, query, limit = 20) {
+    const q = String(query ?? "").trim().toLowerCase(), out4 = [];
+    if (!q) return out4;
+    const pairs = Array.isArray(names2) ? names2 : names2 instanceof Map ? [...names2] : Object.entries(names2 || {});
+    for (const [id, v] of pairs) {
+      const name = Array.isArray(v) ? v[0] : v;
+      if (typeof name !== "string") continue;
+      const n = name.toLowerCase(), i = n.indexOf(q);
+      if (i < 0) continue;
+      out4.push({ id: +id, name, score: n === q ? 0 : i === 0 ? 1 : /[\s-]/.test(n[i - 1]) ? 2 : 3 });
+    }
+    out4.sort((a, b) => a.score - b.score || a.name.length - b.name.length || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0) || a.id - b.id);
+    return out4.slice(0, limit).map(({ id, name }) => ({ id, name }));
+  }
+
+  // sigs.js
+  var KINDS2 = {
+    sig: { en: "Cosmic Signature", ru: "Космическая сигнатура", fr: "Signature cosmique", de: "Kosmische Signatur" },
+    anomaly: { en: "Cosmic Anomaly", ru: "Космическая аномалия", fr: "Anomalie cosmique", de: "Kosmische Anomalie" },
+    structure: { en: "Structure", ru: "Структура", fr: "Structure", de: "Struktur" },
+    ship: { en: "Ship", ru: "Корабль", fr: "Vaisseau", de: "Schiff" },
+    deployable: { en: "Deployable", ru: "Развёртываемый объект", fr: "Déployable", de: "Einsetzbares Objekt" },
+    drone: { en: "Drone", ru: "Дрон", fr: "Drone", de: "Drohne" },
+    starbase: { en: "Starbase", ru: "Звёздная база", fr: "Base stellaire", de: "Sternenbasis" }
+  };
+  var GROUPS2 = {
+    wormhole: { en: "Wormhole", ru: "Червоточина", fr: "Trou de ver", de: "Wurmloch" },
+    gas: { en: "Gas Site", ru: "Газовый район", fr: "Site de gaz", de: "Gasgebiet" },
+    relic: { en: "Relic Site", ru: "Археологический район", fr: "Site de reliques", de: "Reliktgebiet" },
+    data: { en: "Data Site", ru: "Информационный район", fr: "Site de données", de: "Datengebiet" },
+    ore: { en: "Ore Site", ru: "Рудный район", fr: "Site de minerai", de: "Erzgebiet" },
+    combat: { en: "Combat Site", ru: "Боевой район", fr: "Site de combat", de: "Kampfgebiet" }
+  };
+  var KIND_KEYS = Object.keys(KINDS2);
+  var GROUP_KEYS = Object.keys(GROUPS2);
+  var invert = (table) => {
+    const m = /* @__PURE__ */ new Map();
+    for (const [key2, langs] of Object.entries(table)) for (const s of Object.values(langs)) m.set(s.toLowerCase(), key2);
+    return m;
+  };
+  var KIND_OF = invert(KINDS2);
+  var GROUP_OF = invert(GROUPS2);
+  var ID = /^[A-Z]{3}-\d{3}$/;
+  function parse(text, { kinds } = {}) {
+    const on = kinds ? new Set(kinds) : null, byId = /* @__PURE__ */ new Map(), withId = /* @__PURE__ */ new Set();
+    let skipped = 0;
+    for (const line of String(text ?? "").split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const c = line.split("	"), id = c[0].trim();
+      if (c.length !== 6 || !ID.test(id)) {
+        skipped++;
+        continue;
+      }
+      withId.add(id);
+      let kind = KIND_OF.get(c[1].trim().toLowerCase());
+      if (!kind) {
+        skipped++;
+        continue;
+      }
+      if (on && !on.has(kind)) kind = "sig";
+      byId.set(id, { id, kind, group: GROUP_OF.get(c[2].trim().toLowerCase()) || "", name: c[3].trim() || "Unknown" });
+    }
+    const rows = [...byId.values()];
+    return { rows, skipped, unsupportedLanguage: withId.size > rows.length };
+  }
+  var rank2 = (s) => !s.group ? 0 : !s.name || s.name === "Unknown" ? 1 : 2;
+  function merge(existing, rows, { removeMissing = true } = {}) {
+    const have = new Map((existing || []).map((s) => [s.id, s])), seen = /* @__PURE__ */ new Set(), out4 = { added: [], updated: [], removed: [], unchanged: [] };
+    for (const r of rows || []) {
+      seen.add(r.id);
+      const old = have.get(r.id);
+      if (!old) out4.added.push({ ...r });
+      else if (rank2(r) > rank2(old)) out4.updated.push({ ...old, kind: r.kind, group: r.group, name: r.name });
+      else out4.unchanged.push(old);
+    }
+    for (const s of have.values()) if (!seen.has(s.id)) (removeMissing ? out4.removed : out4.unchanged).push(s);
+    return out4;
+  }
+  var SIZE_STEPS = [[5e6, "S"], [62e6, "M"], [375e6, "L"], [1e9, "XL"]];
+  var sizeOf = (jumpMass) => jumpMass > 0 ? SIZE_STEPS.find(([max]) => jumpMass <= max)?.[1] ?? "capital" : "";
+  var SIZE_SHORT = { L: "", capital: "C" };
+  var lowestFree = (used) => {
+    const u = new Set(used || []);
+    let i = 1;
+    while (u.has(i)) i++;
+    return i;
+  };
+  var DEST = { thera: "Thera", pochven: "Pochven" };
+  var destShort = (d) => [].concat(d ?? []).map((x) => DEST[x] || x.toUpperCase().replace(/_/g, "/")).join("/");
+  var TIME2 = { decaying: "Decay", eol: "EOL", critical: "<1h" };
+  var MASS2 = { half: "Destab", verge: "Crit" };
+  function bookmark(template, ctx2 = {}) {
+    const sig = ctx2.sig || "", index = ctx2.index ?? lowestFree(ctx2.used);
+    const tokens = {
+      index: () => index,
+      chain: () => ctx2.parentIndex == null ? index : `${ctx2.parentIndex}-${index}`,
+      sig: () => sig,
+      sig3: () => sig.slice(0, 3),
+      type: () => ctx2.type || "",
+      dest: () => destShort(ctx2.dest),
+      temp: () => ctx2.temp || "",
+      size: () => {
+        const s = sizeOf(ctx2.jumpMass);
+        return s in SIZE_SHORT ? SIZE_SHORT[s] : s;
+      },
+      gt: () => ctx2.totalMass > 0 ? (ctx2.totalMass / 1e9).toFixed(2) : "",
+      dir: () => ctx2.type ? ctx2.type === "K162" ? "In" : "Out" : "",
+      spawn: () => ctx2.type && ctx2.statics ? ctx2.statics.includes(ctx2.type) ? "Static" : "Wandering" : "",
+      time: () => TIME2[ctx2.time] || "",
+      mass: () => MASS2[ctx2.mass] || ""
+      // fresh and normal print blank (D-29)
+    };
+    return String(template ?? "").replace(/\{(\w+)\}/g, (all, k) => Object.hasOwn(tokens, k) ? tokens[k]() : all);
+  }
+
   // android/js/plan/explore.js
   var out = (s) => s && { id: s.id, name: s.name, sec: s.sec, region: s.region };
   var LABEL = {
@@ -1692,18 +2737,18 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     cloaking: "Cloaking",
     covertOps: "Covert Ops"
   };
-  function leveler(skills, meta2) {
-    const ids = meta2?.skills || {};
-    const level = (key) => key === "frigate" ? Math.max(...["amarrFrigate", "caldariFrigate", "gallenteFrigate", "minmatarFrigate"].map((k) => level(k))) : levelOf(skills, ids[key]);
+  function leveler(skills, meta3) {
+    const ids = meta3?.skills || {};
+    const level = (key2) => key2 === "frigate" ? Math.max(...["amarrFrigate", "caldariFrigate", "gallenteFrigate", "minmatarFrigate"].map((k) => level(k))) : levelOf(skills, ids[key2]);
     return level;
   }
-  var api = ({ graph: graph2, meta: meta2 }) => ({
+  var api = ({ graph: graph2, meta: meta3 }) => ({
     /**
      * {from, maxJumps, tolerance, bands:[hi|low|null], loop, skills?, trails:[[[id, at]…]…], marks:[[id, at]…], now}
      * → {start, rows, loop, explorer, train, visited, trafficHours, bands}
      */
     "explore.rank": ({ from, maxJumps = 10, tolerance = "normal", bands = ["hi"], loop: loopSize = 5, skills = null, trails = [], marks = [], now = Date.now() }) => {
-      const g2 = graph2(), m = meta2(), band = new Set(bands.filter((b) => b in BANDS));
+      const g2 = graph2(), m = meta3(), band = new Set(bands.filter((b) => b in BANDS));
       const start = g2.systems.get(from);
       if (!start) return { error: "unknown-system" };
       const safe = !band.has("low") && !band.has("null");
@@ -1752,21 +2797,21 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
 
   // android/js/plan/haul.js
   var out2 = (s) => s && { id: s.id, name: s.name, sec: s.sec, region: s.region };
-  var api2 = ({ graph: graph2, meta: meta2 }) => ({
+  var api2 = ({ graph: graph2, meta: meta3 }) => ({
     /** The hulls and modes the screen offers, with the web's words. */
-    "haul.options": () => ({ hulls: Object.entries(HULLS).map(([key, h]) => ({ key, name: h.name, cargo: h.cargo, why: h.why })), modes: Object.entries(MODES).map(([key, m]) => ({ key, label: m.label })) }),
+    "haul.options": () => ({ hulls: Object.entries(HULLS).map(([key2, h]) => ({ key: key2, name: h.name, cargo: h.cargo, why: h.why })), modes: Object.entries(MODES).map(([key2, m]) => ({ key: key2, label: m.label })) }),
     /**
      * {stops:[ids], value, volume, hull?, lowsec, avoid:[ids], optimize, end:'fixed'|'return', kills?:[zKillboard kills], gateTo?:{gateId:systemId}, now}
      * → {hull, suggested, fits, modes:{safest|balanced|shortest: plan}, regions:[ids], gates:[ids], live:{kills, regions}|null, killDays}
      */
     "haul.plan": ({ stops = [], value = 0, volume = 0, hull = null, lowsec = false, avoid = [], optimize = false, end = "fixed", kills = null, gateTo = {}, now = Date.now() }) => {
-      const g2 = graph2(), m = meta2();
+      const g2 = graph2(), m = meta3();
       const ids = stops.filter((id) => g2.systems.has(id));
       if (ids.length < 2) return { error: "need-two-stops" };
       const suggested = suggestHull(volume, value), use = HULLS[hull] ? hull : suggested;
       const history = m.risk?.s || {}, traffic = Object.fromEntries(Object.entries(m.activity || {}).map(([id, a]) => [id, a[2]]));
-      const live = kills ? campIntel(kills, { combat: m.combat, gateTo: new Map(Object.entries(gateTo).map(([k, v]) => [Number(k), v])), now }) : /* @__PURE__ */ new Map();
-      const ctx2 = { history, traffic, live, value, hull: use, now };
+      const live2 = kills ? campIntel(kills, { combat: m.combat, gateTo: new Map(Object.entries(gateTo).map(([k, v]) => [Number(k), v])), now }) : /* @__PURE__ */ new Map();
+      const ctx2 = { history, traffic, live: live2, value, hull: use, now };
       const options = { lowsec, avoid: new Set(avoid), optimize, end };
       const modes = {}, crossed = /* @__PURE__ */ new Set();
       for (const mode of Object.keys(MODES)) {
@@ -1785,7 +2830,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           minutes: p.minutes,
           lowsec: p.lowsec,
           steps: p.steps.map((st) => {
-            const c = live.get(st.system.id);
+            const c = live2.get(st.system.id);
             const gateKills = c ? Object.entries(c.gates).filter(([to]) => to === "?" || st.via.includes(Number(to))).reduce((t, [, x]) => t + x.n, 0) : 0;
             return {
               system: out2(st.system),
@@ -1808,8 +2853,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       }
       const keys = Object.keys(MODES);
       for (const [i, k] of keys.entries()) {
-        const same = keys.slice(0, i).find((j) => modes[j].route && modes[j].route.join() === modes[k].route?.join());
-        if (same) modes[k].sameAs = same;
+        const same2 = keys.slice(0, i).find((j) => modes[j].route && modes[j].route.join() === modes[k].route?.join());
+        if (same2) modes[k].sameAs = same2;
       }
       const onRoute = new Set(Object.values(modes).flatMap((p) => p.route || []));
       const gates = kills ? [...new Set(kills.filter((k) => onRoute.has(k.solar_system_id) && k.zkb?.locationID >= 5e7 && k.zkb?.locationID < 6e7).map((k) => k.zkb.locationID))] : [];
@@ -1849,13 +2894,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     const flyable = Object.keys(SHIPS).map(Number).filter((id) => canFly(id, me.level));
     return flyable.sort((a, b) => yieldRate(b, me.level) - yieldRate(a, me.level))[0] || 32880;
   }
-  var api3 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
+  var api3 = ({ graph: graph2, meta: meta3, book: book2 }) => ({
     /**
      * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
      * → {ready, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ledgers, together}
      */
     "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null }) => {
-      const g2 = graph2(), m = meta2(), b = book2();
+      const g2 = graph2(), m = meta3(), b = book2();
       if (!m.ores?.length) return { ready: false };
       const stationName = (id) => id ? b.stations.get(id)?.name ?? null : null;
       const me = miner(meIn, m), mate = miner(mateIn, m);
@@ -1863,8 +2908,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const activity = m.activity || {};
       const plan2 = (x, start, shipChoice, limit) => {
         const ship = shipFor(x, shipChoice), values = valuesFor(x), rate = yieldRate(ship, x.level), hold = holdOf(ship, x.level);
-        const list = start && g2.systems.has(start) ? sites(g2, start, { values, rate, hold, activity, maxJumps, lowsec, limit }) : [];
-        return { x, ship, values, rate, hold, start, list };
+        const list2 = start && g2.systems.has(start) ? sites(g2, start, { values, rate, hold, activity, maxJumps, lowsec, limit }) : [];
+        return { x, ship, values, rate, hold, start, list: list2 };
       };
       const shipOut = (pl) => ({ id: pl.ship, name: SHIPS[pl.ship].name, current: pl.x.ship === pl.ship, flyable: canFly(pl.ship, pl.x.level), rate: pl.rate * 60, hold: pl.hold });
       const siteOut = (s) => ({
@@ -1882,7 +2927,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const mine1 = plan2(me, from, choice, 8), mate1 = mate ? plan2(mate, mate.location || from, "", 3) : null;
       const best = mine1.list[0];
       const ships = Object.keys(SHIPS).map(Number).map((id) => {
-        const rate = yieldRate(id, me.level), hold = holdOf(id, me.level), perM3 = best?.ores[0].perM3 || 0, fill = hold / rate;
+        const rate = yieldRate(id, me.level), hold = holdOf(id, me.level), perM3 = best?.ores[0].perM3 || 0, fill2 = hold / rate;
         return {
           id,
           name: SHIPS[id].name,
@@ -1891,7 +2936,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           needs: canFly(id, me.level) ? null : `${id === 32880 ? "Mining Frigate" : "Mining Barge"} I`,
           rate: rate * 60,
           hold,
-          iskHour: perM3 ? rate * 3600 * fill / (fill + DOCK) * perM3 : null
+          iskHour: perM3 ? rate * 3600 * fill2 / (fill2 + DOCK) * perM3 : null
         };
       });
       const train = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why]) => ({ name: SKILL_NAME[id], level, from: me.level(id), why })) : [];
@@ -1976,13 +3021,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var costIndices = /* @__PURE__ */ new Map();
   var esiStamp = null;
   var esiLists = () => ({ adjusted, costIndices });
-  var api4 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
+  var api4 = ({ graph: graph2, meta: meta3, book: book2 }) => ({
     /** {prices:[{type_id, adjusted_price}], systems:[{solar_system_id, cost_indices:[{activity, cost_index}]}], stamp} */
-    "build.esi": ({ prices = [], systems = [], stamp = null }) => {
+    "build.esi": ({ prices = [], systems = [], stamp: stamp2 = null }) => {
       adjusted = new Map(prices.map((r) => [r.type_id, r.adjusted_price || 0]));
       costIndices = new Map(systems.map((r) => [r.solar_system_id, Object.fromEntries((r.cost_indices || []).map((c) => [c.activity, c.cost_index]))]));
-      esiStamp = stamp;
-      return { prices: adjusted.size, systems: costIndices.size, stamp };
+      esiStamp = stamp2;
+      return { prices: adjusted.size, systems: costIndices.size, stamp: stamp2 };
     },
     "build.esiStamp": () => esiStamp,
     /**
@@ -1990,7 +3035,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * → {ready, summary, wing, picks, categories, facilities, guide, library, needOwners}
      */
     "build.plan": ({ system, budget, category = "", sort = "profit", showAll = false, me: meIn = {}, mate: mateIn = null, owners = {} }) => {
-      const g2 = graph2(), m = meta2(), b = book2(), catalog = m.starters || [];
+      const g2 = graph2(), m = meta3(), b = book2(), catalog = m.starters || [];
       if (!b.items.size || !catalog.length) return { ready: false };
       const ownerOf = (loc) => {
         const o = owners[loc];
@@ -2026,16 +3071,16 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         near: (a, c) => (a.owned ? -1 : a.seller?.route.jumps ?? 999) - (c.owned ? -1 : c.seller?.route.jumps ?? 999)
       };
       const overBudget = ranked.filter((pick) => !pick.affordable).length;
-      const list = (SORTS[sort] ? [...ranked].sort((a, c) => c.affordable - a.affordable || SORTS[sort](a, c)) : ranked).filter((pick) => showAll || pick.affordable).slice(0, 20);
+      const list2 = (SORTS[sort] ? [...ranked].sort((a, c) => c.affordable - a.affordable || SORTS[sort](a, c)) : ranked).filter((pick) => showAll || pick.affordable).slice(0, 20);
       const jobTax = buildIndex + NPC_FACILITY_TAX + SCC.manufacturing + (alpha ? ALPHA_TAX : 0);
       const ox = mateIn, oLevels = ox ? skillLevels(ox.skills, m.skills || {}) : null;
       const themRanked = ox ? priceFor({ fees: fees(ox.skills, m.skills), levels: oLevels, alpha: isAlpha(ox.skills), skillOf: ox.skills?.skills ? (id) => levelOf(ox.skills, id) : void 0, budget: ox.wallet ?? void 0, owned: (bp) => theirBps.get(bp) }) : [];
       const [mePlan, themPlan = null] = wingAssign([{ ranked, slots: known ? s.build : 2, budget: budget ?? Infinity }, ...ox ? [{ ranked: themRanked, slots: ox.skills?.skills ? slots(oLevels).build : 2, budget: ox.wallet ?? Infinity }] : []]);
       const ownerName = (pick) => mePlan.chosen.some((c) => c.bp === pick.bp) ? x.name : themPlan?.chosen.some((c) => c.bp === pick.bp) ? ox.name : null;
       const skillName = (id) => m.skillNames?.[id] || `Skill ${id}`;
-      const legOut = (label, place, from, to, note) => {
+      const legOut = (label, place2, from, to, note) => {
         const r = from && to ? leg(g2, from, to, cache) : null;
-        return { label, place, jumps: r ? r.jumps : null, risky: r ? r.risky : 0, note };
+        return { label, place: place2, jumps: r ? r.jumps : null, risky: r ? r.risky : 0, note };
       };
       const pickOut = (pick) => {
         const seller = pick.seller, start = seller?.place.system ?? system, mats = at(pick.materialsAt), hub = at(pick.sell.loc), fee = broker.explain(pick.sell.loc);
@@ -2097,7 +3142,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const plan2 = stage(x.wallet), next = nextSkills2(levels, alpha);
       const lib = (who) => who && who.blueprints !== void 0 ? library(who.blueprints, () => null).map((o) => ({ type: o.type, kind: o.kind, label: o.label, me: o.me, te: o.te, copies: o.copies, loc: o.loc ?? null })) : null;
       const hubLocs = HUB_SYSTEMS.map((id) => [...b.stations].find(([, st]) => st.system === id)?.[0]).filter(Boolean);
-      const needOwners = Array.isArray(x.standings) ? [.../* @__PURE__ */ new Set([...hubLocs, ...list.map((p) => p.sell.loc)])].filter((loc) => isNpcStation(loc) && !owners[loc]) : [];
+      const needOwners = Array.isArray(x.standings) ? [.../* @__PURE__ */ new Set([...hubLocs, ...list2.map((p) => p.sell.loc)])].filter((loc) => isNpcStation(loc) && !owners[loc]) : [];
       return {
         ready: true,
         categories,
@@ -2118,7 +3163,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           overBudget
         },
         wing: crew,
-        picks: list.map(pickOut),
+        picks: list2.map(pickOut),
         facilities: { build: factories.map((fx) => facility(fx, "build")), research: labs.map((fx) => facility(fx, "ME")) },
         guide: {
           stage: plan2.name,
@@ -2143,14 +3188,14 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   // android/js/plan/trade.js
   var HUBS2 = [[30000142, "Jita"], [30002187, "Amarr"], [30002659, "Dodixie"], [30002510, "Rens"], [30002053, "Hek"]];
   var isNpcStation2 = (id) => id >= 6e7 && id < 64e6;
-  var api5 = ({ graph: graph2, meta: meta2, book: book2, regions }) => ({
+  var api5 = ({ graph: graph2, meta: meta3, book: book2, regions }) => ({
     /**
      * The pilot's market orders (ui/ordersview.js): live ones checked against the market scan (best, or outbid by how much,
      * at the station or elsewhere in the region) and the last 30 days of history. orders/history: ESI rows as the Worker keeps them.
      */
     "orders.view": ({ orders: orders3 = [], history = null, now = Date.now() }) => {
-      const b = book2(), types = meta2().types || {};
-      const place = (loc) => b.stations.get(loc)?.name ?? null;
+      const b = book2(), types = meta3().types || {};
+      const place2 = (loc) => b.stations.get(loc)?.name ?? null;
       return {
         live: orders3.map((o) => ({
           ...checkOrder(o, regions()),
@@ -2162,7 +3207,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           remain: o.volume_remain,
           total: o.volume_total,
           loc: o.location_id,
-          place: place(o.location_id),
+          place: place2(o.location_id),
           daysLeft: daysLeft(o, now)
         })),
         history: Array.isArray(history) ? { summary: historySummary(history, now), rows: history.slice(0, 20).map((o) => ({
@@ -2182,7 +3227,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * → {ready, hauls, spreads, builds, tooDear, index, fees, brokers, needOwners, regions, items}
      */
     "trade.plan": ({ from, maxJumps = 5, cargo = 5e3, budget = null, me = {}, owners = {} }) => {
-      const g2 = graph2(), m = meta2(), b = book2(), { adjusted: adjusted2, costIndices: costIndices2 } = esiLists();
+      const g2 = graph2(), m = meta3(), b = book2(), { adjusted: adjusted2, costIndices: costIndices2 } = esiLists();
       if (!b.items.size) return { ready: false };
       const types = m.types || {}, skills = me.skills;
       const ownerOf = (loc) => {
@@ -2197,7 +3242,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const jumps = (a, c) => a && c && g2.systems.has(a) && g2.systems.has(c) ? leg(g2, a, c, cache)?.jumps ?? null : null;
       const near = (j) => j !== null && j <= maxJumps;
       const item = (id) => types[id]?.n || null, sysName = (id) => g2.systems.get(id)?.name || null;
-      const place = (loc) => ({ loc, station: station(loc), system: sys(loc) ?? null, systemName: sysName(sys(loc)) });
+      const place2 = (loc) => ({ loc, station: station(loc), system: sys(loc) ?? null, systemName: sysName(sys(loc)) });
       const index = costIndices2.get(from)?.manufacturing || 0;
       const haulRows = hauls(b, { salesTax: f.salesTax, cargo: hold, volumeOf: (id) => types[id]?.v, budget: cap, limit: 40 }).map((h) => ({ ...h, toA: jumps(from, sys(h.from.loc)), ab: jumps(sys(h.from.loc), sys(h.to.loc)) })).filter((h) => near(h.toA) && h.ab !== null).map((h) => ({ ...h, perJump: h.profit / Math.max(1, h.toA + h.ab) })).sort((a, c) => c.perJump - a.perJump).slice(0, 12);
       const tradeRows = stationTrades(b, { ...f, budget: cap, limit: 60 }).map((t) => ({ ...t, j: jumps(from, sys(t.loc)) })).filter((t) => near(t.j)).slice(0, 12);
@@ -2210,8 +3255,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         hauls: haulRows.map((h) => ({
           type: h.type,
           name: item(h.type),
-          from: { ...place(h.from.loc), price: h.from.price },
-          to: { ...place(h.to.loc), price: h.to.price },
+          from: { ...place2(h.from.loc), price: h.from.price },
+          to: { ...place2(h.to.loc), price: h.to.price },
           units: h.units,
           m3: h.m3,
           invest: h.invest,
@@ -2221,8 +3266,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           ab: h.ab,
           whole: h.invest >= cap * 0.95
         })),
-        spreads: tradeRows.map((t) => ({ type: t.type, name: item(t.type), at: place(t.loc), buy: t.buy, sell: t.sell, margin: t.margin, volume: t.volume, capital: t.capital, daily: t.daily, jumps: t.j })),
-        builds: buildRows.map((x) => ({ type: x.type, name: item(x.type), at: place(x.loc), materials: x.materials, job: x.job, revenue: x.revenue, profit: x.profit, margin: x.margin, daily: x.daily, jumps: x.j })),
+        spreads: tradeRows.map((t) => ({ type: t.type, name: item(t.type), at: place2(t.loc), buy: t.buy, sell: t.sell, margin: t.margin, volume: t.volume, capital: t.capital, daily: t.daily, jumps: t.j })),
+        builds: buildRows.map((x) => ({ type: x.type, name: item(x.type), at: place2(x.loc), materials: x.materials, job: x.job, revenue: x.revenue, profit: x.profit, margin: x.margin, daily: x.daily, jumps: x.j })),
         tooDear: allBuilds.filter((x) => x.profit > 0 && x.capital > cap).length,
         index,
         recipesError: m.recipesError ?? null,
@@ -2239,7 +3284,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   });
 
   // ui/sellitems.js
-  var count = (text) => {
+  var count2 = (text) => {
     const n = Number(String(text).replace(/[,\s']/g, ""));
     return Number.isFinite(n) && n > 0 && Number.isInteger(n) ? n : null;
   };
@@ -2252,20 +3297,20 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       if (raw.includes("	")) {
         const [a, b] = raw.split("	").map((x) => x.trim());
         name = a;
-        qty = count(b ?? "");
+        qty = count2(b ?? "");
       } else if (m = /^([\d,.']+)\s*x\s+(.+)$/i.exec(line)) {
-        qty = count(m[1]);
+        qty = count2(m[1]);
         name = m[2];
       } else if (m = /^(.+?)\s+x\s*([\d,.']+)$/i.exec(line)) {
         name = m[1];
-        qty = count(m[2]);
+        qty = count2(m[2]);
       }
       if (!name || qty === null) {
         bad.push(line);
         continue;
       }
-      const key = name.trim().toLowerCase();
-      sums.set(key, { name: name.trim(), qty: (sums.get(key)?.qty || 0) + qty });
+      const key2 = name.trim().toLowerCase();
+      sums.set(key2, { name: name.trim(), qty: (sums.get(key2)?.qty || 0) + qty });
     }
     return { rows: [...sums.values()], bad };
   }
@@ -2284,7 +3329,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   // android/js/plan/sell.js
   var HUBS3 = [30000142, 30002187, 30002659, 30002510, 30002053];
   var RANGE = (r) => typeof r === "number" ? r === 0 ? "this system" : `range ${r} ${r === 1 ? "jump" : "jumps"}` : r === "region" ? "region wide" : r === "solarsystem" ? "same system" : "this station";
-  var api6 = ({ graph: graph2, meta: meta2, book: book2 }) => {
+  var api6 = ({ graph: graph2, meta: meta3, book: book2 }) => {
     const systemOf = (loc) => graph2().stations.get(loc)?.system ?? book2().stations.get(loc)?.system;
     const sysName = (id) => graph2().systems.get(id)?.name || `System ${id}`;
     const stationName = (loc) => graph2().stations.get(loc)?.name || book2().stations.get(loc)?.name || null;
@@ -2322,9 +3367,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           });
           for (const [type, qty] of cargoOf(p.fit, ship.ship_item_id)) rows.set(`s:${p.id}:${type}`, { key: `s:${p.id}:${type}`, type, avail: qty, from: { kind: "ship", pilot: p.id }, fromName: `${ship.ship_name || "Ship"}’s hold` });
           for (const h of hangarOf(p.stacks, [station, p.own ? p.sellStation : null].filter(Boolean))) {
-            const key = `h:${h.station}:${h.type}`, row = rows.get(key);
-            if (row) row.avail += h.qty;
-            else rows.set(key, { key, type: h.type, avail: h.qty, from: { kind: "hangar", station: h.station }, fromName: `Hangar at ${placeName(h.station)}` });
+            const key2 = `h:${h.station}:${h.type}`, row2 = rows.get(key2);
+            if (row2) row2.avail += h.qty;
+            else rows.set(key2, { key: key2, type: h.type, avail: h.qty, from: { kind: "hangar", station: h.station }, fromName: `Hangar at ${placeName(h.station)}` });
           }
         }
         const me = pilots[0], mineShip = ships.find((s) => s.pilot === me?.id), pickup = me?.own && me.sellStation || mineShip?.station || null;
@@ -2374,13 +3419,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
        * → {plans:[{key, label, also, jumps, net, expectedLoss, score, soldShare, ships:[{pilot, name, route, routeNames, jumps, net, stops:[…]}], unsold}], notes}
        */
       "sell.plan": ({ lots = [], ships = [], quotes = {}, skills = null, options = {}, now = Date.now() }) => {
-        const g2 = graph2(), m = meta2(), b = book2();
+        const g2 = graph2(), m = meta3(), b = book2();
         const stations = /* @__PURE__ */ new Map();
         for (const [loc, s] of b.stations) if (g2.systems.has(s.system)) stations.set(loc, { system: s.system, name: s.name, region: g2.systems.get(s.system).region });
         for (const s of ships) if (s.station && s.system && !g2.stations.has(s.station) && !stations.has(s.station)) stations.set(s.station, { system: s.system, name: "", region: g2.systems.get(s.system)?.region });
-        const quoteMap = new Map(Object.entries(quotes).map(([t, list]) => [Number(t), list]));
+        const quoteMap = new Map(Object.entries(quotes).map(([t, list2]) => [Number(t), list2]));
         const byOrder = /* @__PURE__ */ new Map();
-        for (const list of quoteMap.values()) for (const q of list) byOrder.set(q.order, q);
+        for (const list2 of quoteMap.values()) for (const q of list2) byOrder.set(q.order, q);
         const traffic = Object.fromEntries(Object.entries(m.activity || {}).map(([id, a]) => [id, a[2]]));
         const r = planSell({ g: g2, lots, ships, quotes: quoteMap, stations, salesTax: fees(skills, m.skills).salesTax, risk: { history: m.risk?.s || {}, traffic, now }, options: { ...SELL_DEFAULTS, ...options } });
         const shipOut = (s) => ({
@@ -2426,60 +3471,83 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   // android/js/planners.js
   var universe = null;
   var g = null;
-  var meta = null;
+  var meta2 = null;
   var orders2 = null;
   var rawRegions = [];
   var jspace = null;
-  var need = () => {
+  var names = null;
+  var need2 = () => {
     if (!g) throw new Error("Load the universe first (universe.load).");
     return g;
   };
   var systemOut = (s) => s && { id: s.id, name: s.name, sec: s.sec, region: s.region };
   var needMeta = () => {
-    if (!meta) throw new Error("Load the market meta first (market.meta).");
-    return meta;
+    if (!meta2) throw new Error("Load the market meta first (market.meta).");
+    return meta2;
   };
   var needBook = () => {
     if (!orders2) throw new Error("Load the order book first (market.book).");
     return orders2;
   };
-  var ctx = { graph: need, meta: needMeta, book: needBook, regions: () => rawRegions };
+  var cur = null;
+  var srv = null;
+  var pend = [];
+  var needChain = () => cur || (cur = empty());
+  var chainData = () => ({ isJ: isJ2, adjacent: g ? (a, b) => (g.systems.get(a)?.links || []).includes(b) : void 0, types: jspace?.types || {}, maxLifetimeH: jspace?.maxLifetimeH });
+  var chainOpts = (now) => ({ now: now ?? Date.now(), types: jspace?.types || {}, maxLifetimeH: jspace?.maxLifetimeH, data: chainData() });
+  var clone = (c) => fromSnapshot(snapshot(c));
+  var tryLocal = (op, o, by) => {
+    const c = needChain(), error = validate(op);
+    if (error) return { error };
+    if (op.epoch !== c.epoch) return { dropped: op.epoch < c.epoch ? "old epoch" : "unknown chain epoch" };
+    if (c.ops.includes(op.opId)) return { dropped: "duplicate" };
+    const confirmed = srv || clone(c);
+    const delta = applyView(c, [{ ...op, seq: c.seq, by, at: o.now }], o);
+    if (delta.errors) return { error: delta.errors[0].error };
+    srv = confirmed;
+    pend.push(op);
+    return { delta };
+  };
+  var chainNames = () => names || (names = [...Object.entries(universe?.systems || {}), ...Object.entries(jspace?.systems || {})]);
+  var ctx = { graph: need2, meta: needMeta, book: needBook, regions: () => rawRegions };
   var api7 = {
     "universe.load": ({ universe: u }) => {
       universe = u;
       g = graph(u);
+      names = null;
       return { systems: g.systems.size, version: u?.version ?? null };
     },
     "universe.loaded": () => ({ loaded: Boolean(g), systems: g ? g.systems.size : 0 }),
     // The J-space document (S01) is separate from the gate map: it is held as is, and nothing here needs the universe first.
     "jspace.load": ({ jspace: j }) => {
       jspace = j || null;
+      names = null;
       return { systems: j ? Object.keys(j.systems || {}).length : 0, types: j ? Object.keys(j.types || {}).length : 0, version: j?.version ?? null };
     },
     "jspace.loaded": () => ({ loaded: Boolean(jspace), version: jspace?.version ?? null }),
     // Region 0's data for the Plan screens; `stamp` lets the app skip a reload when nothing changed.
-    "market.meta": ({ meta: m, stamp = null }) => {
-      meta = m || {};
-      meta.__stamp = stamp;
-      return { stamp };
+    "market.meta": ({ meta: m, stamp: stamp2 = null }) => {
+      meta2 = m || {};
+      meta2.__stamp = stamp2;
+      return { stamp: stamp2 };
     },
-    "market.book": ({ regions = [], stamp = null }) => {
+    "market.book": ({ regions = [], stamp: stamp2 = null }) => {
       rawRegions = regions;
       orders2 = book(regions);
-      orders2.__stamp = stamp;
+      orders2.__stamp = stamp2;
       return { items: orders2.items.size, stations: orders2.stations.size };
     },
-    "market.metaStamp": () => meta ? meta.__stamp ?? null : null,
+    "market.metaStamp": () => meta2 ? meta2.__stamp ?? null : null,
     // A jump list from one system to another; safe avoids low/null-sec where it can (route.paths' default).
-    "route.path": ({ from, to, safe = true }) => paths(need(), from, { safe }).path(to),
+    "route.path": ({ from, to, safe = true }) => paths(need2(), from, { safe }).path(to),
     // One leg with its systems and the count of risky (non high-sec) systems, as the web's route lists show it.
     "route.leg": ({ from, to, safe = true }) => {
-      const l = leg(need(), from, to, /* @__PURE__ */ new Map(), { safe });
+      const l = leg(need2(), from, to, /* @__PURE__ */ new Map(), { safe });
       return l && { jumps: l.jumps, risky: l.risky, systems: l.systems.map(systemOut) };
     },
     // Jumps from one system to every system within max (whatever the security), as {systemId: jumps}.
     "route.within": ({ from, max = 5 }) => {
-      const d = hops(need(), from, max), ids = [...systemIndex(need()).keys()], out4 = {};
+      const d = hops(need2(), from, max), ids = [...systemIndex(need2()).keys()], out4 = {};
       ids.forEach((id, i) => {
         if (d[i] >= 0) out4[id] = d[i];
       });
@@ -2492,12 +3560,66 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const c = new Set(charges), catOf = (id) => c.has(id) ? "Charge" : null;
       return { groups: fitGroups(items, catOf), counts: fitCounts(items, catOf), slots: SLOTS };
     },
-    "fit.eft": ({ ship, title, items, names = {}, charges = [] }) => {
+    "fit.eft": ({ ship, title, items, names: names2 = {}, charges = [] }) => {
       const c = new Set(charges);
-      return eft({ ship, title, items, nameOf: (id) => names[id] ?? `#${id}`, catOf: (id) => c.has(id) ? "Charge" : null });
+      return eft({ ship, title, items, nameOf: (id) => names2[id] ?? `#${id}`, catOf: (id) => c.has(id) ? "Charge" : null });
     },
     // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
+    // ---- the chain (S06) ----
+    // snapshot: the room's chain.state (an object or its JSON text). `pending` are this pilot's unechoed ops, re-applied on top
+    // (rebase); the ones that no longer apply come back in `dropped`. Call chain.view afterwards for the full render form.
+    "chain.load": ({ snapshot: snapshot2, pending = [], now, by = null }) => {
+      cur = fromSnapshot(snapshot2);
+      srv = null;
+      pend = [];
+      const o = chainOpts(now), dropped = [];
+      for (const op of pending) {
+        const r = tryLocal(op, o, by);
+        if (r.error || r.dropped) dropped.push({ opId: op.opId, error: r.error ?? r.dropped });
+      }
+      return { seq: (srv || cur).seq, epoch: cur.epoch, systems: Object.keys(cur.systems).length, links: Object.keys(cur.links).length, dropped };
+    },
+    "chain.view": ({ now } = {}) => view(needChain(), chainOpts(now)),
+    "chain.snapshot": () => snapshot(srv || needChain()),
+    "chain.clear": () => {
+      cur = srv = null;
+      pend = [];
+      return true;
+    },
+    // The room's ops ({seq, by, at, ...op}) and the opIds it rejected: returns D-26's delta, or {reset:true, ...} when `cur` was rebuilt.
+    "chain.apply": ({ ops = [], rejected = [], now } = {}) => {
+      const o = chainOpts(now);
+      if (!pend.length) return applyView(needChain(), ops, o);
+      const delta = applyView(srv, ops, o), seen = new Set(ops.map((x) => x.opId)), no = new Set(rejected), mine = new Set(pend.map((p) => p.opId));
+      const keep = pend.filter((p) => !seen.has(p.opId) && !no.has(p.opId));
+      if (!ops.some((x) => !mine.has(x.opId)) && !rejected.some((id) => mine.has(id))) {
+        pend = keep;
+        cur.seq = Math.max(cur.seq, srv.seq);
+        if (!pend.length) srv = null;
+        return { seq: delta.seq, epoch: delta.epoch, changed: { systems: [], links: [], sigs: [] }, removed: { systems: [], links: [], sigs: [] } };
+      }
+      cur = clone(srv);
+      pend = [];
+      const dropped = [];
+      for (const op of keep) {
+        const r = tryLocal(op, o, op.by ?? null);
+        if (r.error || r.dropped) dropped.push({ opId: op.opId, error: r.error ?? r.dropped });
+      }
+      if (!pend.length) srv = null;
+      return { reset: true, seq: (srv || cur).seq, epoch: cur.epoch, dropped, ...delta.errors ? { errors: delta.errors } : {} };
+    },
+    // This pilot's own op, applied at once (optimistic). `op` has opId, op, epoch, base and its fields; Kotlin fills epoch/base from the view.
+    "chain.local": ({ op, now, by = null }) => tryLocal(op, chainOpts(now), by),
+    "chain.pending": () => pend.map((p) => p.opId),
+    "chain.infer": ({ prev, next, ctx: ctx2 = {} }) => infer(prev, next, { adjacent: g ? (a, b) => (g.systems.get(a)?.links || []).includes(b) : void 0, onChain: (id) => Boolean(needChain().systems[id]), ...ctx2 }),
+    "chain.layout": ({ root, pinned = [] } = {}) => layout(needChain(), { root, pinned }),
+    "chain.search": ({ query, limit = 20 }) => search(chainNames(), query, limit),
+    // Over the engine-held gate map, J-space document and chain (S05): the route.chainRoute result as is.
+    "chain.route": ({ from, to, kind, exits, filter = {}, jspaceCost = 1 }) => chainRoute(need2(), jspace, needChain(), { from, to, kind, exits, filter, jspaceCost }),
+    "sigs.parse": ({ text, kinds }) => parse(text, { kinds }),
+    "sigs.merge": ({ existing = [], rows = [], removeMissing = true }) => merge(existing, rows, { removeMissing }),
+    "sigs.bookmark": ({ template, ctx: ctx2 = {} }) => bookmark(template, ctx2),
     ...api(ctx),
     ...api2(ctx),
     ...api3(ctx),
