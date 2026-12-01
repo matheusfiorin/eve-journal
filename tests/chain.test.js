@@ -113,6 +113,13 @@ test('link.set sets timeAt and clears inferred; estimated only from room', () =>
   ok(run(c, {op:'link.del', id})); assert.equal(c.links[id], undefined);
 });
 
+test('pass.add at the chain cap drops the same passage whatever order the links were filled in, on a tie in time', () => {
+  const fill = order => { const c = empty(); for (let i = 1; i <= 101; i++) ok(run(c, {op:'link.add', a:J(i), b:J(i + 1), type:'wormhole'}));
+    for (const i of order) for (let k = 0; k < 20; k++) ok(run(c, {op:'pass.add', link:lid(J(i), J(i + 1)), id:`x${i}-${k}`, pilot:'Fiofka', shipType:587, mass:null}, {now:T0}));
+    ok(run(c, {op:'pass.add', link:lid(J(101), J(102)), id:'last', pilot:'Fiofka', shipType:587, mass:null}, {now:T0 + 1})); return c; };
+  const up = Array.from({length:100}, (_, i) => i + 1), a = fill(up), b = fill([...up].reverse());
+  for (const c of [a, b]) { assert.equal(Object.values(c.passages).flat().length, CAPS.passages); assert.equal(c.passages[lid(J(1), J(2))].length, 19, 'the lowest link id gives way'); }
+});
 test('pass.add caps at 20 per link and 2,000 per chain, and keeps mass null when unknown', () => {
   const c = empty();
   for (let i = 1; i <= 110; i++) ok(run(c, {op:'link.add', a:J(i), b:J(i + 1), type:'wormhole'}));

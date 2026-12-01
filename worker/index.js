@@ -1043,6 +1043,15 @@ async function route(request,env,ctx,fetchImpl){
   const r=await wingCall(env,s.character_id,'/timer',{method:'POST',body});
   return new Response(r.body,{status:r.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }
+ // The chain snapshot of the pilot's own room, for the web view (OPT-03). CHAIN_DISABLED (a Worker variable) is the kill-switch.
+ if(url.pathname==='/api/wing/chain'&&request.method==='GET'){
+  await limit(env,request,'RATE_JOURNAL',`c:${(await hash(request.headers.get('Authorization')||'')).slice(0,16)}`);
+  const s=await session(request,env);
+  if(!ALLOWED.has(s.character_id))throw new ServiceError('This pilot is not in the wing.',403);
+  if(env.CHAIN_DISABLED)throw new ServiceError('chain disabled',503);
+  const r=await wingCall(env,s.character_id,'/chain');
+  return new Response(r.body,{status:r.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ }
  // The app's FCM device token, so the wing room can push to it when the app is closed (it does nothing without the FCM secrets).
  if((url.pathname==='/api/push/register'||url.pathname==='/api/push/unregister')&&request.method==='POST'){
   await limit(env,request,'RATE_JOURNAL',`p:${(await hash(request.headers.get('Authorization')||'')).slice(0,16)}`);
@@ -1111,7 +1120,7 @@ async function route(request,env,ctx,fetchImpl){
  throw new ServiceError('Not found.',404);
 }
 // Route names for logs: only the fixed paths, so a request for any other path (which may carry anything) logs as 'other'.
-const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
+const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/wing/chain','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
 export async function handleRequest(request,env,ctx={},fetchImpl=fetch){
  const started=Date.now();
  const result=await handle(request,env,ctx,fetchImpl);
