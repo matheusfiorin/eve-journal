@@ -353,8 +353,10 @@ const OPS = {
     S.touch('links', op.link);
     // D-31: 2,000 per chain, the oldest in the whole chain first. Lists are in time order, so only heads compete.
     let total = 0; for (const k in c.passages) total += c.passages[k].length;
+    // A tie on time goes to the lower link id, not to key order: the room rebuilds its maps from storage after a wake, and its key
+    // order then differs from a client's, so the order must not decide what gets dropped.
     for (; total > CAPS.passages; total--) {
-      let best = null; for (const k in c.passages) { const h = c.passages[k][0]; if (h && (!best || h.at < best[1].at)) best = [k, h]; }
+      let best = null; for (const k in c.passages) { const h = c.passages[k][0]; if (h && (!best || h.at < best[1].at || h.at === best[1].at && k < best[0])) best = [k, h]; }
       c.passages[best[0]].shift(); if (!c.passages[best[0]].length) delete c.passages[best[0]]; S.touch('links', best[0]);
     }
     S.out.id = id;
