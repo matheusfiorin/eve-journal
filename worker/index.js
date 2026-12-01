@@ -744,6 +744,13 @@ async function saveUniverse(env,{map,meta}){
  const version=(await hash(`${hints.map}|${hints.meta}`)).slice(0,16);
  await env.DB.prepare("INSERT INTO market_docs (name, version, data, hints, updated_at) VALUES ('universe', ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, data = excluded.data, hints = excluded.hints, updated_at = CASE WHEN market_docs.version = excluded.version THEN market_docs.updated_at ELSE excluded.updated_at END").bind(version,data,JSON.stringify(hints),Date.now()).run();
 }
+// The J-space document (S01) is stored whole under its own name: its version is the hash of its text, and updated_at moves
+// only when the content does, as for the universe.
+async function saveJspace(env,text){
+ const version=(await hash(text)).slice(0,16);
+ await env.DB.prepare("INSERT INTO market_docs (name, version, data, updated_at) VALUES ('jspace', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = CASE WHEN market_docs.version = excluded.version THEN market_docs.updated_at ELSE excluded.updated_at END").bind(version,text,Date.now()).run();
+ return version;
+}
 // Take the pilot's sync lock, then have EVE revoke the refresh token. A sync running now may rotate the refresh token,
 // and revoking the one it replaced would leave the new one authorized at EVE after its row is deleted; a sync holds the
 // lock for seconds. Returns whether EVE confirmed; a failure there still lets the caller delete locally.
@@ -815,10 +822,10 @@ async function freshness(env){
  const docs=(await env.DB.prepare('SELECT name, updated_at FROM market_docs').all()).results;
  const pilots=(await env.DB.prepare('SELECT character_id, updated_at, last_error, grant_revoked_at FROM pilots ORDER BY character_id').all()).results.filter(p=>ALLOWED.has(p.character_id));
  const meta=snaps.find(r=>r.region_id===0)?.updated_at,hubs=snaps.filter(r=>HUB_REGIONS.has(r.region_id)).map(r=>r.updated_at);
- const report={market:{metaAge:age(meta),universeAge:age(docs.find(d=>d.name==='universe')?.updated_at),hubs:{count:hubs.length,oldestAge:hubs.length?age(Math.min(...hubs)):null}},
+ const report={market:{metaAge:age(meta),universeAge:age(docs.find(d=>d.name==='universe')?.updated_at),jspaceAge:age(docs.find(d=>d.name==='jspace')?.updated_at),hubs:{count:hubs.length,oldestAge:hubs.length?age(Math.min(...hubs)):null}},
   activityAge:age(docs.find(d=>d.name==='activity')?.updated_at),
   pilots:pilots.map((p,i)=>({pilot:i+1,syncAge:age(p.updated_at),error:Boolean(p.last_error||p.grant_revoked_at)}))};
- // A missing row counts as stale. The universe document only changes with CCP's static data, so its age is not judged.
+ // A missing row counts as stale. The universe and J-space documents only change with CCP's static data, so their ages are not judged.
  // A pilot whose grant EVE refused cannot sync until they reconnect, so that is reported (error) but is not an outage.
  const stale=(seconds,max)=>seconds===null||seconds*1000>max,problems=[];
  if(stale(report.market.metaAge,FRESH.market)||(report.market.hubs.count&&stale(report.market.hubs.oldestAge,FRESH.market)))problems.push('market');
@@ -914,6 +921,11 @@ async function route(request,env,ctx,fetchImpl){
   const bytes=await readBytes(request,1900000,'Market snapshot is too large.'); // D1 rows top out at 2 MB
   await requirePipeline(request,env,url,bytes);
   let body;try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new ServiceError('Market snapshot is not JSON.');}
+  if(body?.doc==='jspace'){
+   const d=body.data;
+   if(!plain(d)||!plain(d.systems)||!plain(d.types)||!plain(d.shipMass)||!plain(d.structureTypes)||!plain(d.classes))throw new ServiceError('The J-space document has the wrong shape.');
+   return response({stored:'jspace',version:await saveJspace(env,JSON.stringify(d))});
+  }
   validateIngest(body);
   const data=body.data,now=Date.now();
   if(body.region===0){
@@ -937,6 +949,13 @@ async function route(request,env,ctx,fetchImpl){
  // cached for a year; the browser asks again only when /api/market names a new one.
  if(url.pathname==='/api/market/universe'&&request.method==='GET'){
   await limit(env,request,'RATE_MARKET');
+  if(url.searchParams.get('part')==='jspace'){
+   const part=await env.DB.prepare("SELECT version, data FROM market_docs WHERE name = 'jspace'").first();
+   if(!part)throw new ServiceError('The J-space data is not stored yet.',404);
+   const tag=`"j-${part.version}"`,headers={ETag:tag,'Cache-Control':url.searchParams.get('v')===part.version?'public, max-age=31536000, immutable':'public, max-age=300'};
+   if(etagMatch(request,tag))return notModified(headers);
+   return jsonText(`{"version":${JSON.stringify(part.version)},"jspace":${part.data}}`,200,headers);
+  }
   const doc=await env.DB.prepare("SELECT version, data FROM market_docs WHERE name = 'universe'").first();
   if(!doc)throw new ServiceError('The universe map is not stored yet.',404);
   const tag=`"u-${doc.version}"`,headers={ETag:tag,'Cache-Control':url.searchParams.get('v')===doc.version?'public, max-age=31536000, immutable':'public, max-age=300'};

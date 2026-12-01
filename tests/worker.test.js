@@ -1693,3 +1693,25 @@ test('the wing room\'s 101 upgrade reaches the runtime untouched (rebuilding a 1
  const res=await app.request('/api/wing/socket',{headers:{Upgrade:'websocket',Authorization:`Bearer ${bearer}`,Origin:'https://matheusfiorin.github.io'}});
  assert.equal(res,upgrade,'the handshake is passed through');assert.equal(res.webSocket,socket);
 });
+const JSPACE={systems:{31000001:['J123456','c1','redGiant',['H121'],11000001,21000001,0]},types:{H121:[['c1'],16,5e8,2e7,0,'M']},shipMass:{587:1067000},structureTypes:{81826:'Metenox Moon Drill'},classes:{c1:['C1',1]},version:'abc'};
+test('/api/market/universe?part=jspace returns 304 on matching ETag, and the universe version is untouched',async()=>{
+ const {app,ingest}=await marketApp();const version=async()=>(await(await app.request('/api/market?v=2')).json()).universeVersion;
+ assert.equal((await app.request('/api/market/universe?part=jspace')).status,404,'nothing stored yet');
+ const before=await version(),universeBefore=await(await app.request('/api/market/universe')).text();
+ assert.equal((await ingest({doc:'jspace',data:{systems:[]}})).status,400,'a wrong shape is refused');
+ const stored=await ingest(structuredClone({doc:'jspace',data:JSPACE}));assert.equal(stored.status,200);const {version:v}=await stored.json();assert.match(v,/^[\w-]{16}$/);
+ const res=await app.request('/api/market/universe?part=jspace');assert.equal(res.status,200);const tag=res.headers.get('ETag');assert.equal(tag,`"j-${v}"`);
+ assert.deepEqual(await res.json(),{version:v,jspace:JSPACE});assert.match(res.headers.get('Cache-Control'),/max-age=300/);
+ assert.equal((await app.request('/api/market/universe?part=jspace',{headers:{'If-None-Match':tag}})).status,304);
+ assert.match((await app.request(`/api/market/universe?part=jspace&v=${v}`)).headers.get('Cache-Control'),/immutable/);
+ assert.equal(await version(),before,'the k-space universe version does not move');assert.equal(await(await app.request('/api/market/universe')).text(),universeBefore);
+ assert.equal((await app.request('/api/market/universe')).headers.get('ETag').startsWith('"u-'),true);
+ const changed={...JSPACE,shipMass:{587:1}};await ingest({doc:'jspace',data:changed});
+ const next=await app.request('/api/market/universe?part=jspace',{headers:{'If-None-Match':tag}});assert.equal(next.status,200);assert.notEqual(next.headers.get('ETag'),tag);
+ assert.ok(!JSON.stringify(await next.json()).includes('Tash-Murkon'));
+});
+test('/health/freshness reports jspaceAge without judging it',async()=>{
+ const app=await freshApp();assert.equal((await(await app.request('/health/freshness')).json()).market.jspaceAge,null,'not stored');
+ age(app,"INSERT INTO market_docs (name, data, updated_at) VALUES ('jspace', '{}', ?)",Date.now()-40*86400000);
+ const res=await app.request('/health/freshness');assert.equal(res.status,200,'an old J-space document is not an outage');assert.ok((await res.json()).market.jspaceAge>86400*39);
+});
