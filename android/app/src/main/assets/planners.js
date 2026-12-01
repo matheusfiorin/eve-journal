@@ -3611,6 +3611,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     },
     // This pilot's own op, applied at once (optimistic). `op` has opId, op, epoch, base and its fields; Kotlin fills epoch/base from the view.
     "chain.local": ({ op, now, by = null }) => tryLocal(op, chainOpts(now), by),
+    // Pending ops replaced by a newer one (coalesced moves): forgotten, `cur` keeps the newer op's effect.
+    "chain.drop": ({ opIds = [] }) => {
+      const s = new Set(opIds);
+      pend = pend.filter((p) => !s.has(p.opId));
+      if (!pend.length) srv = null;
+      return pend.length;
+    },
     "chain.pending": () => pend.map((p) => p.opId),
     "chain.infer": ({ prev, next, ctx: ctx2 = {} }) => infer(prev, next, { adjacent: g ? (a, b) => (g.systems.get(a)?.links || []).includes(b) : void 0, onChain: (id) => Boolean(needChain().systems[id]), ...ctx2 }),
     "chain.layout": ({ root, pinned = [] } = {}) => layout(needChain(), { root, pinned }),

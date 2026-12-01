@@ -135,3 +135,39 @@ test('sigs.parse, sigs.merge and sigs.bookmark are the sigs.js functions', async
   const ctx = {used:[1], parentIndex:2, sig:'ABC-123', type:'K162'};
   assert.equal(p('sigs.bookmark', {template:'{chain} {sig3} {type}', ctx}), sg.bookmark('{chain} {sig3} {type}', ctx));
 });
+
+test('chain.drop forgets a replaced pending op, and the newer one still clears on its echo', async () => {
+  const {snapshot} = await import('../chain.js'), {c, send} = await room(), p = await engine();
+  send({op:'sys.add', id:J(1), x:0, y:0});
+  p('chain.load', {snapshot:snapshot(c)});
+  p('chain.local', {op:mine('m1', {op:'sys.move', moves:[{id:J(1), x:5, y:5}]}), now:T0});
+  p('chain.local', {op:mine('m2', {op:'sys.move', moves:[{id:J(1), x:9, y:9}]}), now:T0});
+  assert.equal(p('chain.drop', {opIds:['m1']}), 1); assert.deepEqual(p('chain.pending'), ['m2']);
+  p('chain.apply', {ops:[{opId:'m2', base:1, epoch:0, op:'sys.move', moves:[{id:J(1), x:9, y:9}], seq:2, by:1, at:T0}], now:T0});
+  assert.deepEqual(p('chain.pending'), []);
+  const s = p('chain.view').systems[0]; assert.deepEqual([s.x, s.y], [9, 9]);
+});
+
+// The Kotlin side (ChainModels.kt) decodes these files; this test fails when chain.js's output stops matching them, so the shape cannot drift
+// unseen (D-02). Regenerate with UPDATE_FIXTURES=1 node --test tests/android-bundle.test.js.
+test('the chain view and delta fixtures that ChainModelsTest decodes are what the bundle produces', async () => {
+  const {writeFile} = await import('node:fs/promises'), dir = new URL('../android/app/src/test/resources/chain/', import.meta.url);
+  const {snapshot} = await import('../chain.js'), {c, send} = await room(), p = await engine();
+  const H = 3600000, at = T0;
+  send({op:'sys.add', id:J(1), x:0, y:0}); send({op:'link.add', a:J(1), b:J(2), type:'wormhole', wh:'C247', size:'L'});
+  send({op:'sys.set', id:J(2), fields:{name:'Hideout', status:'friendly', labels:['gas'], notes:'Ask Decxus'}}); send({op:'home.set', id:J(1)});
+  send({op:'sig.paste', sys:J(1), pasteId:'p1', chunk:{i:0, n:1}, added:[{id:'ABC-123', kind:'sig', group:'wormhole', name:'Unstable Wormhole'}, {id:'DEF-456', kind:'anomaly', group:'gas', name:'Barren Perimeter Reservoir'}]});
+  send({op:'sig.set', sys:J(1), id:'ABC-123', fields:{type:'C247', link:`${J(1)}-${J(2)}-0`}});
+  send({op:'pass.add', link:`${J(1)}-${J(2)}-0`, pilot:'Fiofka', shipType:11393, mass:1e7}); send({op:'link.set', id:`${J(1)}-${J(2)}-0`, fields:{time:'decaying', mass:'half'}});
+  send({op:'struct.set', sys:J(2), id:'t1', fields:{typeId:35832, name:'Astra', owner:'Us', state:'anchoring', until:at + H}});
+  p('chain.load', {snapshot:snapshot(c), now:at});
+  const view = p('chain.view', {now:at + H});
+  const delta = p('chain.apply', {now:at + H, ops:[send({op:'sys.set', id:J(2), fields:{status:'warning'}}), send({op:'link.add', a:J(2), b:J(3), type:'wormhole'}), send({op:'sig.del', sys:J(1), ids:['DEF-456'], after:0}), send({op:'home.set', id:J(2)})]});
+  const files = {'view.json':view, 'delta.json':delta};
+  for (const [name, data] of Object.entries(files)) {
+    const text = JSON.stringify(data, null, 1) + '\n';
+    if (process.env.UPDATE_FIXTURES) { await (await import('node:fs/promises')).mkdir(dir, {recursive:true}); await writeFile(new URL(name, dir), text); }
+    assert.equal(await readFile(new URL(name, dir), 'utf8'), text, `${name} is out of date: run UPDATE_FIXTURES=1 node --test tests/android-bundle.test.js`);
+  }
+  assert.equal(view.systems.length, 2); assert.equal(delta.changed.systems.length, 3); assert.equal(delta.home, J(2));
+});

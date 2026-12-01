@@ -8,11 +8,13 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -193,5 +195,61 @@ class WingCompatTest {
         val timer = WingTimer("gas1", "gas", "Gas site", NOW, 900_000, owner = FIO, meta = siteMeta)
         same("timer.upsert", WingMessage.TimerUpsert("c1", FIO, NOW, timer))
         same("timer.upsert.paused", WingMessage.TimerUpsert("c2", FIO, NOW, timer.copy(pausedAt = NOW + 60_000, meta = JsonObject(emptyMap()))))
+    }
+
+    // ---- protocol 3 (the chain): additive, so nothing above changes ----
+
+    private val chainOps = """{"type":"chain.ops","id":"o1","from":$DEC,"at":$NOW,"shiny":1,"ops":[{"opId":"a","op":"sys.add","id":31000001,"x":0,"y":0,"seq":43,"by":$DEC,"at":$NOW,"extra":{"k":1}},{"opId":"b","op":"home.set","id":31000001,"seq":44,"by":0,"at":$NOW}],
+        "rejected":[{"opId":"c","error":"the chain is full (300 systems)","more":true},"junk"]}"""
+
+    @Test fun proto3StateChainOpsAndPartedChainStateDecode() {
+        val state = WingCodec.decode("""{"type":"state","from":0,"at":$NOW,"proto":3,"timers":[],"items":[],"presence":[],"chain":{"seq":42,"systems":3,"links":2,"size":9}}""") as WingMessage.State
+        assertEquals(3, state.proto); assertEquals(ChainSummary(42, 3, 2), state.chain)
+        assertNull("a protocol 2 room sends no chain summary", (WingCodec.decode(frame("state_rich")) as WingMessage.State).chain)
+
+        val ops = WingCodec.decode(chainOps) as WingMessage.ChainOps
+        assertEquals(listOf("a", "b"), ops.ops.map { it.getValue("opId").jsonPrimitive.content })
+        assertEquals(43L, ops.ops.first().getValue("seq").jsonPrimitive.content.toLong())
+        assertEquals("unknown fields are ignored and a malformed rejection is skipped", listOf(com.echelon.eve.core.chain.ChainRejection("c", "the chain is full (300 systems)")), ops.rejected)
+        assertEquals(emptyList<JsonObject>(), (WingCodec.decode("""{"type":"chain.ops","from":$DEC,"at":$NOW}""") as WingMessage.ChainOps).ops)
+
+        // A snapshot in parts: each chunk is a slice of the snapshot's JSON text, in any order of arrival.
+        val whole = """{"v":1,"seq":50,"epoch":2,"systems":[{"id":31000001,"x":0,"y":0}]}"""
+        val cuts = listOf(0, 20, 45, whole.length)
+        val parts = (0 until 3).map { i -> WingCodec.decode("""{"type":"chain.state","id":"s$i","from":0,"at":$NOW,"seq":50,"epoch":2,"part":$i,"parts":3,"chunk":${JsonPrimitive(whole.substring(cuts[i], cuts[i + 1]))}}""") as WingMessage.ChainState }
+        assertEquals(listOf(0, 1, 2), parts.map { it.part }); assertTrue(parts.all { it.parts == 3 && it.seq == 50L && it.epoch == 2L })
+        assertEquals(whole, parts.joinToString("") { it.chunk })
+        assertEquals("a whole snapshot as one object chunk is read as its JSON text", """{"v":1}""", (WingCodec.decode("""{"type":"chain.state","from":0,"at":1,"seq":1,"epoch":0,"part":0,"parts":1,"chunk":{"v":1}}""") as WingMessage.ChainState).chunk)
+        assertNull("no seq, no state", WingCodec.decode("""{"type":"chain.state","from":0,"at":1,"chunk":"x"}"""))
+        assertEquals("ping.cancel", "r1", (WingCodec.decode("""{"type":"ping.cancel","id":"x","from":$DEC,"at":$NOW,"ref":"r1"}""") as WingMessage.PingCancel).ref)
+        assertEquals("rally rides the ping frame", WingPing.RALLY, (WingCodec.decode("""{"type":"ping","id":"p","from":$DEC,"at":$NOW,"kind":"rally","system":31000001}""") as WingMessage.Ping).ping.kind)
+    }
+
+    @Test fun theCurrentAppWritesChainFramesTheRoomReads() {
+        fun enc(m: WingMessage) = Json.parseToJsonElement(WingCodec.encode(m)).jsonObject
+        val op = Json.parseToJsonElement("""{"opId":"a","op":"sys.add","id":31000001,"base":0,"epoch":0}""").jsonObject
+        val sent = enc(WingMessage.ChainOp("c1", FIO, NOW, listOf(op, op)))
+        assertEquals("chain.op", sent.getValue("type").jsonPrimitive.content); assertEquals(listOf(op, op), sent.getValue("ops").jsonArray.toList())
+        assertEquals(setOf("type", "id", "from", "at", "ops"), sent.keys)
+        assertEquals(setOf("type", "id", "from", "at", "since"), enc(WingMessage.ChainSync("c2", FIO, NOW, 42)).keys)
+        assertEquals("a first sync asks for everything", setOf("type", "id", "from", "at"), enc(WingMessage.ChainSync("c3", FIO, NOW)).keys)
+        assertEquals("ping.cancel", enc(WingMessage.PingCancel("c4", FIO, NOW, "p1")).getValue("type").jsonPrimitive.content)
+        val rally = enc(WingMessage.Ping("c5", FIO, NOW, WingPing(WingPing.RALLY, "Here", 31000001)))
+        assertEquals("rally", rally.getValue("kind").jsonPrimitive.content); assertEquals(31000001L, rally.getValue("system").jsonPrimitive.content.toLong()); assertFalse("target" in rally)
+    }
+
+    @Test fun proto2FramesStillDecodeAgainstTheFrozenLegacyClasses() {
+        // The frozen app skips every protocol 3 frame without a crash...
+        for (later in listOf(chainOps, """{"type":"chain.state","from":0,"at":1,"seq":1,"epoch":0,"part":0,"parts":1,"chunk":"{}"}""", """{"type":"ping.cancel","from":$DEC,"at":1,"ref":"p"}""",
+            """{"type":"chain.sync","from":$DEC,"at":1}""", """{"type":"chain.op","from":$DEC,"at":1,"ops":[]}""")) assertNull(later, OldCodec.decode(later))
+        // ...reads a protocol 3 room's state with its extra fields as it always read it...
+        val state = OldCodec.decode("""{"type":"state","from":0,"at":$NOW,"proto":3,"chain":{"seq":9,"systems":1,"links":0},"timers":[],"items":[{"type":"ping","id":"p1","from":$DEC,"at":$NOW,"kind":"rally","system":31000001}],"presence":[]}""") as OldMessage.State
+        // ...and shows a rally as a plain ping of an unknown kind.
+        assertEquals(OldPing("rally", null, 31000001), state.items.filterIsInstance<OldMessage.Ping>().single().ping)
+        // Today's recorded protocol 2 frames are untouched by all this, in both codecs.
+        for (name in listOf("state_rich", "state_after", "timer.upsert", "ping", "presence")) assertEquals(name, OldCodec.decode(frame(name))!!::class.simpleName, WingCodec.decode(frame(name))!!::class.simpleName)
+        // The protocol 3 kinds are not in the frozen class, so nothing there could send them.
+        assertEquals(setOf("undock", "help", "omw", "docked", "custom"), listOf(OldPing.UNDOCK, OldPing.HELP, OldPing.OMW, OldPing.DOCKED, OldPing.CUSTOM).toSet())
+        assertTrue(WingPing.RALLY in WingPing.PROTO3 && WingPing.ALERT in WingPing.PROTO3)
     }
 }

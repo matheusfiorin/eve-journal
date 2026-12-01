@@ -7,6 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +42,16 @@ class Backoff(private val baseMs: Long = 1_000, private val maxMs: Long = 60_000
 /** Something received from the wingmate, with who sent it and when, for the UI's feed and chips; [acks] are the answers to it. */
 data class WingEvent<T>(val from: Pilot?, val at: Long, val value: T, val id: String, val acks: Map<Long, WingAck> = emptyMap())
 
+/** What the chain repository needs of the room link: whether it can speak protocol 3 now, a send that never queues, and where chain frames go. */
+interface RoomLink {
+    /** Connected, and the room's `state.proto` is [WingCodec.CHAIN_PROTOCOL] or more. */
+    val chainUp: StateFlow<Boolean>
+    /** Sends now or returns false. The chain keeps its own queue, so nothing waits in the channel's outbox. */
+    fun sendNow(message: WingMessage): Boolean
+    /** Receives `chain.ops` and `chain.state` frames (on the socket's thread: hand off, don't work in it). */
+    var chainSink: ((WingMessage) -> Unit)?
+}
+
 /**
  * The live link to the wing room: an OkHttp WebSocket to GET /api/wing/socket with the flying pilot's session as a
  * bearer token. The room sends a `state` snapshot first, then every change; this class folds them into StateFlows.
@@ -66,7 +79,7 @@ class WingChannel(
     private val stableMs: Long = STABLE_MS,
     /** A monotonic clock for how long a connection lived (not [clock], which tests pin). */
     private val uptime: () -> Long = { System.nanoTime() / 1_000_000 },
-) : DefaultLifecycleObserver {
+) : DefaultLifecycleObserver, RoomLink {
     sealed interface Status {
         data object Idle : Status
         data object Connecting : Status
@@ -97,6 +110,11 @@ class WingChannel(
     private val _history = MutableStateFlow<List<WingSession>>(emptyList())
     /** Ended sessions with their totals, newest first (the room keeps the last ten). */
     val sessionHistory: StateFlow<List<WingSession>> = _history.asStateFlow()
+    private val _proto = MutableStateFlow(1)
+    /** The revision the room said it speaks in its last snapshot (1 before any). Protocol 3 features are used only from 3 up. */
+    val proto: StateFlow<Int> = _proto.asStateFlow()
+    override val chainUp: StateFlow<Boolean> = combine(status, _proto) { s, p -> s == Status.Connected && p >= WingCodec.CHAIN_PROTOCOL }.stateIn(scope, SharingStarted.Eagerly, false)
+    @Volatile override var chainSink: ((WingMessage) -> Unit)? = null
     private val _pending = MutableStateFlow(0)
     /** How many messages wait in the outbox for the room: the sync indicator's "queued". */
     val pending: StateFlow<Int> = _pending.asStateFlow()
@@ -131,6 +149,12 @@ class WingChannel(
     /** A private timer is sent so the room drops it, and leaves this copy too: the room's remove goes to everyone but the sender. */
     fun upsertTimer(timer: WingTimer) = send(WingMessage.TimerUpsert(newId(), timer.owner, clock(), timer)).also { applyTimer(timer) }
     fun removeTimer(timerId: String, from: Pilot) = send(WingMessage.TimerRemove(newId(), from.id, clock(), timerId)).also { _timers.update { it - timerId } }
+    /** Takes back this pilot's ping [ref] (protocol 3). The ping leaves this phone's list at once; a room that predates cancel just lets it expire. */
+    fun cancelPing(from: Pilot, ref: String): Boolean {
+        if (_proto.value < WingCodec.CHAIN_PROTOCOL) return false
+        _pings.update { list -> list.filterNot { it.id == ref } }
+        return send(WingMessage.PingCancel(newId(), from.id, clock(), ref))
+    }
     fun ping(from: Pilot, ping: WingPing) = send(WingMessage.Ping(newId(), from.id, clock(), ping))
     fun sharePlan(from: Pilot, plan: SharedPlan) = send(WingMessage.PlanShare(newId(), from.id, clock(), plan))
     /** Shares this pilot's live status (null stops sharing it). Only the latest one waits in the outbox. */
@@ -154,6 +178,8 @@ class WingChannel(
 
     /** Sends now if connected, else queues. Returns true when it went out immediately. */
     fun send(message: WingMessage): Boolean {
+        // A rally or a cancel is something only a protocol 3 room understands (D-21); an older one would answer `invalid ping`.
+        if (message.needsProto3 && _status.value == Status.Connected && _proto.value < WingCodec.CHAIN_PROTOCOL) return false
         val ws = synchronized(lock) { socket.takeIf { _status.value == Status.Connected } }
         if (ws != null && ws.send(WingCodec.encode(message))) return true
         synchronized(lock) {
@@ -166,6 +192,13 @@ class WingChannel(
         ensure()
         return false
     }
+
+    override fun sendNow(message: WingMessage): Boolean {
+        val ws = synchronized(lock) { socket.takeIf { _status.value == Status.Connected } } ?: return false
+        return ws.send(WingCodec.encode(message))
+    }
+
+    private val WingMessage.needsProto3: Boolean get() = this is WingMessage.PingCancel || (this is WingMessage.Ping && ping.kind in WingPing.PROTO3)
 
     private fun ensure() {
         val who = identity() ?: return
@@ -225,7 +258,7 @@ class WingChannel(
             if (!current(webSocket)) return
             val m = WingCodec.decode(text) ?: return
             apply(m)
-            if (m is WingMessage.State) ready(webSocket) else _incoming.tryEmit(m)
+            if (m is WingMessage.State) ready(webSocket) else if (m !is WingMessage.ChainOps && m !is WingMessage.ChainState) _incoming.tryEmit(m)
         }
 
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
@@ -254,7 +287,7 @@ class WingChannel(
             _status.value = Status.Connected
             outbox.toList().also { outbox.clear(); _pending.value = 0 }
         }
-        for (m in queued) { if (m is WingMessage.TimerUpsert) applyTimer(m.timer); if (m is WingMessage.TimerRemove) _timers.update { it - m.timerId }; ws.send(WingCodec.encode(m)) }
+        for (m in queued) { if (m.needsProto3 && _proto.value < WingCodec.CHAIN_PROTOCOL) continue; if (m is WingMessage.TimerUpsert) applyTimer(m.timer); if (m is WingMessage.TimerRemove) _timers.update { it - m.timerId }; ws.send(WingCodec.encode(m)) }
     }
 
     // Folding messages into state.
@@ -262,6 +295,7 @@ class WingChannel(
         when (m) {
             is WingMessage.State -> {
                 val now = clock()
+                _proto.value = m.proto
                 // Timers more than a day past their end are the room's to expire; drop any it still sent.
                 _timers.value = m.timers.filter { it.pausedAt != null || now - it.endsAt < DAY }.associateBy { it.id }
                 _presence.value = m.presence.associateBy { it.pilot }
@@ -288,6 +322,10 @@ class WingChannel(
             is WingMessage.PlanShare -> _plans.update { (listOf(WingEvent(m.pilot, m.at, m.plan, m.id, m.acks)) + it.filter { e -> e.id != m.id }).take(KEEP) }
             is WingMessage.PresenceUpdate -> if (m.list != null) _presence.value = m.list.associateBy { it.pilot } else _presence.update { it + (m.from to Presence(m.from, m.online, m.timers, m.at)) }
             is WingMessage.Error -> {}
+            // Chain frames belong to ChainRepository; this channel keeps no chain state.
+            is WingMessage.ChainOps, is WingMessage.ChainState -> chainSink?.invoke(m)
+            is WingMessage.ChainOp, is WingMessage.ChainSync -> {}
+            is WingMessage.PingCancel -> _pings.update { list -> list.filterNot { it.id == m.ref && it.from?.id == m.from } }
         }
     }
 

@@ -1,0 +1,111 @@
+{
+ "seq": 13,
+ "epoch": 0,
+ "home": 31000002,
+ "changed": {
+  "systems": [
+   {
+    "status": "warning",
+    "labels": [
+     "gas"
+    ],
+    "notes": "Ask Decxus",
+    "locked": false,
+    "id": 31000002,
+    "x": 14,
+    "y": 0,
+    "at": 1764547200000,
+    "by": 1,
+    "name": "Hideout",
+    "home": true,
+    "sigs": 0,
+    "structs": [
+     {
+      "id": "t1",
+      "at": 1764547200000,
+      "by": 1,
+      "typeId": 35832,
+      "name": "Astra",
+      "owner": "Us",
+      "state": "anchoring",
+      "until": 1764550800000
+     }
+    ]
+   },
+   {
+    "id": 31000003,
+    "status": "none",
+    "labels": [],
+    "notes": "",
+    "locked": false,
+    "x": 28,
+    "y": 0,
+    "at": 1764547200000,
+    "by": 1,
+    "home": false,
+    "sigs": 0,
+    "structs": []
+   },
+   {
+    "status": "none",
+    "labels": [],
+    "notes": "",
+    "locked": false,
+    "id": 31000001,
+    "x": 0,
+    "y": 0,
+    "at": 1764547200000,
+    "by": 1,
+    "home": false,
+    "sigs": 1,
+    "structs": []
+   }
+  ],
+  "links": [
+   {
+    "id": "31000002-31000003-0",
+    "a": 31000002,
+    "b": 31000003,
+    "type": "wormhole",
+    "mass": "normal",
+    "time": "fresh",
+    "timeAt": 1764547200000,
+    "timeEstimated": false,
+    "born": 1764547200000,
+    "saveMass": false,
+    "inferred": false,
+    "at": 1764547200000,
+    "by": 1,
+    "sigA": null,
+    "sigB": null,
+    "passages": [],
+    "passed": 0,
+    "unknown": 0,
+    "left": {
+     "under": 15,
+     "estimated": true,
+     "stage": "decaying",
+     "end": 1764604800000
+    }
+   }
+  ],
+  "sigs": [
+   {
+    "id": "DEF-456",
+    "at": 1764547200000,
+    "by": 1,
+    "kind": "anomaly",
+    "group": "gas",
+    "name": "Barren Perimeter Reservoir",
+    "gone": 1764547200000,
+    "after": 0,
+    "sys": 31000001
+   }
+  ]
+ },
+ "removed": {
+  "systems": [],
+  "links": [],
+  "sigs": []
+ }
+}

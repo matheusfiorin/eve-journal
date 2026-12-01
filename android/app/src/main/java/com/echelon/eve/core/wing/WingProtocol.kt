@@ -1,5 +1,6 @@
 package com.echelon.eve.core.wing
 
+import com.echelon.eve.core.chain.ChainRejection
 import com.echelon.eve.core.model.Pilot
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -43,6 +44,9 @@ data class WingTimer(
 data class WingPing(val kind: String, val text: String? = null, val system: Long? = null) {
     companion object {
         const val UNDOCK = "undock"; const val HELP = "help"; const val OMW = "omw"; const val DOCKED = "docked"; const val CUSTOM = "custom"
+        /** Added by protocol 3 (D-21): a rally point and a chain alert, both carrying [system]. An older room answers them with `invalid ping`, so they are sent only to a room whose `state.proto` is 3 or more. */
+        const val RALLY = "rally"; const val ALERT = "alert"
+        val PROTO3 = setOf(RALLY, ALERT)
     }
 }
 
@@ -156,6 +160,10 @@ data class WingSession(
 @Serializable
 data class Presence(val pilot: Long, val online: Boolean, val timers: Int = 0, val at: Long = 0)
 
+/** The room's summary of the chain in `state` (protocol 3): the room seq and the counts. The chain itself comes with `chain.sync`. */
+@Serializable
+data class ChainSummary(val seq: Long = 0, val systems: Int = 0, val links: Int = 0)
+
 /** One protocol message. [from] is the sending pilot's id, [at] its send time (epoch ms). */
 sealed interface WingMessage {
     val id: String
@@ -188,8 +196,19 @@ sealed interface WingMessage {
     /** The room's snapshot, sent first on every connection: current timers and the last shared items (pings, plans). */
     data class State(override val id: String, override val from: Long, override val at: Long, val timers: List<WingTimer>, val items: List<WingMessage>, val presence: List<Presence>,
         val statuses: List<WingStatus> = emptyList(), val session: WingSession? = null, val sessions: List<WingSession> = emptyList(),
-        /** The revision the room speaks (see [WingCodec.PROTOCOL]); 1 when it sends none: a room from before the field. */ val proto: Int = 1) : WingMessage
+        /** The revision the room speaks (see [WingCodec.PROTOCOL]); 1 when it sends none: a room from before the field. */ val proto: Int = 1,
+        /** Protocol 3: the chain's seq and counts; null from an older room. */ val chain: ChainSummary? = null) : WingMessage
     data class Error(override val id: String, override val from: Long, override val at: Long, val message: String) : WingMessage
+    /** Outgoing (protocol 3): this pilot's chain ops (up to 50, 32 KB), each `{opId, op, base, epoch, ...}` as chain.js validates them. */
+    data class ChainOp(override val id: String, override val from: Long, override val at: Long, val ops: List<JsonObject>) : WingMessage
+    /** Outgoing (protocol 3): subscribe to the chain, with the last room seq seen. Without [since] the room answers with a full [ChainState]. */
+    data class ChainSync(override val id: String, override val from: Long, override val at: Long, val since: Long? = null) : WingMessage
+    /** Incoming (protocol 3): ops the room applied, each `{seq, by, at, ...op}`; [rejected] are this sender's ops it refused, with the reason. */
+    data class ChainOps(override val id: String, override val from: Long, override val at: Long, val ops: List<JsonObject>, val rejected: List<ChainRejection> = emptyList()) : WingMessage
+    /** Incoming (protocol 3): the chain as part [part] of [parts] of the wire snapshot's JSON text; the client applies it once every part has arrived. */
+    data class ChainState(override val id: String, override val from: Long, override val at: Long, val seq: Long, val epoch: Long, val part: Int, val parts: Int, val chunk: String) : WingMessage
+    /** Protocol 3: the sender takes back its ping [ref] (a rally that is no longer needed). The room accepts it only from the ping's sender. */
+    data class PingCancel(override val id: String, override val from: Long, override val at: Long, val ref: String) : WingMessage
 
     val pilot: Pilot? get() = Pilot.of(from)
 }
@@ -202,6 +221,12 @@ object WingCodec {
      * two pilots on different builds can share one room. The app never refuses a room for its revision, it only hides what the room lacks.
      */
     const val PROTOCOL = 2
+    /**
+     * Protocol 3 adds the chain (`chain.op`, `chain.sync`, `chain.ops`, `chain.state`), the `rally` and `alert` ping kinds and `ping.cancel`, all of them additive:
+     * an older app skips what it does not know. The app sends them only to a room whose `state.proto` is at least this (D-04, D-21).
+     * [PROTOCOL] stays the revision the recorded room frames (src/test/resources/wing) were made at; it moves to 3 with the room's.
+     */
+    const val CHAIN_PROTOCOL = 3
     val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true; encodeDefaults = true }
 
     /** Encodes an outgoing message as the room expects it. */
@@ -223,7 +248,10 @@ object WingCodec {
             })
             is WingMessage.SessionAddIsk -> { put("amount", m.amount); if (m.note.isNotBlank()) put("note", m.note.trim().take(80)) }
             is WingMessage.SessionEnd -> m.sessionId?.let { put("session", buildJsonObject { put("id", it) }) }
-            is WingMessage.State, is WingMessage.Error, is WingMessage.SessionEvent -> {}
+            is WingMessage.ChainOp -> put("ops", JsonArray(m.ops))
+            is WingMessage.ChainSync -> m.since?.let { put("since", it) }
+            is WingMessage.PingCancel -> put("ref", m.ref)
+            is WingMessage.State, is WingMessage.Error, is WingMessage.SessionEvent, is WingMessage.ChainOps, is WingMessage.ChainState -> {}
         }
     }.toString()
 
@@ -232,6 +260,7 @@ object WingCodec {
         is WingMessage.Ping -> "ping"; is WingMessage.PresenceUpdate -> "presence"; is WingMessage.State -> "state"; is WingMessage.Error -> "error"
         is WingMessage.StatusUpdate -> "status"; is WingMessage.Ack -> "ack"; is WingMessage.SessionStart -> "session.start"
         is WingMessage.SessionContrib -> "session.contrib"; is WingMessage.SessionOp -> "session.op"; is WingMessage.SessionAddIsk -> "session.add"; is WingMessage.SessionEnd -> "session.end"; is WingMessage.SessionEvent -> "session.${m.phase}"
+        is WingMessage.ChainOp -> "chain.op"; is WingMessage.ChainSync -> "chain.sync"; is WingMessage.ChainOps -> "chain.ops"; is WingMessage.ChainState -> "chain.state"; is WingMessage.PingCancel -> "ping.cancel"
     }
 
     /** Decodes one incoming frame; null for anything this app doesn't understand (an unknown type, a bad shape). */
@@ -266,7 +295,14 @@ object WingCodec {
                 (o["presence"] as? JsonArray)?.mapNotNull { runCatching { json.decodeFromJsonElement(Presence.serializer(), it) }.getOrNull() } ?: emptyList(),
                 (o["statuses"] as? JsonArray)?.mapNotNull { runCatching { json.decodeFromJsonElement(WingStatus.serializer(), it) }.getOrNull() } ?: emptyList(),
                 session(o["session"] as? JsonObject),
-                (o["sessions"] as? JsonArray)?.mapNotNull { session(it as? JsonObject) } ?: emptyList(), o.long("proto")?.toInt() ?: 1)
+                (o["sessions"] as? JsonArray)?.mapNotNull { session(it as? JsonObject) } ?: emptyList(), o.long("proto")?.toInt() ?: 1,
+                (o["chain"] as? JsonObject)?.let { runCatching { json.decodeFromJsonElement(ChainSummary.serializer(), it) }.getOrNull() })
+            "chain.ops" -> WingMessage.ChainOps(id, from, at, (o["ops"] as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList(),
+                (o["rejected"] as? JsonArray)?.mapNotNull { runCatching { json.decodeFromJsonElement(ChainRejection.serializer(), it) }.getOrNull() } ?: emptyList())
+            // A part's chunk is a slice of the snapshot's JSON text; a room that sends a whole snapshot as an object in one part is read too.
+            "chain.state" -> WingMessage.ChainState(id, from, at, o.long("seq") ?: return null, o.long("epoch") ?: 0, o.long("part")?.toInt() ?: 0, o.long("parts")?.toInt() ?: 1,
+                o["chunk"]?.let { c -> (c as? JsonPrimitive)?.takeIf { it.isString }?.content ?: c.toString() } ?: return null)
+            "ping.cancel" -> WingMessage.PingCancel(id, from, at, o.str("ref") ?: return null)
             "error" -> WingMessage.Error(id, from, at, o.str("message") ?: o.str("error") ?: o.str("code") ?: "The wing room refused a message.")
             else -> null
         }

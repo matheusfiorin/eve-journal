@@ -105,3 +105,20 @@ test('the Haul plan runs the same in the Worker protocol and in the page fallbac
   assert.match(out[1].error, /no map/, 'a plan for a snapshot the Worker never got is an error, not a guess');
   delete globalThis.self;
 });
+
+test('the chain bridge loads 300 systems and 600 links and applies a delta far inside the phone budgets (D-26)', async () => {
+  const {empty, apply, snapshot} = await import('../chain.js'), vm = await import('node:vm'), {readFile} = await import('node:fs/promises'), {OUT} = await import('../scripts/bundle-android.mjs');
+  const J = n => 31000000 + n, c = empty(), put = op => apply(c, {opId:'o' + c.seq, base:c.seq, epoch:0, ...op}, {seq:c.seq + 1, by:1, now:1}).emitted[0];
+  for (let i = 1; i < 300; i++) put({op:'link.add', a:J(i), b:J(i + 1), type:'wormhole'});
+  for (let i = 1; i <= 298; i++) put({op:'link.add', a:J(i), b:J(i + 2), type:'wormhole'});
+  for (let i = 1; i <= 3; i++) put({op:'link.add', a:J(i), b:J(i + 3), type:'wormhole'});
+  assert.equal(Object.keys(c.systems).length, 300); assert.equal(Object.keys(c.links).length, 600);
+  const ctx = {}; vm.createContext(ctx); vm.runInContext(await readFile(OUT, 'utf8'), ctx);
+  const call = (n, a) => JSON.parse(ctx.EchelonPlanners.call(n, a));
+  const text = JSON.stringify(snapshot(c));
+  const [, load] = timed(() => { call('chain.load', {snapshot:JSON.parse(text)}); return call('chain.view', {now:2}); });
+  const [d, ms] = timed(() => call('chain.apply', {ops:[{opId:'r1', base:c.seq, epoch:0, op:'sys.set', id:J(150), fields:{status:'friendly'}, seq:c.seq + 1, by:2, at:2}], now:2}));
+  assert.equal(d.changed.systems.length, 1);
+  console.log(`chain bridge under Node: cold load ${load.toFixed(1)} ms, one-op delta ${ms.toFixed(2)} ms`);
+  assert.ok(load < 500 && ms < 16, `load ${load} ms, delta ${ms} ms`);
+});

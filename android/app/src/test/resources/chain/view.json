@@ -1,0 +1,109 @@
+{
+ "seq": 9,
+ "epoch": 0,
+ "home": 31000001,
+ "systems": [
+  {
+   "status": "none",
+   "labels": [],
+   "notes": "",
+   "locked": false,
+   "id": 31000001,
+   "x": 0,
+   "y": 0,
+   "at": 1764547200000,
+   "by": 1,
+   "home": true,
+   "sigs": 2,
+   "structs": []
+  },
+  {
+   "status": "friendly",
+   "labels": [
+    "gas"
+   ],
+   "notes": "Ask Decxus",
+   "locked": false,
+   "id": 31000002,
+   "x": 14,
+   "y": 0,
+   "at": 1764547200000,
+   "by": 1,
+   "name": "Hideout",
+   "home": false,
+   "sigs": 0,
+   "structs": [
+    {
+     "id": "t1",
+     "at": 1764547200000,
+     "by": 1,
+     "typeId": 35832,
+     "name": "Astra",
+     "owner": "Us",
+     "state": "anchoring",
+     "until": 1764550800000
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "mass": "half",
+   "time": "decaying",
+   "timeEstimated": false,
+   "saveMass": false,
+   "inferred": false,
+   "id": "31000001-31000002-0",
+   "a": 31000001,
+   "b": 31000002,
+   "type": "wormhole",
+   "wh": "C247",
+   "size": "L",
+   "timeAt": 1764547200000,
+   "born": 1764547200000,
+   "at": 1764547200000,
+   "by": 1,
+   "sigA": "ABC-123",
+   "sigB": null,
+   "passages": [
+    {
+     "id": "p7",
+     "pilot": "Fiofka",
+     "shipType": 11393,
+     "mass": 10000000,
+     "at": 1764547200000
+    }
+   ],
+   "passed": 10000000,
+   "unknown": 0,
+   "left": {
+    "under": 15,
+    "estimated": false,
+    "stage": "decaying",
+    "end": 1764604800000
+   }
+  }
+ ],
+ "sigs": [
+  {
+   "id": "ABC-123",
+   "at": 1764547200000,
+   "by": 1,
+   "kind": "sig",
+   "group": "wormhole",
+   "name": "Unstable Wormhole",
+   "type": "C247",
+   "link": "31000001-31000002-0",
+   "sys": 31000001
+  },
+  {
+   "id": "DEF-456",
+   "at": 1764547200000,
+   "by": 1,
+   "kind": "anomaly",
+   "group": "gas",
+   "name": "Barren Perimeter Reservoir",
+   "sys": 31000001
+  }
+ ]
+}
