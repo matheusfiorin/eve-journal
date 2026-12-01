@@ -120,3 +120,4 @@ the tracking default. The audit's stricter rule (every task in the spec waits) i
 | D-29 | FR-10, FR-19 |
 | D-30 | NFR-03, NFR-11, NFR-12, NFR-14 |
 | D-31 | MC-07, NFR-06, NFR-09, FR-08, FR-16, NFR-10, OPT-01 |
+| D-32 | FR-04, FR-06, FR-08, FR-12, NFR-04, NFR-10, MC-11 |

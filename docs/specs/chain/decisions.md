@@ -183,7 +183,7 @@ critical becomes an estimate-only stage.
 
 **Serves:** MC-04, FR-08, FR-09, FR-10, FR-16, NFR-10.
 
-## D-10: Faster, scoped location polling (Accepted; partly superseded by D-19)
+## D-10: Faster, scoped location polling (Accepted; partly superseded by D-19, D-32)
 **Context.** `LivePace` polls every 60 s undocked. At that pace a pilot can make two jumps between polls, and a chain
 would miss a system.
 
@@ -308,7 +308,7 @@ native.
 # Review round (1 Dec 2026)
 These entries resolve the findings in review/01–03. Each says what it supersedes.
 
-## D-19: Tracking runs in its own foreground service (Accepted). Supersedes D-10's "Cockpit foreground service" condition
+## D-19: Tracking runs in its own foreground service (Accepted; default changed by D-32). Supersedes D-10's "Cockpit foreground service" condition
 **Context.**
 - There is no Cockpit foreground service. The only one is `TimerService`.
 - `CockpitLive` polls only while a screen is started (G-09).
@@ -566,14 +566,32 @@ NFR-02 now names FCM data-only messages as an allowed transport.
 
 **Serves:** MC-07, NFR-06, NFR-09, FR-08, FR-16, NFR-10, OPT-01.
 
+## D-32: Owner answers to the open questions (Accepted, 1 Dec 2026)
+- **Q-01 (statics source).** Vendor the Wanderer Community Edition static table (MIT) under `scripts/data/wh-statics.json`,
+  with source, commit and licence recorded. T-S01-01 checks the licence file before merge. The pipeline check against SDE
+  wormhole types stays.
+- **Q-02 (time stages).** The current client has a separate under-1 h stage, so `critical` is a real in-game state that
+  pilots read and set. It is not an estimate-only stage. Housekeeping still advances to it by estimate, marked
+  "estimated", when nobody has set it.
+- **Q-04 (tracking default).** Supersedes D-10 and D-19's "default off". Mapping turns on by itself when a pilot enters
+  J-space, with the "Mapping the chain" notification and its Stop button. Stop turns it off until the pilot next enters
+  J-space from known space. A pilot can switch the automatic start off in settings. The other D-19 stop conditions are
+  unchanged.
+- **Q-06 (client language).** Both pilots use the English client. EN parsing is Must, and RU, FR and DE stay Should (D-28).
+- **Still open:**
+  - Q-03 (ESI J-space kills) is answered by T-S11-01.
+  - Q-05 (SDE class field) is answered by T-S01-02.
+
+**Serves:** FR-04, FR-06, FR-08, FR-12, NFR-04, NFR-10, MC-11.
+
 ---
 
 ## Open questions (need an answer before the named spec merges)
 | Id | Question | Blocks | Owner |
 |---|---|---|---|
-| Q-01 | Licence and provenance of the vendored statics file (D-05) | S01 | owner |
-| Q-02 | Current in-game time stage texts and thresholds (D-07) | S02 | owner (check in game) |
+| Q-01 (answered, D-32) | Licence and provenance of the vendored statics file (D-05) | S01 | owner |
+| Q-02 (answered, D-32) | Current in-game time stage texts and thresholds (D-07) | S02 | owner (check in game) |
 | Q-03 | Does ESI `universe/system_kills` include J-space systems today? (D-18) | S11 | implementer (one ESI call) |
-| Q-04 | Should tracking default to on for the pilot who creates the chain? (D-10 says off) | S07 | owner |
+| Q-04 (answered, D-32) | Should tracking default to on for the pilot who creates the chain? (D-10 says off) | S07 | owner |
 | Q-05 | Which SDE field or table holds the wormhole class in the current JSONL SDE? (D-24) | S01 | implementer (T-S01-02) |
-| Q-06 | Which client language(s) do the pilots use? English is assumed (D-28) | S03 | owner |
+| Q-06 (answered, D-32) | Which client language(s) do the pilots use? English is assumed (D-28) | S03 | owner |

@@ -27,7 +27,7 @@ part). **Depends on:** S02, S06; S01 (J-space classes, `shipMass`).
   - The manifest entry is modelled on `TimerService`.
   - It starts when tracking turns on and the pilot is in J-space or on the chain, and stops on D-19's stop conditions.
   - Without it, a started Chain or Cockpit screen uses the same pace.
-- **Tracking toggle.** `chain.tracking` is a per-pilot setting in `wing/WingSettings.kt`, default off (Q-04). It shows
+- **Tracking toggle.** `chain.tracking` is a per-pilot setting in `wing/WingSettings.kt`, default: starts by itself on entering J-space (D-32), with a settings switch to turn auto-start off. It shows
   as "Mapping: on/off" in the map's top bar.
 - **Inference (D-20).** Each change `(prev, next)` with `shipItem`, `shipType` and docked state goes to `chain.infer`:
   - **gate or wormhole:** submit `link.add`, which also adds the system. For a wormhole, also submit
