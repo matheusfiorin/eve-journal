@@ -16,6 +16,8 @@ on a task in a later milestone.
 - Lane C: S05 (needs only the T-S01-02 fixture)
 
 ## S01: J-space and wormhole data (M0)
+**Status: done (1 Dec 2026).** T-S01-01 to T-S01-06 are merged on `spec/chain`. The data was checked against the real SDE (D-33). Kotlin tests are pending the Android CI run.
+
 | Id | Task | Size | Deps | Done when |
 |---|---|---|---|---|
 | T-S01-01 | Resolve Q-01. Vendor `scripts/data/wh-statics.json` (with `source`, `licence`, `commit`) and `scripts/data/README.md` | S | — | Checked in, licence recorded, owner sign-off noted in decisions.md |
@@ -26,6 +28,8 @@ on a task in a later milestone.
 | T-S01-06 | Spot-check 20 real systems (statics, class, shattered) and Zarzakh's gates against the reference | XS | 03 | Fixture passes on real output. D-24's medium-confidence items are confirmed, or a new D-entry is written. |
 
 ## S02: chain.js (M0)
+**Status: done (1 Dec 2026).** T-S02-01 to T-S02-10 are merged (Q-02 is answered in D-32). The implementation choices are recorded in review/06-m0-implementation.md.
+
 | Id | Task | Size | Deps | Done when |
 |---|---|---|---|---|
 | T-S02-01 | Resolve Q-02 (time stages in game); update D-24 if needed | XS | — | Answer recorded |
@@ -40,6 +44,8 @@ on a task in a later milestone.
 | T-S02-10 | Random-op property test (10,000 ops in under 1 s). Add `chain.js` to `pages.yml` and the lazy-module assertion in `package.test.js`. | S | 05 | Acceptance holds. `package.test.js` passes. |
 
 ## S03: sigs.js (M0)
+**Status: done (1 Dec 2026).** T-S03-01 to T-S03-05 are merged. The EN fixture exists. RU/FR/DE are dictionary rows without fixtures.
+
 | Id | Task | Size | Deps | Done when |
 |---|---|---|---|---|
 | T-S03-01 | Resolve Q-06. Collect a real English scanner paste, plus RU/FR/DE if a pilot can provide them. | S | — | The EN fixture (and any others) exist |
@@ -62,6 +68,8 @@ on a task in a later milestone.
 | T-S04-09 | Soak test (2 sockets × 5,000 ops): storage < 2 MB, CPU < 5 ms per op, DO requests projected per day. Update the `worker/README.md` protocol table. | S | 04–07 | Figures recorded in the PR |
 
 ## S05: routing (M0)
+**Status: done (1 Dec 2026).** T-S05-01 to T-S05-05 are merged. The bench shows no regression (about 0.93 ms per full search on 5,000 systems).
+
 | Id | Task | Size | Deps | Done when |
 |---|---|---|---|---|
 | T-S05-01 | Document `graph()`/`paths()` internals; add a base-route bench baseline (none exists) | XS | — | Baseline recorded |
