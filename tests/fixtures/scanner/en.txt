@@ -1,0 +1,12 @@
+ABC-123	Cosmic Signature			0.0%	4.32 AU
+DEF-456	Cosmic Signature	Wormhole		0.0%	2.10 AU
+GHI-789	Cosmic Signature	Wormhole	Unstable Wormhole	100.0%	6.77 AU
+JKL-012	Cosmic Signature	Gas Site	Ordinary Perimeter Reservoir	100.0%	3.01 AU
+MNO-345	Cosmic Signature	Relic Site	Forgotten Perimeter Coronation Platform	100.0%	9.50 AU
+PQR-678	Cosmic Signature	Data Site	Unsecured Perimeter Comms Relay	100.0%	1.88 AU
+STU-901	Cosmic Signature	Ore Site	Average Frontier Deposit	100.0%	12.40 AU
+VWX-234	Cosmic Signature	Combat Site	Perimeter Hangar	100.0%	5.05 AU
+YZA-567	Cosmic Anomaly	Combat Site	Perimeter Haven	100.0%	0.92 AU
+BCD-890	Cosmic Signature	Ghost Site	Something New	100.0%	7.00 AU
+EFG-123	Cosmic Signature	Gas Site		35.2%	8.15 AU
+HIJ-456	Cosmic Signature	Wormhole	Wormhole	100.0%	10.01 AU
