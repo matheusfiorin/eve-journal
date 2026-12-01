@@ -17,4 +17,9 @@ test('the bundle answers JSON calls like route.js does', async () => {
   assert.equal(JSON.parse(p.call('universe.load', {universe})).systems, 3);
   assert.deepEqual(JSON.parse(p.call('route.path', {from:1, to:3})), paths(graph(universe), 1).path(3));
   assert.throws(() => p.call('nope', {}), /Unknown planner call/);
+  // The J-space document is held beside the universe, not inside it.
+  assert.equal(JSON.parse(p.call('jspace.loaded', {})).loaded, false);
+  assert.deepEqual(JSON.parse(p.call('jspace.load', {jspace:{systems:{31000001:['J1', 'c1', 0, [], 1, 2, 0]}, types:{H121:[]}, version:'v1'}})), {systems:1, types:1, version:'v1'});
+  assert.deepEqual(JSON.parse(p.call('jspace.loaded', {})), {loaded:true, version:'v1'});
+  assert.equal(JSON.parse(p.call('universe.loaded', {})).systems, 3, 'the gate map is untouched');
 });

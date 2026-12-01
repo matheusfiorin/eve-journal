@@ -2276,6 +2276,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var meta = null;
   var orders2 = null;
   var rawRegions = [];
+  var jspace = null;
   var need = () => {
     if (!g) throw new Error("Load the universe first (universe.load).");
     return g;
@@ -2297,6 +2298,12 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return { systems: g.systems.size, version: u?.version ?? null };
     },
     "universe.loaded": () => ({ loaded: Boolean(g), systems: g ? g.systems.size : 0 }),
+    // The J-space document (S01) is separate from the gate map: it is held as is, and nothing here needs the universe first.
+    "jspace.load": ({ jspace: j }) => {
+      jspace = j || null;
+      return { systems: j ? Object.keys(j.systems || {}).length : 0, types: j ? Object.keys(j.types || {}).length : 0, version: j?.version ?? null };
+    },
+    "jspace.loaded": () => ({ loaded: Boolean(jspace), version: jspace?.version ?? null }),
     // Region 0's data for the Plan screens; `stamp` lets the app skip a reload when nothing changed.
     "market.meta": ({ meta: m, stamp = null }) => {
       meta = m || {};
