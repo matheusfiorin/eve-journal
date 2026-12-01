@@ -39,11 +39,11 @@ deterministic.
 | `link.split` | id, via | Replaces a→b with a→via→b and keeps both ends' sig links (D-20 limitation) |
 | `link.set` | id, fields (type, wh, dest, mass, time, size, saveMass), estimated? | Setting `time` also sets `timeAt`. Only the room's housekeeping sends `estimated: true`. A pilot's edit clears `inferred` and `timeEstimated`. |
 | `link.del` | id | Unlinks sigs |
-| `sig.paste` | sys, rows, mode: 'merge' (`rows` already parsed by sigs.js) | Applies the S03 merge result. Removals become `gone: at`. |
+| `sig.paste` | sys, pasteId, chunk:{i, n}, rows, removed? (last chunk only) | Applies the S03 merge result. Removals become `gone: at` once every chunk of the paste has been applied (D-31). |
 | `sig.set` | sys, id, fields (group, name, type, link) | Moving the group away from Wormhole clears `link`. |
 | `sig.del` | sys, ids, after (lazy delay ms) | Sets `gone`. Housekeeping purges entries past `gone + after`. |
 | `sig.undo` | sys, ids | Clears `gone` if not yet purged |
-| `pass.add` | link, pilot, shipType, mass\|null | Caps at 20 per link (MC-07), dropping the oldest |
+| `pass.add` | link, pilot, shipType, mass\|null | Caps at 20 per link and 2,000 per chain (MC-07, D-31), dropping the oldest |
 | `pass.set` | link, id, mass | Marks it `edited` |
 | `home.set` | id \| null | |
 | `struct.set` | sys, id, fields (typeId, name, owner, notes, state, until) | Caps of 20 per system and 200 in total (S12) |
@@ -70,7 +70,8 @@ deterministic.
 - `home.set sets and clears home`
 - `sys.set edits each field; locked rejects move`
 - `link.set sets timeAt and clears inferred; estimated only from room`
-- `pass.add caps at 20 and keeps mass null when unknown`
+- `pass.add caps at 20 per link and 2,000 per chain, and keeps mass null when unknown`
+- `sig.paste in 2 chunks of 100 rows applies removals only after the last chunk`
 - `sig.set clears link when group leaves Wormhole`
 - `struct.set caps 20 per system and 200 per chain`
 - `link.add on a live pair is a no-op; second:true adds a second`

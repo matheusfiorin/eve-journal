@@ -22,7 +22,7 @@ Reveal, Haptics and others).
 
 - **Accessible theme** (D-17):
   - Okabe-Ito colours.
-  - Each time state is a dash pattern: EOL `12,5`, critical `2,5`.
+  - Each time state is a dash pattern: decaying `20,6`, EOL `12,5`, critical `2,5`. Fresh is solid.
   - Each mass state is an inner dash: half `14,4`, verge `3,3`.
   - Strokes are thicker (+1 dp).
   - Status shows an icon and a tint.

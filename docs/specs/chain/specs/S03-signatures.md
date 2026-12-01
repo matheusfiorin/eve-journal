@@ -32,7 +32,7 @@ A pure module `sigs.js`. It parses scanner pastes, structure lines and timer lin
     - `{type}` is the wormhole type (`C247`, `K162`), and `{dest}` the destination class code shown short (`C3`, `HS`).
     - `{temp}` is the system's temporary name.
   - `{size}` uses the D-09 thresholds, with L shown as blank, XL as "XL" and capital as "C".
-  - `{mass}` is total mass in Gt, to 2 decimals. `{dir}` is In for K162 and Out otherwise.
+  - `{gt}` is the type's total mass in Gt, to 2 decimals. `{dir}` is In for K162 and Out otherwise.
   - `{spawn}` is Static or Wandering, by the source system's statics.
   - `{time}` shows Decay, EOL or <1h, and `{mass}` shows Destab or Crit. Normal and fresh print blank (D-29).
   - Unknown tokens are left as typed.

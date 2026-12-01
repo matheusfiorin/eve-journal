@@ -75,7 +75,7 @@
 - `duplicate opId is acknowledged, not re-applied, after hibernation`
 - `causal tombstone: stale update dropped, add brings back`
 - `chain.clear bumps epoch; old-epoch op dropped`
-- `caps: 301st system, 601st link, 201st sig in a system, 3,001st sig in the chain, 21st passage, notes over 20 KB, 21st structure`
+- `caps: 301st system, 601st link, 201st sig in a system, 3,001st sig in the chain, 21st passage on a link, 2,001st passage in the chain, notes over 20 KB, 21st structure`
 - `snapshot at the caps is under 1 MB and arrives in ≤ 256 KB parts`
 - `32 KB chain.op accepted; 33 KB rejected; other types still 8 KB`
 - `rate cost is ceil(bytes/8 KB)`

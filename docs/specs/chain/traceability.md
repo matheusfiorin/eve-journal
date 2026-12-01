@@ -24,7 +24,7 @@ script in review/01 checks this mechanically, and review/05 is its re-run after 
 | FR-04 | S02, S07 | T-S02-06, T-S07-04, 05, 06, 09 | `infer: D-20 rules in order, one case per row, including shipItem change in k-space and into J-space`, trace replay |
 | FR-05 | S02, S09 | T-S02-03, T-S09-01 | `sys.set edits each field; locked rejects move`, system sheet golden and round trip |
 | FR-06 | S02, S09 | T-S02-04, 07, T-S09-05 | `link.set sets timeAt and clears inferred; estimated only from room`, `timeLeft for fresh/decaying/eol/critical, estimated flag, untyped link uses longest lifetime`, connection sheet golden |
-| FR-07 | S02, S07, S09 | T-S02-04, T-S07-04, T-S09-06 | `pass.add caps at 20 and keeps mass null when unknown`, wiring test, mass bar golden |
+| FR-07 | S02, S07, S09 | T-S02-04, T-S07-04, T-S09-06 | `pass.add caps at 20 per link and 2,000 per chain, and keeps mass null when unknown`, wiring test, mass bar golden |
 | FR-08 | S03, S09 | T-S03-02, 03, T-S09-03 | `parse maps kinds and groups in English, and in RU/FR/DE where fixtures exist`, `merge only upgrades rank; keeps link and notes; removed honours lazyDelete`, signature goldens |
 | FR-09 | S02, S03, S08, S09 | T-S02-05, T-S08-03, T-S09-04 | `sig.set clears link when group leaves Wormhole`, `linked sig label drawn at the link end` |
 | FR-10 | S03, S09 | T-S03-05, T-S09-04, 07 | `bookmark renders every token; size thresholds; unknown token left as is`, `bookmark template preview updates live` |
@@ -66,7 +66,17 @@ script in review/01 checks this mechanically, and review/05 is its re-run after 
 | OPT-11 | — (Won't) | — | Out of scope by D-01 |
 | OPT-13 | — (Won't) | — | Deferred in D-16's scope |
 
+Two rows cite later-milestone tasks on purpose:
+- FR-12 ships instant marker moves at M3 and the animation at M4 (T-S10-02).
+- NFR-07 ships its base at M2 and the accessible palette at M4 (T-S10-04).
+
+See requirements.md's header.
+
 ## Open questions → resolving task → blocked work
+Each resolving task gates only the tasks whose content depends on the answer, listed below. Other tasks in the same spec
+do not wait. For example, `parseTimer` does not depend on the client language, and the pace table does not depend on
+the tracking default. The audit's stricter rule (every task in the spec waits) is deliberately not adopted.
+
 | Q | Resolved by | Blocks (these tasks depend on the resolver) |
 |---|---|---|
 | Q-01 statics licence | T-S01-01 | T-S01-03 |
@@ -109,3 +119,4 @@ script in review/01 checks this mechanically, and review/05 is its re-run after 
 | D-28 | NFR-03, NFR-07, NFR-10, NFR-12 |
 | D-29 | FR-10, FR-19 |
 | D-30 | NFR-03, NFR-11, NFR-12, NFR-14 |
+| D-31 | MC-07, NFR-06, NFR-09, FR-08, FR-16, NFR-10, OPT-01 |

@@ -78,5 +78,18 @@ Every row of review 03's table names its resolution. All 16 corrections were app
   (D-22); `chainKeep` next to `empire()`; the worker import of `../chain.js`; the lazy-module assertion in
   `package.test.js`; frozen legacy classes for `WingCompatTest`.
 
+## Re-verification (review 05)
+- **Scorecard.** 60 of 63 findings resolved, 2 accepted as is, and 1 open (G-08).
+- **New issues.** N-01 to N-08 found.
+- **All fixed in D-31 and the edits it names:**
+  - passage cap of 2,000 per chain
+  - `{gt}` token
+  - `decaying` styles
+  - README M5 row
+  - chunked `sig.paste` with a 200-row test
+  - export time mapping
+  - traceability notes
+  - status lines on D-03, D-09, D-14 and D-23
+
 ## Still open (by design, before the named spec merges)
 Q-01 to Q-06 in decisions.md. Each has a resolving task and gates the tasks listed in traceability.md.

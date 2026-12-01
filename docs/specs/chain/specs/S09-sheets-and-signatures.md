@@ -20,7 +20,8 @@ The bottom sheets and screens that edit the chain.
     - the list grouped by group. Each row shows id, name, a link chip and an age.
     - **Paste** button, which reads the clipboard in the foreground on tap (Android 12+ shows its own "pasted" toast). It
       shows a preview: "3 new, 2 updated, 1 to remove". Large pastes are sent as chunks of up to 100 rows (D-22).
-    - the Apply button sends one `sig.paste` op.
+    - the Apply button sends the paste as `sig.paste` chunks of up to 100 rows. Removals go on the last chunk (D-31). A
+      200-row paste is tested.
     - removed rows show a countdown, and a snackbar offers Undo (FR-08).
     - swipe a row to delete, with the same lazy delete and undo.
     - long-press a row: link to a connection (a chooser of this system's links), set type, copy bookmark name (FR-10).

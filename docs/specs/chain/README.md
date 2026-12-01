@@ -35,7 +35,7 @@ motion. See [decisions.md](decisions.md) D-01 and D-17.
 | **M2 Map MVP** | S08, S09 (plus `:benchmark`) | Map screen, system and connection sheets, signature paste, manual mapping, base accessibility | Yes (flag on) |
 | **M3 Auto-mapping** | S07 | Faster J-space polling, jump detection, passages and pilot markers | Yes |
 | **M4 Intel and polish** | S10, S11, S12, S13 | Motion, haptics and accessible theme; kills; structures and pings; notifications and the Cockpit card | Yes |
-| **M5 Optional and release** | S14, S15 | Export/import, copy/paste, web view, audit log; docs, goldens, signed release | Yes |
+| **M5 Optional and release** | S14, S15 | Export/import, web view, jump link, mass estimate; docs, goldens, signed release | Yes |
 
 Order of work inside a milestone follows the dependencies in [tasks.md](tasks.md). M0 can be built by several agents in
 parallel, because S01, S03 then S02, and S05 do not touch the same files. Everything a pilot sees at M2 already has 48 dp

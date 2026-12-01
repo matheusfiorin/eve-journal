@@ -48,7 +48,7 @@ console for two pilots.
 
 **Serves:** NFR-08, NFR-03, OPT-03.
 
-## D-03: The chain lives in the wing room Durable Object (Accepted)
+## D-03: The chain lives in the wing room Durable Object (Accepted; partly superseded by D-22, D-28, D-31)
 **Context.** The wing room is already a Durable Object with SQLite, WebSockets, rate limits, push and an alarm. D1 holds
 per-pilot data.
 
@@ -164,7 +164,7 @@ critical becomes an estimate-only stage.
 
 **Serves:** FR-20, NFR-06, MC-07.
 
-## D-09: Scanner and structure parsing rules (Accepted)
+## D-09: Scanner and structure parsing rules (Accepted; partly superseded by D-24, D-28, D-31)
 **Decision.** Follow the observed rules exactly. They are proven on real client output.
 - Split the paste on newline, then each row on TAB. Accept a row only if it has 6 columns and the id matches MC-04.
 - Kind and group come from a four-language dictionary (EN, RU, FR, DE).
@@ -252,7 +252,7 @@ native.
 
 **Serves:** NFR-03, NFR-07, MC-08, FR-21.
 
-## D-14: J-space data in its own document (Accepted)
+## D-14: J-space data in its own document (Accepted; partly superseded by D-31)
 **Decision.**
 - A new D1 market document `jspace` (systems plus wormhole types plus effects), served at `/api/market/universe?part=jspace`
   with the same ETag and 304 handling as the universe document.
@@ -407,7 +407,7 @@ and the plan does not add the clones scope. Tracking is a per-pilot setting (CX-
 
 **Serves:** FR-20, NFR-01, NFR-06, MC-07.
 
-## D-23: Caps per chain and a chunked snapshot (Accepted). Supersedes MC-07's values
+## D-23: Caps per chain and a chunked snapshot (Accepted; partly superseded by D-31). Supersedes MC-07's values
 **Context.** The draft caps per system and per link allowed snapshots of about 13–15 MB (CX-01).
 
 **Decision.**
@@ -538,6 +538,33 @@ NFR-02 now names FCM data-only messages as an allowed transport.
   - A test checks that `chain.js` and `sigs.js` start with the MIT credit header.
 
 **Serves:** NFR-03, NFR-11, NFR-12, NFR-14.
+
+## D-31: Final corrections from re-verification (Accepted). Supersedes parts of D-03, D-09, D-14 and D-23
+- **Passage cap (N-01).**
+  - At 600 links × 20 passages, passages alone are about 1.2 MB, so D-23's snapshot bound did not hold.
+  - Add a cap of 2,000 passages per chain. The oldest passage in the chain is dropped first.
+  - With this cap the snapshot at the caps is estimated at 0.8 MB or less, and the "< 1 MB" test stands.
+- **Cache (G-08).** The jspace document is cached by a separate `JspaceCache` (prefix `jspace-`), not as a second
+  `UniverseCache` entry (supersedes that line of D-14).
+- **Tables (CX-29).** D-03's five-table list and `chain_log` are superseded by S04's table list (D-22) and by the cut of
+  OPT-06 (D-28).
+- **Parsing lists (CX-22, CX-23, CX-42).** D-09's fixed Upwell id list is superseded by the SDE `structureTypes` table
+  (D-24). Its four-language Must is superseded by English as Must and RU, FR and DE as Should (D-28).
+- **Paste chunks (N-05).**
+  - `sig.paste` gets `chunk: {i, n}`.
+  - Removals (`removed: [ids]`) travel only on the last chunk (`i = n - 1`), and the room applies them after it has
+    applied every earlier chunk of that paste (`pasteId`).
+  - A chunk that arrives without its earlier chunks applies its rows and holds back the removals until the 30 s
+    lazy-delete window has passed.
+- **Export time mapping (N-06).** Echelon to Wanderer `time_status`:
+  - critical → 1 (1h)
+  - eol → 2 (4h)
+  - decaying → 5 (24h)
+  - fresh → the type's lifetime bucket (3, 4, 5 or 6), or 6 when the type is unknown
+
+  Import applies the inverse: 1 → critical, 2 → eol, 3 or 4 → eol (lifetimes under a day), 5 → decaying, 6 → fresh.
+
+**Serves:** MC-07, NFR-06, NFR-09, FR-08, FR-16, NFR-10, OPT-01.
 
 ---
 

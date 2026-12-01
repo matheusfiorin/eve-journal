@@ -58,7 +58,8 @@ A new Fly feature, **Chain**: a pannable, zoomable map of the room's chain.
 
 ## Tests
 - `ChainHitTest: node, edge and empty hits at 0.35×, 1×, 2×`
-- `ChainStyle maps every MC-03 state to a stroke` (standard and accessible)
+- `ChainStyle maps every MC-03 state to a stroke` (standard and accessible). In the standard theme, decaying uses a
+  tone halfway between normal and EOL.
 - Goldens:
   - empty
   - a 12-system chain (every state)
