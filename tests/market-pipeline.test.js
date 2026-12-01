@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,combatTypes} from '../scripts/market-pipeline.mjs';
+import {readFile} from 'node:fs/promises';
+import {gzipSync} from 'node:zlib';
+import {jspace,aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,combatTypes} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -131,4 +133,62 @@ test('missing ESI activity carries the previous kill and traffic sums forward',(
 test('the pipeline and the Worker pin the same ESI compatibility date',async()=>{
  const {ESI_COMPAT:pipeline}=await import('../scripts/market-pipeline.mjs'),{ESI_COMPAT:worker}=await import('../worker/index.js');
  assert.equal(pipeline,worker);
+});
+
+// ---- S01: J-space document, built from a slice of the SDE's JSONL files (tests/fixtures/sde-jspace) ----
+const SDE_DIR=new URL('./fixtures/sde-jspace/',import.meta.url);
+const sdeSlice=async()=>Object.fromEntries(await Promise.all(['mapSolarSystems','mapStargates','mapRegions','mapConstellations','mapLocationWormholeClasses','types','groups','categories','dogmaAttributes','typeDogma'].map(async f=>[f,(await readFile(new URL(`${f}.jsonl`,SDE_DIR),'utf8')).split('\n').filter(Boolean).map(l=>JSON.parse(l))])));
+test('jspace() classes C1–C6, C13, Thera, Drifter, Pochven, Zarzakh from a fixture SDE; excludes 32xxxxxx',async()=>{
+ const j=jspace(await sdeSlice());const code=id=>j.systems[id]?.[1];
+ assert.deepEqual([31000001,31000010,31000020,31000030,31000040,31000050].map(code),['c1','c2','c3','c4','c5','c6'],'region, system and constellation fields all resolve');
+ assert.equal(code(31000060),'c13');assert.equal(code(31000005),'thera','class from the constellation');assert.equal(code(31000080),'drifter','class from the table');
+ assert.equal(code(30001000),'pochven');assert.equal(code(30100000),'zarzakh');
+ assert.equal(j.systems[32000001],undefined,'Abyssal is out');assert.equal(j.systems[30000142],undefined,'ordinary known space is out');
+ assert.deepEqual(Object.values(j.systems).map(s=>s[2]).filter(Boolean).sort(),['blackHole','cataclysmic','magnetar','pulsar','redGiant','wolfRayet']);
+ assert.deepEqual(j.systems[31000001],['J123456','c1','redGiant',[],11000001,21000001,0]);
+ assert.deepEqual([31000060,31000025,31000001].map(id=>j.systems[id][6]),[1,1,0],'C13 and a J0 name are shattered');
+ assert.equal(j.systems[30100000][6],0);assert.ok(['c1','c13','thera','drifter','pochven','zarzakh','hs','ls','ns','c1_c2_c3','c4_c5'].every(c=>j.classes[c]));
+ const gates=(await sdeSlice()).mapStargates.filter(g=>g.solarSystemID===30100000);assert.equal(gates.length,2,'the fixture gives Zarzakh gates for the T-S01-06 check');
+});
+test('jspace() dest is an array; shipMass and structureTypes present',async()=>{
+ const j=jspace(await sdeSlice());
+ assert.equal(Object.keys(j.types).length,10);for(const t of Object.values(j.types))assert.ok(Array.isArray(t[0])&&t[0].length);
+ assert.deepEqual(j.types.H121,[['c1'],16,500e6,20e6,0,'M']);assert.deepEqual(j.types.R943[0],['c4','c5'],'several targets');assert.ok(j.types.K162[0].includes('thera')&&j.types.K162[0].length>8,'a K162 can go anywhere');
+ assert.deepEqual([j.types.X877[5],j.types.N432[5],j.types.O883[5]],['L','cap','L']);
+ assert.deepEqual(j.shipMass,{587:1067000,11993:12e6,23757:1.1e9,20183:1.2e9,11567:2.2e9},'published ships only');
+ assert.deepEqual(Object.values(j.structureTypes).sort(),['Ansiblex Jump Gate','Astrahus','Athanor','Metenox Moon Drill','Sotiyo']);
+ assert.match(j.version,/^[\w-]{16}$/);assert.equal(jspace(await sdeSlice()).version,j.version,'the version follows the content');
+});
+test('jspace() type attributes read by name, not by id',async()=>{
+ const sde=await sdeSlice(),shift=id=>id+5000;
+ sde.dogmaAttributes=sde.dogmaAttributes.map(a=>a._key>=1381&&a._key<=1385?{...a,_key:shift(a._key)}:a);
+ sde.typeDogma=sde.typeDogma.map(t=>({...t,dogmaAttributes:t.dogmaAttributes.map(a=>a.attributeID>=1381&&a.attributeID<=1385?{...a,attributeID:shift(a.attributeID)}:a)}));
+ assert.deepEqual(jspace(sde).types,jspace(await sdeSlice()).types);
+ sde.dogmaAttributes=sde.dogmaAttributes.filter(a=>a.name!=='wormholeMaxJumpMass');
+ assert.throws(()=>jspace(sde),/wormholeMaxJumpMass/);
+ const none=await sdeSlice();none.mapLocationWormholeClasses=[];assert.ok(jspace(none).systems[31000020],'the region field alone still resolves C3');
+ for(const k of ['mapRegions','mapConstellations'])none[k]=none[k].map(({wormholeClassID,...r})=>r);
+ none.mapSolarSystems=none.mapSolarSystems.map(({wormholeClassID,...s})=>s);assert.throws(()=>jspace(none),/no J-space system has a wormhole class/);
+});
+test('jspace() rejects a static not in the SDE wormhole types',async()=>{
+ const sde=await sdeSlice();
+ assert.deepEqual(jspace(sde,{systems:{31000001:['H121','K162']}}).systems[31000001][3],['H121','K162']);assert.equal(jspace(sde).systems[31000001][3].length,0,'works with an empty table');
+ assert.throws(()=>jspace(sde,{systems:{31000001:['ZZZ9']}}),/static ZZZ9 .* not a wormhole type/);
+ const vendored=JSON.parse(await readFile(new URL('../scripts/data/wh-statics.json',import.meta.url),'utf8'));
+ assert.deepEqual(Object.keys(vendored).sort(),['commit','licence','source','systems']);assert.doesNotThrow(()=>jspace(sde,vendored));
+});
+test('jspace document under 150 KB gzipped',async()=>{
+ const sde=await sdeSlice(),size=doc=>gzipSync(JSON.stringify(doc)).length;
+ assert.ok(size(jspace(sde))<150e3);
+ // About 2,600 real systems, built by cloning the fixture's J-space rows with fresh ids and J-style names.
+ const base=sde.mapSolarSystems.filter(s=>s._key>=31000000&&s._key<32000000);
+ sde.mapSolarSystems=Array.from({length:2600},(_,i)=>({...base[i%base.length],_key:31000000+i,name:{en:`J${String(100000+i*337%900000)}`},constellationID:21000000+i%1100,regionID:11000000+i%100,wormholeClassID:1+i%6}));
+ const big=jspace(sde);assert.equal(Object.keys(big.systems).length,2600);assert.ok(size(big)<150e3,`${size(big)} bytes gzipped`);
+});
+test('universe document unchanged by jspace',async()=>{
+ const sde=await sdeSlice(),input={...sde,npcStations:[],stationOperations:[],stationServices:[]};
+ const before=JSON.stringify(universe(input));jspace(sde);
+ assert.equal(JSON.stringify(universe(input)),before,'same bytes before and after');
+ assert.deepEqual(Object.keys(universe(input).systems).map(Number).sort(),[30000142,30001000,30002000,30100000],'no J-space in the universe');
+ assert.equal(universe(input).systems[30000142].length,8,'a known-space row has not grown a field');
 });

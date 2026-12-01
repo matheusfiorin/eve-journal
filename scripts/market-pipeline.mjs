@@ -4,7 +4,7 @@
 import {readFile,writeFile,mkdtemp} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createHmac} from 'node:crypto';
+import {createHmac, createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {signPipelineRequest} from '../worker/pipeline-auth.js';
@@ -157,14 +157,79 @@ export function universe({mapSolarSystems, mapStargates, npcStations, stationOpe
   const constellations = Object.fromEntries(mapConstellations.filter(c => constellationsUsed.has(c._key)).map(c => [c._key, [sdeName(c.name), c.regionID]]));
   return {systems, stations, regions, constellations};
 }
-async function sde(files) {
+// J-space for the chain tools, in its own document so the k-space universe (and its version hash) never changes with it.
+// Class ids as CCP numbers them. Zarzakh and Pochven are known space and are matched by system id and region instead.
+const CLASS_CODE = {1:'c1', 2:'c2', 3:'c3', 4:'c4', 5:'c5', 6:'c6', 7:'hs', 8:'ls', 9:'ns', 12:'thera', 13:'c13', 14:'drifter', 15:'drifter', 16:'drifter', 17:'drifter', 18:'drifter', 25:'pochven'};
+const CLASS_LABEL = {c1:'C1', c2:'C2', c3:'C3', c4:'C4', c5:'C5', c6:'C6', c13:'C13', thera:'Thera', drifter:'Drifter', pochven:'Pochven', zarzakh:'Zarzakh', hs:'High-sec', ls:'Low-sec', ns:'Null-sec'};
+// code -> [label, first SDE class id or 0, members for the grouped K162 destinations]
+export const JSPACE_CLASSES = {...Object.fromEntries(Object.entries(CLASS_LABEL).map(([code, label]) => [code, [label, Number(Object.keys(CLASS_CODE).find(id => CLASS_CODE[id] === code)) || 0]])),
+  c1_c2_c3:['C1/C2/C3', 0, ['c1', 'c2', 'c3']], c4_c5:['C4/C5', 0, ['c4', 'c5']]};
+// A K162 has no fixed target class: it can open into any of these.
+const ANY_DEST = ['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'hs', 'ls', 'ns', 'thera', 'drifter', 'pochven'];
+const EFFECTS = [[/pulsar/i, 'pulsar'], [/magnetar/i, 'magnetar'], [/wolf.?rayet/i, 'wolfRayet'], [/black hole/i, 'blackHole'], [/cataclysmic/i, 'cataclysmic'], [/red giant/i, 'redGiant']];
+// Looked up by name on every run, never by number: nothing promises CCP keeps the ids.
+const WH_ATTRS = {target:'wormholeTargetSystemClass', time:'wormholeMaxStableTime', total:'wormholeMaxStableMass', regen:'wormholeMassRegeneration', jump:'wormholeMaxJumpMass'};
+export const POCHVEN_REGION = 10000070, ZARZAKH = 30100000;
+// The largest ship a hole passes, from its jump mass in kg (D-09).
+const holeSize = jump => !(jump > 0) ? null : jump <= 5e6 ? 'S' : jump <= 62e6 ? 'M' : jump <= 375e6 ? 'L' : jump <= 1e9 ? 'XL' : 'cap';
+// Needs the SDE files mapSolarSystems, mapRegions, mapConstellations, types, groups, categories, dogmaAttributes and typeDogma.
+// The class comes from wormholeClassID on the system, then its constellation, then its region (Q-05: the SDE's field name is
+// unconfirmed), else from the mapLocationWormholeClasses table keyed the same way. statics is scripts/data/wh-statics.json
+// ({systems:{id:[typeName, ...]}}) and may be empty.
+export function jspace({mapSolarSystems, mapRegions = [], mapConstellations = [], mapLocationWormholeClasses = [], types, groups, categories, dogmaAttributes, typeDogma}, statics = {systems:{}}) {
+  const typeById = byKey(types), groupById = byKey(groups), categoryById = byKey(categories), nameOf = id => sdeName(typeById.get(id)?.name);
+  const groupOf = t => sdeName(groupById.get(t.groupID)?.name), categoryOf = t => sdeName(categoryById.get(groupById.get(t.groupID)?.categoryID)?.name);
+  const attr = Object.fromEntries(Object.entries(WH_ATTRS).map(([k, n]) => [k, dogmaAttributes.find(a => a.name === n)?._key]));
+  const lost = Object.entries(attr).filter(([, id]) => id === undefined).map(([k]) => WH_ATTRS[k]);
+  if (lost.length) throw new Error(`the SDE has no dogma attribute named ${lost.join(', ')}`);
+  const dogma = byKey(typeDogma), values = (typeId, id) => (dogma.get(typeId)?.dogmaAttributes || []).filter(a => a.attributeID === id).map(a => a.value);
+  const table = new Map(mapLocationWormholeClasses.map(r => [r._key, r.wormholeClassID])), regions = byKey(mapRegions), constellations = byKey(mapConstellations);
+  const whClass = s => s.wormholeClassID ?? constellations.get(s.constellationID)?.wormholeClassID ?? regions.get(s.regionID)?.wormholeClassID
+    ?? table.get(s._key) ?? table.get(s.constellationID) ?? table.get(s.regionID);
+
+  const whTypes = {};
+  for (const t of types) if (groupOf(t) === 'Wormhole') {
+    const [time] = values(t._key, attr.time), [total] = values(t._key, attr.total), [regen] = values(t._key, attr.regen), [jump] = values(t._key, attr.jump);
+    // Several target values mark a hole that opens into several classes; none at all is a K162.
+    const targets = [...new Set(values(t._key, attr.target).filter(v => v > 0).map(v => CLASS_CODE[v]).filter(Boolean))];
+    whTypes[sdeName(t.name)] = [targets.length ? targets : [...ANY_DEST], Math.round((time || 0) / 60 * 100) / 100, total || 0, jump || 0, regen || 0, holeSize(jump)];
+  }
+  for (const [id, list] of Object.entries(statics.systems || {})) for (const type of list) if (!whTypes[type]) throw new Error(`static ${type} of system ${id} is not a wormhole type in the SDE`);
+
+  const systems = {};
+  let seen = 0, classed = 0;
+  for (const s of mapSolarSystems) {
+    const inJ = s._key >= 31000000 && s._key <= 31999999; // Abyssal (32xxxxxx) and anything else is out (D-24)
+    const special = s._key === ZARZAKH ? 'zarzakh' : s.regionID === POCHVEN_REGION ? 'pochven' : null;
+    if (!inJ && !special) continue;
+    const code = special || CLASS_CODE[whClass(s)];
+    if (inJ) { seen++; if (code) classed++; }
+    if (!code) continue;
+    const sun = nameOf(s.secondarySun?.typeID) || '', name = sdeName(s.name);
+    systems[s._key] = [name, code, EFFECTS.find(([re]) => re.test(sun))?.[1] || 0, inJ ? [...(statics.systems?.[s._key] || [])] : [], s.regionID, s.constellationID, inJ && (code === 'c13' || /^J0/.test(name)) ? 1 : 0];
+  }
+  // A class field the SDE renamed would otherwise ship an empty map without a word.
+  if (seen && !classed) throw new Error(`no J-space system has a wormhole class; sample system keys: ${Object.keys(mapSolarSystems[0] || {}).join(',')}`);
+
+  const shipMass = {}, structureTypes = {};
+  for (const t of types) {
+    if (!t.published) continue;
+    const category = categoryOf(t);
+    if (category === 'Ship' && t.mass > 0) shipMass[t._key] = t.mass;
+    else if (category === 'Structure') structureTypes[t._key] = sdeName(t.name);
+  }
+  const doc = {systems, types:whTypes, shipMass, structureTypes, classes:JSPACE_CLASSES};
+  return {...doc, version:createHash('sha256').update(JSON.stringify(doc)).digest('base64url').slice(0, 16)};
+}
+async function sde(files, optional = []) {
   const response = await fetch(SDE, {headers:HEADERS, signal:AbortSignal.timeout(300000)});
   if (!response.ok) throw new Error(`SDE download: HTTP ${response.status}`);
   const zip = join(await mkdtemp(join(tmpdir(), 'sde-')), 'sde.zip');
   await writeFile(zip, Buffer.from(await response.arrayBuffer()));
   const entries = execFileSync('unzip', ['-Z1', zip]).toString().split('\n').map(n => n.trim());
-  return Object.fromEntries(files.map(file => {
+  return Object.fromEntries([...files, ...optional].map(file => {
     const entry = entries.find(n => n === `${file}.jsonl` || n.endsWith(`/${file}.jsonl`));
+    if (!entry && optional.includes(file)) return [file, []];
     if (!entry) throw new Error(`${file}.jsonl is missing from the SDE`);
     return [file, execFileSync('unzip', ['-p', zip, entry], {maxBuffer:1024 * 1024 * 1024}).toString().split('\n').filter(Boolean).map(line => JSON.parse(line))];
   }));
@@ -204,14 +269,17 @@ async function main() {
 
   const meta = {generatedAt:new Date().toISOString(), types:{}, recipes:{}, regions:{}}, report = [];
   meta.starters = [];
-  let map = null;
+  let map = null, chain = null;
   try {
-    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations']);
+    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations'], ['dogmaAttributes', 'typeDogma', 'mapLocationWormholeClasses']);
     try {
       map = universe(data);
       const linked = Object.values(map.systems).filter(s => s[3].length).length;
       if (!linked || !map.stations.length || !Object.keys(map.regions).length) throw new Error(`parsed ${linked} linked systems and ${map.stations.length} stations; sample system keys: ${Object.keys(data.mapSolarSystems[0] || {}).join(',')}; sample station keys: ${Object.keys(data.npcStations[0] || {}).join(',')}`);
     } catch (error) { map = null; console.log(`::warning title=Universe map::${error.message}`); }
+    // The chain tools' J-space document is its own try: a failure here must not cost the universe map or the recipes.
+    try { chain = jspace(data, JSON.parse(await readFile(new URL('./data/wh-statics.json', import.meta.url), 'utf8'))); }
+    catch (error) { chain = null; console.log(`::warning title=J-space data::${error.message}`); }
     meta.recipes = recipes(data.blueprints, wanted);
     const prices = new Map((await esi('/markets/prices/')).body.map(p => [p.type_id, {average:p.average_price || p.adjusted_price || 0, adjusted:p.adjusted_price}]));
     const types = byKey(data.types);
@@ -313,6 +381,11 @@ async function main() {
     const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region:1, data:map})});
     if (!stored.ok) throw new Error(`Universe upload failed: HTTP ${stored.status} ${await stored.text()}`);
     report.push(`map ${Object.keys(map.systems).length} systems/${Object.keys(map.regions).length} regions/${map.stations.length} stations (${map.stations.filter(s => s[2] & 1).length} factories, ${map.stations.filter(s => s[2] & 2).length} labs), ${(JSON.stringify(map).length / 1e6).toFixed(2)} MB`);
+  }
+  if (chain) {
+    const sent = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({doc:'jspace', data:chain})});
+    if (!sent.ok) throw new Error(`J-space upload failed: HTTP ${sent.status} ${await sent.text()}`);
+    report.push(`jspace ${Object.keys(chain.systems).length} systems/${Object.keys(chain.types).length} hole types, ${(JSON.stringify(chain).length / 1e3).toFixed(0)} KB`);
   }
   const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region:0, data:meta})});
   if (!stored.ok) throw new Error(`Metadata upload failed: HTTP ${stored.status} ${await stored.text()}`);

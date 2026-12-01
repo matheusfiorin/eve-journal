@@ -1,0 +1,13 @@
+{"_key":25,"name":{"en":"Frigate"},"categoryID":6}
+{"_key":26,"name":{"en":"Cruiser"},"categoryID":6}
+{"_key":30,"name":{"en":"Titan"},"categoryID":6}
+{"_key":547,"name":{"en":"Carrier"},"categoryID":6}
+{"_key":513,"name":{"en":"Freighter"},"categoryID":6}
+{"_key":1657,"name":{"en":"Citadel"},"categoryID":65}
+{"_key":1404,"name":{"en":"Engineering Complex"},"categoryID":65}
+{"_key":1406,"name":{"en":"Refinery"},"categoryID":65}
+{"_key":4744,"name":{"en":"Moon Drill"},"categoryID":65}
+{"_key":1408,"name":{"en":"Jump Gate"},"categoryID":65}
+{"_key":988,"name":{"en":"Wormhole"},"categoryID":2}
+{"_key":920,"name":{"en":"Effect Beacon"},"categoryID":2}
+{"_key":53,"name":{"en":"Energy Weapon"},"categoryID":7}
