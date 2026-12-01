@@ -27,7 +27,7 @@ is not integrated into it and does not yet price production lots.
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
-| 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
+| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
@@ -38,22 +38,25 @@ Source capture instructions, immutable provenance and preliminary native-field m
 Runtime checks and session evidence belong in the PR description.
 Classification decisions are specified in [policy v1](industrial-classification.md); ESI fields, freshness,
 pagination and later operational acceptance checks are in [industrial-esi-contracts.md](industrial-esi-contracts.md).
+The phase-1 producer, cache contract and remaining acceptance checks are in
+[industrial-source-adapter.md](industrial-source-adapter.md).
 
 ## Internal contract: industrial-catalog.js
 
 `buildIndustrialCatalog(snapshot)` is pure: no HTTP, file writes, global clock or DOM. Its input is an internal
-normalized contract, not native SDE HTTP/ZIP JSON. A future adapter must validate the source schema and explicitly
-map fields. Catalog unit fixtures are synthetic; separate source-contract tests use labelled official projections.
-Neither suite is a production source adapter or a financial/game-client reconciliation.
+normalized contract, not native SDE HTTP/ZIP JSON. The separate phase-1 Node adapter validates the source schema and
+explicitly maps fields. Catalog unit fixtures are synthetic; separate source-contract tests use labelled official
+projections. Fixture tests do not establish a completed live collection or financial/game-client reconciliation.
 
 The module is not imported by Build, bundled for Android or copied into the Pages artifact yet. Add deployment
 packaging when a browser consumer actually imports it. No endpoint or migration is added. Ajv is a development-only
-dependency for validating the official source fixtures; it is not included in the browser or Android runtime.
+dependency used by the offline Node producer and official source tests; it is not included in the browser or Android runtime.
 
 ### Input
 
 - `source`: `provider: 'ccp-sde'`, `tenant: 'tranquility'`, unique `release: YYYYMMDDTHHMMSSZ` and a real ISO
-  calendar `retrievedAt` timestamp with an explicit timezone.
+  calendar `retrievedAt` timestamp with an explicit timezone, at or after the selected release instant. This global
+  snapshot time does not replace the original body-retrieval times of reused resources in adapter provenance.
 - `tables`: `types`, `groups`, `categories`, `blueprints`, each with `release`, normalized string `version` and
   `rows`. Reused tables must be confirmed as part of the selected release, not merely relabelled.
 - IDs and quantities are positive safe JavaScript integers. Duplicate record IDs reject the ambiguous generation.
@@ -78,6 +81,9 @@ translated names, prices or a pilot's budget. A native `factionID` alone does no
 - `entries` are ordered by product/blueprint and retain base quantities, time, skills and classification.
 - `recipe-ready` means structurally complete, not profitable, available in a market, verified in game, permitted
   by the pilot's skills/facility or backed by an owned BPO/BPC.
+- Material references must resolve to published non-blueprint types with a known category kind; required skills
+  must resolve to the skill category. Wrong kinds or false/unknown material publication produce explicit incomplete
+  diagnostics, without dropping recipe slots or substituting missing quantities.
 - `incomplete` retains missing/invalid metadata with explicit `issues`. Invalid material IDs stay as
   `{typeId:null, name:null, quantity:...}`; invalid skill IDs/levels stay null in their original slot. Known values
   are retained. Sorting places nulls last and breaks duplicate-ID ties by quantity or skill level.

@@ -46,6 +46,8 @@ export function buildIndustrialCatalog(snapshot = {}) {
   const {source, tables} = snapshot;
   if (!plain(source) || source.provider !== 'ccp-sde' || source.tenant !== 'tranquility'
       || !validRelease(source.release) || !validRetrievedAt(source.retrievedAt)) fail('invalid_source', 'source needs a provider, tenant, release and retrieval time.');
+  const r=source.release, releaseInstant=Date.parse(`${r.slice(0,4)}-${r.slice(4,6)}-${r.slice(6,8)}T${r.slice(9,11)}:${r.slice(11,13)}:${r.slice(13,15)}Z`);
+  if (Date.parse(source.retrievedAt)<releaseInstant) fail('invalid_source', 'snapshot retrieval time must not precede its release.');
   if (!plain(tables) || TABLES.some(name => !Object.prototype.hasOwnProperty.call(tables, name))) fail('missing_table', 'types, groups, categories and blueprints are required.');
   const indexes = Object.fromEntries(TABLES.map(name => [name, records(tables[name], name, source.release)]));
   const {types, groups, categories, blueprints} = indexes;
@@ -87,6 +89,12 @@ export function buildIndustrialCatalog(snapshot = {}) {
         if (materialIds.has(typeId)) faults.add('duplicate_material');
         materialIds.add(typeId);
         if (!item || !text(item.name)) faults.add('missing_material_type');
+        if (item) {
+          const kind=categories.get(groups.get(item.groupId)?.categoryId)?.kind;
+          if (!text(kind) || kind==='blueprint') faults.add('invalid_material_type');
+          if (item.published===false) faults.add('unpublished_material_type');
+          else if (item.published!==true) faults.add('unknown_material_publication');
+        }
       }
       if (!positive(material?.quantity)) faults.add('invalid_material_quantity');
       inputs.push({typeId, name:text(item?.name) ? item.name : null, quantity:positive(material?.quantity) ? material.quantity : null});
@@ -102,6 +110,7 @@ export function buildIndustrialCatalog(snapshot = {}) {
         if (skillIds.has(typeId)) faults.add('duplicate_skill');
         skillIds.add(typeId);
         if (!types.has(typeId)) faults.add('missing_skill_type');
+        else if (categories.get(groups.get(types.get(typeId).groupId)?.categoryId)?.kind!=='skill') faults.add('invalid_skill_type');
       }
       skills.push({typeId, level});
     }
