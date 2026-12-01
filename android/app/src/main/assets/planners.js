@@ -290,14 +290,14 @@
     }
     return best && { ...best, path: run.path(best.id), via: run.via(best.id) };
   }
-  function chainRoute(g2, jspace, chain, { from, to, kind, exits, filter = {}, jspaceCost = 1 } = {}) {
+  function chainRoute(g2, jspace2, chain, { from, to, kind, exits, filter = {}, jspaceCost = 1 } = {}) {
     const ids = new Set(Object.keys(chain?.systems || {}).map(Number)), links = Object.values(chain?.links || {});
     for (const l of links) {
       ids.add(Number(l.a));
       ids.add(Number(l.b));
     }
     const nameOf = (id) => {
-      const j = jspace?.systems?.[id];
+      const j = jspace2?.systems?.[id];
       return (Array.isArray(j) ? j[0] : j?.name) ?? chain?.systems?.[id]?.name;
     };
     const nodes = [...ids].filter((id) => !g2.systems.has(id)).map((id) => ({ id, sec: -1, name: nameOf(id) }));
