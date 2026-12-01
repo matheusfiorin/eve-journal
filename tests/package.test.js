@@ -45,11 +45,12 @@ test('index.html preloads exactly the modules app.js imports statically, and Ear
   assert.match(await read('app.js'),/import\('\.\/ui\/screens\/earn\.js'\)/);
   assert.match(await read('app.js'),/import\('\.\/ui\/screens\/navigate\.js'\)/);
 });
-// Root modules loaded only on demand (not reachable from index.html), so the import walk above never sees them.
-const LAZY_ROOT_MODULES=['sigs.js'];
-test('lazy root modules are packaged for Pages',async()=>{
-  const copyLine=(await read('.github/workflows/pages.yml')).split('\n').find(l=>l.includes('cp index.html'));
-  for(const m of LAZY_ROOT_MODULES)assert.ok(copyLine.includes(` ${m} `),`lazy module omitted from Pages: ${m}`);
+// Root modules loaded only on demand (not reachable from index.html), so the import walk above never sees them (G-16).
+const LAZY_ROOT_MODULES=['sigs.js','chain.js'];
+test('lazy root modules are on the Pages copy line and not preloaded',async()=>{
+  const [workflow,html]=await Promise.all(['.github/workflows/pages.yml','index.html'].map(read));
+  const copyLine=workflow.split('\n').find(l=>l.includes('cp index.html'));
+  for(const f of LAZY_ROOT_MODULES){assert.ok(copyLine.includes(` ${f} `),`${f} is packaged`);assert.ok(!html.includes(`href="${f}"`),`${f} is not preloaded`);}
 });
 test('the web app manifest and its icons are linked and packaged',async()=>{
   const [workflow,html]=await Promise.all(['.github/workflows/pages.yml','index.html'].map(read));
