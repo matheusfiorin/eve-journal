@@ -35,21 +35,21 @@ test('parse flags unsupported language when ids outnumber parsed rows',()=>{
   assert.equal(r.rows.length,1);assert.equal(r.skipped,2);assert.equal(r.unsupportedLanguage,true);
   assert.equal(parse('hello\nworld').unsupportedLanguage,false,'no ids at all is not a language problem');
 });
-test('merge only upgrades rank; keeps link and notes; removed honours lazyDelete',()=>{
+test('merge only upgrades rank; keeps link and notes; missing sigs are removed unless removeMissing is off',()=>{
   const mk=(id,group,name,extra={})=>({id,kind:'sig',group,name,...extra});
   const existing=[mk('AAA-001','','Unknown'),mk('BBB-002','wormhole','Unknown',{type:'C247',link:'l1'}),mk('CCC-003','gas','Vent',{notes:'n'}),mk('DDD-004','data','Relay')];
   const rows=[mk('AAA-001','gas','Vent'),mk('BBB-002','wormhole','Unstable Wormhole'),mk('CCC-003','',  'Unknown'),mk('EEE-005','ore','Deposit')];
   assert.deepEqual([0,1,2].map(i=>rank(existing[i])),[0,1,2]);
-  const m=merge(existing,rows,{lazyDelete:true});
+  const m=merge(existing,rows,{});
   assert.deepEqual(m.added,[rows[3]]);
   assert.deepEqual(m.updated.map(s=>[s.id,s.name]),[['AAA-001','Vent'],['BBB-002','Unstable Wormhole']]);
   assert.equal(m.updated[1].type,'C247');assert.equal(m.updated[1].link,'l1');
   assert.deepEqual(m.unchanged.map(s=>s.id),['CCC-003'],'a downgrade is ignored and keeps notes');assert.equal(m.unchanged[0].notes,'n');
   assert.deepEqual(m.removed.map(s=>s.id),['DDD-004']);
-  const off=merge(existing,rows,{lazyDelete:false});
-  assert.deepEqual(off.removed,[]);assert.ok(off.unchanged.some(s=>s.id==='DDD-004'),'with lazy delete off nothing is removed');
-  assert.deepEqual(merge(existing,rows).removed,[]);
-  assert.deepEqual(merge(existing,[existing[2]],{lazyDelete:true}).updated,[],'an equal-rank re-paste changes nothing');
+  const off=merge(existing,rows,{removeMissing:false});
+  assert.deepEqual(off.removed,[]);assert.ok(off.unchanged.some(s=>s.id==='DDD-004'),'a partial paste removes nothing');
+  assert.deepEqual(merge(existing,rows).removed.map(s=>s.id),['DDD-004'],'removeMissing defaults on: a paste is a full scan');
+  assert.deepEqual(merge(existing,[existing[2]],{}).updated,[],'an equal-rank re-paste changes nothing');
 });
 test('parseStructures accepts only structureTypes ids and strips the J-prefix',()=>{
   const types={35832:'Astrahus',47516:'Metenox'};

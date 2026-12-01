@@ -17,8 +17,9 @@ A pure module `sigs.js`. It parses scanner pastes, structure lines and timer lin
   - The dictionary covers EN (Must), and RU, FR and DE (Should, D-28) as table rows in the module, one row per key. EN
     has a fixture from the real client; the others get fixtures when available.
   - Kinds the pilot has turned off are folded into `sig`.
-- `merge(existing, rows, {lazyDelete})` returns `{added, updated, removed, unchanged}`. It uses ranks 0/1/2, upgrade-only
-  updates, and keeps `type`, `link` and `notes`. With lazy delete off, it removes nothing.
+- `merge(existing, rows, {removeMissing = true})` returns `{added, updated, removed, unchanged}`. A paste is a full scan,
+  so missing sigs are removed (the chain holds them for the lazy-delete delay, D-09). It uses ranks 0/1/2, upgrade-only
+  updates, and keeps `type`, `link` and `notes`. With `removeMissing: false` (a partial paste) it removes nothing.
 - `parseStructures(text, structureTypes)` returns `[{typeId, name, typeName}]`.
   - Lines must be 4 columns with a type id found in the jspace doc's `structureTypes` (D-24).
   - A `J\d{6} - ` name prefix is stripped.
@@ -47,7 +48,7 @@ A pure module `sigs.js`. It parses scanner pastes, structure lines and timer lin
 - `parse accepts only 6-column rows with a valid id`
 - `parse maps kinds and groups in English, and in RU/FR/DE where fixtures exist`
 - `parse flags unsupported language when ids outnumber parsed rows`
-- `merge only upgrades rank; keeps link and notes; removed honours lazyDelete`
+- `merge only upgrades rank; keeps link and notes; missing sigs are removed unless removeMissing is off`
 - `parseStructures accepts only structureTypes ids and strips the J-prefix`
 - `parseTimer reads anchoring and reinforced times as UTC`
 - `bookmark renders every token; size thresholds; unknown token left as is`

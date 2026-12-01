@@ -25,7 +25,7 @@ script in review/01 checks this mechanically, and review/05 is its re-run after 
 | FR-05 | S02, S09 | T-S02-03, T-S09-01 | `sys.set edits each field; locked rejects move`, system sheet golden and round trip |
 | FR-06 | S02, S09 | T-S02-04, 07, T-S09-05 | `link.set sets timeAt and clears inferred; estimated only from room`, `timeLeft for fresh/decaying/eol/critical, estimated flag, untyped link uses longest lifetime`, connection sheet golden |
 | FR-07 | S02, S07, S09 | T-S02-04, T-S07-04, T-S09-06 | `pass.add caps at 20 per link and 2,000 per chain, and keeps mass null when unknown`, wiring test, mass bar golden |
-| FR-08 | S03, S09 | T-S03-02, 03, T-S09-03 | `parse maps kinds and groups in English, and in RU/FR/DE where fixtures exist`, `merge only upgrades rank; keeps link and notes; removed honours lazyDelete`, signature goldens |
+| FR-08 | S03, S09 | T-S03-02, 03, T-S09-03 | `parse maps kinds and groups in English, and in RU/FR/DE where fixtures exist`, `merge only upgrades rank; keeps link and notes; missing sigs are removed unless removeMissing is off`, signature goldens |
 | FR-09 | S02, S03, S08, S09 | T-S02-05, T-S08-03, T-S09-04 | `sig.set clears link when group leaves Wormhole`, `linked sig label drawn at the link end` |
 | FR-10 | S03, S09 | T-S03-05, T-S09-04, 07 | `bookmark renders every token; size thresholds; unknown token left as is`, `bookmark template preview updates live` |
 | FR-11 | S02, S04 | T-S02-07, T-S04-07 | `housekeep advances stages by estimate, collapses and removes as FR-11, keeps locked and home, returns nextDue`, `alarm runs timers and due housekeeping, re-arms to the earliest due` |

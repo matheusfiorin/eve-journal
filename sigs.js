@@ -50,7 +50,9 @@ export function parse(text, {kinds} = {}) {
 // 0: no group, 1: group but no name, 2: both. Updates only raise it, so a half-scanned re-paste never erases a resolved sig.
 export const rank = s => !s.group ? 0 : !s.name || s.name === 'Unknown' ? 1 : 2;
 
-export function merge(existing, rows, {lazyDelete = false} = {}) {
+// A paste is a full scan of the system, so sigs missing from it are reported as removed; the chain then holds them for the
+// pilot's lazy-delete delay (0/10/30 s) so Undo can bring them back. `removeMissing: false` is for partial pastes.
+export function merge(existing, rows, {removeMissing = true} = {}) {
   const have = new Map((existing || []).map(s => [s.id, s])), seen = new Set(), out = {added: [], updated: [], removed: [], unchanged: []};
   for (const r of rows || []) {
     seen.add(r.id);
@@ -59,7 +61,7 @@ export function merge(existing, rows, {lazyDelete = false} = {}) {
     else if (rank(r) > rank(old)) out.updated.push({...old, kind: r.kind, group: r.group, name: r.name}); // type, link, notes ride along from old
     else out.unchanged.push(old);
   }
-  for (const s of have.values()) if (!seen.has(s.id)) (lazyDelete ? out.removed : out.unchanged).push(s);
+  for (const s of have.values()) if (!seen.has(s.id)) (removeMissing ? out.removed : out.unchanged).push(s);
   return out;
 }
 
