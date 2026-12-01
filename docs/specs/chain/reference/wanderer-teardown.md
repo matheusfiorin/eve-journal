@@ -94,7 +94,8 @@ Everything goes over the LiveView socket.
 
 ## Visual semantics (community conventions we keep, D-17)
 - **Class:** C1 #69bfce, C2 #6991ce, C3 #a8cb70, C4 #e39c68, C5 #de8686, C6 #e76363. High #5dffd2, low #f79400, null #fc3c3c.
-- **Edge time (outer stroke):** normal, critical (magenta), EOL (purple).
+- **Edge time (outer stroke):** normal, critical (magenta, CSS `time1`), EOL (purple, CSS `time4`). The CSS class names
+  do not map one-to-one onto the `time_status` enum (D-24).
 - **Edge mass (inner stroke):** half (yellow), verge (red), frigate (pale blue).
 - **Gates:** green. **Bridges:** dashed.
 - **Accessible theme:** Okabe-Ito colours with dash patterns:

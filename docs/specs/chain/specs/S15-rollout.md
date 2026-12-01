@@ -1,6 +1,6 @@
 # S15: rollout, docs, review checklists and release (M5, with checkpoints in every milestone)
 
-**Covers:** NFR-02 (review), NFR-07 (review), NFR-11, NFR-12, NFR-14 (review), NFR-15. **Decisions:** D-01, D-17.
+**Covers:** NFR-02 (review), NFR-07 (review), NFR-11, NFR-12, NFR-14 (review), NFR-15. **Decisions:** D-01, D-17, D-28, D-30.
 
 ## Rollout
 | Step | When | What |
@@ -40,5 +40,8 @@ Rollback: the flag off hides the UI. The room ignores chain ops if `CHAIN_DISABL
   - `pages.yml` copy line, `modulepreload`, android bundle rebuilt, goldens re-recorded only for intended changes
 
 ## Tests
-`tests/package.test.js` covers the new top-level files (`chain.js`, `sigs.js`). There is a CI check that the Android
-bundle is up to date (it exists as `android-bundle.test.js`).
+- `tests/package.test.js` walks only modules reachable from index.html (G-16), so it gets a new assertion: every lazy
+  root module (`chain.js`, `sigs.js`) is on the `pages.yml` copy line.
+- `android-bundle.test.js` checks the Android bundle is up to date.
+- **Branding (D-30):** `tests/branding.test.js` greps `android/app/src/main/res` and the UI string sources for
+  "Wanderer"; only the About credit may match. It also checks that `chain.js` and `sigs.js` start with the MIT header.

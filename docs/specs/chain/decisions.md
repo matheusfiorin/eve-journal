@@ -1,8 +1,9 @@
 # Decision log
 
-Format: context, options, **decision**, consequences, and the requirements served. Entries are never edited after
-acceptance. To change one, add a new entry that says "Supersedes D-xx". Status is one of Accepted, Proposed (needs the
-owner) or Superseded.
+Format: context, options, **decision**, consequences, and the requirements served. The body of an entry is never edited
+after acceptance. To change one, add a new entry that says "Supersedes D-xx", and update only the old entry's status
+line ("partly superseded by D-yy"). Status is one of Accepted, Proposed (needs the owner) or Superseded. D-19 to D-30
+came out of the review round (review/04-resolution.md).
 
 ---
 
@@ -25,7 +26,7 @@ console for two pilots.
 - Our own Worker hosts the chain, so pilots need no second account or service.
 - API integration (OPT-11) is out of scope.
 
-**Serves:** NFR-02, NFR-11, NFR-12.
+**Serves:** NFR-02, NFR-11, NFR-12, OPT-11.
 
 ## D-02: Shared JS core, thin Kotlin (Accepted)
 **Context.** Echelon already runs the web's pure planners inside the app through QuickJS (`android/js/planners.js`).
@@ -69,9 +70,9 @@ per-pilot data.
 - Multiple chains (OPT-10) would need a `chain_id` column. We leave room for it by keying every table on `(chain, id)`
   with `chain = 'main'`.
 
-**Serves:** MC-06, MC-12, NFR-05, NFR-12, FR-20.
+**Serves:** MC-06, MC-12, NFR-05, NFR-12, FR-20, OPT-06, OPT-10.
 
-## D-04: Protocol 3 is additive (Accepted)
+## D-04: Protocol 3 is additive (Accepted; partly superseded by D-21, D-22)
 **Context.** The room speaks protocol 2. Both sides ignore unknown types (tests/wingcompat.test.js, WingCompatTest.kt).
 Old APKs stay in the field.
 
@@ -90,7 +91,7 @@ Old APKs stay in the field.
 
 **Serves:** NFR-01, FR-17, FR-19.
 
-## D-05: Sources for J-space and wormhole data (Accepted, with open question Q-01)
+## D-05: Sources for J-space and wormhole data (Accepted, with open question Q-01; partly superseded by D-24)
 **Context.**
 - The pipeline drops systems with ids of 31000000 and above (`scripts/market-pipeline.mjs`).
 - The SDE has J-space systems, wormhole classes (`mapLocationWormholeClasses`) and wormhole types with dogma attributes
@@ -126,7 +127,7 @@ to (c) seeded from the SDE plus a manual check of C1–C6 static pairs.
 
 **Serves:** MC-03, OPT-01.
 
-## D-07: Time state is a stage plus a set-at time (Accepted, with open question Q-02)
+## D-07: Time state is a stage plus a set-at time (Accepted, with open question Q-02; partly superseded by D-24)
 **Context.**
 - Wanderer stores a lifetime bucket (1h, 4h, 4.5h, 16h, 24h, 48h) and styles `time1` as critical and `time4` as EOL.
 - In game, a wormhole's info text reports a stage, not a number.
@@ -147,7 +148,7 @@ critical becomes an estimate-only stage.
 
 **Serves:** FR-06, FR-11, FR-19, MC-03.
 
-## D-08: Ordering and conflicts are decided by the room (Accepted)
+## D-08: Ordering and conflicts are decided by the room (Accepted; partly superseded by D-22, D-23)
 **Context.** The Durable Object handles one message at a time, so it is a natural sequencer. Pilots may edit offline.
 
 **Decision.**
@@ -182,7 +183,7 @@ critical becomes an estimate-only stage.
 
 **Serves:** MC-04, FR-08, FR-09, FR-10, FR-16, NFR-10.
 
-## D-10: Faster, scoped location polling (Accepted)
+## D-10: Faster, scoped location polling (Accepted; partly superseded by D-19)
 **Context.** `LivePace` polls every 60 s undocked. At that pace a pilot can make two jumps between polls, and a chain
 would miss a system.
 
@@ -202,7 +203,7 @@ would miss a system.
 
 **Serves:** FR-04, FR-12, NFR-04, MC-10.
 
-## D-11: Jump inference rules (Accepted)
+## D-11: Jump inference rules (Superseded by D-20)
 **Decision.** On a location change from A to B, the client asks `chain.infer(A, B, context)` and gets one of:
 - **gate:** A and B are adjacent in the gate graph.
 - **wormhole:** not adjacent, and at least one of them is J-space or already on the chain, or the pilot was in a ship
@@ -231,7 +232,7 @@ New wormhole connections created by inference start with `time: fresh` and `mass
 
 **Serves:** FR-07, OPT-05.
 
-## D-13: A native Compose canvas with free positions (Accepted)
+## D-13: A native Compose canvas with free positions (Accepted; partly superseded by D-28)
 **Options.**
 - (a) A WebView running a React Flow-like web map.
 - (b) Compose nodes laid out in a `Layout`.
@@ -259,7 +260,7 @@ native.
 
 **Serves:** NFR-09, FR-01, FR-02.
 
-## D-15: Housekeeping in the room alarm (Accepted)
+## D-15: Housekeeping in the room alarm (Accepted; partly superseded by D-27)
 **Context.** A Durable Object has one alarm, and it is already used for timer ends.
 
 **Decision.**
@@ -292,7 +293,7 @@ native.
 
 **Serves:** NFR-07, NFR-11, NFR-14.
 
-## D-18: Kill data (Accepted)
+## D-18: Kill data (Accepted; partly superseded by D-25)
 **Decision.**
 - Heat (last hour, per system) comes from the Worker's existing hourly ESI `system_kills` sample (`worker/activity.js`).
   It is extended to keep J-space systems, and served with the market meta.
@@ -304,6 +305,242 @@ native.
 
 ---
 
+# Review round (1 Dec 2026)
+These entries resolve the findings in review/01–03. Each says what it supersedes.
+
+## D-19: Tracking runs in its own foreground service (Accepted). Supersedes D-10's "Cockpit foreground service" condition
+**Context.**
+- There is no Cockpit foreground service. The only one is `TimerService`.
+- `CockpitLive` polls only while a screen is started (G-09).
+- Each `/api/live` call makes three ESI reads, and `online` is cached 60 s by ESI (CX-25).
+
+**Decision.**
+- **`ChainTrackingService`.** A new foreground service (`foregroundServiceType="specialUse"`, like `TimerService`, with a
+  "Mapping the chain" ongoing notification and a Stop action). It runs only while all of these hold:
+  - `chain.tracking` is on for this pilot
+  - the pilot was last seen in J-space or on a chain system
+  - no stop condition has fired
+- **Stop conditions:**
+  - 10 minutes docked or offline
+  - more than 3 jumps from the chain in known space
+  - the pilot taps Stop
+- **Without the service,** the visible Chain or Cockpit screen uses the same pace while it is started.
+- **Pace.** 6 s. The call is `GET /api/live?parts=location,ship`, a new query that skips `/online/`. A full call (with
+  online) is made at most once a minute. That is about 10 Worker calls and about 21 ESI reads a minute per pilot, under the
+  Worker's 30-a-minute limit.
+- **Battery is measured as a delta.** Run 30 minutes at the normal pace, then 30 minutes in chain mode, on the same phone
+  and screen state. Chain mode may cost at most 3 percentage points more.
+
+**Serves:** FR-04, FR-12, NFR-04, MC-10.
+
+## D-20: Jump inference, revised (Accepted). Supersedes D-11
+**Inputs.** `/api/live` gives `{system, station, structure, shipType, shipItem, online}` (G-10). There is no clone data,
+and the plan does not add the clones scope. Tracking is a per-pilot setting (CX-28).
+
+**Rules.** For a location change from A to B, apply these in order:
+1. **none:** tracking is off, or A or B is unknown.
+2. **Ship item changed.** `shipItem` changed between the two polls, which means a death, a new ship, a jump clone or a
+   self-destructed pod.
+   - B in known space: **none**.
+   - B in J-space: **ask**. Losing a ship and moving the pod through a hole within one poll is possible.
+3. **gate:** A and B are adjacent in the gate graph.
+4. **wormhole:** A or B is J-space, or both are known-space systems already on the chain (CX-04: the old "ship before
+   and after" clause is removed).
+5. **ask:** everything else, which covers known-space pairs off the chain: a filament, a Thera/Turnur hop or an unknown
+   bridge. The toast reads "Add a connection from A to B?" with Add and Dismiss, and lapses after 20 s.
+
+**Duplicates (CX-15).**
+- `link.add` on a pair that already has a live (not collapsed) link is a no-op that returns that link's id.
+- A second hole between the same pair needs an explicit `second: true`. Only the connection sheet's "Add another
+  connection" sets it, and inference never does.
+
+**Known limitation (CX-45).**
+- Two wormhole hops inside one poll (up to about 11 s with both caches) show as A→C.
+- If A→C is not a known link and both systems are J-space, the new link is flagged `inferred` with a "check this link"
+  hint. The pilot can split it in the connection sheet ("Insert a system between"), which is op `link.split {id, via}`.
+
+**Serves:** FR-04, FR-07.
+
+## D-21: Pings reuse `system`; new kinds are gated on the protocol (Accepted). Supersedes D-04's ping part
+**Context.**
+- `ping` already carries a top-level `system` (wingroom.js:266) and every ping is already pushed (G-11, CX-19).
+- Old apps keep the kind as a string, so they show unknown kinds as a plain ping.
+
+**Decision.**
+- `PING_KINDS` gains `rally` and `alert`. There is no `target` field.
+- A client sends the new kinds only to a room whose `state.proto` is 3 or more. An older room would answer `invalid ping`.
+- A new type, `ping.cancel {ref}`, comes from the ping's sender. Old clients ignore it, and their ping expires as today.
+- Rally pings use the existing ping push. There is no separate `chain.rally` push.
+- A ping expires when its sender cancels it, when the receiver acks `cant`, or after 1 h (FR-17).
+
+**Serves:** FR-17, FR-19, NFR-01.
+
+## D-22: Message sizes, chain subscription, causal tombstones and replay (Accepted). Supersedes parts of D-04 and D-08
+- **Size (G-12, CX-03).**
+  - An inbound `chain.op` may be up to 32 KB, with up to 50 ops. Every other type keeps the 8 KB `MAX_MESSAGE`.
+  - The rate cost of one message is `ceil(bytes / 8 KB)` against the 40 per 10 s budget.
+  - Clients chunk a paste into ops of up to 100 rows each.
+- **Subscription (CX-16).**
+  - A socket gets `chain.ops` only after it has sent `chain.sync`. Protocol 2 clients never send it, so they never get
+    chain frames.
+  - The `state` summary is `chain: {seq, systems, links}` (CX-20).
+- **Causal tombstones (CX-02).**
+  - Every op carries `base`, the room seq the client had last seen.
+  - An update or delete of an entity whose tombstone seq is greater than `base` is dropped, because it was written
+    against older state.
+  - `sys.add` and `link.add` always bring the entity back, whatever the tombstone says.
+  - This replaces the 24 h "delete wins" rule.
+- **`chain.clear`.** It bumps `chain_meta.epoch`. Ops carrying an older epoch are dropped. No per-entity tombstones are
+  written.
+- **Idempotence (CX-14).**
+  - It is one mechanism: `chain_ops.op_id` is indexed, and the last 1,000 ops are kept in SQLite, so it survives
+    hibernation.
+  - The "500 opIds in memory" rule is removed.
+  - The client queue is capped at 500 ops. Repeated `sys.move`s of one system are coalesced before the cap applies.
+- **Replay (CX-13).**
+  - On reconnect the client sends `chain.sync {since: base}`.
+  - It applies the server's ops, then re-applies its pending ops on top, in order (rebase). Edits are field-level LWW, so
+    this is a replay with no merge logic.
+  - A rejected op is dropped on its own, with a snackbar naming it. The rest of the queue continues.
+- **Schema (CX-29).** `chain_ops` is room-wide (no `chain` column), because it is the room's sequence. Every other chain
+  table has `chain` in its key (D-03).
+
+**Serves:** FR-20, NFR-01, NFR-06, MC-07.
+
+## D-23: Caps per chain and a chunked snapshot (Accepted). Supersedes MC-07's values
+**Context.** The draft caps per system and per link allowed snapshots of about 13–15 MB (CX-01).
+
+**Decision.**
+- **Caps:**
+  - 300 systems and 600 links
+  - 200 signatures per system and 3,000 per chain
+  - 20 passages per link, the oldest dropped first
+  - notes of up to 2,000 characters per system and 20 KB in total
+  - 20 structures per system and 200 per chain
+- **Snapshot.** At the caps a snapshot is estimated at 0.8 MB or less, with a test at the caps (T-S04-05).
+  `chain.state` is sent in parts of up to 256 KB, as `{seq, part, parts, chunk}`, and the client applies it only once
+  every part has arrived.
+
+**Serves:** MC-07, NFR-06, NFR-12.
+
+## D-24: EVE facts, corrected (Accepted, with Q-02 and Q-05). Supersedes parts of D-05 and D-07
+- **J-space ids (CX-08).** J-space is 31000000–31999999 only. Abyssal (32xxxxxx) and other ranges are excluded.
+- **Zarzakh (CX-06).**
+  - Zarzakh has stargates but no wormholes, so a gate to Zarzakh is allowed and a wormhole to Zarzakh is rejected.
+  - Medium confidence. T-S01-06 checks the SDE gates.
+- **Class source (CX-07).**
+  - The pipeline uses CCP's JSONL SDE. The wormhole class is read from the class field on the system, constellation and
+    region records (system first) if the current SDE has one, otherwise from the class table.
+  - T-S01-02 records which one the current SDE has (Q-05).
+- **Time stages (CX-09).**
+  - `fresh` (at least 24 h)
+  - `decaying` (under 24 h; in game, "beginning to decay")
+  - `eol` (under 4 h)
+  - `critical` (under 1 h; whether this stage exists in game is Q-02, and if not it is estimate-only)
+  - D-07's claim that Wanderer's `time4` means EOL is withdrawn: in Wanderer's enum 2 is 4 h and 4 is 16 h (CX-10).
+- **Destinations (CX-35).**
+  - A type's `dest` is an array.
+  - The K162 destination chooser also offers the grouped values `c1_c2_c3` and `c4_c5`.
+- **Unknown lifetime (CX-21).** A link with no type (a K162 whose source is unknown, or an inferred link) uses the
+  longest lifetime in the type table for collapse. A stage set by a pilot always takes precedence.
+- **Housekeeping advances the stage.** It moves a link to the next stage by estimate. It emits
+  `link.set {time, estimated: true}`, which feeds FR-19's push and fills the coverage gap the audit found.
+- **Structure types (CX-23, CX-22).**
+  - Structure types come from the SDE (category Structure, published) at pipeline time, shipped as `structureTypes` in
+    the jspace doc.
+  - That includes the Metenox and the Ansiblex, Pharolux and Tenebrex. The hard-coded id range is dropped.
+- **Ship mass (G-07).** It also comes from the SDE: a `shipMass` table in the jspace doc, ships only.
+- **Shattered.** True for class C13, and for J-space systems whose name starts `J0`. Medium confidence; T-S01-06 checks it.
+
+**Serves:** MC-01, MC-02, MC-05, MC-09, MC-11, FR-01, FR-02, FR-06, FR-07, FR-11, FR-16, FR-19.
+
+## D-25: Privacy of pushes and kill lookups (Accepted). Supersedes D-18's device-side zKillboard call
+**Context (CX-11).**
+- Push texts pass through Google FCM.
+- A zKillboard call from the phone pairs the pilot's IP with a J-space system id.
+
+**Decision.**
+- **Data-only pushes.** Chain pushes carry `{type, kind, ids}` only. The device writes the text from its own chain state,
+  and shows a generic line if that state is missing.
+- **Kill list through the Worker.** The kill list comes from `GET /api/kills?system=<id>` (authenticated). The Worker asks
+  zKillboard and ESI, caches for 5 minutes per system, and returns at most 10 entries. Each uncached call costs 1 to 11
+  subrequests (one zKillboard call plus up to 10 ESI killmail reads), under the free plan's 50.
+- **EVE-Scout.** Calls are unchanged. They fetch the whole public list and reveal no location.
+
+NFR-02 now names FCM data-only messages as an allowed transport.
+
+**Serves:** NFR-02, FR-15, FR-19.
+
+## D-26: View deltas over the bridge (Accepted). Extends D-02
+**Context.** Decoding the whole view on every remote op is too slow (CX-12).
+
+**Decision.**
+- `chain.apply` returns `{seq, changed:{systems, links, sigs}, removed:{systems, links, sigs}}`. `ChainRepository` patches
+  its maps.
+- A full `view()` is built only on load or resync.
+- **Budgets:**
+  - delta apply round trip under 16 ms
+  - cold load (`fromSnapshot` plus `view` in QuickJS, then the Kotlin decode) under 500 ms at 300/600
+
+**Serves:** NFR-03.
+
+## D-27: Housekeeping only when something is due (Accepted). Supersedes D-15's 15-minute cadence
+**Decision.**
+- The room keeps a `due` column on links, systems and sigs. The alarm is armed for the earliest of these:
+  - the next timer end
+  - the next due link stage or collapse
+  - the next due system removal
+  - the next due signature purge
+- Housekeeping reads only due rows by index and never loads the whole chain.
+- An idle chain wakes the room only when something is actually due (CX-17).
+
+**Serves:** FR-11, NFR-12.
+
+## D-28: Scope trims and accessibility from the first release (Accepted). Supersedes parts of D-13, NFR-10, OPT-02/06/08
+- **Accessibility at M2 (CX-39).** These ship with the map at M2 (S08): reduced motion, the contrast test, semantics and
+  48 dp targets. S10 (M4) keeps the accessible palette and dashes, and the motion polish.
+- **Text (CX-40).** Labels are drawn in screen space at three quantised sizes that match the level-of-detail bands. A
+  `TextLayoutResult` is cached per (node, size).
+- **Hit-testing (CX-41).** A linear scan over nodes and curves. A grid is added only if the benchmark shows a need.
+- **Languages (CX-42).** English parsing is Must: the pilots' client language (Q-06 confirms it). RU, FR and DE dictionary
+  rows from the teardown are Should, with fixtures when available.
+- **Cuts (CX-43).** OPT-02 (lasso copy and paste), OPT-06 (audit log) and OPT-08 (comments) move to Won't for this plan.
+  OPT-01 (export, useful as a backup) and OPT-03 (web view) stay Could.
+
+**Serves:** NFR-03, NFR-07, NFR-10, NFR-12.
+
+## D-29: Push scope and word choice (Accepted)
+- **`chain.link` push (CX-30).**
+  - It fires only for a new link with home as one end.
+  - Pushes are coalesced to at most one per 5 minutes per receiver ("3 new connections at home").
+- **Critical push (CX-31).** Text: "J123456 → C3: about to collapse (under 1 h)".
+- **Bookmark tokens.**
+  - `{time}` prints Decay, EOL or <1h.
+  - `{mass}` prints Destab or Crit.
+  - The word "critical" is used for the time stage only. The verge mass state shows as Crit.
+
+**Serves:** FR-10, FR-19.
+
+## D-30: Measurable cost and performance targets (Accepted)
+- **Cost (CX-44).**
+  - The account is on Cloudflare's free plan (worker/README.md). Durable Objects with SQLite storage are available on it.
+  - Targets per room:
+    - CPU under 5 ms per `chain.op`
+    - under 2,000 Durable Object requests a day while mapping
+    - storage under 2 MB after the soak test
+  - These are recorded in T-S04-09.
+- **Frames (CX-27).**
+  - p95 frame time of 18 ms or less at 150/300, and 25 ms or less at 300/600.
+  - Measured in a new `:benchmark` macrobenchmark module (G-06, T-S08-00).
+  - NFR-14 uses the same budget.
+- **Branding, automated (audit check 6).**
+  - A test greps `android/app/src/main/res` and the UI string sources for "Wanderer". Only the About credit may match.
+  - A test checks that `chain.js` and `sigs.js` start with the MIT credit header.
+
+**Serves:** NFR-03, NFR-11, NFR-12, NFR-14.
+
+---
+
 ## Open questions (need an answer before the named spec merges)
 | Id | Question | Blocks | Owner |
 |---|---|---|---|
@@ -311,3 +548,5 @@ native.
 | Q-02 | Current in-game time stage texts and thresholds (D-07) | S02 | owner (check in game) |
 | Q-03 | Does ESI `universe/system_kills` include J-space systems today? (D-18) | S11 | implementer (one ESI call) |
 | Q-04 | Should tracking default to on for the pilot who creates the chain? (D-10 says off) | S07 | owner |
+| Q-05 | Which SDE field or table holds the wormhole class in the current JSONL SDE? (D-24) | S01 | implementer (T-S01-02) |
+| Q-06 | Which client language(s) do the pilots use? English is assumed (D-28) | S03 | owner |

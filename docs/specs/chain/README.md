@@ -24,7 +24,7 @@ motion. See [decisions.md](decisions.md) D-01 and D-17.
 | [specs/](specs/) | One small spec per deliverable (S01–S15): scope, requirements covered, design, files, migrations, tests, acceptance |
 | [tasks.md](tasks.md) | Task breakdown per spec (T-Sxx-nn), with dependencies, size and done-when |
 | [traceability.md](traceability.md) | Requirement → spec → task → test, and the open questions |
-| [review/](review/) | Validation, coverage proof and contradiction analysis by independent reviewers, and what changed because of them |
+| [review/](review/) | 01 coverage proof, 02 contradiction analysis, 03 codebase grounding, 04 resolution log (every finding and what changed), 05 re-verification |
 | [reference/wanderer-teardown.md](reference/wanderer-teardown.md) | The reverse-engineered reference: protocol, data shapes, parser rules, tokens, API |
 
 ## Milestones
@@ -32,13 +32,14 @@ motion. See [decisions.md](decisions.md) D-01 and D-17.
 |---|---|---|---|
 | **M0 Data and core** | S01, S02, S03, S05 | J-space and wormhole data in the universe docs; pure, Node-tested `chain.js`, `sigs.js` and routing over extra links | No (library only) |
 | **M1 Shared room** | S04, S06 | Wing room protocol 3 stores and fans out the chain; Android repository with an offline queue | Behind a flag |
-| **M2 Map MVP** | S08, S09 | Map screen, system and connection sheets, signature paste, manual mapping | Yes (flag on) |
+| **M2 Map MVP** | S08, S09 (plus `:benchmark`) | Map screen, system and connection sheets, signature paste, manual mapping, base accessibility | Yes (flag on) |
 | **M3 Auto-mapping** | S07 | Faster J-space polling, jump detection, passages and pilot markers | Yes |
 | **M4 Intel and polish** | S10, S11, S12, S13 | Motion, haptics and accessible theme; kills; structures and pings; notifications and the Cockpit card | Yes |
 | **M5 Optional and release** | S14, S15 | Export/import, copy/paste, web view, audit log; docs, goldens, signed release | Yes |
 
 Order of work inside a milestone follows the dependencies in [tasks.md](tasks.md). M0 can be built by several agents in
-parallel: S01, S02/S03 and S05 do not touch the same files.
+parallel, because S01, S03 then S02, and S05 do not touch the same files. Everything a pilot sees at M2 already has 48 dp
+targets, TalkBack, contrast and reduced motion (D-28). The accessible palette and the motion polish come at M4.
 
 ## How to work a spec
 1. Read the spec, its decisions and its rows in requirements.md. Read `docs/briefs/agent-rules.md` (common rules) and,
@@ -55,5 +56,7 @@ parallel: S01, S02/S03 and S05 do not touch the same files.
 - **Signature (sig):** a scanner result `ABC-123`. A wormhole sig can be **linked** to the connection it leads through.
 - **Passage:** one recorded jump through a connection, with the ship and its mass.
 - **Mass state:** normal (more than 50% left), half (10–50%, "destab") and verge (under 10%, "crit").
-- **Time state:** fresh, end of life (EOL) and critical. With the type's lifetime it gives the time left (D-07).
+- **Time state:** fresh, decaying (under 24 h), end of life (EOL, under 4 h) and critical (under 1 h). With the type's
+  lifetime it gives the time left (D-07, D-24). The word "critical" means only this. The verge mass state shows as "Crit"
+  in bookmarks (D-29).
 - **K162:** the exit side of a wormhole. Its real type is known only from the side it was opened on.

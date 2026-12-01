@@ -1,6 +1,7 @@
 # S10: motion, haptics and the accessible theme (M4)
 
-**Covers:** NFR-07, NFR-14, FR-12 (jump animation). **Decisions:** D-17. **Depends on:** S08, S09.
+**Covers:** NFR-07 (accessible theme), NFR-14, FR-12 (jump animation). **Decisions:** D-17, D-28, D-30. Reduced motion,
+contrast, semantics and targets already ship in S08 (M2). This spec adds the motion polish and the accessible palette. **Depends on:** S08, S09.
 
 ## Scope
 The UX polish pass over the chain screens, using Echelon's existing motion system (`ui/motion`: Entrance, Presence,
@@ -16,7 +17,7 @@ Reveal, Haptics and others).
 | Collapse or removal | Fade and shrink, 200 ms | none | Instant |
 | Paste applied | Rows slide in by group; changed rows glow for 1 s (like Wanderer's highlight, our accent colour) | `Haptics.confirm` | Glow without movement |
 | Undo countdown | A ring shrinks on the removed rows | none | A number countdown |
-| Rally ping on a system | 3 ripples from the node, then a steady badge | `Haptics.alert` on receive | Badge only |
+| Rally ping on a system | 3 ripples from the node, then a steady badge | `Haptics.heavy` on receive | Badge only |
 | Tidy | Systems animate to new positions, 300 ms, staggered by depth | none | Instant |
 
 - **Accessible theme** (D-17):
@@ -42,8 +43,9 @@ Reveal, Haptics and others).
   - reduced-motion frames
   - EOL and critical frames at t0 and t½
 - `ChainMotion clock pauses when not resumed`
+- `p95 ≤ 18 ms with 20 breathing links` (macrobenchmark, T-S10-05)
 - Contrast check over the theme pairs is 4.5:1 or better (a unit test over the colour table)
 
 ## Acceptance
 - Motion review checklist in S15 signed off.
-- No frame over 18 ms p95 with 20 breathing links (macrobenchmark).
+- p95 ≤ 18 ms with 20 breathing links (macrobenchmark, D-30).
