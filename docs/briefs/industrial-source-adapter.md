@@ -7,6 +7,9 @@ Worker endpoint, D1 migration, private pilot data or market/financial calculatio
 
 ## Running
 
+Use `npm run check` for syntax verification through the portable Node checker, including `scripts/lib`, and
+`npm test` for the complete Node suite. Neither command requires Bash on Windows.
+
 Install the repository dependencies with `npm ci`, then use Node 24 or later:
 
 ```powershell
