@@ -1,7 +1,9 @@
 # Industrial Intelligence: ESI contract review
 
 Status: five specification contracts and five public operational response sets reviewed/validated. Financial unit/client
-reconciliation remains pending. No production collector, quote normalization or pricing calculation is added.
+reconciliation remains pending. The separate [phase-3A draft](industrial-market.md) adds pure order-book normalization
+and staged-price quotations from supplied pages with declared charges. Production collection, native rates and the
+reviewed financial bridge remain pending; the observations below do not become live complete books.
 
 ## Identity and retained evidence
 
