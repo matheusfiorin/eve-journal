@@ -35,8 +35,12 @@ function nativeClone(value,budget,depth=0){
   if(value===null||typeof value==='boolean')return value;
   if(typeof value==='number'){if(!Number.isFinite(value))fail('invalid_native_extension','orders.native');return value;}
   if(typeof value==='string'){budget.characters+=value.length;if(budget.characters>2*1024*1024)fail('work_limit','orders.native');return value;}
-  if(Array.isArray(value))return value.map(row=>nativeClone(row,budget,depth+1));
-  if(!plain(value)||Object.keys(value).length>64)fail('invalid_native_extension','orders.native');
+  if(Array.isArray(value)){
+    if(Object.keys(value).length!==value.length)fail('invalid_native_extension','orders.native');
+    for(let index=0;index<value.length;index++)if(!Object.prototype.hasOwnProperty.call(value,index))fail('invalid_native_extension','orders.native');
+    return value.map(row=>nativeClone(row,budget,depth+1));
+  }
+  if(!plain(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value))||Object.keys(value).length>64)fail('invalid_native_extension','orders.native');
   return Object.fromEntries(Object.keys(value).sort().map(key=>[key,nativeClone(value[key],budget,depth+1)]));
 }
 const queryKeys=['regionId','typeId','orderType','tenant','compatibilityDate','language'];

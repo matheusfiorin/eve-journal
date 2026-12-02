@@ -279,6 +279,7 @@ test('bounded work and native extension validation reject oversized or non-JSON 
   const packet=book();packet.pages=Array.from({length:101},()=>page([]));fails(()=>normalizeIndustrialOrderBook(packet),'invalid_market_input');
   fails(()=>normalizeIndustrialOrderBook(book(Array.from({length:10001},(_,index)=>order(index+1)))),'work_limit');
   fails(()=>normalizeIndustrialOrderBook(book([order(1,{extension:undefined})])),'invalid_native_extension');
+  for(const extension of [new Date(stamp),/native/,Array(1),Object.assign(Array(1),{extra:1})])fails(()=>normalizeIndustrialOrderBook(book([order(1,{extension})])),'invalid_native_extension');
   const cyclic={};cyclic.self=cyclic;fails(()=>normalizeIndustrialOrderBook(book([order(1,{extension:cyclic})])),'work_limit');
 });
 
