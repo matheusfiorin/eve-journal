@@ -112,7 +112,9 @@ upfront committed capital from explicit cost evidence. Live market/rate adapters
 are still pending; neither draft is connected to the application yet.
 The [market-quotation draft](docs/briefs/industrial-market.md) normalizes supplied ESI order pages and estimates staged
 acquisition/net-sale depth at a declared NPC station, with explicit charges and incomplete-data diagnostics. Bounded
-HTTP collection and a reviewed bridge into the financial contract remain separate deliveries.
+The separate [Node order collector](docs/briefs/industrial-orders.md) supplies validated pages with bounded public GETs,
+exact body hashes, conditional reuse, persistent holds and atomic preservation of the last complete book.
+A reviewed bridge into the financial contract remains a later delivery.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the source-review acceptance criteria used by the adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification

@@ -29,7 +29,7 @@ is not integrated into it and does not yet price production lots.
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
 | 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical job planning and declared-cost valuation drafts implemented; real financial/facility reconciliation and reviewed market adapters remain pending |
-| 3 | Market depth, immediate sale/orders and regional history | In progress: pure order-book normalization and staged-price quotations drafted; HTTP collection, financial bridge and regional history remain pending |
+| 3 | Market depth, immediate sale/orders and regional history | In progress: pure order-book quotations and bounded Node collection/cache drafts implemented; financial bridge and regional history remain pending |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
 | 5 | Web/Android Build screens and versioned shared plans | Planned |
 
@@ -46,6 +46,8 @@ The declared-cost input, monetary units and separate economic/cash/capital polic
 [industrial-lot-costs.md](industrial-lot-costs.md).
 The initial market packet, eligibility, staged execution and explicit net-charge contract are specified in
 [industrial-market.md](industrial-market.md).
+The separate Node collector, conditional cache and hold/publication contract are specified in
+[industrial-orders.md](industrial-orders.md).
 
 ## Internal contract: industrial-catalog.js
 
