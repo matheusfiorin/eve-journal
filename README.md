@@ -107,6 +107,9 @@ projects an explicit internal shape and feeds `industrial-catalog.js`, with incr
 The application does not yet consume this catalog in Build or the Android runtime.
 The draft [lot-planning core](docs/briefs/industrial-lot-planning.md) estimates per-job materials, declared ME/TE,
 individual BPO/BPC use and slot timelines. It does not yet price lots or install jobs.
+The separate [declared-cost draft](docs/briefs/industrial-lot-costs.md) estimates economic consumption, new cash and
+upfront committed capital from explicit cost evidence. Live market/rate adapters and real financial reconciliation
+are still pending; neither draft is connected to the application yet.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the source-review acceptance criteria used by the adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification

@@ -2,8 +2,9 @@
 
 This is the first physical-planning slice of the one-lot simulator. `industrial-lot.js` consumes the normalized
 snapshot contract and a caller-declared plan, without HTTP, storage, DOM, installation or market access. It is not
-connected to Build or the Android bridge. Financial valuation is a later slice; no price/tax defaults are imported
-from the existing starter planner. The feature is stacked on the phase-1 adapter PR until that foundation merges.
+connected to Build or the Android bridge. Financial valuation belongs to the separate declared-cost slice; no price/tax
+defaults are imported from the existing starter planner. The feature is stacked on the phase-1 adapter PR until that
+foundation merges.
 
 ## Contract
 
@@ -108,9 +109,11 @@ No recipe-ready/estimated status proves installation eligibility, inventory rese
 limits, financial viability or market demand. Native maxProductionLimit is not silently treated as a per-job run cap.
 Limits and a real installation scenario still need separate verification before an execution-facing feature.
 
-## Financial input contract for the following slice (not implemented)
+## Financial input contract and separate valuation slice
 
-Keep physical planning independent from valuation. The intended cost inputs must distinguish:
+Keep physical planning independent from valuation. The separate [declared-cost draft](industrial-lot-costs.md)
+implements explicit cent units and final declared fee inputs; raw ESI/rate adapters and real reconciliation remain
+pending. The cost inputs distinguish:
 
 | Input | Required meaning |
 |---|---|
@@ -130,7 +133,7 @@ rejects financial plan fields so unsupported costs cannot be mistaken for applie
 
 1. Maintainer review of this physical contract and the underlying phase-1 PR.
 2. Client reconciliation for per-job material rounding boundaries, additional modifier profiles and job limits.
-3. Separate cost-unit/valuation implementation and real financial/facility reconciliation.
+3. Review the separate declared-cost valuation and reconcile actual financial units/facility inputs; implement reviewed market adapters.
 4. Actual QuickJS parity, browser packaging, UI and explicit versioned sharing when those consumers are added.
 
 The engine performs no external action, persists no plan, and shares no pilot information. Source tests use retained
