@@ -41,6 +41,8 @@ uses safe integer cents. Overflow fails instead of returning an imprecise amount
 Missing observations remain null/unknown. Invalid domains, unsupported fields/units/kinds, duplicate row/quote IDs,
 unrelated cost rows and unsafe amounts raise `LotCostError`. Input arrays are bounded to 1000 rows/route legs each.
 Only required material quantities and referenced blueprints are valued; unused inventory is not committed to the lot.
+Breakdown rows retain the inventory site of used owned materials and referenced owned blueprints so declared transport
+coverage is auditable per item. They do not copy the full available inventory balance or unused stock-site observations.
 
 ### Quote contract
 

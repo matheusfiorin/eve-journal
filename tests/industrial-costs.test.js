@@ -53,6 +53,15 @@ test('owned materials have opportunity cost even when all needed units are alrea
   assert.equal(result.materials[0].ownedQuantityUsed,31);assert.equal(result.materials[0].purchaseQuantity,0);
 });
 
+test('used inventory origins remain auditable without copying the full on-hand balance',()=>{
+  const result=run(c=>{c.materials[0].ownedQuantity=80;c.materials[0].purchase=null;c.materials[0].opportunity.quantity=31;});
+  assert.equal(result.materials[0].inventorySite,'stock-site');assert.equal(result.blueprints[0].inventorySite,'stock-site');
+  assert.equal(result.materials[0].ownedQuantityUsed,31);assert.equal(Object.hasOwn(result.materials[0],'ownedQuantity'),false);
+  assert.equal(Object.hasOwn(result.materials[0],'ownedQuantityAvailable'),false);
+  const unused=run(c=>{c.materials[0].ownedQuantity=0;c.materials[0].purchase.quantity=31;c.materials[0].opportunity=null;});
+  assert.equal(unused.materials[0].inventorySite,null);
+});
+
 test('explicit zero owned quantity requires no opportunity quote and does not imply free purchases',()=>{
   const result=run(c=>{c.materials[0].ownedQuantity=0;c.materials[0].opportunity=null;c.materials[0].purchase.quantity=31;c.materials[0].inventorySite=null;});
   assert.equal(result.status,'estimated');assert.deepEqual(result.totals,{economicCostCents:6500,cashOutlayCents:6500,capitalCommittedCents:56500});

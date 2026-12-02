@@ -138,6 +138,7 @@ export function valueIndustrialLot(snapshot,plan,valuation){
     }
     const economic=total([purchaseCents,opportunityCents],path+'.economicCostCents');
     result.materials.push({typeId:required.typeId,requiredQuantity:required.quantity,ownedQuantityUsed:owned,purchaseQuantity:purchased,
+      inventorySite:owned!==null&&owned>0?row?.inventorySite??null:null,
       purchaseCents,opportunityCents,economicCostCents:economic,cashOutlayCents:purchaseCents,capitalCommittedCents:economic});
   }
   for(const bp of physical.blueprints){
@@ -164,6 +165,7 @@ export function valueIndustrialLot(snapshot,plan,valuation){
       }
     }
     result.blueprints.push({id:bp.id,kind:bp.kind,origin:from,usedRuns:bp.usedRuns,fullValueCents:full,consumedCents:consumed,retainedValueCents:retained,
+      inventorySite:from==='owned'?row.inventorySite:null,
       economicCostCents:consumed,cashOutlayCents:cash,capitalCommittedCents:full,allocation:row?.allocation??null});
   }
   for(const job of physical.jobs){
