@@ -223,6 +223,11 @@ test('invalid JSON/UTF-8, unexpected media types and invalid header validators r
   }
 });
 
+test('additive nested metadata does not inherit order-price or ID units merely by reusing field names',async t=>{
+  const f=await fixture(t),extra={order_id:1.25,is_buy_order:true,price:0.001},result=await f.run(async()=>response([order(1,{future_metadata:extra})]));
+  assert.equal(result.status,'collected');assert.deepEqual(result.packet.pages[0].orders[0].future_metadata,extra);
+});
+
 test('a corrupted cached body is re-downloaded without a conditional validator and atomically repaired',async t=>{
   const f=await fixture(t),first=await f.run(async()=>response()),sha=first.packet.pages[0].bodySha256;
   await writeFile(join(f.root,'blobs',sha+'.body'),'invalid-cache');f.set(BASE+301000);

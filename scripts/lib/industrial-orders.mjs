@@ -71,17 +71,21 @@ function scaledLiteral(source,scale){
   if(match[1])value=-value;if(value>MAX||value< -MAX)fail('unsafe_source_number');return value;
 }
 async function nativeRows(bytes){
-  let rows;
+  let rows;const sources=new WeakMap();
   try{
     rows=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes),function(key,value,context){
-      if(typeof value==='number'&&NUMBER_FIELDS.has(key)&&plain(this)&&Object.hasOwn(this,'order_id')&&Object.hasOwn(this,'is_buy_order')){
-        const exact=scaledLiteral(context?.source,key==='price'?2:0);
-        if(key!=='price'&&(!Number.isSafeInteger(value)||BigInt(value)!==exact))fail('unsafe_source_number');
-        if(key==='price'&&scaledLiteral(String(value),2)!==exact)fail('inexact_source_number');
+      if(typeof value==='number'&&NUMBER_FIELDS.has(key)){
+        if(!sources.has(this))sources.set(this,new Map());sources.get(this).set(key,context?.source);
       }
       return value;
     });
   }catch(error){if(error instanceof OrderCollectionError)throw error;fail('invalid_json');}
+  // Only direct native order fields have reviewed units. Nested additive metadata remains uninterpreted.
+  if(Array.isArray(rows))for(const row of rows)if(plain(row))for(const key of NUMBER_FIELDS)if(typeof row[key]==='number'){
+    const exact=scaledLiteral(sources.get(row)?.get(key),key==='price'?2:0),value=row[key];
+    if(key!=='price'&&(!Number.isSafeInteger(value)||BigInt(value)!==exact))fail('unsafe_source_number');
+    if(key==='price'&&scaledLiteral(String(value),2)!==exact)fail('inexact_source_number');
+  }
   const validate=await contract();if(!validate(rows))fail('invalid_source_schema');return rows;
 }
 function headersOf(response){
