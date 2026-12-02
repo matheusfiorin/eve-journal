@@ -37,9 +37,10 @@ books are the initial supported scope. Each page repeats the complete query plus
 | `responseCompatibilityDate` | Reviewed operation version, currently `2020-01-01`, distinct from the request date |
 
 Times are real ISO calendar instants with explicit zones and at most millisecond precision, normalized to UTC.
-The pure module checks the digest's shape, not its cryptographic relation to network bytes. The future collector must
+The pure module checks the digest's shape, not its cryptographic relation to network bytes. Its separate collector must
 validate native schemas and compute/verify the digest from the exact retained body before constructing a packet.
-Metadata is an explicit caller assertion, not authentication. No actual 304/body cache reuse is implemented here.
+The separate [Node collector draft](industrial-orders.md) implements this boundary, including exact source-number checks.
+Metadata is an explicit caller assertion, not authentication. This pure module delegates 304/body cache reuse to that collector.
 
 Every expected page must exist exactly once, use matching query filters, report the same page count and share a
 known Last-Modified instant. Different page ETags are normal. Missing metadata/body, inconsistent generations or
@@ -133,8 +134,8 @@ Reviewed 2026-12-02:
 
 Remain in Draft pending maintainer review and an actual client/financial scenario. No native fee/rate conversion,
 order-placement delay, regional history, ranking, complete HTTP collector or browser/Android consumer is added.
-The next delivery implements bounded collection, conditional validation/body reuse, rate holds and failed-refresh
-preservation, then a reviewed financial bridge. The phase-2A physical-rounding and phase-2B facility/financial gates
+The separate [Node collector draft](industrial-orders.md) implements bounded collection, conditional body reuse, rate
+holds and failed-refresh preservation. A reviewed financial bridge remains next. The phase-2A physical-rounding and phase-2B facility/financial gates
 remain in force. ES2020 bundle tests establish a neutral runtime boundary, not actual Android QuickJS parity.
 
 All scenario locations, charge evidence, fills and context keys are private. Keep them out of public logs/endpoints
