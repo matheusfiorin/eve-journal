@@ -67,7 +67,9 @@ public orders can still reveal private planning selections. There is no upload, 
 - A fresh complete cache causes zero HTTP requests. There is no cache-busting or force-refresh-before-expiry flag.
 - Each page request retains its validation interval; 304 reuse preserves original body retrieval/Last-Modified times.
   `If-None-Match` is sent only for a verified cached body and valid matching ETag. An orphan 304, changed validator or
-  changed generation on 304 fails rather than inventing an empty body or advancing the original observation.
+  changed generation on 304 fails rather than inventing an empty body or advancing the original observation. A changed
+  validator/generation schedules unconditional recovery after that response's cache expiry, without an immediate extra
+  GET. A successful complete download clears the recovery flag; later collections can use conditional validation again.
 - Each actual response must supply valid X-Pages and the reviewed response version. Missing metadata is not inferred
   from row count or silently inherited as proof of current pagination. Page-specific ETags may differ.
 - Initial scope requires IMF-fixdate Date/Last-Modified and a positive cache window from Expires or max-age.

@@ -130,10 +130,12 @@ async function cachedBook(path,root,query,limits){
   return {...observed(query,entries),entries};
 }
 async function holdState(path){
-  let state;try{state=JSON.parse((await boundedFile(path,256*1024)).toString('utf8'));}catch(error){if(error.code==='ENOENT')return {version:1,notBefore:null,queries:{}};throw error;}
+  let state;try{state=JSON.parse((await boundedFile(path,256*1024)).toString('utf8'));}catch(error){if(error.code==='ENOENT')return {version:1,notBefore:null,queries:{},reload:{}};throw error;}
   if(state?.version!==1||!plain(state.queries)||Object.keys(state.queries).length>1000
     ||state.notBefore!==null&&(!Number.isFinite(Date.parse(state.notBefore))||iso(Date.parse(state.notBefore))!==state.notBefore)
     ||Object.entries(state.queries).some(([key,value])=>!HASH.test(key)||typeof value!=='string'||!Number.isFinite(Date.parse(value))||iso(Date.parse(value))!==value))fail('invalid_hold_state');
+  if(state.reload===undefined)state.reload={};
+  if(!plain(state.reload)||Object.keys(state.reload).length>1000||Object.entries(state.reload).some(([key,value])=>!HASH.test(key)||value!==true))fail('invalid_hold_state');
   return state;
 }
 
@@ -213,13 +215,20 @@ export async function collectIndustrialOrders(options={}){
           fail('http_error');
         }
         if(response.status===304&&(!cached||!cached.etag))fail('orphan_304');
-        if(response.status===304&&freshHeaders.etag!==undefined&&freshHeaders.etag!==cached.etag)fail('validator_mismatch');
-        if(response.status===304&&freshHeaders['last-modified']!==undefined&&timeHeader(freshHeaders['last-modified'])!==Date.parse(cached.lastModifiedAt))fail('generation_changed_on_304');
         const merged=response.status===304?{...cached.headers,...freshHeaders,age:freshHeaders.age??'0'}:freshHeaders;
+        const times=cacheTimes(merged,requestStart,received);attemptExpiry=Math.max(attemptExpiry,Date.parse(times.expiresAt));
+        if(response.status===304){
+          const mismatch=freshHeaders.etag!==undefined&&freshHeaders.etag!==cached.etag?'validator_mismatch':
+            freshHeaders['last-modified']!==undefined&&timeHeader(freshHeaders['last-modified'])!==Date.parse(cached.lastModifiedAt)?'generation_changed_on_304':null;
+          if(mismatch){
+            if(!Object.hasOwn(state.reload,key)&&Object.keys(state.reload).length>=1000)fail('hold_limit');
+            // Keep the old generation and recover unconditionally only after the reported cache window expires.
+            state.reload[key]=true;await persist();fail(mismatch);
+          }
+        }
         const pageCount=integerHeader(freshHeaders['x-pages']);if(pageCount===null||pageCount<1||pageCount>limits.pages)fail('invalid_page_count');
         if(freshHeaders['x-compatibility-date']!=='2020-01-01')fail('unreviewed_response_version');
         if(merged.etag!==undefined&&!etag(merged.etag))fail('invalid_etag');
-        const times=cacheTimes(merged,requestStart,received);attemptExpiry=Math.max(attemptExpiry,Date.parse(times.expiresAt));
         let body,orders,bodyRetrievedAt;
         if(response.status===304){body=cached.body;orders=cached.orders;bodyRetrievedAt=cached.bodyRetrievedAt;report.revalidated++;}
         else{
@@ -261,7 +270,7 @@ export async function collectIndustrialOrders(options={}){
     const entries=[],old=new Map(prior?.entries.map(entry=>[entry.query.page,entry])??[]);let expected=1,totalRows=0,totalBytes=0;
     for(let page=1;page<=expected;page++){
       if(entries.length&&Date.parse(entries[0].expiresAt)-clock()<=limits.minFreshnessMs)fail('near_expiry');
-      const entry=await request(page,old.get(page));if(page===1)expected=entry.pageCount;
+      const entry=await request(page,state.reload[key]?null:old.get(page));if(page===1)expected=entry.pageCount;
       if(entry.pageCount!==expected)fail('changing_page_count');if(entries.length&&entry.lastModifiedAt!==entries[0].lastModifiedAt)fail('mixed_page_generation');
       entries.push(entry);totalRows+=entry.orders.length;totalBytes+=entry.bytes;
       if(totalRows>limits.orders||totalBytes>limits.totalBytes)fail('size_limit');
@@ -276,6 +285,7 @@ export async function collectIndustrialOrders(options={}){
     }
     const document={version:1,contractSha256:PROFILE,query,pages:entries.map(({body,orders,...entry})=>entry)};
     // Complete and read-back-verified bodies precede the sole pointer replacement; partial pages stay unreachable.
+    if(state.reload[key]){delete state.reload[key];await persist();}
     await assertOwner();
     if(remaining()<=0)fail('collection_timeout');
     if(Date.parse(ready.book.source.validUntil)-clock()<=limits.minFreshnessMs)fail('near_expiry');

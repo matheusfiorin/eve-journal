@@ -84,6 +84,18 @@ test('an incomplete later page preserves the previous whole book without relabel
   assert.equal(quote.quote,null);assert.ok(quote.issues.some(issue=>issue.code==='expired_book'));
 });
 
+test('changed 304 metadata schedules unconditional recovery after expiry instead of repeatedly reusing an incompatible generation',async t=>{
+  const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+  const changed=await f.run(async()=>response(null,{},BASE+301000,304));assert.equal(changed.status,'retained');assert.deepEqual(await current(f.root),saved);
+  assert.ok(codes(changed).includes('generation_changed_on_304'));assert.equal(changed.report.notBefore,new Date(BASE+601000).toISOString());
+  f.set(BASE+302000);const held=await f.run(async()=>assert.fail('Do not refetch before the new server expiry'));assert.equal(held.report.requests,0);
+  f.set(BASE+601000);const recovered=await f.run(async(url,options)=>{assert.equal(options.headers['If-None-Match'],undefined);return response([order()],{},BASE+601000);});
+  assert.equal(recovered.status,'collected');assert.deepEqual(JSON.parse(await readFile(join(f.root,'holds.json'),'utf8')).reload,{});
+  f.set(BASE+902000);const checked=await f.run(async(url,options)=>{assert.equal(options.headers['If-None-Match'],'"synthetic-body"');
+    return response(null,{'last-modified':headers(BASE+601000)['last-modified']},BASE+902000,304);});
+  assert.equal(checked.status,'collected');assert.equal(checked.report.revalidated,1);assert.equal(checked.packet.pages[0].bodyRetrievedAt,recovered.packet.pages[0].bodyRetrievedAt);
+});
+
 test('changing page counts, generations or duplicate IDs never replace a complete generation',async t=>{
   for(const kind of ['count','generation','duplicate']){
     const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
