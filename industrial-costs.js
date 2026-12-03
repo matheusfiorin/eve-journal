@@ -1,6 +1,8 @@
-// Declared-cost estimates only. No quote collection, implicit tax rate, inventory lookup or profit claim.
+// Versioned private estimates. No quote collection, implicit tax rate, inventory lookup or profit claim.
 import {planIndustrialLot} from './industrial-lot.js';
+import {quoteIndustrialOrders} from './industrial-market.js';
 export const LOT_COST_VERSION=1;
+export const MARKET_LOT_COST_VERSION=2;
 export const LOT_MONEY_UNIT='ISK-cent';
 const MAX=BigInt(Number.MAX_SAFE_INTEGER),LIMIT=1000;
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -31,23 +33,37 @@ function rows(value,path,read){
 }
 function money(value,path){if(value<0n||value>MAX)fail('unsafe_money',path);return Number(value);}
 function total(values,path){return values.includes(null)?null:money(values.reduce((sum,value)=>sum+BigInt(value),0n),path);}
-function context(physical){
+function context(physical,version=LOT_COST_VERSION){
   // A consistency binding, not a signature. It deliberately includes every declared physical assumption.
-  const key=JSON.stringify({version:LOT_COST_VERSION,physical});if(key.length>8*1024*1024)fail('work_limit','contextKey');return key;
+  const key=JSON.stringify({version,physical});if(key.length>8*1024*1024)fail('work_limit','contextKey');return key;
 }
 export const lotCostContext=(snapshot,plan)=>context(planIndustrialLot(snapshot,plan));
+export const marketLotCostContext=(snapshot,plan)=>context(planIndustrialLot(snapshot,plan),MARKET_LOT_COST_VERSION);
 
-function parse(input){
+function parse(input,version){
   object(input,['version','moneyUnit','contextKey','asOf','manufacturingSite','materials','blueprints','jobFees','logistics'],'costs');
-  if(input.version!==LOT_COST_VERSION)fail('unsupported_version','version');
+  if(input.version!==version)fail('unsupported_version','version');
   if(input.moneyUnit!==LOT_MONEY_UNIT)fail('unsupported_money_unit','moneyUnit');
   if(input.contextKey!=null&&(typeof input.contextKey!=='string'||input.contextKey.length>8*1024*1024))fail('invalid_cost_input','contextKey');
   const quoteIds=new Set();
-  function quote(value,path){
+  function quote(value,path,marketBasis=null){
     if(value==null)return null;
-    object(value,['id','kind','subject','basis','quantity','unitCents','totalCents','site','observedAt','validUntil'],path);
+    const market=value.kind==='market-orders';
+    if(market&&version!==MARKET_LOT_COST_VERSION)fail('unsupported_quote_kind',path+'.kind');
+    object(value,market?['id','kind','book','scenario','allocationKey','transport']:['id','kind','subject','basis','quantity','unitCents','totalCents','site','observedAt','validUntil'],path);
     const id=site(value.id,path+'.id');
     if(id!==null){if(quoteIds.has(id))fail('duplicate_quote_id',path);quoteIds.add(id);}
+    if(market){
+      if(marketBasis===null)fail('unsupported_market_subject',path);
+      if(value.book!=null&&!plain(value.book))fail('invalid_cost_input',path+'.book');
+      if(value.scenario!=null)object(value.scenario,['station','repackaged','distanceProfile','charges'],path+'.scenario');
+      if(value.allocationKey!=null&&(typeof value.allocationKey!=='string'||value.allocationKey.length>4096))fail('invalid_cost_input',path+'.allocationKey');
+      let transport=null;if(value.transport!=null){
+        if(marketBasis==='acquisition')fail('unsupported_market_transport',path+'.transport');
+        object(value.transport,['from','to'],path+'.transport');transport={from:site(value.transport.from,path+'.transport.from'),to:site(value.transport.to,path+'.transport.to')};
+      }
+      return {id,kind:'market-orders',book:value.book??null,scenario:value.scenario??null,allocationKey:value.allocationKey??null,transport};
+    }
     if(value.kind!=null&&value.kind!=='declared')fail('unsupported_quote_kind',path+'.kind');
     if(value.subject!=null&&(typeof value.subject!=='string'||!/^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/.test(value.subject)))fail('invalid_cost_input',path+'.subject');
     if(value.basis!=null&&!['acquisition','net-sale','installation','logistics'].includes(value.basis))fail('unsupported_quote_basis',path+'.basis');
@@ -60,7 +76,7 @@ function parse(input){
     object(row,['typeId','ownedQuantity','inventorySite','purchase','opportunity'],'materials');
     const id=integer(row.typeId,1,'materials.typeId');if(id===null)fail('invalid_cost_input','materials.typeId');
     return {id,ownedQuantity:integer(row.ownedQuantity,0,'materials.ownedQuantity'),inventorySite:site(row.inventorySite,'materials.inventorySite'),
-      purchase:quote(row.purchase,`materials.${id}.purchase`),opportunity:quote(row.opportunity,`materials.${id}.opportunity`)};
+      purchase:quote(row.purchase,`materials.${id}.purchase`,'acquisition'),opportunity:quote(row.opportunity,`materials.${id}.opportunity`,'net-sale')};
   });
   const blueprints=rows(input.blueprints,'blueprints',row=>{
     object(row,['id','origin','inventorySite','value','allocation'],'blueprints');if(!token(row.id))fail('invalid_cost_input','blueprints.id');
@@ -86,12 +102,14 @@ function parse(input){
   return {contextKey:input.contextKey??null,asOf:instant(input.asOf,'asOf'),manufacturingSite:site(input.manufacturingSite,'manufacturingSite'),materials,blueprints,jobFees,logistics};
 }
 
-export function valueIndustrialLot(snapshot,plan,valuation){
-  const input=parse(valuation),physical=planIndustrialLot(snapshot,plan),contextKey=context(physical),issues=[],evidence=[];
+function valueLot(snapshot,plan,valuation,version){
+  const input=parse(valuation,version),physical=planIndustrialLot(snapshot,plan),contextKey=context(physical,version),issues=[],evidence=[];
   const issue=(code,path)=>issues.push({code,path});
-  const result={version:LOT_COST_VERSION,policy:'declared-upfront-v1',kind:'industrial-lot-cost-estimate',moneyUnit:LOT_MONEY_UNIT,unitScale:100,
+  const result={version,policy:version===LOT_COST_VERSION?'declared-upfront-v1':'market-materials-upfront-v2',kind:'industrial-lot-cost-estimate',moneyUnit:LOT_MONEY_UNIT,unitScale:100,
     contextKey,asOf:input.asOf,manufacturingSite:input.manufacturingSite,status:'incomplete',physical,materials:[],blueprints:[],jobFees:[],logistics:null,
     totals:{economicCostCents:null,cashOutlayCents:null,capitalCommittedCents:null},evidence,issues};
+  if(version===MARKET_LOT_COST_VERSION)result.marketEvidence=[];
+  const marketWork={quotes:0,pages:0,rows:0,units:0},marketSites=new Map(),filledOrders=new Set();
   const finish=()=>{issues.sort((a,b)=>compare(a.path,b.path)||compare(a.code,b.code));return result;};
   if(input.contextKey!==contextKey){issue('cost_context_mismatch','contextKey');return finish();}
   if(physical.status==='unsupported'){result.status='unsupported';issue('physical_plan_unsupported','physical');return finish();}
@@ -101,8 +119,44 @@ export function valueIndustrialLot(snapshot,plan,valuation){
   if(input.manufacturingSite===null)issue('unknown_manufacturing_site','manufacturingSite');
   const asOf=input.asOf===null?null:Date.parse(input.asOf),origins=new Set();let unknownOrigin=false;
   function origin(value,path){if(value===null){unknownOrigin=true;issue('unknown_inventory_site',path);}else origins.add(value);}
-  function quote(value,path,subject,basis,quantity,expectedSite=undefined){
+  function marketQuote(value,path,subject,basis,quantity,allocation){
+    const record={id:value.id,path,subject,basis,quantity,expectedAllocationKey:null,suppliedAllocationKey:value.allocationKey,valuation:null};
+    result.marketEvidence.push(record);marketSites.set(path,null);let valid=true;
+    const bad=code=>{valid=false;issue(code,path);};
+    if(value.id===null)bad('unknown_quote_id');
+    if(value.book===null)bad('unknown_market_book');if(value.scenario===null)bad('unknown_market_scenario');
+    if(value.book===null||value.scenario===null)return null;
+    if(++marketWork.quotes>100)fail('market_work_limit',path);
+    if(Array.isArray(value.book.pages)){
+      marketWork.pages+=value.book.pages.length;if(marketWork.pages>1000)fail('market_work_limit',path);
+      for(const page of value.book.pages){marketWork.rows+=Array.isArray(page?.orders)?page.orders.length:0;if(marketWork.rows>20000)fail('market_work_limit',path);}
+    }
+    const market=quoteIndustrialOrders(value.book,{version:1,basis,quantity,asOf:input.asOf,...value.scenario});record.valuation=market;
+    marketWork.units+=JSON.stringify(market).length;if(marketWork.units>8*1024*1024)fail('market_work_limit',path);
+    const station=market.station,siteId=station?.kind==='npc-station'&&station.id>=60000000&&station.id<64000000
+      &&station.regionId===market.source.query.regionId?'station-'+station.id:null;
+    if(siteId===null)bad('unknown_market_site');
+    if(market.source.query.typeId!==allocation.typeId)bad('market_type_mismatch');else marketSites.set(path,siteId);
+    const expected=JSON.stringify({version:MARKET_LOT_COST_VERSION,asOf:market.asOf,manufacturingSite:input.manufacturingSite,subject,basis,quantity,allocation,site:siteId});
+    record.expectedAllocationKey=expected;
+    if(value.allocationKey!==expected)bad('market_allocation_mismatch');
+    if(basis==='net-sale'){
+      if(allocation.inventorySite===null)bad('unknown_market_origin');
+      if(!value.transport||value.transport.from===null||value.transport.to===null)bad('unknown_market_transport');
+      else if(value.transport.from!==allocation.inventorySite||siteId===null||value.transport.to!==siteId)bad('market_transport_mismatch');
+    }
+    if(market.status!=='estimated')bad('incomplete_market_quote');
+    if(market.totalCents!==null&&market.totalCents<0)bad('negative_market_opportunity');
+    if(valid&&market.fills.some(fill=>filledOrders.has(fill.orderId)))bad('overlapping_market_depth');
+    if(valid)for(const fill of market.fills)filledOrders.add(fill.orderId);
+    evidence.push({id:value.id,kind:'market-orders',subject,basis,quantity,site:siteId,observedAt:market.source.observedAt,
+      validUntil:market.quote?.validUntil??market.source.validUntil,totalCents:valid?market.totalCents:null,evaluatedTotalCents:market.totalCents,
+      accepted:valid,marketEvidenceId:value.id,path});
+    return valid?market.totalCents:null;
+  }
+  function quote(value,path,subject,basis,quantity,expectedSite=undefined,allocation=null){
     if(!value){issue('missing_quote',path);return null;}
+    if(value.kind==='market-orders')return marketQuote(value,path,subject,basis,quantity,allocation);
     evidence.push({...value,path});let valid=true;
     const bad=(code,suffix='')=>{valid=false;issue(code,path+suffix);};
     if(value.id===null)bad('unknown_quote_id','.id');if(value.kind!=='declared')bad('unknown_quote_kind','.kind');
@@ -131,10 +185,11 @@ export function valueIndustrialLot(snapshot,plan,valuation){
     if(available===null)issue('unknown_owned_quantity',path+'.ownedQuantity');
     else{
       owned=Math.min(required.quantity,available);purchased=required.quantity-owned;
+      const allocation={typeId:required.typeId,requiredQuantity:required.quantity,ownedQuantityUsed:owned,purchaseQuantity:purchased,inventorySite:owned>0?row.inventorySite:null};
       if(owned>0)origin(row.inventorySite,path+'.inventorySite');
-      if(purchased>0)origin(row.purchase?.site??null,path+'.purchase.site');
-      purchaseCents=purchased===0?0:quote(row.purchase,path+'.purchase',`material:${required.typeId}`,'acquisition',purchased);
-      opportunityCents=owned===0?0:quote(row.opportunity,path+'.opportunity',`material:${required.typeId}`,'net-sale',owned);
+      purchaseCents=purchased===0?0:quote(row.purchase,path+'.purchase',`material:${required.typeId}`,'acquisition',purchased,undefined,allocation);
+      opportunityCents=owned===0?0:quote(row.opportunity,path+'.opportunity',`material:${required.typeId}`,'net-sale',owned,undefined,allocation);
+      if(purchased>0)origin(row.purchase?.kind==='market-orders'?marketSites.get(path+'.purchase')??null:row.purchase?.site??null,path+'.purchase.site');
     }
     const economic=total([purchaseCents,opportunityCents],path+'.economicCostCents');
     result.materials.push({typeId:required.typeId,requiredQuantity:required.quantity,ownedQuantityUsed:owned,purchaseQuantity:purchased,
@@ -189,3 +244,7 @@ export function valueIndustrialLot(snapshot,plan,valuation){
   for(const key of Object.keys(result.totals))result.totals[key]=total(contributions.map(row=>row[key]),'totals.'+key);
   if(issues.length===0&&Object.values(result.totals).every(value=>value!==null))result.status='estimated';return finish();
 }
+
+// Separate entry points keep version-1 validation and callers unchanged.
+export function valueIndustrialLot(snapshot,plan,valuation){return valueLot(snapshot,plan,valuation,LOT_COST_VERSION);}
+export function valueIndustrialMarketLot(snapshot,plan,valuation){return valueLot(snapshot,plan,valuation,MARKET_LOT_COST_VERSION);}

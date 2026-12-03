@@ -37,7 +37,8 @@ credentials and include a generic project user agent. Caller-supplied URLs/authe
 Results include `packet`, explicit query and an operational report. Attempt start/finish times never replace the
 packet's observation or validation times. A retained book can be stale or future-dated and must pass the estimator's
 explicit `asOf` gate before use. These statuses do not approve financial costs, station access, eligible routes or
-actual execution. Charges and the versioned bridge into the phase-2B financial contract remain separate requirements.
+actual execution. Charges remain explicit; the separate [v2 financial bridge draft](industrial-market-costs.md) binds
+these supplied packets to actual material allocations while preserving its own acceptance gates.
 
 Each page retains exact Fetch-decoded body bytes with a SHA-256 filename under `blobs/`. Native JSON is checked against
 the pinned OpenAPI schema, then against the existing normalization/domain contract. Known numeric source literals are
@@ -121,5 +122,5 @@ Synthetic response/IO tests exercise pagination, 304 body reuse, holds, corrupt 
 streams and failed publication. Retained-source replays and live operational checks are separately labelled in the PR;
 they do not turn synthetic transitions into observed production behaviour. Keep Draft for maintainer review and further
 operational acceptance. Real facility/client financial reconciliation, topology provenance, native fee/rate adapters,
-the versioned financial bridge, history, ranking, UI and previewed sharing remain later work. No automatic scheduler,
+approval of the v2 financial bridge, history, ranking, UI and previewed sharing remain later work. No automatic scheduler,
 market-pipeline integration, endpoint, database migration or Android runtime change is introduced.
