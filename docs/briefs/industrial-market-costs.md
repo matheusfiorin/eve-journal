@@ -113,6 +113,8 @@ formulas. Synthetic collector-to-financial tests do not establish a current real
 maintainer review, real client/facility/cost reconciliation and broader source acceptance. Physical rounding gates remain.
 
 The neutral ES2020 JSON-transport check is not Android QuickJS parity. The application still does not import this cost
-engine into Build or the Android bridge. Native fee/rate profiles, topology proof, product-sale scenarios, regional
-history, ranking and private versioned UI/shared plans remain later work. No process-rule, dependency, migration,
+engine into Build or the Android bridge. The separate [product-sale draft](industrial-sales.md) recomputes v2 costs
+and observed-buy-order proceeds, retaining signed profit/cash change and an explicit gross-sales margin denominator.
+Native fee/rate profiles, topology proof, future listing/delay scenarios, regional history, ranking and private versioned
+UI/shared plans remain later work. No process-rule, dependency, migration,
 deployment packaging, framework or hosting change is required for this unintegrated pure engine.

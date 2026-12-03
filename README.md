@@ -117,6 +117,9 @@ exact body hashes, conditional reuse, persistent holds and atomic preservation o
 The [v2 material-cost bridge](docs/briefs/industrial-market-costs.md) reevaluates order packets for the actual purchased
 and consumed-owned quantities, preserving source evidence and explicit charge/transport confirmation. Its v1 declared
 API remains unchanged; financial/client reconciliation and application integration remain pending.
+The [product-sale scenario draft](docs/briefs/industrial-sales.md) recomputes v2 costs and observed buy-order proceeds
+for the planned output, with explicit outbound costs, signed economic profit/cash change and an exact gross-sales
+margin denominator. It does not guarantee future fills, add a ranking or change the existing Build screen.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the source-review acceptance criteria used by the adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification

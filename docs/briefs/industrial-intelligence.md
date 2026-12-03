@@ -28,8 +28,8 @@ is not integrated into it and does not yet price production lots.
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
-| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical, declared-cost and v2 market-material valuation drafts implemented; real financial/facility reconciliation and native fee profiles remain pending |
-| 3 | Market depth, immediate sale/orders and regional history | In progress: quotations, bounded collection/cache and material financial bridge drafts implemented; product-sale scenarios and regional history remain pending |
+| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical, declared-cost, v2 market-material and product-sale profit/margin drafts implemented; real financial/facility reconciliation and native fee profiles remain pending |
+| 3 | Market depth, immediate sale/orders and regional history | In progress: quotations, bounded collection/cache, material financial bridge and observed-buy-order product-sale drafts implemented; future listing/delay scenarios and regional history remain pending |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
 | 5 | Web/Android Build screens and versioned shared plans | Planned |
 
@@ -50,6 +50,8 @@ The separate Node collector, conditional cache and hold/publication contract are
 [industrial-orders.md](industrial-orders.md).
 The v2 material-source admission, allocation/charge confirmation and financial evidence contract are specified in
 [industrial-market-costs.md](industrial-market-costs.md).
+The product-sale observation, outbound-cost boundary and exact economic-profit/gross-sales margin are specified in
+[industrial-sales.md](industrial-sales.md).
 
 ## Internal contract: industrial-catalog.js
 
