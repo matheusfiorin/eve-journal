@@ -28,8 +28,8 @@ is not integrated into it and does not yet price production lots.
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
-| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical job planning and declared-cost valuation drafts implemented; real financial/facility reconciliation and reviewed market adapters remain pending |
-| 3 | Market depth, immediate sale/orders and regional history | In progress: pure order-book quotations and bounded Node collection/cache drafts implemented; financial bridge and regional history remain pending |
+| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical, declared-cost and v2 market-material valuation drafts implemented; real financial/facility reconciliation and native fee profiles remain pending |
+| 3 | Market depth, immediate sale/orders and regional history | In progress: quotations, bounded collection/cache and material financial bridge drafts implemented; product-sale scenarios and regional history remain pending |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
 | 5 | Web/Android Build screens and versioned shared plans | Planned |
 
@@ -48,6 +48,8 @@ The initial market packet, eligibility, staged execution and explicit net-charge
 [industrial-market.md](industrial-market.md).
 The separate Node collector, conditional cache and hold/publication contract are specified in
 [industrial-orders.md](industrial-orders.md).
+The v2 material-source admission, allocation/charge confirmation and financial evidence contract are specified in
+[industrial-market-costs.md](industrial-market-costs.md).
 
 ## Internal contract: industrial-catalog.js
 

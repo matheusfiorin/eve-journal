@@ -113,7 +113,8 @@ requires observed <= asOf < expiry, and the output expires at the earliest book,
 
 A negative net sale amount remains signed and visible; it is not clamped into zero/free inventory. The current
 nonnegative declared-cost contract cannot accept it automatically. In fact all market estimates use the distinct kind
-`esi-orders-with-declared-charges`, which phase 2B does not accept. A reviewed versioned bridge must reconcile money,
+`esi-orders-with-declared-charges`, which the phase-2B v1 API does not accept. The [v2 bridge draft](industrial-market-costs.md)
+reevaluates original packets and binds actual allocations/transport; the versioned bridge must reconcile money,
 signed values, physical allocation, evidence and scenario ownership before feeding financial lots. Merely changing
 the kind to `declared` is not that bridge.
 
@@ -135,7 +136,8 @@ Reviewed 2026-12-02:
 Remain in Draft pending maintainer review and an actual client/financial scenario. No native fee/rate conversion,
 order-placement delay, regional history, ranking, complete HTTP collector or browser/Android consumer is added.
 The separate [Node collector draft](industrial-orders.md) implements bounded collection, conditional body reuse, rate
-holds and failed-refresh preservation. A reviewed financial bridge remains next. The phase-2A physical-rounding and phase-2B facility/financial gates
+holds and failed-refresh preservation. The [v2 material-cost bridge](industrial-market-costs.md) is implemented as a separate draft.
+The phase-2A physical-rounding and phase-2B facility/financial gates
 remain in force. ES2020 bundle tests establish a neutral runtime boundary, not actual Android QuickJS parity.
 
 All scenario locations, charge evidence, fills and context keys are private. Keep them out of public logs/endpoints
