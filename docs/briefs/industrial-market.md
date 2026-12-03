@@ -137,6 +137,8 @@ Remain in Draft pending maintainer review and an actual client/financial scenari
 order-placement delay, regional history, ranking, complete HTTP collector or browser/Android consumer is added.
 The separate [Node collector draft](industrial-orders.md) implements bounded collection, conditional body reuse, rate
 holds and failed-refresh preservation. The [v2 material-cost bridge](industrial-market-costs.md) is implemented as a separate draft.
+The separate [product-sale scenario](industrial-sales.md) reuses observed buy depth for planned output, retaining
+actual outbound sale costs, signed economic profit and explicit margin operands without claiming future fills.
 The phase-2A physical-rounding and phase-2B facility/financial gates
 remain in force. ES2020 bundle tests establish a neutral runtime boundary, not actual Android QuickJS parity.
 
