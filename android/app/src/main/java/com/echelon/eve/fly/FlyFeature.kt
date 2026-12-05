@@ -45,6 +45,9 @@ import com.echelon.eve.fly.live.LiveUi
 import com.echelon.eve.fly.clones.ClonesLoader
 import com.echelon.eve.fly.clones.ClonesScreen
 import com.echelon.eve.fly.clones.ClonesUi
+import com.echelon.eve.fly.skillbrowser.SkillBrowserLoader
+import com.echelon.eve.fly.skillbrowser.SkillBrowserScreen
+import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
 import com.echelon.eve.fly.profile.ProfileLoader
 import com.echelon.eve.fly.profile.ProfileScreen
 import com.echelon.eve.fly.profile.ProfileUi
@@ -86,6 +89,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 35) { JobsRoute(it) })
         registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
         registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
+        registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
     }
 }
 
@@ -200,4 +204,33 @@ private fun ClonesRoute(ctx: ScreenContext) {
         }
     }
     ClonesScreen(pilot, ui, now, names)
+}
+
+@Composable
+private fun SkillBrowserRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(SkillBrowserUi(pilot = pilot, loading = container != null)) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { SkillBrowserLoader(container).loadGroups(pilot) }.getOrElse {
+            SkillBrowserUi(pilot = pilot, note = "Skills could not be loaded: ${it.message}")
+        }
+    }
+
+    SkillBrowserScreen(pilot, ui, onExpandGroup = { group ->
+        if (pilot == null || container == null) return@SkillBrowserScreen
+        ui = ui.copy(loadingGroup = group.groupId)
+        scope.launch {
+            val skills = runCatching { SkillBrowserLoader(container).loadGroupSkills(group.groupId, group.typeIds, pilot) }.getOrDefault(emptyList())
+            ui = ui.copy(
+                expandedSkills = ui.expandedSkills + (group.groupId to skills),
+                loadingGroup = null,
+            )
+        }
+    })
 }
