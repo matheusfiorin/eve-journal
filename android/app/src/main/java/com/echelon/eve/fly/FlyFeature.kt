@@ -48,6 +48,9 @@ import com.echelon.eve.fly.clones.ClonesUi
 import com.echelon.eve.fly.skillbrowser.SkillBrowserLoader
 import com.echelon.eve.fly.skillbrowser.SkillBrowserScreen
 import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
+import com.echelon.eve.fly.orders.OrdersLoader
+import com.echelon.eve.fly.orders.OrdersScreen
+import com.echelon.eve.fly.orders.OrdersUi
 import com.echelon.eve.fly.wallet.WalletLoader
 import com.echelon.eve.fly.wallet.WalletScreen
 import com.echelon.eve.fly.wallet.WalletUi
@@ -94,6 +97,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
         registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
         registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
+        registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
     }
 }
 
@@ -253,4 +257,21 @@ private fun WalletRoute(ctx: ScreenContext) {
         }
     }
     WalletScreen(pilot, ui)
+}
+
+@Composable
+private fun OrdersRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    val now = rememberNow(periodMillis = 60_000)
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(OrdersUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { OrdersLoader(container).load(pilot) }.getOrElse {
+            OrdersUi(pilot = pilot, note = "Orders could not be read: ${it.message}")
+        }
+    }
+    OrdersScreen(pilot, ui, now)
 }
