@@ -54,6 +54,9 @@ import com.echelon.eve.fly.contracts.ContractsUi
 import com.echelon.eve.fly.killmails.KillmailsLoader
 import com.echelon.eve.fly.killmails.KillmailsScreen
 import com.echelon.eve.fly.killmails.KillmailsUi
+import com.echelon.eve.fly.status.ServerStatusLoader
+import com.echelon.eve.fly.status.ServerStatusScreen
+import com.echelon.eve.fly.status.ServerStatusUi
 import com.echelon.eve.fly.orders.OrdersLoader
 import com.echelon.eve.fly.orders.OrdersScreen
 import com.echelon.eve.fly.orders.OrdersUi
@@ -106,6 +109,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
         registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
         registry.register(destination, SubScreen("killmails", "Losses", "Recent ship losses", EchelonIcons.Fly, 80) { KillmailsRoute(it) })
+        registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 90) { ServerStatusRoute(it) })
     }
 }
 
@@ -314,4 +318,17 @@ private fun KillmailsRoute(ctx: ScreenContext) {
         }
     }
     KillmailsScreen(pilot, ui)
+}
+
+@Composable
+private fun ServerStatusRoute(@Suppress("UNUSED_PARAMETER") ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var ui by remember { mutableStateOf(ServerStatusUi(loading = container != null)) }
+    LaunchedEffect(Unit) {
+        if (container == null) return@LaunchedEffect
+        ui = runCatching { ServerStatusLoader(container).load() }.getOrElse {
+            ServerStatusUi(note = "Server status could not be read: ${it.message}")
+        }
+    }
+    ServerStatusScreen(ui)
 }
