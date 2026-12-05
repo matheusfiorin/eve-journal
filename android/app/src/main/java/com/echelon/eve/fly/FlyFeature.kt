@@ -42,6 +42,9 @@ import com.echelon.eve.fly.jobs.JobsScreen
 import com.echelon.eve.fly.jobs.JobsUi
 import com.echelon.eve.fly.live.LiveScreen
 import com.echelon.eve.fly.live.LiveUi
+import com.echelon.eve.fly.profile.ProfileLoader
+import com.echelon.eve.fly.profile.ProfileScreen
+import com.echelon.eve.fly.profile.ProfileUi
 import com.echelon.eve.fly.skills.SkillQueueScreen
 import com.echelon.eve.fly.skills.SkillsUi
 import com.echelon.eve.fly.timers.TimerActions
@@ -53,6 +56,7 @@ import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.nav.SubScreen
+import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.Countdown
 import com.echelon.eve.ui.components.EchelonCard
@@ -77,6 +81,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30) { FitRoute(it) })
         registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 40) { SkillsRoute(it) })
         registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 35) { JobsRoute(it) })
+        registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
     }
 }
 
@@ -156,4 +161,21 @@ private fun JobsRoute(ctx: ScreenContext) {
         ui = runCatching { FlyLoader(container).jobs(System.currentTimeMillis()) }.getOrElse { JobsUi(notes = listOf("Jobs could not be read: ${it.message}")) }
     }
     JobsScreen(ui, now)
+}
+
+@Composable
+private fun ProfileRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ProfileUi(pilot = pilot, loading = container != null)) }
+    val names = container?.eveNames?.names?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ProfileLoader(container).load(pilot) }.getOrElse {
+            ProfileUi(pilot = pilot, note = "The profile could not be read: ${it.message}")
+        }
+    }
+    ProfileScreen(pilot, ui, names)
 }
