@@ -26,11 +26,9 @@ import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.format.compactNumber
+import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun KillmailsScreen(pilot: Pilot?, ui: KillmailsUi, modifier: Modifier = Modifier) = FlyPage(modifier) {
@@ -100,8 +98,3 @@ private fun LossRow(loss: LossUi) {
         },
     )
 }
-
-private fun formatDate(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("UTC")).toLocalDate()
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy"))
-}.getOrDefault(iso)

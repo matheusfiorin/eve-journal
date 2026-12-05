@@ -20,11 +20,9 @@ import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun ContractsScreen(pilot: Pilot?, ui: ContractsUi, modifier: Modifier = Modifier) = FlyPage(modifier) {
@@ -99,8 +97,3 @@ private fun ContractRow(contract: ContractUi) {
         },
     )
 }
-
-private fun formatDate(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("UTC")).toLocalDate()
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy"))
-}.getOrDefault(iso)

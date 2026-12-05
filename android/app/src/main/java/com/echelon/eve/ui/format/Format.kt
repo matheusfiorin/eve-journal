@@ -95,3 +95,17 @@ fun ago(atMillis: Long, now: Long = System.currentTimeMillis()): String {
 }
 
 fun plural(n: Int, one: String, many: String = "${one}s") = "$n ${if (n == 1) one else many}"
+
+private val UTC: java.time.ZoneId = java.time.ZoneId.of("UTC")
+private val DATE_FMT: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")
+private val DATETIME_FMT: java.time.format.DateTimeFormatter = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy HH:mm 'UTC'")
+
+/** "5 Dec 2024" from an ISO-8601 timestamp; returns the raw string on parse failure. */
+fun formatDate(iso: String): String = runCatching {
+    java.time.Instant.parse(iso).atZone(UTC).toLocalDate().format(DATE_FMT)
+}.getOrDefault(iso)
+
+/** "5 Dec 2024 14:30 UTC" from an ISO-8601 timestamp; returns the raw string on parse failure. */
+fun formatDateTime(iso: String): String = runCatching {
+    java.time.Instant.parse(iso).atZone(UTC).format(DATETIME_FMT)
+}.getOrDefault(iso)

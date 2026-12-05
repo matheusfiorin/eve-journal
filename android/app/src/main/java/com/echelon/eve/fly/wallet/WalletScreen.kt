@@ -32,13 +32,11 @@ import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.format.Kind
+import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun WalletScreen(pilot: Pilot?, ui: WalletUi, modifier: Modifier = Modifier) = FlyPage(modifier) {
@@ -141,7 +139,3 @@ private fun TransactionRow(tx: TransactionUi) {
     )
 }
 
-private fun formatDate(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("UTC")).toLocalDate()
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy"))
-}.getOrDefault(iso)

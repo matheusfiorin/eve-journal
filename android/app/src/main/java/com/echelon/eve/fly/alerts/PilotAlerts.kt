@@ -70,12 +70,4 @@ object PilotAlerts {
         else -> CHANNEL_MARKET
     }
 
-    fun openScreenForKind(kind: String): String = when {
-        kind.startsWith("queue") -> "Fly/skills"
-        kind.startsWith("order") || kind == "outbid" -> "Fly/orders"
-        kind.startsWith("contract") -> "Fly/contracts"
-        kind == "loss" -> "Fly/killmails"
-        kind.startsWith("job") -> "Fly/jobs"
-        else -> "Fly/cockpit"
-    }
 }

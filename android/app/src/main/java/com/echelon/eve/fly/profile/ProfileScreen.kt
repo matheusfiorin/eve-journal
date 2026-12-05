@@ -34,6 +34,7 @@ import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.format
+import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 import java.time.Instant
@@ -137,12 +138,7 @@ private fun AttributeSection(attrs: CharacterAttributes) {
             Spacer(Modifier.height(Spacing.sm))
             KeyValueRow("Bonus remaps", "${attrs.bonusRemaps}")
         }
-        attrs.lastRemapDate?.let { date ->
-            val formatted = runCatching {
-                Instant.parse(date).atZone(ZoneId.of("UTC")).toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy"))
-            }.getOrNull() ?: date
-            KeyValueRow("Last remap", formatted)
-        }
+        attrs.lastRemapDate?.let { KeyValueRow("Last remap", formatDate(it)) }
     }
 }
 
@@ -207,9 +203,7 @@ private fun HistorySection(history: List<CorpHistoryEntry>, names: Map<Long, Str
     SectionHeader("Employment history", subtitle = "${history.size} corporations")
     history.forEach { entry ->
         val corpName = names[entry.corporationId] ?: "Corporation ${entry.corporationId}"
-        val date = runCatching {
-            Instant.parse(entry.startDate).atZone(ZoneId.of("UTC")).toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy"))
-        }.getOrNull() ?: entry.startDate
+        val date = formatDate(entry.startDate)
         ListRow(
             title = corpName,
             supporting = "Joined $date",

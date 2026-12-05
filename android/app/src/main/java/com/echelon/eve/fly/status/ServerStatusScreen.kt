@@ -16,10 +16,8 @@ import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.format.compactNumber
+import com.echelon.eve.ui.format.formatDateTime
 import com.echelon.eve.ui.theme.Echelon
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun ServerStatusScreen(ui: ServerStatusUi, modifier: Modifier = Modifier) = FlyPage(modifier) {
@@ -63,8 +61,3 @@ fun ServerStatusScreen(ui: ServerStatusUi, modifier: Modifier = Modifier) = FlyP
         }
     }
 }
-
-private fun formatDateTime(iso: String): String = runCatching {
-    Instant.parse(iso).atZone(ZoneId.of("UTC"))
-        .format(DateTimeFormatter.ofPattern("d MMM yyyy HH:mm 'UTC'"))
-}.getOrDefault(iso)

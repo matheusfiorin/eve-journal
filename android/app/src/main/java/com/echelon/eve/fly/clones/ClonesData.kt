@@ -85,7 +85,7 @@ class ClonesLoader(private val c: AppContainer) {
 
         val locationIds = listOfNotNull(clones.homeLocation?.locationId) +
             clones.jumpClones.map { it.locationId }
-        resolveLocations(locationIds.distinct(), pilot.id)
+        resolveLocations(locationIds.distinct())
 
         val allImplantIds = (activeImplants + clones.jumpClones.flatMap { it.implants }).distinct()
         if (allImplantIds.isNotEmpty()) names.resolve(allImplantIds.map { it.toLong() })
@@ -93,7 +93,7 @@ class ClonesLoader(private val c: AppContainer) {
         val resolvedNames = names.names.value
 
         val homeName = clones.homeLocation?.let { home ->
-            resolvedNames[home.locationId] ?: resolveLocationType(home.locationId, home.locationType, pilot.id)
+            resolvedNames[home.locationId] ?: resolveLocationType(home.locationId, home.locationType)
         }
 
         val jumpClonesUi = clones.jumpClones.map { jc ->
@@ -101,7 +101,7 @@ class ClonesLoader(private val c: AppContainer) {
                 id = jc.jumpCloneId,
                 name = jc.name?.takeIf { it.isNotBlank() } ?: "Unnamed clone",
                 locationName = resolvedNames[jc.locationId]
-                    ?: resolveLocationType(jc.locationId, jc.locationType, pilot.id),
+                    ?: resolveLocationType(jc.locationId, jc.locationType),
                 implants = jc.implants,
             )
         }
@@ -128,24 +128,11 @@ class ClonesLoader(private val c: AppContainer) {
         )
     }
 
-    private suspend fun resolveLocations(ids: List<Long>, characterId: Long) {
-        val stationIds = ids.filter { it < 1_000_000_000_000L }
-        if (stationIds.isNotEmpty()) names.resolve(stationIds)
-
-        val structureIds = ids.filter { it >= 1_000_000_000_000L }
-        for (id in structureIds) {
-            if (names.names.value.containsKey(id)) continue
-            runCatching {
-                val info = names.get("universe/stations/$id/")
-                info?.get("name")?.let { nameEl ->
-                    val n = nameEl.toString().trim('"')
-                    if (n.isNotBlank()) names.resolve(listOf(id))
-                }
-            }
-        }
+    private suspend fun resolveLocations(ids: List<Long>) {
+        if (ids.isNotEmpty()) names.resolve(ids)
     }
 
-    private fun resolveLocationType(locationId: Long, type: String, characterId: Long): String {
+    private fun resolveLocationType(locationId: Long, type: String): String {
         return when (type) {
             "station" -> "Station $locationId"
             "structure" -> "Structure $locationId"
