@@ -48,6 +48,9 @@ import com.echelon.eve.fly.clones.ClonesUi
 import com.echelon.eve.fly.skillbrowser.SkillBrowserLoader
 import com.echelon.eve.fly.skillbrowser.SkillBrowserScreen
 import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
+import com.echelon.eve.fly.wallet.WalletLoader
+import com.echelon.eve.fly.wallet.WalletScreen
+import com.echelon.eve.fly.wallet.WalletUi
 import com.echelon.eve.fly.profile.ProfileLoader
 import com.echelon.eve.fly.profile.ProfileScreen
 import com.echelon.eve.fly.profile.ProfileUi
@@ -90,6 +93,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
         registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
         registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
+        registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
     }
 }
 
@@ -233,4 +237,20 @@ private fun SkillBrowserRoute(ctx: ScreenContext) {
             )
         }
     })
+}
+
+@Composable
+private fun WalletRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(WalletUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { WalletLoader(container).load(pilot) }.getOrElse {
+            WalletUi(pilot = pilot, note = "Wallet could not be read: ${it.message}")
+        }
+    }
+    WalletScreen(pilot, ui)
 }
