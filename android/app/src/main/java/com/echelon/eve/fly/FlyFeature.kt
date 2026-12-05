@@ -48,6 +48,9 @@ import com.echelon.eve.fly.clones.ClonesUi
 import com.echelon.eve.fly.skillbrowser.SkillBrowserLoader
 import com.echelon.eve.fly.skillbrowser.SkillBrowserScreen
 import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
+import com.echelon.eve.fly.contracts.ContractsLoader
+import com.echelon.eve.fly.contracts.ContractsScreen
+import com.echelon.eve.fly.contracts.ContractsUi
 import com.echelon.eve.fly.orders.OrdersLoader
 import com.echelon.eve.fly.orders.OrdersScreen
 import com.echelon.eve.fly.orders.OrdersUi
@@ -98,6 +101,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
         registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
         registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
+        registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
     }
 }
 
@@ -274,4 +278,20 @@ private fun OrdersRoute(ctx: ScreenContext) {
         }
     }
     OrdersScreen(pilot, ui, now)
+}
+
+@Composable
+private fun ContractsRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ContractsUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ContractsLoader(container).load(pilot) }.getOrElse {
+            ContractsUi(pilot = pilot, note = "Contracts could not be read: ${it.message}")
+        }
+    }
+    ContractsScreen(pilot, ui)
 }
