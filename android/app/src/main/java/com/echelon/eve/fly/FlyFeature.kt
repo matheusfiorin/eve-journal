@@ -42,6 +42,30 @@ import com.echelon.eve.fly.jobs.JobsScreen
 import com.echelon.eve.fly.jobs.JobsUi
 import com.echelon.eve.fly.live.LiveScreen
 import com.echelon.eve.fly.live.LiveUi
+import com.echelon.eve.fly.clones.ClonesLoader
+import com.echelon.eve.fly.clones.ClonesScreen
+import com.echelon.eve.fly.clones.ClonesUi
+import com.echelon.eve.fly.skillbrowser.SkillBrowserLoader
+import com.echelon.eve.fly.skillbrowser.SkillBrowserScreen
+import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
+import com.echelon.eve.fly.contracts.ContractsLoader
+import com.echelon.eve.fly.contracts.ContractsScreen
+import com.echelon.eve.fly.contracts.ContractsUi
+import com.echelon.eve.fly.killmails.KillmailsLoader
+import com.echelon.eve.fly.killmails.KillmailsScreen
+import com.echelon.eve.fly.killmails.KillmailsUi
+import com.echelon.eve.fly.status.ServerStatusLoader
+import com.echelon.eve.fly.status.ServerStatusScreen
+import com.echelon.eve.fly.status.ServerStatusUi
+import com.echelon.eve.fly.orders.OrdersLoader
+import com.echelon.eve.fly.orders.OrdersScreen
+import com.echelon.eve.fly.orders.OrdersUi
+import com.echelon.eve.fly.wallet.WalletLoader
+import com.echelon.eve.fly.wallet.WalletScreen
+import com.echelon.eve.fly.wallet.WalletUi
+import com.echelon.eve.fly.profile.ProfileLoader
+import com.echelon.eve.fly.profile.ProfileScreen
+import com.echelon.eve.fly.profile.ProfileUi
 import com.echelon.eve.fly.skills.SkillQueueScreen
 import com.echelon.eve.fly.skills.SkillsUi
 import com.echelon.eve.fly.timers.TimerActions
@@ -53,6 +77,7 @@ import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.nav.SubScreen
+import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.Countdown
 import com.echelon.eve.ui.components.EchelonCard
@@ -77,6 +102,14 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30) { FitRoute(it) })
         registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 40) { SkillsRoute(it) })
         registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 35) { JobsRoute(it) })
+        registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
+        registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
+        registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
+        registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
+        registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
+        registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
+        registry.register(destination, SubScreen("killmails", "Losses", "Recent ship losses", EchelonIcons.Fly, 80) { KillmailsRoute(it) })
+        registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 90) { ServerStatusRoute(it) })
     }
 }
 
@@ -156,4 +189,146 @@ private fun JobsRoute(ctx: ScreenContext) {
         ui = runCatching { FlyLoader(container).jobs(System.currentTimeMillis()) }.getOrElse { JobsUi(notes = listOf("Jobs could not be read: ${it.message}")) }
     }
     JobsScreen(ui, now)
+}
+
+@Composable
+private fun ProfileRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ProfileUi(pilot = pilot, loading = container != null)) }
+    val names = container?.eveNames?.names?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ProfileLoader(container).load(pilot) }.getOrElse {
+            ProfileUi(pilot = pilot, note = "The profile could not be read: ${it.message}")
+        }
+    }
+    ProfileScreen(pilot, ui, names)
+}
+
+@Composable
+private fun ClonesRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    val now = rememberNow(periodMillis = 60_000)
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ClonesUi(pilot = pilot, loading = container != null)) }
+    val names = container?.eveNames?.names?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ClonesLoader(container).load(pilot) }.getOrElse {
+            ClonesUi(pilot = pilot, note = "Clones could not be read: ${it.message}")
+        }
+    }
+    ClonesScreen(pilot, ui, now, names)
+}
+
+@Composable
+private fun SkillBrowserRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(SkillBrowserUi(pilot = pilot, loading = container != null)) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { SkillBrowserLoader(container).loadGroups(pilot) }.getOrElse {
+            SkillBrowserUi(pilot = pilot, note = "Skills could not be loaded: ${it.message}")
+        }
+    }
+
+    SkillBrowserScreen(pilot, ui, onExpandGroup = { group ->
+        if (pilot == null || container == null) return@SkillBrowserScreen
+        ui = ui.copy(loadingGroup = group.groupId)
+        scope.launch {
+            val skills = runCatching { SkillBrowserLoader(container).loadGroupSkills(group.groupId, group.typeIds, pilot) }.getOrDefault(emptyList())
+            ui = ui.copy(
+                expandedSkills = ui.expandedSkills + (group.groupId to skills),
+                loadingGroup = if (ui.loadingGroup == group.groupId) null else ui.loadingGroup,
+            )
+        }
+    })
+}
+
+@Composable
+private fun WalletRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(WalletUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { WalletLoader(container).load(pilot) }.getOrElse {
+            WalletUi(pilot = pilot, note = "Wallet could not be read: ${it.message}")
+        }
+    }
+    WalletScreen(pilot, ui)
+}
+
+@Composable
+private fun OrdersRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    val now = rememberNow(periodMillis = 60_000)
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(OrdersUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { OrdersLoader(container).load(pilot) }.getOrElse {
+            OrdersUi(pilot = pilot, note = "Orders could not be read: ${it.message}")
+        }
+    }
+    OrdersScreen(pilot, ui, now)
+}
+
+@Composable
+private fun ContractsRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ContractsUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ContractsLoader(container).load(pilot) }.getOrElse {
+            ContractsUi(pilot = pilot, note = "Contracts could not be read: ${it.message}")
+        }
+    }
+    ContractsScreen(pilot, ui)
+}
+
+@Composable
+private fun KillmailsRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(KillmailsUi(pilot = pilot, loading = container != null)) }
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { KillmailsLoader(container).load(pilot) }.getOrElse {
+            KillmailsUi(pilot = pilot, note = "Killmails could not be read: ${it.message}")
+        }
+    }
+    KillmailsScreen(pilot, ui)
+}
+
+@Composable
+private fun ServerStatusRoute(@Suppress("UNUSED_PARAMETER") ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    var ui by remember { mutableStateOf(ServerStatusUi(loading = container != null)) }
+    LaunchedEffect(Unit) {
+        if (container == null) return@LaunchedEffect
+        ui = runCatching { ServerStatusLoader(container).load() }.getOrElse {
+            ServerStatusUi(note = "Server status could not be read: ${it.message}")
+        }
+    }
+    ServerStatusScreen(ui)
 }
