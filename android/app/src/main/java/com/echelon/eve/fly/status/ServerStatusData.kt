@@ -27,7 +27,7 @@ class ServerStatusLoader(private val c: AppContainer) {
         val vip = (status["vip"] as? JsonPrimitive)?.booleanOrNull ?: false
 
         return ServerStatusUi(
-            online = players != null && !vip,
+            online = players != null,
             playerCount = players,
             serverVersion = version,
             startTime = startTime,

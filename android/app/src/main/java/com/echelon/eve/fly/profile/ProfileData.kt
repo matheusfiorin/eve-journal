@@ -64,7 +64,7 @@ val BLOODLINES = mapOf(
     4 to "Brutor", 5 to "Sebiestor", 6 to "Vherokior",
     7 to "Amarr", 8 to "Ni-Kunni", 9 to "Khanid",
     10 to "Intaki", 11 to "Gallente", 12 to "Jin-Mei",
-    13 to "Drifter", 14 to "Achura",
+    13 to "Drifter",
 )
 
 class ProfileLoader(private val c: AppContainer) {

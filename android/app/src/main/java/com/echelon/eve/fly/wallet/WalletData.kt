@@ -78,7 +78,7 @@ class WalletLoader(private val c: AppContainer) {
         val journalOp = state.private?.op("journal")
         val transactionsOp = state.private?.op("transactions")
 
-        val balance = walletOp?.value?.let {
+        val balance = walletOp?.takeIf { it.permission != false }?.value?.let {
             (it as? JsonPrimitive)?.double
         }
 

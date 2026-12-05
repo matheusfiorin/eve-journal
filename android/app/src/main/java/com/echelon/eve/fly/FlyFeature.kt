@@ -249,7 +249,7 @@ private fun SkillBrowserRoute(ctx: ScreenContext) {
             val skills = runCatching { SkillBrowserLoader(container).loadGroupSkills(group.groupId, group.typeIds, pilot) }.getOrDefault(emptyList())
             ui = ui.copy(
                 expandedSkills = ui.expandedSkills + (group.groupId to skills),
-                loadingGroup = null,
+                loadingGroup = if (ui.loadingGroup == group.groupId) null else ui.loadingGroup,
             )
         }
     })
