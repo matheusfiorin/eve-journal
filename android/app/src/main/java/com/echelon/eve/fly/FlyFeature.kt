@@ -42,6 +42,9 @@ import com.echelon.eve.fly.jobs.JobsScreen
 import com.echelon.eve.fly.jobs.JobsUi
 import com.echelon.eve.fly.live.LiveScreen
 import com.echelon.eve.fly.live.LiveUi
+import com.echelon.eve.fly.clones.ClonesLoader
+import com.echelon.eve.fly.clones.ClonesScreen
+import com.echelon.eve.fly.clones.ClonesUi
 import com.echelon.eve.fly.profile.ProfileLoader
 import com.echelon.eve.fly.profile.ProfileScreen
 import com.echelon.eve.fly.profile.ProfileUi
@@ -82,6 +85,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 40) { SkillsRoute(it) })
         registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 35) { JobsRoute(it) })
         registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
+        registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
     }
 }
 
@@ -178,4 +182,22 @@ private fun ProfileRoute(ctx: ScreenContext) {
         }
     }
     ProfileScreen(pilot, ui, names)
+}
+
+@Composable
+private fun ClonesRoute(ctx: ScreenContext) {
+    val container = LocalAppContainer.current
+    val now = rememberNow(periodMillis = 60_000)
+    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
+    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
+    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    var ui by remember(pilot) { mutableStateOf(ClonesUi(pilot = pilot, loading = container != null)) }
+    val names = container?.eveNames?.names?.collectAsStateWithLifecycle()?.value ?: emptyMap()
+    LaunchedEffect(pilot, pilots) {
+        if (pilot == null || container == null) return@LaunchedEffect
+        ui = runCatching { ClonesLoader(container).load(pilot) }.getOrElse {
+            ClonesUi(pilot = pilot, note = "Clones could not be read: ${it.message}")
+        }
+    }
+    ClonesScreen(pilot, ui, now, names)
 }
