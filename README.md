@@ -101,6 +101,9 @@ The page is static ES modules with no build step. `app.js` boots the app and rou
 
 ## Industrial Intelligence (in development)
 
+The [reconstructed implementation plan](docs/plans/industrial/README.md) maps the proposal and open PRs to indexed
+requirements, decisions, milestone tasks and fresh-session prompts. Its checker validates structural coverage.
+
 Industrial Intelligence is being developed incrementally: [scope, decisions and the normalized catalog contract](docs/briefs/industrial-intelligence.md).
 `industrial-catalog.js` validates that internal contract with synthetic unit tests; it is not yet connected to Build or the SDE HTTP collector.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,

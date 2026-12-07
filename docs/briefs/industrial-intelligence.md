@@ -23,15 +23,18 @@ is not integrated into it and does not yet price production lots.
 
 ## Phases and status
 
+The [2026-12-07 reconstruction](../plans/industrial/README.md) records exact PR evidence, indexed requirements,
+decisions, acceptance gates and handoff tasks. The table below distinguishes code in review from app availability.
+
 | Phase | Delivery | Status |
 |---|---|---|
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
-| 1 | SDE adapter, incremental collection, atomic publication and cache | Planned; requires 0B |
-| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Planned |
-| 3 | Market depth, immediate sale/orders and regional history | Planned |
+| 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented in open PR #17; maintainer re-review pending; not merged |
+| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | Draft implementations #18/#19/#22; native fees and real financial/client reconciliation pending |
+| 3 | Market depth, immediate sale/orders and regional history | Draft depth/collector/immediate projection #20/#21/#23; sell listings and regional history pending |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
-| 5 | Web/Android Build screens and versioned shared plans | Planned |
+| 5 | Web/Android Build screens and versioned shared plans | Planned; new engines remain outside both clients and sharing |
 
 Source capture instructions, immutable provenance and preliminary native-field mapping are in
 [industrial-source-validation.md](industrial-source-validation.md). Capturing files does not homologate their schemas.
@@ -42,8 +45,9 @@ pagination and later operational acceptance checks are in [industrial-esi-contra
 ## Internal contract: industrial-catalog.js
 
 `buildIndustrialCatalog(snapshot)` is pure: no HTTP, file writes, global clock or DOM. Its input is an internal
-normalized contract, not native SDE HTTP/ZIP JSON. A future adapter must validate the source schema and explicitly
-map fields. Catalog unit fixtures are synthetic; separate source-contract tests use labelled official projections.
+normalized contract, not native SDE HTTP/ZIP JSON. The adapter in open PR #17 validates the source schema and explicitly
+maps fields; it is not merged into this base. Catalog unit fixtures are synthetic; separate source-contract tests use
+labelled official projections.
 Neither suite is a production source adapter or a financial/game-client reconciliation.
 
 The module is not imported by Build, bundled for Android or copied into the Pages artifact yet. Add deployment
