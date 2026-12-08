@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type and T004 first flows done).** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type, T004 first flows and T005 e2e job done).** Delivery: one final PR from `feat/android-e2e-ci`.
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -286,6 +286,41 @@ Decisions:
   direct `http.newCall(...).await()` caller). `await()` now reads the body on OkHttp's thread (`AwaitTest`).
 - First green run: [48112491419](https://github.com/matheusfiorin/eve-journal/actions/runs/48112491419): haul-route
   120 s (MP4 117 s, 3.2 MB), navigation 43 s, sign-in 41 s, each on its first attempt.
+
+### As built (T005)
+- Runner (`android/e2e/run.mjs`): after the flows, three run-wide checks fail the job even when every flow passed:
+  `unknown-paths` (`out/unknown-paths.log` not empty, FR-003), `e2e-blocked` (an `E2E-BLOCKED <host>` line in any
+  attempt's `logcat.txt`, FR-012) and `forbidden-hosts` (every text file under `out/` — Maestro output, logcat, server
+  log, the server's stdout `server.out` — scanned case-insensitively for the Worker host read from `build.gradle.kts`,
+  `workers.dev`, `eveonline.com`, `evetech.net`; images and videos skipped, FR-004). Each failed check is a line in the
+  job summary and an `::error` annotation. `report.json` is `{flows, checks, artifacts}` (for T006) and is rewritten
+  after every flow, so a run the step's time limit cuts short still leaves one.
+- Artifacts: the runner lists them in `out/artifacts.json`: `demo-<flow>` (the passing demo's MP4, 14 days, FR-007)
+  and `e2e-failure-<flow>` (`flows/<flow>/`, every attempt of a failed or flaky flow: `last.png`, Maestro output and
+  debug folder, `screen.mp4`, `logcat.txt`, the attempt's `server.log`; 7 days, FR-006/FR-008). `upload-artifact` takes
+  one fixed name per step, so a matrix job `e2e-artifacts` (`needs: e2e`, `if: always()`) uploads each entry from the
+  e2e job's `e2e-output` artifact (the whole `out/`, 7 days).
+- Workflow: the build job is back to what `main` has (the T003 step is gone); the e2e job builds `:app:assembleE2e` and
+  runs the e2e unit tests itself, in parallel with build (no `needs`, FR-010/FR-011). AVD cache key per API level,
+  image, arch, device profile and runner image; the Flows step has `timeout-minutes: 20` inside the job's 30 so the
+  output is always uploaded.
+- A demo whose recorder stopped before Maestro ended fails as before, but with the time the flow really ran: run
+  48118581746 lost the device 26 s into its first flow and the summary said 170 s.
+- Runs (all `workflow_dispatch`, e2e job wall time; the build job takes 8–9 min beside it):
+  - cold AVD cache: [48116597621](https://github.com/matheusfiorin/eve-journal/actions/runs/48116597621), green,
+    7 min 37 s (APK + e2e unit tests 1 min 41 s, AVD + snapshot 83 s, flows 2 min 25 s); `demo-haul-route` 2.4 MB.
+  - warm: [48118504623](https://github.com/matheusfiorin/eve-journal/actions/runs/48118504623), green, 6 min 01 s
+    (haul-route 67 s, navigation 34 s, sign-in 33 s). FR-010 target (under 25 min warm) met.
+  - deliberate flow break (throwaway branch `spike/android-e2e-break-flow`, navigation taps a "Corporation" tab):
+    [48118574350](https://github.com/matheusfiorin/eve-journal/actions/runs/48118574350), red after two attempts,
+    `::error` "navigation failed twice", `e2e-failure-navigation` with both attempts' evidence (Maestro: `Tap on
+    "Corporation"... FAILED`, last.png, screen.mp4, logcat, server log); the other flows passed.
+  - deliberate unknown path (throwaway branch `spike/android-e2e-break-unknown`, the fake backend forgets
+    `GET /api/journal`): [48118581746](https://github.com/matheusfiorin/eve-journal/actions/runs/48118581746), red only
+    through the check (`unknown-paths: … GET /api/journal`), every flow passed. The same run hit a real `device offline`
+    (adb lost the emulator during the first `launchApp`, the T001 symptom), so haul-route passed on the retry: it was
+    reported flaky (`::warning`, summary), its first attempt's evidence uploaded as `e2e-failure-haul-route`, and the
+    demo video still uploaded. Both throwaway branches were deleted after the runs.
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
