@@ -101,6 +101,12 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 
+// AGP 9 makes unit tests for the tested build type (debug) only; the e2e build type also gets its own, for the checks
+// in src/testE2e that its hosts all point at the fake backend.
+androidComponents {
+    beforeVariants(selector().withBuildType("e2e")) { (it as com.android.build.api.variant.HasHostTestsBuilder).hostTests[com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE]?.enable = true }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
