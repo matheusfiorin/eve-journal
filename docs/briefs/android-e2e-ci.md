@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress.** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike done).** Delivery: one final PR from `feat/android-e2e-ci`.
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -170,6 +170,55 @@ a new feature without installing the APK.
   third-party calls (FR-003, FR-012). No J-space location can reach a fixture.
 - One branch / PR for this functionality; feature status kept in this brief.
 - No new top-level browser modules; `pages.yml` copy line and `modulepreload` are untouched.
+
+### Spike results (T001)
+Throwaway branch `spike/android-e2e-emulator` (deleted after this note): a debug APK pointed at a Node fake server,
+API 35 x86_64, `pixel_6`, android-emulator-runner v2.38.0, Maestro 2.13.0 (zip pinned, sha256 checked), a matrix over
+`google_apis` and `google_apis_playstore`, three sign-in variants per run: (a) `/auth/start` answers 302 straight to
+the custom scheme, (b) a page whose link 302s, (c) the page, then Maestro `openLink` for the callback. A variant passed
+only if the server logged `GET /auth/start` then `POST /api/mobile/redeem 200` with a PKCE verifier matching the
+challenge. Runs: [1](https://github.com/matheusfiorin/eve-journal/actions/runs/48074632775) (cold cache; the app
+crashed at start, see T003 below),
+[2](https://github.com/matheusfiorin/eve-journal/actions/runs/48076403235),
+[3](https://github.com/matheusfiorin/eve-journal/actions/runs/48078479825),
+[4](https://github.com/matheusfiorin/eve-journal/actions/runs/48078511537) (via `adb reverse`, localhost),
+[5](https://github.com/matheusfiorin/eve-journal/actions/runs/48081844203),
+[6](https://github.com/matheusfiorin/eve-journal/actions/runs/48081870323) (via `10.0.2.2`).
+- **Custom Tab → custom scheme works on both images.** Both ship Chrome 124 as the Custom Tabs provider and default
+  browser. The immediate 302 (variant a) reached `MainActivity` (`ActivityTaskManager: START … dat=echelon://auth/…`)
+  and the app redeemed and opened the shell as Fiofka. All three variants passed in every image-run that kept its adb
+  connection.
+- **Chrome's first-run screen appears inside the Custom Tab** ("Welcome to Chrome"); the flow must tap
+  "Use without an account" when it is visible. No other prompt was seen.
+- **Use `10.0.2.2`, not `adb reverse`.** With `adb reverse` (and the API base on localhost), 2 of 6 image-runs lost the
+  device (`adb: device offline` at Maestro `launchApp` with clear state, while the app kept reconnecting through the
+  tunnel), which failed the remaining flows of that run. With `10.0.2.2` and no tunnel: 4 of 4 image-runs,
+  12 of 12 flows, no `device offline`. Wait for `10.0.2.2:8787` to answer before the first flow (the wait took
+  0–3 s after the APK install; one probe right after boot got "Network is unreachable").
+- **Boot and cache.** Cold boot 32–36 s, plus 82–99 s to create the AVD snapshot on a cache miss. The AVD cache
+  (`actions/cache`, key API + target + arch + `$ImageOS-$ImageVersion`) restored in every later run (16–50 s); boot
+  from the snapshot took 10–13 s. The system image is still downloaded each run (`sdkmanager`, 27–30 s); caching it is
+  optional. Emulator job, warm, 3 flows: about 5.0 min on `google_apis`, 5.1–6.4 min on `google_apis_playstore`;
+  the debug APK build on its own took 94–137 s.
+- **Maestro.** `startRecording` produced a playable MP4 (0.8 MB for about 50 s). Recording and screenshot paths must be
+  relative: absolute paths are refused ("resolves outside this run's output folder"); files land in
+  `--test-output-dir`.
+- **The app reached the internet** (Fiofka's portrait came from `images.evetech.net`): the emulator has network
+  access, so the FR-012 interceptor is needed, not optional.
+
+Decisions:
+- **Image: `google_apis`** (as planned). Same result as `google_apis_playstore`, a little faster, and `userdebug`
+  (`adb root` available if Chrome's first run ever needs to be switched off with a command-line file).
+- **FR-005: the real Custom Tab redirect**, with the 302 straight from the fake `/auth/start`. The `openLink`
+  fallback is not needed; it also worked, so it stays the fallback if Chrome changes.
+- For T003: `EchelonApi` refuses `http` except `localhost`/`127.0.0.1` (the debug app crashed at start on
+  `http://10.0.2.2`; the spike patched the check). The e2e build needs an exception for `10.0.2.2` that only that build
+  type turns on (e.g. a `BuildConfig` field passed to `EchelonApi`), with a unit test that debug and release still
+  refuse it. `AuthManager.SCHEME` is a constant `"echelon"` that `isCallback` checks, so the `echelon-e2e` scheme must
+  come from `BuildConfig` as well.
+- For T005: wait for the fake server from the emulator before the first flow; set animations off (the runner's
+  `disable-animations`); give each flow its own logcat capture, since a lost adb connection ends a running
+  `adb logcat`.
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
