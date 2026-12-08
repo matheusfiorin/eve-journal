@@ -51,9 +51,12 @@ class E2eConfigTest {
         assertEquals("10.0.2.2", EchelonApi(BuildConfig.API_BASE, OkHttpClient(), cleartextHost = e2eCleartextHost()).base.host)
     }
 
+    // The logger is the test's: android.util.Log on this JVM is Paparazzi's layoutlib, whose native println fails.
     @Test fun `the app's HTTP client refuses every other host`() {
-        val http = OkHttpClient.Builder().e2eOnly(BuildConfig.E2E_HOST).build()
+        val logged = mutableListOf<String>()
+        val http = OkHttpClient.Builder().e2eOnly(BuildConfig.E2E_HOST) { logged += it }.build()
         assertThrows(IOException::class.java) { http.newCall(Request.Builder().url("https://esi.evetech.net/latest/status/").build()).execute().close() }
+        assertEquals(listOf("E2E-BLOCKED esi.evetech.net"), logged)
     }
 
     @Test fun `no Firebase config, so FCM never reaches Google`() {
