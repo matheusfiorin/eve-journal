@@ -7,6 +7,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash, randomBytes} from 'node:crypto';
 import {request} from 'node:http';
+import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {startServer} from '../android/e2e/server.mjs';
 
 async function fake(t, options = {}) {
@@ -167,4 +169,63 @@ test('the wing socket and the favicon are known paths, not unknown ones', async 
   assert.equal(upgrade, 503);
   assert.equal((await api(s, '/favicon.ico')).status, 404);
   assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+// FR-012: the e2e app's direct calls arrive under these prefixes, with the app's own paths and query strings.
+const ESI_Q = '?compatibility_date=2025-09-26&user_agent=Echelon';
+test('/_esi/ serves the public ESI routes the app reads', async t => {
+  const s = await fake(t), ok = async (r, what) => { assert.equal(r.status, 200, what); return r.json(); };
+  const names = await ok(await fetch(`${s.url}/_esi/universe/names/${ESI_Q}`, {method:'POST', body:JSON.stringify([34, 60003760, 2124810474, 424242])}), 'names');
+  assert.deepEqual(names.map(n => n.id), [34, 60003760, 2124810474], 'an unknown id is left out, as ESI would refuse it');
+  assert.equal(names[0].name, 'Tritanium');
+  const ids = await ok(await fetch(`${s.url}/_esi/universe/ids/${ESI_Q}`, {method:'POST', body:JSON.stringify(['tritanium'])}), 'ids');
+  assert.deepEqual(ids.inventory_types, [{id:34, name:'Tritanium'}]);
+  const type = await ok(await fetch(`${s.url}/_esi/universe/types/605/${ESI_Q}`), 'type');
+  assert.equal(type.group_id, 25);
+  assert.equal(type.capacity, 400);
+  assert.equal((await ok(await fetch(`${s.url}/_esi/universe/groups/701/${ESI_Q}`), 'group')).category_id, 8);
+  assert.equal((await ok(await fetch(`${s.url}/_esi/universe/stargates/50000010/${ESI_Q}`), 'gate')).destination.system_id, 30000144);
+  assert.equal((await ok(await fetch(`${s.url}/_esi/universe/stations/60003760/${ESI_Q}`), 'station')).owner, 1000035);
+  assert.equal((await ok(await fetch(`${s.url}/_esi/corporations/1000035/${ESI_Q}`), 'corp')).faction_id, 500001);
+  assert.equal(typeof (await ok(await fetch(`${s.url}/_esi/status/${ESI_Q}`), 'status')).players, 'number');
+  assert.ok((await ok(await fetch(`${s.url}/_esi/markets/prices/?compatibility_date=2025-09-26`), 'prices')).length > 0);
+  assert.ok((await ok(await fetch(`${s.url}/_esi/industry/systems/${ESI_Q}`), 'industry')).length > 0);
+  const orders = await fetch(`${s.url}/_esi/markets/10000002/orders/${ESI_Q}&type_id=34&order_type=buy&page=1`);
+  assert.equal(orders.headers.get('x-pages'), '1');
+  assert.ok((await ok(orders, 'orders')).every(o => o.type_id === 34 && o.is_buy_order));
+  assert.deepEqual(await ok(await fetch(`${s.url}/_esi/markets/10000002/orders/${ESI_Q}&type_id=999&order_type=buy&page=1`), 'no orders'), []);
+  assert.equal((await fetch(`${s.url}/_esi/universe/types/424242/${ESI_Q}`)).status, 404, 'a known route, an unknown id');
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+test('/_images/ answers every image with a placeholder PNG', async t => {
+  const s = await fake(t);
+  for (const path of ['/_images/characters/2124810474/portrait?size=128', '/_images/types/34/icon?size=64', '/_images/types/605/render?size=256', '/_images/corporations/98999901/logo?size=64']) {
+    const r = await fetch(`${s.url}${path}`);
+    assert.equal(r.status, 200, path);
+    assert.equal(r.headers.get('content-type'), 'image/png');
+    assert.deepEqual([...new Uint8Array(await r.arrayBuffer()).slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'PNG signature');
+  }
+  assert.equal((await fetch(`${s.url}/_images/elsewhere/1`)).status, 599);
+});
+
+test('/_evescout/ and /_zkill/ serve their synthetic feeds', async t => {
+  const s = await fake(t);
+  const sigs = await (await fetch(`${s.url}/_evescout/v2/public/signatures`)).json();
+  assert.ok(sigs.length > 0 && sigs.every(x => x.signature_type === 'wormhole'));
+  const kills = await (await fetch(`${s.url}/_zkill/api/regionID/10000043/pastSeconds/3600/`)).json();
+  assert.ok(kills.length > 0 && kills.every(k => Date.parse(k.killmail_time) <= Date.now()));
+  assert.deepEqual(await (await fetch(`${s.url}/_zkill/api/regionID/10000002/pastSeconds/3600/`)).json(), []);
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+test('run on its own, the server listens on every interface (the emulator reaches it at 10.0.2.2) and writes to out/', async t => {
+  const out = await mkdtemp(join(tmpdir(), 'echelon-e2e-'));
+  const child = spawn(process.execPath, [fileURLToPath(new URL('../android/e2e/server.mjs', import.meta.url))], {env:{...process.env, E2E_PORT:'0', E2E_OUT:out}, stdio:['ignore', 'pipe', 'inherit']});
+  t.after(async () => { child.kill(); await rm(out, {recursive:true, force:true}); });
+  const line = await new Promise((ok, no) => { child.stdout.once('data', d => ok(String(d))); child.once('exit', code => no(new Error(`exited ${code}`))); });
+  const [, host, port] = line.match(/listening on http:\/\/([\d.]+):(\d+)/);
+  assert.equal(host, '0.0.0.0');
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/public/pilots`)).status, 200);
+  assert.match(await readFile(join(out, 'server.log'), 'utf8'), /GET \/api\/public\/pilots 200/);
 });

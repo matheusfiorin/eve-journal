@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike done).** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike and T002 fake backend done).** Delivery: one final PR from `feat/android-e2e-ci`.
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -147,6 +147,23 @@ a new feature without installing the APK.
   `GET/POST /api/journal`; `POST /api/session/revoke`, `/api/disconnect`, `/api/forget` → 204; `/_esi/…`,
   `/_images/…` (placeholder PNG), `/_evescout/…`, `/_zkill/…` for the paths the flows use. Everything else → 599
   (FR-003).
+- As built in T002 (`android/e2e/server.mjs`, `node android/e2e/server.mjs` → `0.0.0.0:8787`, `E2E_PORT`/`E2E_OUT`
+  override): the routes above, plus what the app calls right after sign-in (T001): `GET /api/corp`,
+  `GET /api/assets`, `POST /api/push/register` → `{registered:true}`, `GET /api/wing/socket` → 426 without a WebSocket
+  upgrade and 503 with one (the wing room is out of scope), `GET /favicon.ico` → 404 (Chrome asks for it in the
+  Custom Tab). Changes from the first cut: revoke, disconnect and forget answer 200 JSON like the Worker
+  (`{revoked}`, `{disconnected, revoked}`, `{forgotten, revoked, goals}`), because the app decodes a JSON object
+  from disconnect and forget and an empty 204 would fail; session routes answer 401 without a session the redeem
+  issued, and revoke/disconnect/forget end it. `/api/market` sends an ETag and answers 304 to it. `/_esi/` serves
+  `status`, `universe/names|ids` (POST), `universe/types|groups|categories|stargates|stations/{id}`,
+  `corporations/{id}`, `characters/{id}` (+ `corporationhistory`), `markets/prices`, `markets/{region}/orders`
+  (`X-Pages: 1`), `industry/systems`, `universe/system_kills|system_jumps`, `incursions` — a known route with an id
+  the fixtures lack is a 404, any other path 599. `/_images/{characters|corporations|alliances|types}/{id}/{kind}` →
+  a 1x1 PNG; `/_evescout/v2/public/signatures`; `/_zkill/api/regionID/{id}/pastSeconds/{n}/`. Logs in
+  `android/e2e/out/` (git-ignored): `server.log` (`<iso> METHOD path status [pilot=<id>]`, no query strings, no
+  tokens) and `unknown-paths.log` (`METHOD path`). Fixtures (`android/e2e/fixtures/*.json`, derived from
+  `e2e/fixtures.js`) write times as `{now+30h}` (ISO), `{ms now-2h}` (epoch ms) or `{day now-48h}` (date), filled at
+  serve time. EVE-Scout lists Turnur only (Thera is J-space, which FR-004 c bars from every fixture).
 - PR comment marker: `<!-- echelon-android-e2e -->`.
 
 ### Risks

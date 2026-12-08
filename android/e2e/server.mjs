@@ -15,6 +15,10 @@ export const SCHEME = 'echelon-e2e';
 const DAY = 86400000, SESSION_MS = 7 * DAY;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const MARKET_TAG = '"e2e-market-1"';
+// A 1x1 PNG in the app's surface green: every portrait, icon, render and logo (the app draws its own ring around it).
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQcDcDAAFAAKYlsxhGAAAAAElFTkSuQmCC', 'base64');
+const IMAGE = /^\/_images\/(characters|corporations|alliances|types)\/\d+\/(portrait|logo|icon|render)$/;
+const ZKILL = /^\/_zkill\/api\/regionID\/(\d+)\/pastSeconds\/\d+\/?$/;
 
 class Answer { constructor(status, body, headers = {}) { Object.assign(this, {status, body, headers}); } }
 const json = (body, status = 200, headers = {}) => new Answer(status, body, headers);
@@ -91,6 +95,37 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
     return json({applied, conflicts, denied});
   }
 
+  // Public ESI under /_esi/ (core/esi/EveNames.kt and the planners' direct calls), from esi.json. A route ESI has but
+  // with an id the fixtures lack is a 404, as ESI answers; a route that is not here at all is unknown (599).
+  function esi(m, path, q, body) {
+    const e = fx('esi'), p = path.replace(/\/?$/, '/'), id = Number(p.match(/(\d+)\/$/)?.[1]), known = (v, f = x => x) => v === undefined ? fail(404, 'Not found.') : json(f(v));
+    const name = Object.entries(e.names);
+    if (m === 'POST' && p === 'universe/names/') return Array.isArray(body) ? json(body.filter(i => e.names[i]).map(i => ({id:i, name:e.names[i]}))) : fail(400, 'Send ids.');
+    if (m === 'POST' && p === 'universe/ids/') {
+      if (!Array.isArray(body)) return fail(400, 'Send names.');
+      const found = body.flatMap(n => name.filter(([, v]) => v.toLowerCase() === String(n).toLowerCase()).map(([i, v]) => ({id:Number(i), name:v})));
+      const characters = found.filter(f => PILOTS.includes(f.id)), inventory_types = found.filter(f => f.id < 500000);
+      return json({...(characters.length ? {characters} : {}), ...(inventory_types.length ? {inventory_types} : {})});
+    }
+    if (m !== 'GET') return null;
+    if (p === 'status/') return json(e.status);
+    if (p === 'markets/prices/') return json(e.prices);
+    if (p === 'industry/systems/') return json(e.industrySystems);
+    if (p === 'universe/system_kills/') return json(e.systemKills);
+    if (p === 'universe/system_jumps/') return json(e.systemJumps);
+    if (p === 'incursions/') return json(e.incursions);
+    if (/^markets\/\d+\/orders\/$/.test(p)) return json(e.buyOrders[`${p.split('/')[1]}:${q.get('type_id')}`] || [], 200, {'X-Pages':'1'});
+    if (/^universe\/types\/\d+\/$/.test(p)) return known(e.names[id] && id < 500000 ? id : undefined, () => ({type_id:id, name:e.names[id], group_id:(e.types[id] || [1])[0], capacity:e.capacity[id] || 0, volume:1, ...(e.packaged[id] ? {packaged_volume:e.packaged[id]} : {})}));
+    if (/^universe\/groups\/\d+\/$/.test(p)) return known(e.groups[id], g => ({group_id:id, ...g}));
+    if (/^universe\/categories\/\d+\/$/.test(p)) return known(e.categories[id], c => ({category_id:id, ...c}));
+    if (/^universe\/stargates\/\d+\/$/.test(p)) return known(e.stargates[id], to => ({stargate_id:id, destination:{system_id:to}}));
+    if (/^universe\/stations\/\d+\/$/.test(p)) return known(e.stations[id], st => ({station_id:id, ...st}));
+    if (/^corporations\/\d+\/$/.test(p)) return known(e.corporations[id]);
+    if (/^characters\/\d+\/$/.test(p)) return known(e.characters[id]);
+    if (/^characters\/\d+\/corporationhistory\/$/.test(p)) return known(e.characters[Number(p.split('/')[1])] && e.corporationHistory);
+    return null;
+  }
+
   const market = req => req.headers['if-none-match'] === MARKET_TAG ? new Answer(304, null, {ETag:MARKET_TAG}) : json(fx('market'), 200, {ETag:MARKET_TAG});
 
   // Worker routes that need a session, by "METHOD path".
@@ -128,6 +163,10 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
     // Chrome asks for it when the Custom Tab loads /auth/start.
     if (m === 'GET' && p === '/favicon.ico') return fail(404, 'Not found.');
     if (SESSION.has(`${m} ${p}`)) return signedIn(req, p, m, q, body);
+    if (p.startsWith('/_esi/')) return esi(m, p.slice('/_esi/'.length), q, body);
+    if (m === 'GET' && IMAGE.test(p)) return new Answer(200, PNG, {'Content-Type':'image/png', 'Cache-Control':'max-age=86400'});
+    if (m === 'GET' && p === '/_evescout/v2/public/signatures') return json(fx('evescout'));
+    if (m === 'GET' && ZKILL.test(p)) return json(fx('zkill').regions[p.match(ZKILL)[1]] || []);
     return null;
   }
 
@@ -159,4 +198,10 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   });
   await new Promise(ok => server.listen(port, host, ok));
   return {url:`http://${host}:${server.address().port}`, close:() => new Promise(ok => { server.close(ok); server.closeAllConnections(); })};
+}
+
+// node android/e2e/server.mjs: 0.0.0.0:8787 (E2E_PORT to change it), logs in android/e2e/out/ (E2E_OUT).
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const s = await startServer({port:Number(process.env.E2E_PORT ?? 8787), out:process.env.E2E_OUT || OUT});
+  console.log(`Echelon e2e fake backend listening on ${s.url}`);
 }

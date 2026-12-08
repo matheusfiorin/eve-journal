@@ -13,19 +13,19 @@ const SYNTHETIC_CHARACTERS = 9000000000;
 // The production Worker host is read from the app's own build file, so the test follows it if it moves.
 const gradle = await readFile(new URL('../android/app/build.gradle.kts', import.meta.url), 'utf8');
 const WORKER = new URL(gradle.match(/"API_BASE",\s*"\\"(https:\/\/[^\\"]+)\\""/)[1]).host;
-export const FORBIDDEN = [WORKER, 'workers.dev', 'eveonline.com', 'evetech.net'];
+const FORBIDDEN = [WORKER, 'workers.dev', 'eveonline.com', 'evetech.net'];
 const SECRET = /token|session|^code$|refresh|access/i;
 // Id ranges that name a place (CCP's id ranges): solar systems (J-space is 31000000–31999999), celestials (planets,
 // moons, stargates), NPC stations, and player structures (about 1.02e12–1.1e12; epoch ms sit far above).
+// A round ISK amount in these ranges is flagged too: give fixtures amounts outside them rather than narrowing the scan.
 const PLACES = [[30000000, 33999999], [40000000, 50999999], [60000000, 64999999], [1000000000000, 1099999999999]];
 const JSPACE = [31000000, 31999999];
-// A round ISK amount in these ranges is flagged too: give fixtures amounts outside them rather than narrowing the scan.
 // Character ids: the old block below the NPC/corp ranges and the 2.1e9 block every character since 2016 gets.
 const CHARACTERS = [[90000000, 97999999], [2100000000, 2199999999]];
 const within = (n, [a, b]) => n >= a && n <= b;
 
 // Every problem in one fixture value, as "path: reason" strings.
-export function violations(value, allowed, path = '$') {
+function violations(value, allowed, path = '$') {
   const found = [];
   const number = (n, at) => {
     if (!Number.isInteger(n)) return;
