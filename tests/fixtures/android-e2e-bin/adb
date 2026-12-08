@@ -1,0 +1,17 @@
+#!/bin/sh
+# A stand-in for adb in tests/android-e2e-runner.test.js: just enough of logcat, screenrecord, pull and screencap.
+# The "recorder" keeps its pid next to the fake server log, so pkill stops that process and nothing else.
+pidfile="$FAKE_SERVER_LOG.recorder"
+case "$1" in
+  logcat) [ "$2" = "-c" ] && exit 0; echo "12-08 10:00:00.000  1  1 I Echelon: fake logcat"; exec sleep 30 ;;
+  pull) echo "fake mp4" > "$3"; exit 0 ;;
+  exec-out) printf 'fake png'; exit 0 ;;
+  shell)
+    case "$2" in
+      screenrecord) [ -n "$FAKE_RECORDER_STOPS" ] && exit 0; echo $$ > "$pidfile"; exec sleep 30 ;;
+      pkill) [ -n "$FAKE_RECORDER_STOPS" ] && exit 1; for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$pidfile" ] && kill "$(cat "$pidfile")" && rm -f "$pidfile" && exit 0; sleep 0.2; done; exit 1 ;;
+      rm) exit 0 ;;
+      *) echo "HTTP/1.1 404 Not Found"; exit 0 ;;
+    esac ;;
+esac
+exit 0
