@@ -59,6 +59,11 @@ jobs:
           # The run number keeps every build newer than the last, so a push build and a tagged release install over each other.
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-configuration-cache :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:verifyPaparazziDebug
+      # The e2e build type (docs/briefs/android-e2e-ci.md, T003) builds and points every host at the fake backend.
+      # T005 moves this into the e2e job, which installs that APK on an emulator.
+      - name: E2E build type
+        working-directory: android
+        run: ./gradlew --no-configuration-cache :app:assembleE2e :app:testE2eUnitTest --tests 'com.echelon.eve.e2e.*'
       - name: Keep the screenshot diffs when a test fails
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
