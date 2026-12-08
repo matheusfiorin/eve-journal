@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type, T004 first flows and T005 e2e job done).** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type, T004 first flows, T005 e2e job and T006 PR report done; the live comment is checked on the final PR).** Delivery: one final PR from `feat/android-e2e-ci`.
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -321,6 +321,31 @@ Decisions:
     (adb lost the emulator during the first `launchApp`, the T001 symptom), so haul-route passed on the retry: it was
     reported flaky (`::warning`, summary), its first attempt's evidence uploaded as `e2e-failure-haul-route`, and the
     demo video still uploaded. Both throwaway branches were deleted after the runs.
+
+### As built (T006)
+- `android/e2e/report.mjs` builds the report from the e2e job's `report.json`: the marker on the first line, the
+  runner's own flow table and checks (`summary()` from `run.mjs`, so passed / **flaky** / **failed** read the same as in
+  the e2e job summary), the e2e job result, a link to each `demo-<flow>` and `e2e-failure-<flow>` artifact (its page in
+  the run, from `GET /actions/runs/{id}/artifacts`; the run page when the id is unknown or expired) and the changed
+  snapshots. If the e2e job stopped before writing `report.json`, the report says so instead of a table.
+- Snapshots: `git diff --name-status <base>...<head>` (the same files as `--name-only`, plus whether each was added,
+  changed, renamed or deleted), kept under `android/app/src/test/snapshots/images/`, each linked at the head commit
+  (deleted ones are not linked), at most 50 listed. Range: the PR's base and head SHAs; a push's `before...after` (none
+  on a new branch's first push); a manual run's `origin/<default branch>...<sha>`.
+- Where it goes: a pull request whose head is in this repository gets the comment. `upsertComment` updates the first
+  comment by `github-actions[bot]` that starts with the marker, otherwise creates one; a person's comment quoting the
+  marker is never touched. Pushes, manual runs and fork PRs get a dry run in the job summary ("No comment was posted
+  (…). The comment would read:", the marker shown escaped, then the body). On a PR the body also goes to the summary.
+- Workflow: job `e2e-report` (`needs: [e2e, e2e-artifacts]`, `if: !cancelled() && needs.e2e.result != 'skipped'`, so it
+  also reports a red e2e job), the only job with `pull-requests: write` (plus `actions: read` for the artifact list,
+  `contents: read`); checkout with full history for the diff, `e2e-output` downloaded with `continue-on-error`.
+- Tests: `tests/android-e2e-report.test.js` (14: body, links, snapshots, context per event, upsert against an
+  in-memory thread, the REST calls against a fetch stand-in, `publish` end to end).
+- Dry run on CI: [48123715869](https://github.com/matheusfiorin/eve-journal/actions/runs/48123715869)
+  (`workflow_dispatch` on 5796b5e), every job green; `e2e-report` 57 s, token permissions `Actions: read, Contents:
+  read, Metadata: read, PullRequests: write`; the body in its log shows 3 passed, all checks passed and
+  `demo-haul-route` linked to `…/artifacts/16196142831`. The comment created and then updated on a real PR is checked
+  on the final PR (T007).
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
