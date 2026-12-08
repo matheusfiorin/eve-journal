@@ -82,6 +82,15 @@ test('judge fails a demo whose recording reached the 170 s cap, and only a demo'
   assert.deepEqual(judge(flow('a'), {exit: 0, seconds: 200, missing: null}), {ok: true, reason: null});
 });
 
+test('judge fails a demo whose recorder stopped early (adb lost the device), with the time the flow really ran', () => {
+  // CI run 48118581746: the device went offline 26 s into the first flow and took the recorder with it; the summary
+  // said "170 s" because a stopped recorder was taken for the time limit.
+  assert.deepEqual(judge(flow('d', true), {exit: 0, seconds: 26.3, missing: null, recorderStopped: true}), {ok: false, reason: 'Demo recording stopped before the flow ended (the flow ran 26 s)'});
+  assert.deepEqual(judge(flow('d', true), {exit: 0, seconds: 171, missing: null, recorderStopped: true}), {ok: false, reason: 'Demo recording cut at 170 s (the flow ran 171 s)'});
+  assert.deepEqual(judge(flow('d', true), {exit: 1, seconds: 26.3, missing: null, recorderStopped: true}), {ok: false, reason: 'Maestro failed (exit 1)'});
+  assert.deepEqual(judge(flow('a'), {exit: 0, seconds: 26.3, missing: null, recorderStopped: true}), {ok: true, reason: null});
+});
+
 const results = [
   {name: 'navigation', tags: [], demo: false, status: 'passed', attempts: [{ok: true, seconds: 31.2}]},
   {name: 'sign-in', tags: [], demo: false, status: 'flaky', attempts: [{ok: false, seconds: 40, reason: 'Maestro failed (exit 1)'}, {ok: true, seconds: 38}]},
@@ -233,10 +242,12 @@ test('deviceAttempt keeps a passing demo\'s video in demos/ and drops the record
   assert.deepEqual((await readdir(join(out, plain.dir))).sort(), ['logcat.txt', 'maestro', 'maestro.txt', 'server.log']);
 });
 
-test('deviceAttempt fails a demo whose recorder stopped on its own before the flow ended (the time limit)', unix, async t => {
+test('deviceAttempt fails a demo whose recorder stopped on its own before the flow ended, with the real duration', unix, async t => {
   const out = await device(t, {FAKE_MAESTRO_EXIT: '0', FAKE_SERVER_LINE: '', FAKE_RECORDER_STOPS: '1', FAKE_MAESTRO_SECONDS: '0.5'});
   const a = await deviceAttempt({name: 'long-demo', tags: ['demo'], demo: true, expect: [], file: '/flows/long-demo.yaml'}, 1, {out});
-  assert.deepEqual([a.ok, a.reason], [false, 'Demo recording cut at 170 s (the flow ran 170 s)']);
+  assert.equal(a.ok, false);
+  assert.match(a.reason, /^Demo recording stopped before the flow ended \(the flow ran \d+ s\)$/);
+  assert.ok(a.seconds >= 0.5 && a.seconds < 30, `seconds: ${a.seconds}`);
 });
 
 test('deviceAttempt closes system dialogs (a busy launcher\'s "isn\'t responding") before the flow starts', unix, async t => {

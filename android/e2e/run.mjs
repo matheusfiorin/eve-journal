@@ -53,11 +53,13 @@ export function serverLogMissing(expect, log) {
 // adb screenrecord stops at 180 s; a demo records at most this long, and one that reaches it was cut (FR-007).
 export const DEMO_LIMIT_S = 170;
 
-// One attempt's verdict from what happened on the device.
-export function judge(flow, {exit, seconds, missing}) {
+// One attempt's verdict from what happened on the device. recorderStopped: screenrecord ended before Maestro did, either
+// at the time limit (cut) or with the device (adb lost it); a demo's video is incomplete either way.
+export function judge(flow, {exit, seconds, missing, recorderStopped = false}) {
   if (exit !== 0) return {ok: false, reason: `Maestro failed (exit ${exit})`};
   if (missing) return {ok: false, reason: `Server log has no "${missing}"`};
   if (flow.demo && seconds >= DEMO_LIMIT_S) return {ok: false, reason: `Demo recording cut at ${DEMO_LIMIT_S} s (the flow ran ${Math.round(seconds)} s)`};
+  if (flow.demo && recorderStopped) return {ok: false, reason: `Demo recording stopped before the flow ended (the flow ran ${Math.round(seconds)} s)`};
   return {ok: true, reason: null};
 }
 
@@ -200,15 +202,15 @@ export async function deviceAttempt(f, n, {out = OUT} = {}) {
   const remote = `/sdcard/e2e-${f.name}.mp4`, t0 = Date.now();
   const recorder = spawn('adb', ['shell', 'screenrecord', '--time-limit', String(DEMO_LIMIT_S), '--bit-rate', '4000000', remote], {stdio: 'ignore'});
   const m = await run('maestro', ['test', '--test-output-dir', join(dir, 'maestro'), '--debug-output', join(dir, 'maestro'), f.file], {file: join(dir, 'maestro.txt'), timeoutMs: MAESTRO_TIMEOUT_MS});
-  // A recorder that already stopped on its own hit the time limit: the recording is cut.
-  const cut = over(recorder), seconds = cut ? DEMO_LIMIT_S : (Date.now() - t0) / 1000;
+  // A recorder that already stopped on its own hit the time limit or lost the device: the recording is incomplete.
+  const recorderStopped = over(recorder), seconds = (Date.now() - t0) / 1000;
   await adb('shell', 'pkill', '-INT', 'screenrecord');
   await exited(recorder, 15_000);
   await adb('pull', remote, join(dir, 'screen.mp4')); await adb('shell', 'rm', '-f', remote);
   logcat.kill(); await exited(logcat, 5_000); await new Promise(ok => logFile.end(ok));
   const log = (await readFile(serverLog).catch(() => Buffer.alloc(0))).subarray(before).toString('utf8');
   await writeFile(join(dir, 'server.log'), log);
-  const verdict = judge(f, {exit: m.code, seconds, missing: serverLogMissing(f.expect, log)});
+  const verdict = judge(f, {exit: m.code, seconds, missing: serverLogMissing(f.expect, log), recorderStopped});
   const a = {...verdict, seconds: Math.round(seconds * 10) / 10, dir: relative(out, dir)};
   if (!verdict.ok) {
     // The screen as the flow left it (Maestro's own failure screenshot is in maestro/ too).
