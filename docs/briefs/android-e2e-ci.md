@@ -1,6 +1,8 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
 Status: **spec approved by the owner (Dec 2026); implementation in progress.** Delivery: one final PR from `feat/android-e2e-ci`.
+Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
+EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
 ## Spec
 
@@ -26,37 +28,68 @@ a new feature without installing the APK.
 
 ### Functional requirements (EARS)
 - **FR-001** When a pull request or a push to main changes the paths the Android workflow already watches, the workflow
-  shall run every E2E flow under `android/e2e/flows/` on an Android emulator.
+  shall run every E2E flow under `android/e2e/flows/` (not `common/`) on an Android emulator.
 - **FR-002** The E2E job shall test an APK built from the same commit, from a dedicated build type whose only
-  differences from debug are the API base URL (the local fake backend), cleartext allowed to that host only, the
-  sign-in callback scheme and its own application id suffix.
+  differences from debug are the network base URLs (the local fake backend, FR-012), cleartext allowed to `10.0.2.2`
+  only, the sign-in callback scheme `echelon-e2e` and its own application id suffix `.e2e`.
 - **FR-003** The E2E build shall never reach the production Worker, EVE SSO or ESI. If the app requests a path the
-  fake backend does not know, the fake backend shall answer 599 and log the path, and the job shall fail.
+  fake backend does not know, the fake backend shall answer 599 and append `METHOD path` to
+  `android/e2e/out/unknown-paths.log`. If that log is not empty when the flows end, then the job shall fail, even when
+  every flow passed (the app may swallow the error).
 - **FR-004** The fake backend shall serve only synthetic data: no pilot location, wallet, asset, contact or token from
   the real pilots may appear in fixtures, logs, screenshots or videos. The pilots' public ids and names may be used
-  (they are already in the repo).
+  (they are already in the repo). A Node test (`tests/android-e2e-fixtures.test.js`) shall fail when any fixture:
+  (a) contains the production Worker host, `eveonline.com` or `evetech.net`;
+  (b) has a `token`, `session`, `code`, `refresh` or `access` value that does not start with `e2e-`;
+  (c) has a solar system id in J-space (31000000–31999999), or a location/station/structure id that is not in
+  `android/e2e/fixtures/allowed-locations.json` (public high-sec NPC places only: Jita, Amarr, Tama, Jita IV-4, …);
+  (d) has a character id that is neither one of the two pilots' public ids nor in the synthetic block ≥ 9000000000.
+  After the flows, the job shall scan the text artifacts (Maestro output, logcat, server log) for the strings in (a)
+  and fail if any is found.
 - **FR-005** The sign-in flow shall be tested through the app's real path: Connect → `/auth/start` (fake) →
-  `echelon-e2e://auth/callback?code=…` → `POST /api/mobile/redeem` (fake) → the pilot shows as connected.
+  `echelon-e2e://auth/callback?code=…` → `POST /api/mobile/redeem` (fake) → the pilot shows as connected. The fake
+  `/auth/start` shall require `pilot`, `client=android` and a `challenge`; the fake redeem shall answer 400 unless the
+  code is one it issued and the S256 of the sent verifier equals that challenge. The flow passes only if the server
+  log shows `GET /auth/start` followed by a 200 `POST /api/mobile/redeem` for the same pilot, and the UI shows the
+  pilot as connected. If T001 shows the Custom Tab cannot follow the 302 to the custom scheme, the callback may be
+  fired with Maestro `openLink` (the Custom Tab still loads `/auth/start`; the PKCE redeem stays real); T001 records
+  that decision in this brief and the owner is told in the T001 report.
 - **FR-006** If a flow fails, then the job shall upload, for that flow: the last screenshot, the Maestro output,
-  the recording up to the failure, and the app's logcat.
+  the recording up to the failure, the app's logcat and the server log, as artifact `e2e-failure-<flow>`, kept 7 days.
 - **FR-007** Where a flow carries the `demo` tag, the job shall record the screen for that flow and upload the MP4 as
-  an artifact named `demo-<flow>`, kept 14 days.
-- **FR-008** If an E2E flow fails, then the job shall retry that flow once; a flow that passes only on retry shall be
-  reported as flaky in the job summary, not silently as passed.
-- **FR-009** When the E2E job finishes on a pull request, the workflow shall create or update a single PR comment
-  (found by a hidden marker) with each flow's result, links to the demo artifacts and the list of changed Paparazzi
-  snapshots.
-- **FR-010** The E2E job shall run in parallel with the existing build job and not slow it down. It shall finish in
-  under 25 minutes with a warm cache.
-- **FR-011** The existing checks (bundle check, assembleDebug/Release, unit tests, verifyPaparazzi) shall keep running
-  unchanged.
+  an artifact named `demo-<flow>`, kept 14 days. A demo flow shall record at most 170 s (adb `screenrecord` stops at
+  180 s); the runner shall fail a demo whose recording is cut. If a demo MP4 is larger than 30 MB, the job shall emit
+  a warning annotation.
+- **FR-008** If an E2E flow fails, then the job shall retry that flow exactly once. A flow that fails twice fails the
+  job. A flow that passes only on retry shall be reported as **flaky** in the job summary, in the PR comment (FR-009)
+  and as a `::warning` annotation naming the flow — never silently as passed; the check stays green. The first
+  attempt's FR-006 evidence is uploaded for flaky flows too.
+- **FR-009** When the E2E job finishes on a pull request from this repository, the workflow shall create or update a
+  single PR comment (found by the hidden marker `<!-- echelon-android-e2e -->`) with each flow's result
+  (passed / flaky / failed), links to the run's demo artifacts and the list of files changed under
+  `android/app/src/test/snapshots/images/` in the PR (`git diff --name-only <base>...<head>`). A second run updates
+  the same comment; it never adds another. On a push to main, or a PR from a fork, there is no comment; the same
+  report goes to the job summary only.
+- **FR-010** The E2E job shall run in parallel with the existing build job (no `needs: build`) and shall have
+  `timeout-minutes: 30`. Target: under 25 minutes with a warm cache, measured on the T005 run and recorded here.
+- **FR-011** The existing checks (bundle check, assembleDebug/Release, unit tests, verifyPaparazzi, release job)
+  shall keep running unchanged.
+- **FR-012** The E2E build shall send every request the app makes on its own (the Worker API, public ESI
+  `esi.evetech.net`, the image server `images.evetech.net`, EVE-Scout `api.eve-scout.com`, zKillboard `zkillboard.com`)
+  to the fake backend, under the prefixes `/`, `/_esi/`, `/_images/`, `/_evescout/`, `/_zkill/`. In the e2e build,
+  the app's HTTP clients shall refuse any request to a host other than `10.0.2.2:8787` and log `E2E-BLOCKED <host>`;
+  if that line appears in logcat, then the job shall fail. A Node test shall fail if a hard-coded `https://` URL that
+  is used for a network call appears in `android/app/src/main/java` outside the configurable base URLs.
 
 ### Acceptance criteria
 - A PR with these changes shows a green `Android / e2e` check, with at least: shell navigation across Plan, Fly and
   Corp; sign-in for one pilot (FR-005); one demo flow producing a playable MP4.
 - Breaking a flow on purpose (e.g. renaming a tab label in a throwaway commit) turns the check red and uploads the
   FR-006 evidence. That commit is not merged.
-- Grepping the fixtures and the artifacts for the production API host finds nothing.
+- A deliberate request to an unknown path (throwaway commit) turns the check red through FR-003. Not merged.
+- Grepping the fixtures and the artifacts for the production API host, `eveonline.com` and `evetech.net` finds
+  nothing (automated by FR-004).
+- `npm run check` and `npm test` pass locally, including the new fixture, server and host tests.
 
 ### Out of scope
 - Physical devices, Firebase Test Lab, multiple API levels or a device matrix (later, if needed).
@@ -68,69 +101,93 @@ a new feature without installing the APK.
 ### Clarifications (resolved)
 - Tool: Maestro (YAML flows, built-in recording), chosen by the owner over Compose UI tests.
 - Videos only for flows tagged `demo`, not for every flow.
+- Owner approved the spec, pushes to `feat/android-e2e-ci` / `spike/*`, and a single final PR ("Aprovo tudo, apenas
+  um PR final").
+- Defaults taken in rev. 2 (owner may override): a flaky flow keeps the check green with a warning (FR-008); e2e runs
+  on every Android PR, no label gate (FR-001); `openLink` is the accepted FR-005 fallback.
 
 ## Plan
 
 ### Technical context
-- CI: GitHub-hosted `ubuntu-latest` (KVM available, free for this public repo).
+- CI: GitHub-hosted `ubuntu-latest` (KVM available; the repo is public, so minutes are free).
 - Emulator: `reactivecircus/android-emulator-runner`, API 35, `google_apis` x86_64, AVD snapshot cached by
-  `actions/cache` (key: API level + target + runner image).
+  `actions/cache` (key: API level + target + runner image). Actions pinned by SHA like the rest of the workflow.
 - Flows: Maestro CLI, pinned version, installed in the job; flows in `android/e2e/flows/*.yaml`, shared sub-flows in
   `android/e2e/flows/common/`.
 - Fake backend: a small Node server (`android/e2e/server.mjs`, no new dependencies) on `0.0.0.0:8787`, reached from
   the emulator at `http://10.0.2.2:8787`. Fixtures in `android/e2e/fixtures/*.json`, derived where possible from the
-  web's mocked backend (`e2e/fixtures.js`, `e2e/data/`) so both clients see the same synthetic world.
+  web's mocked backend (`e2e/fixtures.js`) so both clients see the same synthetic world.
+- Hosts the app calls directly today (found in `android/app/src/main/java`): `EveNames.ESI`
+  (`core/esi/EveNames.kt`), `Portrait.BASE` (`ui/components/Portrait.kt`), EVE-Scout (`plan/explore/ExploreRoute.kt`),
+  zKillboard (`plan/haul/HaulRoute.kt`). Links opened in the browser (dotlan) are not requests and are not touched.
 
 ### Files
 - `android/app/build.gradle.kts`: new build type `e2e` (`initWith(debug)`, `applicationIdSuffix = ".e2e"`,
-  `API_BASE = "http://10.0.2.2:8787"`, `authScheme = "echelon-e2e"`, `matchingFallbacks += "debug"`).
-- `android/app/src/e2e/res/xml/network_security_config.xml` + manifest overlay: cleartext only for `10.0.2.2`.
-- `android/e2e/server.mjs`, `android/e2e/fixtures/`, `android/e2e/flows/`, `android/e2e/README.md` (how to add a flow,
-  how to tag a demo, how to run it on a local emulator).
+  `API_BASE = "http://10.0.2.2:8787"`, plus `ESI_BASE`, `IMAGES_BASE`, `EVESCOUT_BASE`, `ZKILL_BASE` fields whose
+  default/debug/release values are today's URLs, `authScheme = "echelon-e2e"`, `matchingFallbacks += "debug"`,
+  `resValue shortcut_package`).
+- The four call sites above read their base from `BuildConfig` instead of a constant (same values outside e2e).
+- `android/app/src/e2e/`: network security config + manifest overlay (cleartext only for `10.0.2.2`), and an OkHttp
+  interceptor that blocks other hosts (FR-012), installed only in the e2e source set.
+- `android/e2e/server.mjs`, `android/e2e/fixtures/` (incl. `allowed-locations.json`), `android/e2e/flows/`,
+  `android/e2e/README.md` (how to add a flow, how to tag a demo, how to run it on a local emulator).
 - `.github/workflows/android.yml`: new `e2e` job (builds `:app:assembleE2e` itself to stay parallel), then a report
   step for FR-009 with `pull-requests: write` scoped to that job only.
-- A runner script (`android/e2e/run.sh` or `.mjs`): run flows one by one, retry once (FR-008), record demos (FR-007),
-  write `$GITHUB_STEP_SUMMARY`.
-- `tests/`: a Node test that loads every fixture and fails on the production host or on fields that look like real
-  private data (FR-004), plus a test that `server.mjs` answers 599 to unknown paths (FR-003).
+- A runner script (`android/e2e/run.mjs`): run flows one by one, retry once (FR-008), record demos (FR-007), check
+  `unknown-paths.log`, `E2E-BLOCKED` and the forbidden-host scan (FR-003/004/012), write `$GITHUB_STEP_SUMMARY` and a
+  `report.json` for the comment step.
+- `tests/`: `android-e2e-fixtures.test.js` (FR-004 rules a–d), `android-e2e-server.test.js` (599 + log for unknown
+  paths, PKCE redeem, prefixes), `android-e2e-hosts.test.js` (FR-012 static check), runner/report unit tests.
 
 ### Contracts
-- Fake endpoints (first cut, from `EchelonApi.kt` and `AuthManager.kt`): `GET /auth/start` → 302 to
-  `echelon-e2e://auth/callback?code=e2e-<pilot>&pilot=<id>`; `POST /api/mobile/redeem` → `{pilot, session, expires}`
-  (43-char token, expiry within 31 days); `GET /api/session`, `/api/sync`, `/api/public/pilots`, `/api/market?v=2`,
-  `/api/market/universe`, `/api/wing`, `/api/live`, `GET/POST /api/journal`; `POST /api/session/revoke`,
-  `/api/disconnect`, `/api/forget` → 204. Everything else → 599 (FR-003).
+- Fake endpoints (first cut, from `EchelonApi.kt` and `AuthManager.kt`): `GET /auth/start?pilot&client=android&challenge`
+  → 302 to `echelon-e2e://auth/callback?code=e2e-<pilot>-<n>&pilot=<id>`; `POST /api/mobile/redeem {code, verifier}` →
+  `{pilot, session, expires}` (`session` = `e2e-` + 39 chars, expiry within 31 days) or 400; `GET /api/session`,
+  `/api/sync`, `/api/public/pilots`, `/api/market?v=2`, `/api/market/universe`, `/api/wing`, `/api/live`,
+  `GET/POST /api/journal`; `POST /api/session/revoke`, `/api/disconnect`, `/api/forget` → 204; `/_esi/…`,
+  `/_images/…` (placeholder PNG), `/_evescout/…`, `/_zkill/…` for the paths the flows use. Everything else → 599
+  (FR-003).
 - PR comment marker: `<!-- echelon-android-e2e -->`.
 
 ### Risks
-- **Custom Tab on the emulator.** `google_apis` images may not ship a browser able to follow the 302 to the custom
-  scheme. Spike first (T001). Fallback: `google_apis_playstore` (has Chrome), or let the flow tap Connect (which
-  stores the PKCE verifier) and then fire the callback with Maestro `openLink`; the redeem path stays real.
-- **Flakiness.** Emulator boot and animations. Mitigation: snapshot cache, animations disabled via adb, Maestro waits
-  on elements instead of sleeps, one retry reported as flaky (FR-008). No test is loosened to pass.
-- **Run time / cost.** ~10–15 min extra per Android PR, in parallel. Free on public repos.
+- **Emulator in CI.** Boot time, KVM availability and animation flakiness. Mitigation: AVD snapshot cache, animations
+  disabled via adb, Maestro waits on elements instead of sleeps, one retry reported as flaky (FR-008). No test is
+  loosened to pass. T001 proves boot + install before anything else is built.
+- **Custom Tab + custom-scheme redirect.** `google_apis` images may not ship a browser able to follow the 302 to
+  `echelon-e2e://`, or may show a chooser. Spike first (T001). Fallbacks: `google_apis_playstore` (has Chrome), or
+  `openLink` for the callback (FR-005).
+- **CI minutes and video size.** ~10–15 min extra per Android PR, in parallel (free on a public repo; 30-min cap).
+  Videos: 170 s cap per demo, 30 MB warning, 14-day retention; failure evidence 7 days.
+- **Direct third-party calls.** The app calls ESI, the image server, EVE-Scout and zKillboard without the Worker; a
+  missed call site would leak to the internet. Mitigated by the e2e host-blocking interceptor and the static test
+  (FR-012).
 - **Artifacts are visible** to signed-in GitHub users on a public repo. Acceptable only because of FR-004; the
-  fixture test enforces it.
+  fixture test and the artifact scan enforce it.
 
 ### Constitution check (`docs/briefs/agent-rules.md`, `RESUME.md`)
-- Tests are added, none weakened; flaky retries are reported, not hidden.
-- Pilots' private data: synthetic only, enforced by a test (FR-004); no production calls (FR-003).
+- Tests are added, none weakened; flaky retries are reported, not hidden (FR-008).
+- Pilots' private data: synthetic only, enforced by a test and an artifact scan (FR-004); no production or
+  third-party calls (FR-003, FR-012). No J-space location can reach a fixture.
 - One branch / PR for this functionality; feature status kept in this brief.
 - No new top-level browser modules; `pages.yml` copy line and `modulepreload` are untouched.
 
 ## Tasks
-Each task ends with the CI run on its branch green (local Android builds are not possible on the agent machine).
-- **T001 Spike: emulator + Custom Tab + custom scheme.** Throwaway branch: boot the emulator in CI, install the debug
-  APK, check whether a 302 to a custom scheme from a Custom Tab reaches the app. Decide the image and the FR-005
-  approach. Output: a note in this brief.
-- **T002 Fixture privacy test + fake backend** (`android/e2e/server.mjs`, fixtures, Node tests for FR-003/FR-004).
-  Tests first. Verify: `npm run check`, `npm test`.
-- **T003 `e2e` build type** (build.gradle.kts, network security config, scheme). Depends on T001. Verify: CI builds
-  `assembleE2e`; a unit test asserts the e2e `API_BASE` points at `10.0.2.2`.
-- **T004 First flows**: shell navigation; sign-in (FR-005); one `demo` flow. Depends on T002 and T003. Verify: flows
-  pass in CI.
-- **T005 E2E job in android.yml**: emulator, cache, server, flows, retry, recording, artifacts (FR-001, 006, 007, 008,
-  010, 011). Depends on T004. Verify: green run; a deliberate break turns it red with evidence (then dropped).
-- **T006 PR report comment** (FR-009). Depends on T005. Verify: comment created on the PR, then updated (not
-  duplicated) by a second push.
-- **T007 Docs**: `android/e2e/README.md`, `android/README.md` section, status in this brief. Depends on T006.
+Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
+machine). Node tasks verify with `npm run check` and `npm test` locally. On the board the cards run in sequence on
+the shared branch `feat/android-e2e-ci` (T002 could run beside T001, but they share one worktree).
+- **T001 Spike: emulator + Custom Tab + custom scheme** (risk for FR-001, FR-005). Throwaway branch: boot the
+  emulator in CI, install the debug APK, check whether a 302 to a custom scheme from a Custom Tab reaches the app;
+  measure cold/warm boot. Decide the image and the FR-005 approach. Output: a note in this brief.
+- **T002 Fake backend + privacy tests** (FR-003, FR-004, FR-005 server side, FR-012 prefixes): `server.mjs`,
+  fixtures, `allowed-locations.json`, Node tests. Tests first. Verify: `npm run check`, `npm test`.
+- **T003 `e2e` build type** (FR-002, FR-011, FR-012): build type, BuildConfig base URLs, network security config,
+  scheme, host-blocking interceptor, static host test. Depends on T001. Verify: CI builds `assembleE2e`; unit test
+  asserts every e2e base URL points at `http://10.0.2.2:8787`; existing checks unchanged; `npm test`.
+- **T004 First flows** (FR-001, FR-005, FR-007 tag): shell navigation; sign-in; one `demo` flow. Depends on T002 and
+  T003. Verify: flows pass in CI.
+- **T005 E2E job in android.yml** (FR-001, FR-003, FR-004 scan, FR-006, FR-007, FR-008, FR-010, FR-011, FR-012 check):
+  emulator, cache, server, runner, retry, recording, artifacts. Depends on T004. Verify: green run; deliberate breaks
+  (flow and unknown path) turn it red with evidence (then dropped); duration recorded.
+- **T006 PR report comment** (FR-008 reporting, FR-009). Depends on T005. Verify: comment created on the PR, then
+  updated (not duplicated) by a second push.
+- **T007 Docs**: `android/e2e/README.md`, `android/README.md` section, status in this brief. Depends on T005 and T006.
