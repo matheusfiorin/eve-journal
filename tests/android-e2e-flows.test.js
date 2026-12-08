@@ -36,7 +36,8 @@ test('every flow and shared step drives the e2e app and waits on elements, not o
 
 test('navigation visits Plan, Fly and Corp through the bottom bar and checks each one is selected', async () => {
   const text = await readFile(join(DIR, 'navigation.yaml'), 'utf8');
-  for (const tab of ['Plan', 'Fly', 'Corp']) assert.match(text, new RegExp(`text: "${tab}"\\n\\s+selected: true`), `${tab} selected`);
+  // The bar's cell is the selected node; its label is a child (the hub's title shows the same word, never selected).
+  for (const tab of ['Plan', 'Fly', 'Corp']) assert.match(text, new RegExp(`selected: true\\n\\s+containsChild: "${tab}"`), `${tab} selected`);
 });
 
 test('sign-in goes through the real path: /auth/start, then a 200 redeem for the same pilot, then connected', async () => {

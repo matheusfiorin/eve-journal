@@ -9,15 +9,15 @@ tags: [shell]
 # Each tab is checked by the bottom bar's selected cell and the hub's own line under its title.
 - extendedWaitUntil:
     visible:
-      text: "Plan"
       selected: true
+      containsChild: "Plan"
     timeout: 30000
 - assertVisible: "Decide what to do next"
 - tapOn: "Fly"
 - extendedWaitUntil:
     visible:
-      text: "Fly"
       selected: true
+      containsChild: "Fly"
     timeout: 15000
 - extendedWaitUntil:
     visible: "Timers and help while you play"
@@ -25,8 +25,8 @@ tags: [shell]
 - tapOn: "Corp"
 - extendedWaitUntil:
     visible:
-      text: "Corp"
       selected: true
+      containsChild: "Corp"
     timeout: 15000
 - extendedWaitUntil:
     visible: "Structures, wallet and assets"
@@ -34,8 +34,8 @@ tags: [shell]
 - tapOn: "Plan"
 - extendedWaitUntil:
     visible:
-      text: "Plan"
       selected: true
+      containsChild: "Plan"
     timeout: 15000
 - extendedWaitUntil:
     visible: "Decide what to do next"

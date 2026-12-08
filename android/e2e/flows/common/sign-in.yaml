@@ -17,7 +17,7 @@ appId: com.echelon.eve.e2e
       - tapOn: "Use without an account"
 - extendedWaitUntil:
     visible:
-      text: "Plan"
       selected: true
+      containsChild: "Plan"
     timeout: 60000
 - assertVisible: "Decide what to do next"
