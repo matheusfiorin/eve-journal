@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import {createHash, randomBytes} from 'node:crypto';
 import {request} from 'node:http';
 import {spawn} from 'node:child_process';
+import {createConnection} from 'node:net';
 import {fileURLToPath} from 'node:url';
 import {startServer} from '../android/e2e/server.mjs';
 
@@ -171,6 +172,18 @@ test('a handler that throws answers 500, is logged, and the server keeps serving
   assert.equal(r.status, 500);
   assert.match(await s.log('server.log'), /POST \/api\/journal 500/);
   assert.equal((await api(s, '/api/session', session)).status, 200);
+});
+
+// The same for a request the URL parser refuses (a raw request line no client sends, but nothing should stop the run).
+test('a request target the server cannot parse answers 500 and the server keeps serving', async t => {
+  const s = await fake(t), {port} = new URL(s.url);
+  const status = await new Promise((ok, no) => {
+    const c = createConnection({port, host:'127.0.0.1'}, () => c.write('GET http://[ HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+    let got = ''; c.on('data', d => { got += d; }); c.on('end', () => ok(got.split(' ')[1])); c.on('error', no);
+  });
+  assert.equal(status, '500');
+  assert.match(await s.log('server.log'), / GET http:\/\/\[ 500\n/);
+  assert.equal((await fetch(`${s.url}/favicon.ico`)).status, 404);
 });
 
 test('revoke, disconnect and forget answer JSON like the Worker, and end the session', async t => {

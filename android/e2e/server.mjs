@@ -172,12 +172,10 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   }
 
   // One request: its answer (599 and a line in unknown-paths.log when no route knows it) and a line in server.log.
-  async function answer(req, raw) {
+  async function handle(req, raw) {
     const url = new URL(req.url, 'http://fake');
     let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
-    // A bug here must not stop the server mid-run: the request gets a 500 in server.log, the stack goes to stderr
-    // (server.out in CI, scanned and uploaded), and the next request is served.
-    let a = await route(req, url, body).catch(e => { console.error(`${req.method} ${url.pathname}:`, e); return fail(500, 'The e2e fake backend failed.'); });
+    let a = await route(req, url, body);
     if (!a) {
       await appendFile(join(out, 'unknown-paths.log'), `${req.method} ${url.pathname}\n`);
       a = fail(599, 'Unknown path in the e2e fake backend.');
@@ -185,6 +183,17 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
     const {pilot, ...headers} = a.headers, binary = Buffer.isBuffer(a.body);
     await appendFile(join(out, 'server.log'), `${new Date().toISOString()} ${req.method} ${url.pathname} ${a.status}${pilot ? ` pilot=${pilot}` : ''}\n`);
     return {status:a.status, headers:{...(a.body == null || binary ? {} : {'Content-Type':'application/json'}), ...headers}, body:a.body == null ? Buffer.alloc(0) : binary ? a.body : Buffer.from(JSON.stringify(a.body))};
+  }
+  // A bug in a handler, a request target the URL parser refuses or a failed log write must not stop the server mid-run:
+  // the request gets a 500 in server.log (path without its query), the stack goes to stderr (server.out in CI, scanned
+  // and uploaded), and the next request is served.
+  async function answer(req, raw) {
+    try { return await handle(req, raw); } catch (e) {
+      const path = String(req.url).split('?')[0];
+      console.error(`${req.method} ${path}:`, e);
+      await appendFile(join(out, 'server.log'), `${new Date().toISOString()} ${req.method} ${path} 500\n`).catch(() => {});
+      return {status:500, headers:{'Content-Type':'application/json'}, body:Buffer.from(JSON.stringify({error:'The e2e fake backend failed.'}))};
+    }
   }
 
   const server = createServer(async (req, res) => {
@@ -195,6 +204,7 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   });
   // A WebSocket handshake (OkHttp's wing socket) arrives here, not as a request: answer it with a plain HTTP response.
   server.on('upgrade', async (req, socket) => {
+    socket.on('error', () => {});
     const a = await answer(req, '');
     const head = Object.entries({...a.headers, 'Content-Length':a.body.length, Connection:'close'}).map(([k, v]) => `${k}: ${v}\r\n`).join('');
     socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 ${a.status} ${STATUS_CODES[a.status] || ''}\r\n${head}\r\n`), a.body]));
