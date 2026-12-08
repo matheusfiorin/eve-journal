@@ -129,7 +129,9 @@ a new feature without installing the APK.
   `resValue shortcut_package`).
 - The four call sites above read their base from `BuildConfig` instead of a constant (same values outside e2e).
 - `android/app/src/e2e/`: network security config + manifest overlay (cleartext only for `10.0.2.2`), and an OkHttp
-  interceptor that blocks other hosts (FR-012), installed only in the e2e source set.
+  interceptor that blocks other hosts (FR-012), installed only in the e2e source set. (As built, T003: the interceptor
+  lives in `main` as `core.api.HostGuard` and is turned on only when `BuildConfig.E2E_HOST` is set, so unit tests
+  cover it.)
 - `android/e2e/server.mjs`, `android/e2e/fixtures/` (incl. `allowed-locations.json`), `android/e2e/flows/`,
   `android/e2e/README.md` (how to add a flow, how to tag a demo, how to run it on a local emulator).
 - `.github/workflows/android.yml`: new `e2e` job (builds `:app:assembleE2e` itself to stay parallel), then a report
