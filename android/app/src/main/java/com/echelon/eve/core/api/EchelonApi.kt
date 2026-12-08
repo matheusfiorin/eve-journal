@@ -52,9 +52,11 @@ class EchelonApi(
     private val client: OkHttpClient,
     private val cache: ConditionalCache = MemoryConditionalCache(),
     private val json: Json = EchelonJson,
+    /** The one plain-HTTP host allowed besides localhost: the e2e build's fake backend (e2eCleartextHost), else none. */
+    cleartextHost: String? = null,
     private val onUnauthorized: (token: String) -> Unit = {},
 ) {
-    val base: HttpUrl = baseUrl.toHttpUrl().also { require(it.isHttps || it.host == "localhost" || it.host == "127.0.0.1") { "The backend URL must use HTTPS." } }
+    val base: HttpUrl = baseUrl.toHttpUrl().also { require(it.isHttps || it.host == "localhost" || it.host == "127.0.0.1" || it.host == cleartextHost) { "The backend URL must use HTTPS." } }
 
     fun url(path: String): HttpUrl = base.resolve(path) ?: throw IllegalArgumentException("Bad path $path")
 

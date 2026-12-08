@@ -76,7 +76,8 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
     suspend fun get(path: String): JsonObject? = getJson(path)
 
     companion object {
-        const val ESI = "https://esi.evetech.net/"
+        /** Public ESI, or the fake backend's /_esi/ in the e2e build (build.gradle.kts). */
+        const val ESI = com.echelon.eve.BuildConfig.ESI_BASE
         /** The same pin as the web (ui/esi.js ESI_COMPAT); see the note there before moving it. */
         const val COMPAT = "2025-09-26"
         const val CHARGE = 8

@@ -24,8 +24,17 @@ android {
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1.0"
         buildConfigField("String", "API_BASE", "\"https://eve-journal-api.eve-pilots-f6933080.workers.dev\"")
+        // The public hosts the app calls itself, without the Worker. Every network URL starts from one of these bases
+        // (tests/android-e2e-hosts.test.js), so the e2e build can send them all to its fake backend.
+        buildConfigField("String", "ESI_BASE", "\"https://esi.evetech.net/\"")
+        buildConfigField("String", "IMAGES_BASE", "\"https://images.evetech.net\"")
+        buildConfigField("String", "EVESCOUT_BASE", "\"https://api.eve-scout.com\"")
+        buildConfigField("String", "ZKILL_BASE", "\"https://zkillboard.com\"")
+        // host:port the e2e build's HTTP clients are limited to (core.api.HostGuard); empty everywhere else.
+        buildConfigField("String", "E2E_HOST", "\"\"")
         // The custom-scheme redirect the Worker sends after EVE SSO for client=android.
         manifestPlaceholders["authScheme"] = "echelon"
+        buildConfigField("String", "AUTH_SCHEME", "\"echelon\"")
     }
 
     signingConfigs {
@@ -48,6 +57,23 @@ android {
             // Without the release keystore (CI on a branch, a local build) the release build is signed with the debug key,
             // so the fast, minified APK can still be installed. Keep the debug APK for development only: it is much slower.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+        // The emulator E2E build (docs/briefs/android-e2e-ci.md): debug, talking only to the fake backend
+        // (android/e2e/server.mjs) at the host's 10.0.2.2, installed beside the other builds and signing in through its
+        // own scheme. src/e2e allows cleartext to 10.0.2.2 only.
+        create("e2e") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".e2e"
+            matchingFallbacks += "debug"
+            resValue("string", "shortcut_package", "com.echelon.eve.e2e")
+            buildConfigField("String", "API_BASE", "\"http://10.0.2.2:8787\"")
+            buildConfigField("String", "ESI_BASE", "\"http://10.0.2.2:8787/_esi/\"")
+            buildConfigField("String", "IMAGES_BASE", "\"http://10.0.2.2:8787/_images\"")
+            buildConfigField("String", "EVESCOUT_BASE", "\"http://10.0.2.2:8787/_evescout\"")
+            buildConfigField("String", "ZKILL_BASE", "\"http://10.0.2.2:8787/_zkill\"")
+            buildConfigField("String", "E2E_HOST", "\"10.0.2.2:8787\"")
+            manifestPlaceholders["authScheme"] = "echelon-e2e"
+            buildConfigField("String", "AUTH_SCHEME", "\"echelon-e2e\"")
         }
     }
 
