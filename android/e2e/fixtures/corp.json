@@ -1,0 +1,114 @@
+{
+ "corporationId": 98999901,
+ "updatedAt": "{ms now-0.5h}",
+ "age": 1800,
+ "partial": false,
+ "source": "Fiofka",
+ "error": null,
+ "errors": {
+  "starbases": "needs role Director",
+  "structures": "needs role Station_Manager"
+ },
+ "wallets": {
+  "value": [
+   {
+    "division": 1,
+    "balance": 250000000
+   },
+   {
+    "division": 2,
+    "balance": 12000000
+   }
+  ],
+  "fetched": "{now-0.5h}"
+ },
+ "divisions": {
+  "value": {
+   "wallet": [
+    {
+     "division": 1,
+     "name": "Master Wallet"
+    },
+    {
+     "division": 2,
+     "name": "Fuel fund"
+    }
+   ],
+   "hangar": [
+    {
+     "division": 1,
+     "name": "Main hangar"
+    }
+   ]
+  },
+  "fetched": "{now-0.5h}"
+ },
+ "members": {
+  "value": {
+   "count": 4,
+   "members": [
+    [
+     2124810474,
+     "Fiofka"
+    ],
+    [
+     2124815118,
+     "Decxus"
+    ],
+    [
+     9000000001,
+     "E2E Member One"
+    ],
+    [
+     9000000002,
+     "E2E Member Two"
+    ]
+   ]
+  },
+  "fetched": "{now-0.5h}"
+ },
+ "jobs": {
+  "value": [
+   {
+    "job_id": 501,
+    "installer_id": 2124815118,
+    "activity_id": 1,
+    "blueprint_type_id": 1234,
+    "product_type_id": 605,
+    "status": "active",
+    "runs": 5,
+    "start_date": "{now-5h}",
+    "end_date": "{now+19h}",
+    "location_id": 60003760
+   }
+  ],
+  "fetched": "{now-0.5h}"
+ },
+ "customs": {
+  "value": [],
+  "fetched": "{now-0.5h}"
+ },
+ "assets": {
+  "value": {
+   "items": 2,
+   "locations": 1,
+   "places": [
+    {
+     "id": 60003760,
+     "items": 2,
+     "types": [
+      [
+       34,
+       100000
+      ],
+      [
+       35,
+       20000
+      ]
+     ]
+    }
+   ]
+  },
+  "fetched": "{now-0.5h}"
+ }
+}

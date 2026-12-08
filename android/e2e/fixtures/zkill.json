@@ -1,0 +1,82 @@
+{
+ "regions": {
+  "10000043": [
+   {
+    "killmail_id": 1,
+    "killmail_time": "{now-0.06666666666666667h}",
+    "solar_system_id": 30003504,
+    "victim": {
+     "ship_type_id": 648
+    },
+    "attackers": [
+     {
+      "ship_type_id": 587,
+      "weapon_type_id": 15000
+     }
+    ],
+    "zkb": {
+     "locationID": 50000010,
+     "npc": false,
+     "totalValue": 200000000
+    }
+   },
+   {
+    "killmail_id": 2,
+    "killmail_time": "{now-0.13333333333333333h}",
+    "solar_system_id": 30003504,
+    "victim": {
+     "ship_type_id": 648
+    },
+    "attackers": [
+     {
+      "ship_type_id": 587,
+      "weapon_type_id": 15000
+     }
+    ],
+    "zkb": {
+     "locationID": 50000010,
+     "npc": false,
+     "totalValue": 200000000
+    }
+   },
+   {
+    "killmail_id": 3,
+    "killmail_time": "{now-0.2h}",
+    "solar_system_id": 30003504,
+    "victim": {
+     "ship_type_id": 648
+    },
+    "attackers": [
+     {
+      "ship_type_id": 587,
+      "weapon_type_id": 15000
+     }
+    ],
+    "zkb": {
+     "locationID": 50000010,
+     "npc": false,
+     "totalValue": 200000000
+    }
+   },
+   {
+    "killmail_id": 9,
+    "killmail_time": "{now-0.08333333333333333h}",
+    "solar_system_id": 30003504,
+    "victim": {
+     "ship_type_id": 648
+    },
+    "attackers": [
+     {
+      "ship_type_id": 587,
+      "weapon_type_id": 15000
+     }
+    ],
+    "zkb": {
+     "locationID": 40000001,
+     "npc": true,
+     "totalValue": 200000000
+    }
+   }
+  ]
+ }
+}

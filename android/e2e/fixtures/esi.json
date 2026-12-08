@@ -1,0 +1,467 @@
+{
+ "status": {
+  "players": 25432,
+  "server_version": "e2e",
+  "start_time": "{now-6h}"
+ },
+ "names": {
+  "34": "Tritanium",
+  "35": "Pyerite",
+  "587": "Rifter",
+  "605": "Heron",
+  "691": "Rifter Blueprint",
+  "1230": "Veldspar",
+  "1234": "Heron Blueprint",
+  "2268": "Aqueous Liquids",
+  "2456": "Hobgoblin I Blueprint",
+  "3300": "Gunnery",
+  "3327": "Spaceship Command",
+  "3380": "Industry",
+  "5001": "Overdrive Injector System II",
+  "5002": "5MN Quad LiF Restrained Microwarpdrive",
+  "5003": "Medium Shield Extender I",
+  "5004": "Gas Cloud Scoop I",
+  "5005": "Core Probe Launcher I",
+  "5006": "Small Polycarbon Engine Housing II",
+  "5007": "Hobgoblin I",
+  "5008": "Nanite Repair Paste",
+  "9899": "Ocular Filter - Basic",
+  "16236": "Coercer",
+  "17470": "Concentrated Veldspar",
+  "500001": "Caldari State",
+  "1000044": "Test Flight Academy",
+  "30000142": "Jita",
+  "30002187": "Amarr",
+  "30002813": "Tama",
+  "60003760": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+  "60008494": "Amarr VIII (Oris) - Emperor Family Academy",
+  "98999901": "E2E Test Corporation",
+  "2124810474": "Fiofka",
+  "2124815118": "Decxus"
+ },
+ "types": {
+  "34": [
+   18,
+   4
+  ],
+  "35": [
+   18,
+   4
+  ],
+  "587": [
+   25,
+   6
+  ],
+  "605": [
+   25,
+   6
+  ],
+  "5001": [
+   700,
+   7
+  ],
+  "5002": [
+   700,
+   7
+  ],
+  "5003": [
+   700,
+   7
+  ],
+  "5004": [
+   700,
+   7
+  ],
+  "5005": [
+   700,
+   7
+  ],
+  "5006": [
+   700,
+   7
+  ],
+  "5007": [
+   702,
+   18
+  ],
+  "5008": [
+   701,
+   8
+  ],
+  "9899": [
+   300,
+   20
+  ],
+  "16236": [
+   25,
+   6
+  ]
+ },
+ "capacity": {
+  "605": 400,
+  "16236": 375
+ },
+ "packaged": {
+  "34": 0.01,
+  "35": 0.01,
+  "587": 2500,
+  "1230": 0.1,
+  "9899": 0.1,
+  "16236": 5000
+ },
+ "groups": {
+  "18": {
+   "name": "Mineral",
+   "category_id": 4
+  },
+  "25": {
+   "name": "Frigate",
+   "category_id": 6
+  },
+  "255": {
+   "name": "Gunnery",
+   "types": [
+    3300
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "257": {
+   "name": "Spaceship Command",
+   "types": [
+    3327
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "268": {
+   "name": "Production",
+   "types": [
+    3380
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "300": {
+   "name": "Cyber Learning",
+   "category_id": 20
+  },
+  "700": {
+   "name": "Module",
+   "category_id": 7
+  },
+  "701": {
+   "name": "Hybrid Charge",
+   "category_id": 8
+  },
+  "702": {
+   "name": "Combat Drone",
+   "category_id": 18
+  }
+ },
+ "categories": {
+  "4": {
+   "name": "Material"
+  },
+  "6": {
+   "name": "Ship"
+  },
+  "7": {
+   "name": "Module"
+  },
+  "8": {
+   "name": "Charge"
+  },
+  "16": {
+   "name": "Skill",
+   "groups": [
+    255,
+    257,
+    268
+   ]
+  },
+  "18": {
+   "name": "Drone"
+  },
+  "20": {
+   "name": "Implant"
+  }
+ },
+ "prices": [
+  {
+   "type_id": 34,
+   "average_price": 5,
+   "adjusted_price": 4
+  },
+  {
+   "type_id": 35,
+   "average_price": 10,
+   "adjusted_price": 9
+  },
+  {
+   "type_id": 605,
+   "average_price": 20000000,
+   "adjusted_price": 18000000
+  },
+  {
+   "type_id": 587,
+   "average_price": 400000,
+   "adjusted_price": 380000
+  },
+  {
+   "type_id": 9899,
+   "average_price": 1000000,
+   "adjusted_price": 900000
+  }
+ ],
+ "industrySystems": [
+  {
+   "solar_system_id": 30000142,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.05
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.04
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30000144,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.02
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.01
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30003504,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.01
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.03
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30002813,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.001
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.001
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30002187,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.03
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.03
+    }
+   ]
+  }
+ ],
+ "buyOrders": {
+  "10000002:34": [
+   {
+    "order_id": 9001,
+    "type_id": 34,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 4.6,
+    "volume_remain": 1000000,
+    "volume_total": 1000000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9002,
+    "type_id": 34,
+    "location_id": 60000001,
+    "system_id": 30000144,
+    "price": 4.8,
+    "volume_remain": 200000,
+    "volume_total": 200000,
+    "min_volume": 1,
+    "range": "1",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:35": [
+   {
+    "order_id": 9003,
+    "type_id": 35,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 9,
+    "volume_remain": 150,
+    "volume_total": 150,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:587": [
+   {
+    "order_id": 9004,
+    "type_id": 587,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 300000,
+    "volume_remain": 20,
+    "volume_total": 20,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000043:34": [
+   {
+    "order_id": 9005,
+    "type_id": 34,
+    "location_id": 60008494,
+    "system_id": 30002187,
+    "price": 7,
+    "volume_remain": 100000,
+    "volume_total": 100000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000043:35": [
+   {
+    "order_id": 9006,
+    "type_id": 35,
+    "location_id": 60008494,
+    "system_id": 30002187,
+    "price": 11,
+    "volume_remain": 1000000,
+    "volume_total": 1000000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ]
+ },
+ "stargates": {
+  "50000010": 30000144,
+  "50000011": 30002187
+ },
+ "stations": {
+  "60003760": {
+   "name": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+   "owner": 1000035,
+   "system_id": 30000142
+  },
+  "60008494": {
+   "name": "Amarr VIII (Oris) - Emperor Family Academy",
+   "owner": 1000084,
+   "system_id": 30002187
+  }
+ },
+ "corporations": {
+  "1000035": {
+   "name": "Caldari Navy",
+   "ticker": "CN",
+   "member_count": 0,
+   "faction_id": 500001
+  },
+  "1000044": {
+   "name": "Test Flight Academy",
+   "ticker": "TFA",
+   "member_count": 120,
+   "tax_rate": 0.1
+  },
+  "1000084": {
+   "name": "Emperor Family",
+   "ticker": "EF",
+   "member_count": 0
+  },
+  "98999901": {
+   "name": "E2E Test Corporation",
+   "ticker": "E2E",
+   "member_count": 4,
+   "tax_rate": 0.1
+  }
+ },
+ "characters": {
+  "2124810474": {
+   "name": "Fiofka",
+   "corporation_id": 98999901,
+   "birthday": "2026-01-01T00:00:00Z",
+   "security_status": 0.5
+  },
+  "2124815118": {
+   "name": "Decxus",
+   "corporation_id": 98999901,
+   "birthday": "2026-01-01T00:00:00Z",
+   "security_status": 0.5
+  }
+ },
+ "corporationHistory": [
+  {
+   "corporation_id": 98999901,
+   "start_date": "2026-01-01T00:00:00Z",
+   "record_id": 1
+  }
+ ],
+ "systemKills": [
+  {
+   "system_id": 30003504,
+   "ship_kills": 3,
+   "pod_kills": 1,
+   "npc_kills": 0
+  },
+  {
+   "system_id": 30002813,
+   "ship_kills": 7,
+   "pod_kills": 2,
+   "npc_kills": 40
+  }
+ ],
+ "systemJumps": [
+  {
+   "system_id": 30000142,
+   "ship_jumps": 2400
+  },
+  {
+   "system_id": 30000144,
+   "ship_jumps": 1500
+  }
+ ],
+ "incursions": []
+}
