@@ -4,11 +4,11 @@
 // stand-ins for adb and Maestro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {delimiter, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {annotations, deviceAttempt, flowInfo, judge, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
+import {annotations, artifacts, deviceAttempt, failed, flowInfo, forbiddenHosts, judge, postChecks, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
 
 test('flowInfo reads the tags of the config header, inline or as a list', () => {
   assert.deepEqual(flowInfo('haul', 'appId: com.echelon.eve.e2e\ntags: [demo, plan]\n---\n- launchApp\n').tags, ['demo', 'plan']);
@@ -106,6 +106,85 @@ test('annotations warn about flaky flows and big demos, and mark failed flows as
     '::error title=E2E flow failed::corp failed twice (Server log has no "GET /api/corp 200")',
   ]);
   assert.deepEqual(annotations([results[0]]), []);
+});
+
+test('runFlows hands the results so far to onFlow after each flow (the report survives a run cut short)', async () => {
+  const seen = [];
+  await runFlows([flow('a'), flow('b')], async () => ({ok: true, seconds: 1}), r => { seen.push(r.map(x => x.name)); });
+  assert.deepEqual(seen, [['a'], ['a', 'b']]);
+});
+
+test('artifacts names one demo-<flow> per passing demo (14 days) and one e2e-failure-<flow> per failed or flaky flow (7 days)', () => {
+  assert.deepEqual(artifacts(results), [
+    {name: 'e2e-failure-sign-in', path: 'flows/sign-in', days: 7},
+    {name: 'demo-haul-route', path: 'demos/haul-route.mp4', days: 14},
+    {name: 'e2e-failure-corp', path: 'flows/corp', days: 7},
+  ]);
+  // A demo that failed twice has no video, only its evidence; a flaky demo has both.
+  const demo = status => ({name: 'd', tags: ['demo'], demo: true, status, attempts: status === 'failed' ? [{ok: false}, {ok: false}] : [{ok: false}, {ok: true, video: 'demos/d.mp4', videoBytes: 1}]});
+  assert.deepEqual(artifacts([demo('failed')]).map(a => a.name), ['e2e-failure-d']);
+  assert.deepEqual(artifacts([demo('flaky')]).map(a => a.name), ['demo-d', 'e2e-failure-d']);
+  assert.deepEqual(artifacts([results[0]]), []);
+});
+
+test('forbiddenHosts reads the production Worker host from the app build file, then the other hosts no output may name', () => {
+  const gradle = 'buildConfigField("String", "API_BASE", "\\"https://api.example.workers.dev\\"")\nbuildConfigField("String", "API_BASE", "\\"http://10.0.2.2:8787\\"")\n';
+  assert.deepEqual(forbiddenHosts(gradle), ['api.example.workers.dev', 'workers.dev', 'eveonline.com', 'evetech.net']);
+  assert.throws(() => forbiddenHosts('buildConfigField("String", "API_BASE", "\\"http://10.0.2.2:8787\\"")'), /API_BASE/);
+});
+
+// An output folder as the runner leaves it, with the given files (path → content).
+async function outDir(t, files) {
+  const out = await mkdtemp(join(tmpdir(), 'echelon-e2e-checks-'));
+  t.after(() => rm(out, {recursive: true, force: true}));
+  for (const [p, text] of Object.entries(files)) { await mkdir(join(out, p, '..'), {recursive: true}); await writeFile(join(out, p), text); }
+  return out;
+}
+const FORBIDDEN = ['api.example.workers.dev', 'workers.dev', 'eveonline.com', 'evetech.net'];
+const clean = {
+  'server.log': '2026-12-08T10:00:00.000Z GET /api/public/pilots 200\n',
+  'flows/navigation/attempt-1/logcat.txt': '12-08 10:00:00.000  1  1 I Echelon: ok\n',
+  'flows/navigation/attempt-1/maestro.txt': 'Flow passed\n',
+};
+
+test('postChecks passes a clean run: no unknown path, no E2E-BLOCKED, no forbidden host', async t => {
+  const checks = await postChecks(await outDir(t, clean), FORBIDDEN);
+  assert.deepEqual(checks.map(c => [c.name, c.ok, c.detail]), [['unknown-paths', true, null], ['e2e-blocked', true, null], ['forbidden-hosts', true, null]]);
+  assert.equal(failed([], checks), false);
+});
+
+test('postChecks fails the run when the fake backend logged an unknown path, even if every flow passed (FR-003)', async t => {
+  const out = await outDir(t, {...clean, 'unknown-paths.log': 'GET /api/new-thing\nGET /api/new-thing\nPOST /_esi/other/\n'});
+  const c = (await postChecks(out, FORBIDDEN)).find(x => x.name === 'unknown-paths');
+  assert.deepEqual([c.ok, c.detail], [false, 'The app asked the fake backend for paths it does not know: GET /api/new-thing, POST /_esi/other/']);
+  assert.equal(failed([results[0]], [c]), true);
+});
+
+test('postChecks fails the run on an E2E-BLOCKED line in any attempt\'s logcat, naming the attempt and host (FR-012)', async t => {
+  const out = await outDir(t, {...clean, 'flows/sign-in/attempt-2/logcat.txt': '12-08 10:00:01.000  1  2 W Echelon: E2E-BLOCKED tracker.example.com\n'});
+  const c = (await postChecks(out, FORBIDDEN)).find(x => x.name === 'e2e-blocked');
+  assert.deepEqual([c.ok, c.detail], [false, 'The app tried to leave the fake backend: flows/sign-in/attempt-2: tracker.example.com']);
+});
+
+test('postChecks scans every text file for the forbidden hosts, case-insensitively, and skips images and videos (FR-004)', async t => {
+  const out = await outDir(t, {...clean,
+    'flows/haul-route/attempt-1/maestro/commands-haul-route.json': '{"text":"https://ESI.EVETECH.NET/latest/"}',
+    'server.out': 'listening, proxy for api.example.workers.dev\n',
+    'flows/haul-route/attempt-1/last.png': 'eveonline.com', 'demos/haul-route.mp4': 'evetech.net'});
+  const c = (await postChecks(out, FORBIDDEN)).find(x => x.name === 'forbidden-hosts');
+  assert.equal(c.ok, false);
+  assert.equal(c.detail, 'Outputs name a host no e2e run may reach: flows/haul-route/attempt-1/maestro/commands-haul-route.json: evetech.net; server.out: api.example.workers.dev, workers.dev');
+});
+
+test('summary and annotations report a failed check; failed() is true for a failed flow or check, not for a flaky one', () => {
+  const checks = [{name: 'unknown-paths', ok: false, detail: 'The app asked the fake backend for paths it does not know: GET /x'}, {name: 'e2e-blocked', ok: true, detail: null}];
+  const md = summary([results[0]], checks);
+  assert.match(md, /^Checks: \*\*unknown-paths failed\*\*, e2e-blocked passed\.$/m);
+  assert.match(md, /^- unknown-paths: The app asked the fake backend for paths it does not know: GET \/x$/m);
+  assert.doesNotMatch(summary([results[0]]), /Checks:/);
+  assert.deepEqual(annotations([results[0]], checks), ['::error title=E2E check failed (unknown-paths)::The app asked the fake backend for paths it does not know: GET /x']);
+  assert.equal(failed([results[1]], [checks[1]]), false);
+  assert.equal(failed([results[3]], []), true);
 });
 
 // deviceAttempt against stand-ins for adb and Maestro (tests/fixtures/android-e2e-bin): the files each attempt keeps.

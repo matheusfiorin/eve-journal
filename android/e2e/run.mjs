@@ -1,15 +1,16 @@
 // The Android E2E runner (docs/briefs/android-e2e-ci.md): runs every flow in flows/ (not common/) one at a time on the
 // connected emulator, retries a failed flow once and reports a pass on the retry as flaky (FR-008), records each attempt
-// and keeps the recording of `demo` flows (FR-007), keeps the evidence of a failed attempt (FR-006) and writes
+// and keeps the recording of `demo` flows (FR-007), keeps the evidence of a failed attempt (FR-006), then fails the run on
+// an unknown path, an E2E-BLOCKED line or a forbidden host in its outputs (FR-003, FR-012, FR-004) and writes
 // $GITHUB_STEP_SUMMARY. A flow may declare server-log lines it needs, in order: `# server-log: POST /api/mobile/redeem 200`.
 //
 // node android/e2e/run.mjs [--only <flow>]... with the emulator on adb, the fake backend running (server.mjs, same
-// E2E_OUT) and the e2e APK installed. Output in android/e2e/out/ (E2E_OUT): report.json, demos/<flow>.mp4 and
-// flows/<flow>/attempt-<n>/ (maestro.txt, maestro/, logcat.txt, server.log, screen.mp4 and last.png when it failed).
+// E2E_OUT) and the e2e APK installed. Output in android/e2e/out/ (E2E_OUT): report.json, artifacts.json, demos/<flow>.mp4
+// and flows/<flow>/attempt-<n>/ (maestro.txt, maestro/, logcat.txt, server.log; screen.mp4 and last.png when it failed).
 import {spawn} from 'node:child_process';
 import {createWriteStream} from 'node:fs';
 import {appendFile, copyFile, mkdir, readdir, readFile, rm, stat, writeFile} from 'node:fs/promises';
-import {join, relative} from 'node:path';
+import {join, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 export const FLOWS = fileURLToPath(new URL('./flows/', import.meta.url));
@@ -61,7 +62,8 @@ export function judge(flow, {exit, seconds, missing}) {
 }
 
 // Every flow in order, each retried once when it fails (FR-008): passed, flaky (passed on the retry) or failed.
-export async function runFlows(flows, attempt) {
+// onFlow gets the results so far after each flow, so a run the job's time limit cuts short still leaves a report.
+export async function runFlows(flows, attempt, onFlow) {
   const results = [];
   for (const f of flows) {
     const attempts = [];
@@ -72,6 +74,7 @@ export async function runFlows(flows, attempt) {
     }
     const status = attempts.at(-1).ok ? (attempts.length === 1 ? 'passed' : 'flaky') : 'failed';
     results.push({name: f.name, tags: f.tags, demo: f.demo, status, attempts});
+    await onFlow?.(results);
   }
   return results;
 }
@@ -81,8 +84,54 @@ const mb = bytes => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 const why = r => r.attempts.map((a, i) => a.ok ? null : `attempt ${i + 1}: ${a.reason}`).filter(Boolean).join('; ');
 const video = r => r.attempts.find(a => a.ok && a.video);
 
-// The job summary: one row per flow (FR-008: a flaky flow is never shown as passed).
-export function summary(results) {
+// The artifacts the workflow uploads, one per name (upload-artifact takes a fixed name per step, so the e2e-artifacts
+// job gets this list): demo-<flow> for a demo that passed (FR-007, 14 days), e2e-failure-<flow> with every attempt of a
+// failed or flaky flow (FR-006, FR-008: a flaky flow's failed first attempt too; 7 days). Paths are relative to out/.
+export function artifacts(results) {
+  return results.flatMap(r => {
+    const v = r.demo && video(r);
+    return [...(v ? [{name: `demo-${r.name}`, path: v.video, days: 14}] : []),
+      ...(r.status !== 'passed' ? [{name: `e2e-failure-${r.name}`, path: `flows/${r.name}`, days: 7}] : [])];
+  });
+}
+
+// The hosts no e2e output may name (FR-004): the production Worker, read from the app's build file (the first, https
+// API_BASE: debug and release), so this follows it if it moves; workers.dev; EVE SSO and ESI.
+export const GRADLE = fileURLToPath(new URL('../app/build.gradle.kts', import.meta.url));
+export function forbiddenHosts(gradle) {
+  const m = gradle.match(/"API_BASE",\s*"\\"(https:\/\/[^\\"]+)\\""/);
+  if (!m) throw new Error('No https API_BASE in build.gradle.kts: cannot tell which Worker host to scan for');
+  return [new URL(m[1]).host, 'workers.dev', 'eveonline.com', 'evetech.net'];
+}
+
+// Run-wide checks after the flows; any one failing fails the job even when every flow passed, because the app may
+// swallow the error. unknown-paths: the fake backend's 599 log (FR-003). e2e-blocked: the e2e host fence's line in any
+// attempt's logcat (FR-012). forbidden-hosts: every text output (Maestro, logcat, server logs) scanned for the hosts
+// above (FR-004); images and videos are not text. The runner's own report files are rewritten after this, so skipped.
+const NOT_TEXT = /\.(mp4|png|jpe?g|gif|webp|zip)$/i, OWN = new Set(['report.json', 'artifacts.json']);
+export async function postChecks(out, forbidden) {
+  const unique = xs => [...new Set(xs)];
+  const unknown = unique((await readFile(join(out, 'unknown-paths.log'), 'utf8').catch(() => '')).split('\n').map(l => l.trim()).filter(Boolean));
+  const blocked = [], named = [];
+  const files = (await readdir(out, {recursive: true, withFileTypes: true})).filter(e => e.isFile())
+    .map(e => relative(out, join(e.parentPath ?? e.path, e.name)).split(sep).join('/')).filter(f => !NOT_TEXT.test(f) && !OWN.has(f)).sort();
+  for (const f of files) {
+    const text = await readFile(join(out, f), 'utf8');
+    if (f.endsWith('/logcat.txt')) for (const m of text.matchAll(/E2E-BLOCKED (\S+)/g)) blocked.push(`${f.slice(0, -'/logcat.txt'.length)}: ${m[1]}`);
+    const lower = text.toLowerCase(), hosts = forbidden.filter(h => lower.includes(h.toLowerCase()));
+    if (hosts.length) named.push(`${f}: ${hosts.join(', ')}`);
+  }
+  const check = (name, found, say, glue = ', ') => ({name, ok: !found.length, detail: found.length ? `${say}: ${unique(found).join(glue)}` : null});
+  return [check('unknown-paths', unknown, 'The app asked the fake backend for paths it does not know'),
+    check('e2e-blocked', blocked, 'The app tried to leave the fake backend'),
+    check('forbidden-hosts', named, 'Outputs name a host no e2e run may reach', '; ')];
+}
+
+// The job fails on a flow that failed twice or on a failed check; a flaky flow alone keeps it green (FR-008).
+export const failed = (results, checks = []) => results.some(r => r.status === 'failed') || checks.some(c => !c.ok);
+
+// The job summary: one row per flow (FR-008: a flaky flow is never shown as passed), then the run-wide checks.
+export function summary(results, checks = []) {
   const count = s => results.filter(r => r.status === s).length;
   const rows = results.map(r => {
     const v = r.demo && video(r), notes = [why(r), v ? `video: demo-${r.name}, ${mb(v.videoBytes || 0)}` : ''].filter(Boolean).join('; ');
@@ -90,11 +139,13 @@ export function summary(results) {
     return `| ${r.name}${r.demo ? ' (demo)' : ''} | ${shown} | ${r.attempts.length} | ${Math.round(r.attempts.reduce((s, a) => s + (a.seconds || 0), 0))} s | ${notes} |`;
   });
   return [`## Android E2E`, '', `${count('failed')} failed, ${count('flaky')} flaky, ${count('passed')} passed.`, '',
-    '| Flow | Result | Attempts | Time | Notes |', '| --- | --- | --- | --- | --- |', ...rows, ''].join('\n');
+    '| Flow | Result | Attempts | Time | Notes |', '| --- | --- | --- | --- | --- |', ...rows, '',
+    ...(checks.length ? [`Checks: ${checks.map(c => c.ok ? `${c.name} passed` : `**${c.name} failed**`).join(', ')}.`,
+      ...checks.filter(c => !c.ok).map(c => `- ${c.name}: ${c.detail}`), ''] : [])].join('\n');
 }
 
-// GitHub annotations: flaky flows and demos over 30 MB as warnings (FR-007, FR-008), failed flows as errors.
-export function annotations(results) {
+// GitHub annotations: flaky flows and demos over 30 MB as warnings (FR-007, FR-008), failed flows and checks as errors.
+export function annotations(results, checks = []) {
   const out = [];
   for (const r of results) {
     if (r.status === 'flaky') out.push(`::warning title=Flaky E2E flow::${r.name} passed only on the retry (${why(r)})`);
@@ -102,6 +153,7 @@ export function annotations(results) {
     if (v && v.videoBytes > DEMO_WARN_BYTES) out.push(`::warning title=Large demo video::demo-${r.name} is ${mb(v.videoBytes)} (over 30 MB)`);
     if (r.status === 'failed') out.push(`::error title=E2E flow failed::${r.name} failed twice (${r.attempts.at(-1).reason})`);
   }
+  for (const c of checks) if (!c.ok) out.push(`::error title=E2E check failed (${c.name})::${c.detail}`);
   return out;
 }
 
@@ -179,17 +231,26 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!flows.length) { console.error(`No flows to run${only.length ? ` named ${only.join(', ')}` : ''}.`); process.exit(1); }
   process.env.MAESTRO_CLI_NO_ANALYTICS = '1'; process.env.MAESTRO_CLI_ANALYTICS_NOTIFICATION_DISABLED = 'true'; process.env.MAESTRO_DISABLE_UPDATE_CHECK = 'true';
   await mkdir(out, {recursive: true});
+  const forbidden = forbiddenHosts(await readFile(GRADLE, 'utf8'));
+  // report.json for the PR report (T006) and artifacts.json for the e2e-artifacts job, rewritten after each flow.
+  const report = async (results, checks = []) => {
+    const list = artifacts(results);
+    await writeFile(join(out, 'report.json'), JSON.stringify({flows: results, checks, artifacts: list}, null, 2));
+    await writeFile(join(out, 'artifacts.json'), JSON.stringify(list));
+  };
+  await report([]);
   console.log(`Fake backend reachable from the emulator after ${await waitForBackend()} s.`);
   const results = await runFlows(flows, async (f, n) => {
     console.log(`▶ ${f.name}${f.demo ? ' (demo)' : ''}, attempt ${n}`);
     const a = await deviceAttempt(f, n, {out});
     console.log(`  ${a.ok ? 'passed' : `failed: ${a.reason}`} in ${a.seconds} s`);
     return a;
-  });
-  await writeFile(join(out, 'report.json'), JSON.stringify({flows: results}, null, 2));
-  const md = summary(results);
+  }, report);
+  const checks = await postChecks(out, forbidden);
+  await report(results, checks);
+  const md = summary(results, checks);
   console.log(md);
-  for (const line of annotations(results)) console.log(line);
+  for (const line of annotations(results, checks)) console.log(line);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, md);
-  process.exit(results.some(r => r.status === 'failed') ? 1 : 0);
+  process.exit(failed(results, checks) ? 1 : 0);
 }
