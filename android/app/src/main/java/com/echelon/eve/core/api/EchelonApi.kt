@@ -30,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -135,11 +136,19 @@ class EchelonApi(
     companion object { val JSON = "application/json".toMediaType() }
 }
 
-/** OkHttp's callback API as a cancellable suspend call. */
+/**
+ * OkHttp's callback API as a cancellable suspend call. The body is read here, on OkHttp's thread: callers read it right
+ * after resuming, often on the main thread, where Android forbids socket reads (NetworkOnMainThreadException whenever a
+ * body arrives in more than one piece). Every caller wants the whole JSON anyway.
+ */
 suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     cont.invokeOnCancellation { runCatching { cancel() } }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
-        override fun onResponse(call: Call, response: Response) { if (cont.isActive) cont.resume(response) else response.close() }
+        override fun onResponse(call: Call, response: Response) {
+            val read = try { response.use { it.newBuilder().body(it.body.bytes().toResponseBody(it.body.contentType())).build() } }
+                catch (e: IOException) { if (cont.isActive) cont.resumeWithException(e); return }
+            if (cont.isActive) cont.resume(read) else read.close()
+        }
     })
 }
