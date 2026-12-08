@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike and T002 fake backend done).** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type and T004 first flows done).** Delivery: one final PR from `feat/android-e2e-ci`.
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -259,6 +259,33 @@ Decisions:
 - CI: a temporary `E2E build type` step in the build job runs `:app:assembleE2e` and the e2e unit tests; T005 moves it
   into the e2e job. Gradle warns `resValue 'string/shortcut_package' value is being replaced` for e2e (it overrides the
   value `initWith(debug)` copied); harmless.
+
+### As built (T004)
+- Flows in `android/e2e/flows/`: `navigation` (Plan → Fly → Corp → Plan on public data; each tab checked by the bar's
+  selected cell, `selected: true` + `containsChild: "<label>"` because the label is a child of the selected node, and
+  by the hub's line under its title), `sign-in` (Fiofka through the Custom Tab; then the pilot badge's menu says
+  "Connected on this phone") and `haul-route` (tag `demo`: sign in, Plan → Haul routes, Jita → Amarr, Safest, the live
+  gate-kill note and the jumps). Shared steps: `common/launch.yaml` (fresh app on the picker), `common/sign-in.yaml`
+  (`PILOT` env). Element waits only; no Compose `testTag` was needed, so no Paparazzi golden changed.
+- A flow declares the server-log lines it needs in its header, in order (`# server-log: GET /auth/start 302 pilot=…`);
+  the runner compares them, without the timestamp, with what the fake backend logged during that attempt (FR-005).
+- Runner `android/e2e/run.mjs` (`node android/e2e/run.mjs [--only <flow>]`, with the emulator on adb, the backend
+  running and the APK installed): waits for `10.0.2.2:8787` from the emulator, then per attempt closes system dialogs,
+  clears and captures logcat, records the screen (`screenrecord --time-limit 170`), runs `maestro test`, and keeps
+  `out/flows/<flow>/attempt-<n>/` (maestro.txt, maestro/, logcat.txt, server.log; screen.mp4 and last.png when it
+  failed). A passing demo is copied to `out/demos/<flow>.mp4`; a demo whose recorder stopped on its own was cut and
+  fails. One retry; a pass on the retry is flaky (`::warning`), two failures are an `::error` and exit 1. Writes
+  `out/report.json` and the summary table to `$GITHUB_STEP_SUMMARY`; a demo over 30 MB is a warning.
+- CI: a minimal `e2e` job in android.yml (its own `assembleE2e`, KVM, Maestro 2.13.0 checksum-verified, AVD cache,
+  fake backend, runner), artifacts `demo-haul-route` (14 days) and `e2e-output` (7 days). T005 replaces the fixed demo
+  artifact with one per demo flow, uploads the FR-006 evidence per flow and adds the scans and the duration measure.
+- Found by the first runs: (1) right after boot a "Pixel Launcher isn't responding" system dialog covered the app in
+  every flow; `common/launch.yaml` answers it with Wait and the runner broadcasts `CLOSE_SYSTEM_DIALOGS` before each
+  attempt. (2) A real app crash: `Call.await()` resumed on the caller's dispatcher and callers read the body there, on
+  the main thread, so a body that arrived in pieces threw `NetworkOnMainThreadException` (EchelonApi.request and every
+  direct `http.newCall(...).await()` caller). `await()` now reads the body on OkHttp's thread (`AwaitTest`).
+- First green run: [48112491419](https://github.com/matheusfiorin/eve-journal/actions/runs/48112491419): haul-route
+  120 s (MP4 117 s, 3.2 MB), navigation 43 s, sign-in 41 s, each on its first attempt.
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
