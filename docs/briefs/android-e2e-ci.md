@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec draft, awaiting owner approval.** Nothing here is implemented yet.
+Status: **spec approved by the owner (Dec 2026); implementation in progress.** Delivery: one final PR from `feat/android-e2e-ci`.
 
 ## Spec
 
