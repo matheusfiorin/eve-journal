@@ -140,6 +140,8 @@ export async function deviceAttempt(f, n, {out = OUT} = {}) {
   const dir = join(out, 'flows', f.name, `attempt-${n}`), serverLog = join(out, 'server.log');
   await rm(dir, {recursive: true, force: true}); await mkdir(join(dir, 'maestro'), {recursive: true});
   const before = (await readFile(serverLog).catch(() => Buffer.alloc(0))).length;
+  // A system dialog left over from the last flow or from boot (a busy launcher's "isn't responding") covers the app.
+  await adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
   await adb('logcat', '-c');
   const logcat = spawn('adb', ['logcat', '-v', 'threadtime'], {stdio: ['ignore', 'pipe', 'pipe']}), logFile = createWriteStream(join(dir, 'logcat.txt'));
   logcat.stdout.pipe(logFile, {end: false}); logcat.stderr.pipe(logFile, {end: false});

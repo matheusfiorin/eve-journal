@@ -159,3 +159,11 @@ test('deviceAttempt fails a demo whose recorder stopped on its own before the fl
   const a = await deviceAttempt({name: 'long-demo', tags: ['demo'], demo: true, expect: [], file: '/flows/long-demo.yaml'}, 1, {out});
   assert.deepEqual([a.ok, a.reason], [false, 'Demo recording cut at 170 s (the flow ran 170 s)']);
 });
+
+test('deviceAttempt closes system dialogs (a busy launcher\'s "isn\'t responding") before the flow starts', unix, async t => {
+  const out = await device(t, {FAKE_MAESTRO_EXIT: '0', FAKE_SERVER_LINE: ''});
+  await deviceAttempt({name: 'navigation', tags: [], demo: false, expect: [], file: '/flows/navigation.yaml'}, 1, {out});
+  const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).split('\n');
+  const close = calls.indexOf('adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'), maestro = calls.findIndex(c => c.startsWith('maestro test'));
+  assert.ok(close >= 0 && close < maestro, calls.join('\n'));
+});
