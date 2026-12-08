@@ -87,7 +87,8 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
     for (const c of body.changes) {
       const key = `${c.kind}:${c.id}`, row = journal.rows.get(key), owner = c.kind === 'goal' ? 0 : s.pilot;
       if (row && row.owner !== owner) { denied.push({kind:c.kind, id:c.id}); continue; }
-      if ((row?.rev || 0) !== c.base) { conflicts.push({kind:row.kind, id:row.id, rev:row.rev, record:row.record}); continue; }
+      // As the Worker: only a row that exists can conflict; a missing row is created whatever base the device saw.
+      if (row && row.rev !== c.base) { conflicts.push({kind:row.kind, id:row.id, rev:row.rev, record:row.record}); continue; }
       if (!row && c.record === null) { applied.push({kind:c.kind, id:c.id, rev:0}); continue; }
       journal.rows.set(key, {kind:c.kind, id:c.id, owner, record:c.record, rev:++journal.rev});
       applied.push({kind:c.kind, id:c.id, rev:journal.rev});
@@ -174,7 +175,9 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   async function answer(req, raw) {
     const url = new URL(req.url, 'http://fake');
     let body = null; try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
-    let a = await route(req, url, body);
+    // A bug here must not stop the server mid-run: the request gets a 500 in server.log, the stack goes to stderr
+    // (server.out in CI, scanned and uploaded), and the next request is served.
+    let a = await route(req, url, body).catch(e => { console.error(`${req.method} ${url.pathname}:`, e); return fail(500, 'The e2e fake backend failed.'); });
     if (!a) {
       await appendFile(join(out, 'unknown-paths.log'), `${req.method} ${url.pathname}\n`);
       a = fail(599, 'Unknown path in the e2e fake backend.');

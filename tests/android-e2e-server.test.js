@@ -148,6 +148,31 @@ test('journal changes come back on the next pull', async t => {
   assert.equal((await (await api(s, '/api/journal?since=1&prefs=1', session)).json()).records.length, 0);
 });
 
+// As the Worker: a stale base on a row that exists is a conflict carrying that row; a key with no row is created
+// whatever base the device sent (a purged tombstone, a reset database), and another pilot's entry is denied.
+test('journal push resolves stale bases like the Worker, and keeps pilots apart', async t => {
+  const s = await fake(t), fiofka = (await signIn(s)).session, decxus = (await signIn(s, PILOT_IDS[1])).session;
+  const goal = {id:'goal-e2e', title:'Fly a cruiser', pilot:'Both pilots', done:false};
+  const created = await (await post(s, '/api/journal', fiofka, {changes:[{kind:'goal', id:'goal-e2e', base:5, record:goal}]})).json();
+  assert.deepEqual(created, {applied:[{kind:'goal', id:'goal-e2e', rev:1}], conflicts:[], denied:[]});
+  const stale = await (await post(s, '/api/journal', decxus, {changes:[{kind:'goal', id:'goal-e2e', base:0, record:{...goal, done:true}}]})).json();
+  assert.deepEqual(stale, {applied:[], conflicts:[{kind:'goal', id:'goal-e2e', rev:1, record:goal}], denied:[]});
+  const entry = {id:'entry-e2e', note:'Synthetic note'};
+  await post(s, '/api/journal', fiofka, {changes:[{kind:'entry', id:'entry-e2e', base:0, record:entry}]});
+  const other = await (await post(s, '/api/journal', decxus, {changes:[{kind:'entry', id:'entry-e2e', base:2, record:entry}]})).json();
+  assert.deepEqual(other, {applied:[], conflicts:[], denied:[{kind:'entry', id:'entry-e2e'}]});
+});
+
+// A bug in a handler must not take the fake backend down mid-run: the request gets a 500, the log says so, and the
+// next request is served.
+test('a handler that throws answers 500, is logged, and the server keeps serving', async t => {
+  const s = await fake(t), {session} = await signIn(s);
+  const r = await post(s, '/api/journal', session, {changes:[null]});
+  assert.equal(r.status, 500);
+  assert.match(await s.log('server.log'), /POST \/api\/journal 500/);
+  assert.equal((await api(s, '/api/session', session)).status, 200);
+});
+
 test('revoke, disconnect and forget answer JSON like the Worker, and end the session', async t => {
   const s = await fake(t);
   const a = await signIn(s);
