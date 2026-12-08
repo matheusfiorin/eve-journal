@@ -237,6 +237,29 @@ Decisions:
   `disable-animations`); give each flow its own logcat capture, since a lost adb connection ends a running
   `adb logcat`.
 
+### As built (T003)
+- Build type `e2e` in `android/app/build.gradle.kts` (`initWith(debug)`, `.e2e`, `matchingFallbacks += "debug"`):
+  `API_BASE` `http://10.0.2.2:8787`, `ESI_BASE` `…/_esi/`, `IMAGES_BASE` `…/_images`, `EVESCOUT_BASE` `…/_evescout`,
+  `ZKILL_BASE` `…/_zkill`, `AUTH_SCHEME` and the manifest's `authScheme` `echelon-e2e`, `E2E_HOST` `10.0.2.2:8787`
+  (empty in debug and release). `EveNames.ESI`, `EveImages`, the EVE-Scout and zKillboard calls and
+  `AuthManager.SCHEME` read `BuildConfig`; SellData, CorpData, BuildRoute and ProfileData go through `EveNames.ESI`.
+- `src/e2e`: manifest overlay with a network security config (base cleartext off, `10.0.2.2` on, no subdomains).
+  `EchelonApi` takes a `cleartextHost` (`e2eCleartextHost()`, null outside e2e) instead of a wider `http` rule.
+- Host fence (FR-012): `core.api.HostGuard` is both an OkHttp interceptor (wrong host or port → IOException before a
+  connection) and the client's `Dns` (any other name → UnknownHostException, which also stops a redirect away from the
+  fake backend); each refusal logs `E2E-BLOCKED <host>` (tag `Echelon`). It lives in `main` and is installed by
+  `AppContainer` only when `BuildConfig.E2E_HOST` is set, rather than in the e2e source set, so the debug unit tests
+  exercise it; in debug and release `e2eOnly("")` leaves the client untouched. Coil and the wing socket share that
+  client.
+- No Firebase in e2e: `processE2eGoogleServices` is disabled (the committed `google-services.json` has no client for
+  `com.echelon.eve.e2e`, and FCM would reach Google outside the OkHttp fence), so FirebaseApp never initialises.
+- AGP 9 creates unit tests for the tested build type only; `androidComponents.beforeVariants` turns them on for e2e.
+  The e2e checks are in `src/testE2e` (run `:app:testE2eUnitTest --tests 'com.echelon.eve.e2e.*'`); the debug ones in
+  `src/testDebug` and `src/test` (`HostGuardTest`). `tests/android-e2e-hosts.test.js` is the FR-012 static check.
+- CI: a temporary `E2E build type` step in the build job runs `:app:assembleE2e` and the e2e unit tests; T005 moves it
+  into the e2e job. Gradle warns `resValue 'string/shortcut_package' value is being replaced` for e2e (it overrides the
+  value `initWith(debug)` copied); harmless.
+
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
 machine). Node tasks verify with `npm run check` and `npm test` locally. On the board the cards run in sequence on
