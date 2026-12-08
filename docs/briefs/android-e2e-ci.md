@@ -1,6 +1,6 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); T001–T007 done, in review on the final PR from
+Status: **spec approved by the owner (Dec 2026); T001–T007 done, in review on the final PR #28 from
 `feat/android-e2e-ci` (see "Delivery status" at the end of the Plan).**
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
@@ -368,8 +368,8 @@ Decisions:
   - FR-007: `judge` (170 s cap, cut recording) and `artifacts` tests; `demo-haul-route` on every green run.
   - FR-008: `runFlows` retry/flaky tests and `annotations`; run 48118581746 reported haul-route as flaky with its
     first attempt's evidence.
-  - FR-009: `tests/android-e2e-report.test.js` (marker, upsert, dry run); the live comment created and updated on the
-    final PR.
+  - FR-009: `tests/android-e2e-report.test.js` (marker, upsert, dry run); on PR #28, run 48128653574 created the comment
+    (id 7526815879) and the follow-up push updated that same comment (run in the PR description).
   - FR-010: no `needs` on `e2e`, `timeout-minutes: 30`; warm run 6 min 01 s, cold 7 min 37 s.
   - FR-011: the build and release jobs are unchanged from `main` (the e2e jobs are additions only); green on every run.
   - FR-012: `HostGuardTest`, `E2eConfigTest`, `tests/android-e2e-hosts.test.js` (no hard-coded network URL); the

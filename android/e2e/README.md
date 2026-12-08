@@ -96,5 +96,5 @@ a fresh image Chrome shows its welcome screen inside the Custom Tab, and `common
 writes `out/report.json`, the passing demos in `out/demos/` and each attempt in `out/flows/<flow>/attempt-<n>/`. Set
 `E2E_OUT` for both the server and the runner to write elsewhere. The app always expects the backend on port 8787.
 
-To iterate on one flow without the runner: `maestro test android/e2e/flows/<flow>.yaml` (no retry, recording or log
+To try one flow quickly without the runner: `maestro test android/e2e/flows/<flow>.yaml` (no retry, recording or log
 checks).
