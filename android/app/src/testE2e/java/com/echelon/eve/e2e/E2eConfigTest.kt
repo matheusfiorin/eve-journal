@@ -55,4 +55,8 @@ class E2eConfigTest {
         val http = OkHttpClient.Builder().e2eOnly(BuildConfig.E2E_HOST).build()
         assertThrows(IOException::class.java) { http.newCall(Request.Builder().url("https://esi.evetech.net/latest/status/").build()).execute().close() }
     }
+
+    @Test fun `no Firebase config, so FCM never reaches Google`() {
+        assertThrows(NoSuchFieldException::class.java) { Class.forName("com.echelon.eve.R\$string").getField("google_app_id") }
+    }
 }

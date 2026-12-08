@@ -31,4 +31,9 @@ class DebugConfigTest {
         assertEquals("echelon", BuildConfig.AUTH_SCHEME)
         assertEquals("echelon", AuthManager.SCHEME)
     }
+
+    // The committed google-services.json has a debug client; the e2e build drops it (E2eConfigTest checks the same field).
+    @Test fun `debug keeps its Firebase config`() {
+        Class.forName("com.echelon.eve.R\$string").getField("google_app_id")
+    }
 }

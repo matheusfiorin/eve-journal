@@ -9,6 +9,9 @@ plugins {
 // background pushes from the wing room. Without it the plugin is not applied, FirebaseApp never initialises and the
 // push code does nothing, so the build and the app work the same.
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+// The e2e build has no Firebase: the file has no client for its package, and FCM would reach Google's servers outside
+// the e2e network fence (core.api.HostGuard covers OkHttp only). Without the values FirebaseApp never initialises.
+tasks.matching { it.name == "processE2eGoogleServices" }.configureEach { enabled = false }
 
 // Release signing comes from CI secrets (see .github/workflows/android.yml); without them only debug builds are signed.
 val keystore = System.getenv("ANDROID_KEYSTORE_PATH")?.let(::file)?.takeIf { it.exists() }
