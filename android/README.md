@@ -26,4 +26,12 @@ build applies the google-services plugin. Without it everything else works the s
 
 Release builds are signed in CI from the `ANDROID_KEYSTORE_*` secrets; see `.github/workflows/android.yml`.
 
+## End-to-end flows
+
+Every Android PR also runs scripted user flows (Maestro) on an emulator in CI, against a local fake backend with
+synthetic data: the `e2e` build type (`./gradlew :app:assembleE2e`) sends every request to `http://10.0.2.2:8787` and
+refuses any other host. A flow tagged `demo` is recorded, and the PR gets one comment with each flow's result, links to
+the demo videos and the Paparazzi snapshots that changed. See [e2e/README.md](e2e/README.md) to add a flow, tag a demo
+or run the flows on a local emulator.
+
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the packages, the design system and how to add a screen.

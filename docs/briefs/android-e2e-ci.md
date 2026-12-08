@@ -1,6 +1,7 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); implementation in progress (T001 spike, T002 fake backend, T003 e2e build type, T004 first flows, T005 e2e job and T006 PR report done; the live comment is checked on the final PR).** Delivery: one final PR from `feat/android-e2e-ci`.
+Status: **spec approved by the owner (Dec 2026); T001–T007 done, in review on the final PR from
+`feat/android-e2e-ci` (see "Delivery status" at the end of the Plan).**
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -346,6 +347,36 @@ Decisions:
   read, Metadata: read, PullRequests: write`; the body in its log shows 3 passed, all checks passed and
   `demo-haul-route` linked to `…/artifacts/16196142831`. The comment created and then updated on a real PR is checked
   on the final PR (T007).
+
+### Delivery status (T007)
+- Done: T001 spike, T002 fake backend, T003 `e2e` build type, T004 flows (`navigation`, `sign-in`, demo `haul-route`),
+  T005 e2e job, T006 PR report, T007 docs (`android/e2e/README.md`, a section in `android/README.md`, this status).
+- FR → what checks it:
+  - FR-001: the `e2e` job (same `paths` as the workflow) runs every `flows/*.yaml`; `discoverFlows` test in
+    `tests/android-e2e-flows.test.js`; green runs above.
+  - FR-002: `E2eConfigTest` (testE2e) and `DebugConfigTest` (testDebug); `tests/android-e2e-hosts.test.js` (base URLs
+    are BuildConfig fields, the e2e build type points all of them at the fake backend, cleartext to `10.0.2.2` only).
+  - FR-003: `tests/android-e2e-server.test.js` (unknown path → 599 + `unknown-paths.log`); `postChecks` test in
+    `tests/android-e2e-runner.test.js`; deliberate break run 48118581746, red through the check alone.
+  - FR-004: `tests/android-e2e-fixtures.test.js` (rules a–d, the checker catches each leak); the `forbidden-hosts`
+    output scan, tested in the runner tests and run on every CI run.
+  - FR-005: the `sign-in` flow with its `# server-log:` lines; the server's PKCE tests; flows test "sign-in goes
+    through the real path"; T001 decision: the real Custom Tab redirect, `openLink` not needed.
+  - FR-006: `deviceAttempt` and `artifacts` tests; deliberate break run 48118574350 uploaded `e2e-failure-navigation`.
+  - FR-007: `judge` (170 s cap, cut recording) and `artifacts` tests; `demo-haul-route` on every green run.
+  - FR-008: `runFlows` retry/flaky tests and `annotations`; run 48118581746 reported haul-route as flaky with its
+    first attempt's evidence.
+  - FR-009: `tests/android-e2e-report.test.js` (marker, upsert, dry run); the live comment created and updated on the
+    final PR.
+  - FR-010: no `needs` on `e2e`, `timeout-minutes: 30`; warm run 6 min 01 s, cold 7 min 37 s.
+  - FR-011: the build and release jobs are unchanged from `main` (the e2e jobs are additions only); green on every run.
+  - FR-012: `HostGuardTest`, `E2eConfigTest`, `tests/android-e2e-hosts.test.js` (no hard-coded network URL); the
+    `e2e-blocked` logcat check in the runner.
+- Acceptance: green `e2e` with the three flows and a playable MP4 (runs above); flow break and unknown path turned it
+  red (T005, throwaway branches deleted); fixtures and outputs scanned on every run; `npm run check` and `npm test`
+  green.
+- Left, by design (Out of scope): a device matrix, FCM and the wing socket, performance runs, web videos. Known: the
+  pinned actions run on Node 20 and GitHub warns about it (pre-existing in this workflow).
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
