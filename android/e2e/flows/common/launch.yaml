@@ -1,0 +1,8 @@
+appId: com.echelon.eve.e2e
+---
+# A fresh app (no session, no saved pilot) on the pilot picker.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Whose phone is this\\?"
+    timeout: 60000

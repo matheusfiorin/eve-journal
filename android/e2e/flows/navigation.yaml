@@ -1,0 +1,43 @@
+appId: com.echelon.eve.e2e
+name: Shell navigation across Plan, Fly and Corp
+tags: [shell]
+---
+# Public data is enough to move around the shell: no sign-in here (sign-in.yaml covers it).
+- runFlow: common/launch.yaml
+- tapOn: "Fiofka"
+- tapOn: "Continue without connecting"
+# Each tab is checked by the bottom bar's selected cell and the hub's own line under its title.
+- extendedWaitUntil:
+    visible:
+      text: "Plan"
+      selected: true
+    timeout: 30000
+- assertVisible: "Decide what to do next"
+- tapOn: "Fly"
+- extendedWaitUntil:
+    visible:
+      text: "Fly"
+      selected: true
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Timers and help while you play"
+    timeout: 15000
+- tapOn: "Corp"
+- extendedWaitUntil:
+    visible:
+      text: "Corp"
+      selected: true
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Structures, wallet and assets"
+    timeout: 15000
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      text: "Plan"
+      selected: true
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Decide what to do next"
+    timeout: 15000
+- takeScreenshot: navigation
