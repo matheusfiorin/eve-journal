@@ -205,6 +205,39 @@ jobs:
           retention-days: ${{ matrix.days }}
           if-no-files-found: error
 
+  # The PR report (FR-009, android/e2e/report.mjs): on a pull request from this repository, one comment found by the
+  # marker <!-- echelon-android-e2e --> and updated in place, with each flow's result, the demo and failure artifact
+  # links and the Paparazzi snapshots the PR changes. Pushes, manual runs and fork PRs get the same text in this job's
+  # summary only (a dry run). The only job allowed to write to pull requests; actions: read lists the run's artifacts.
+  e2e-report:
+    needs: [e2e, e2e-artifacts]
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      # Full history: the snapshot list is git diff <base>...<head>.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Missing when the e2e job stopped before uploading; the report then says so.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          name: e2e-output
+          path: ${{ runner.temp }}/e2e-output
+      - name: PR comment (a dry run in the summary unless this is a PR from this repository)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: node android/e2e/report.mjs "$RUNNER_TEMP/e2e-output"
+
   release:
     # Only for v* tags, and only when the signing secrets exist (forks and fresh clones have none).
     if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
