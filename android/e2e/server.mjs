@@ -43,15 +43,76 @@ async function load(dir) {
   return out;
 }
 
+// The wing room (worker/wingroom.js), as much of it as a flow needs so the app's WingChannel connects and stays connected
+// (without it the app shows "Reconnecting" on every screen): the RFC 6455 handshake, the `state` snapshot first and
+// presence on every join, leave and presence message, as attach() and webSocketMessage() do; a pong for OkHttp's
+// heartbeat ping and a close for a close. The room starts empty and keeps nothing: the other messages a client sends
+// (timers, pings, plans, status) would only go to the wingmate, who is never connected in a flow, so they are dropped.
+// Frames are one per message (OkHttp does not fragment) and at most 8 KiB, the Worker's MAX_MESSAGE.
+const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', WS_MAX = 8192, PROTOCOL = 2;
+const frame = (op, data = Buffer.alloc(0)) => {
+  const body = Buffer.from(data), len = body.length;
+  const head = len < 126 ? Buffer.from([0x80 | op, len]) : Buffer.from([0x80 | op, 126, len >> 8, len & 0xff]);
+  return Buffer.concat([head, body]);
+};
+function wingRoom({now, name}) {
+  const peers = new Set();
+  const send = (peer, msg) => { if (!peer.socket.destroyed) peer.socket.write(frame(1, JSON.stringify(msg))); };
+  const presence = () => {
+    const by = new Map();
+    for (const {pilot, timers} of peers) by.set(pilot, {pilot, name:name(pilot), online:true, timers:Math.max(timers, by.get(pilot)?.timers ?? 0)});
+    return [...by.values()];
+  };
+  const broadcastPresence = () => { const msg = {type:'presence', from:0, at:now(), presence:presence()}; for (const peer of peers) send(peer, msg); };
+  const leave = peer => { if (peers.delete(peer)) broadcastPresence(); };
+  function onFrame(peer, op, data) {
+    if (op === 0x8) { peer.socket.end(frame(0x8, data.subarray(0, 2))); return leave(peer); }
+    if (op === 0x9) return peer.socket.write(frame(0xa, data));
+    if (op !== 0x1) return;
+    let msg; try { msg = JSON.parse(data.toString('utf8')); } catch { return send(peer, {type:'error', from:0, at:now(), code:'bad_json'}); }
+    if (msg?.type === 'presence') { peer.timers = Number.isSafeInteger(msg.timers) && msg.timers >= 0 ? Math.min(msg.timers, 99) : 0; broadcastPresence(); }
+  }
+  return {
+    join(req, socket, head, s) {
+      const accept = createHash('sha1').update(`${req.headers['sec-websocket-key']}${WS_GUID}`).digest('base64');
+      socket.setNoDelay(true);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+      const peer = {socket, pilot:s.pilot, timers:0};
+      peers.add(peer);
+      socket.on('close', () => leave(peer));
+      let buf = Buffer.from(head || []);
+      socket.on('data', d => {
+        buf = Buffer.concat([buf, d]);
+        while (buf.length >= 2) {
+          let len = buf[1] & 0x7f, at = 2;
+          if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); at = 4; }
+          // A client frame must be masked (RFC 6455 5.1); a 64-bit length is far past WS_MAX.
+          if (!(buf[1] & 0x80) || len === 127 || len > WS_MAX) { socket.end(frame(0x8, Buffer.from([0x03, 0xf1]))); return leave(peer); }
+          if (buf.length < at + 4 + len) return;
+          const mask = buf.subarray(at, at + 4), data = Buffer.from(buf.subarray(at + 4, at + 4 + len).map((b, i) => b ^ mask[i % 4]));
+          const op = buf[0] & 0x0f;
+          buf = buf.subarray(at + 4 + len);
+          onFrame(peer, op, data);
+        }
+      });
+      send(peer, {type:'state', from:0, at:now(), proto:PROTOCOL, timers:[], items:[], presence:presence(), statuses:[], session:null, sessions:[]});
+      broadcastPresence();
+    },
+    // A reset forgets every session, so the sockets opened with them go too; close() ends them before the server stops.
+    closeAll() { for (const peer of [...peers]) { peers.delete(peer); peer.socket.end(frame(0x8, Buffer.from([0x03, 0xe8]))); peer.socket.destroySoon?.(); } },
+  };
+}
+
 export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, fixtures = FIXTURES, now = Date.now} = {}) {
   await mkdir(out, {recursive:true});
   const data = await load(fixtures), fx = name => dated(data[name], now());
   const codes = new Map(), sessions = new Map(), journal = {rows:new Map(), rev:0};
+  const room = wingRoom({now, name:pilot => fx('public-pilots').pilots.find(p => p.characterId === pilot)?.name ?? null});
   let issued = 0;
   // run.mjs calls POST /_e2e/reset before every attempt (retries too): no flow sees what an earlier one left here. The
   // Worker has no such route; it exists only in this fake backend.
   function reset() {
-    codes.clear(); sessions.clear(); journal.rows.clear(); journal.rev = 0; issued = 0;
+    codes.clear(); sessions.clear(); journal.rows.clear(); journal.rev = 0; issued = 0; room.closeAll();
     return json({reset:true});
   }
 
@@ -166,8 +227,15 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     if (m === 'GET' && p === '/api/public/pilots') return json(fx('public-pilots'));
     if (m === 'GET' && p === '/api/market') return market(req);
     if (m === 'GET' && p === '/api/market/universe') return json(fx('universe'));
-    // The wing room is a WebSocket, out of scope here: answer like the Worker without an upgrade, and refuse one.
-    if (m === 'GET' && p === '/api/wing/socket') return req.headers.upgrade === 'websocket' ? fail(503, 'The wing room is not part of the e2e backend.') : fail(426, 'Open this with a WebSocket.');
+    // The wing room (worker/index.js /api/wing/socket): a WebSocket for a signed-in pilot, 426 without an upgrade. The
+    // upgrade handler below opens the room on a 101.
+    if (m === 'GET' && p === '/api/wing/socket') {
+      if (req.headers.upgrade?.toLowerCase() !== 'websocket') return fail(426, 'Open this with a WebSocket.');
+      const s = caller(req);
+      if (!s) return fail(401, 'Backend session expired.');
+      if (!req.headers['sec-websocket-key']) return fail(400, 'Send a WebSocket key.');
+      return new Answer(101, null, {pilot:s.pilot});
+    }
     // Chrome asks for it when the Custom Tab loads /auth/start.
     if (m === 'GET' && p === '/favicon.ico') return fail(404, 'Not found.');
     if (SESSION.has(`${m} ${p}`)) return signedIn(req, p, m, q, body);
@@ -209,15 +277,17 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     res.writeHead(a.status, a.headers);
     res.end(a.body);
   });
-  // A WebSocket handshake (OkHttp's wing socket) arrives here, not as a request: answer it with a plain HTTP response.
-  server.on('upgrade', async (req, socket) => {
+  // A WebSocket handshake (OkHttp's wing socket) arrives here, not as a request. A 101 joins the wing room; anything
+  // else is answered as a plain HTTP response.
+  server.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => {});
-    const a = await answer(req, '');
-    const head = Object.entries({...a.headers, 'Content-Length':a.body.length, Connection:'close'}).map(([k, v]) => `${k}: ${v}\r\n`).join('');
-    socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 ${a.status} ${STATUS_CODES[a.status] || ''}\r\n${head}\r\n`), a.body]));
+    const a = await answer(req, ''), s = a.status === 101 && caller(req);
+    if (s) return room.join(req, socket, head, s);
+    const fields = Object.entries({...a.headers, 'Content-Length':a.body.length, Connection:'close'}).map(([k, v]) => `${k}: ${v}\r\n`).join('');
+    socket.end(Buffer.concat([Buffer.from(`HTTP/1.1 ${a.status} ${STATUS_CODES[a.status] || ''}\r\n${fields}\r\n`), a.body]));
   });
   await new Promise(ok => server.listen(port, host, ok));
-  return {url:`http://${host}:${server.address().port}`, close:() => new Promise(ok => { server.close(ok); server.closeAllConnections(); })};
+  return {url:`http://${host}:${server.address().port}`, close:() => new Promise(ok => { room.closeAll(); server.close(ok); server.closeAllConnections(); })};
 }
 
 // node android/e2e/server.mjs: 127.0.0.1:8787, which the emulator reaches as 10.0.2.2:8787 (nothing on the network

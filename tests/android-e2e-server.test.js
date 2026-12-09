@@ -6,7 +6,6 @@ import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {tmpdir, networkInterfaces} from 'node:os';
 import {join} from 'node:path';
 import {createHash, randomBytes} from 'node:crypto';
-import {request} from 'node:http';
 import {spawn} from 'node:child_process';
 import {createConnection} from 'node:net';
 import {fileURLToPath} from 'node:url';
@@ -216,14 +215,102 @@ test('revoke, disconnect and forget answer JSON like the Worker, and end the ses
   assert.equal((await api(s, '/api/session', c.session)).status, 401);
 });
 
-test('the wing socket and the favicon are known paths, not unknown ones', async t => {
+// The wing room's WebSocket as OkHttp speaks it, over a raw socket: the handshake's answer, then the room's frames.
+// send() masks like a client must (RFC 6455 5.3); next() is the next frame the room sent, {op, data}, or null once closed.
+// The socket is destroyed when the test ends, so a test that fails mid-way does not keep the server open.
+function wingSocket(t, s, headers = {}) {
+  const key = randomBytes(16).toString('base64'), sock = createConnection({host:'127.0.0.1', port:Number(new URL(s.url).port)});
+  const frames = [], waiting = [], closed = new Promise(ok => sock.on('close', ok));
+  t.after(() => sock.destroy());
+  let buf = Buffer.alloc(0), head = null;
+  const take = () => {
+    while (buf.length >= 2) {
+      let len = buf[1] & 0x7f, at = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); at = 4; }
+      if (buf.length < at + len) return;
+      const f = {op:buf[0] & 0x0f, data:buf.subarray(at, at + len)};
+      buf = buf.subarray(at + len);
+      if (waiting.length) waiting.shift()(f); else frames.push(f);
+    }
+  };
+  return new Promise((ok, no) => {
+    sock.on('error', no);
+    sock.on('close', () => { while (waiting.length) waiting.shift()(null); });
+    sock.on('data', d => {
+      buf = Buffer.concat([buf, d]);
+      if (!head) {
+        const i = buf.indexOf('\r\n\r\n'); if (i < 0) return;
+        const [status, ...lines] = buf.subarray(0, i).toString().split('\r\n');
+        head = {status:Number(status.split(' ')[1]), headers:Object.fromEntries(lines.map(l => [l.slice(0, l.indexOf(':')).toLowerCase(), l.slice(l.indexOf(':') + 1).trim()]))};
+        buf = buf.subarray(i + 4);
+        ok({...head, key, closed,
+          next:() => new Promise((r, no) => { frames.length ? r(frames.shift()) : sock.destroyed ? r(null) : waiting.push(r); setTimeout(() => no(new Error('No frame from the room in 5 s')), 5000).unref(); }),
+          send:(op, data = '') => {
+            const body = Buffer.from(data), mask = randomBytes(4);
+            sock.write(Buffer.concat([Buffer.from([0x80 | op, 0x80 | body.length]), mask, body.map((b, i) => b ^ mask[i % 4])]));
+          }});
+      }
+      take();
+    });
+    sock.write(`GET /api/wing/socket HTTP/1.1\r\nHost: 10.0.2.2:8787\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${key}\r\n${Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join('')}\r\n`);
+  });
+}
+const frameJson = f => JSON.parse(f.data.toString('utf8'));
+const bearer = token => ({Authorization:['Bearer', token].join(' ')});
+
+// The app's WingChannel shows "Reconnecting" for as long as the room refuses it, so the fake backend runs a room: the
+// Worker's handshake, the `state` snapshot first (worker/wingroom.js attach), presence, pongs and a clean close.
+test('the wing socket lets a signed-in pilot into an empty room that sends its state first', async t => {
   const s = await fake(t), {session} = await signIn(s);
+  const ws = await wingSocket(t, s, bearer(session));
+  assert.equal(ws.status, 101);
+  assert.equal(ws.headers['sec-websocket-accept'], createHash('sha1').update(`${ws.key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64'));
+  const first = await ws.next();
+  assert.equal(first.op, 1);
+  const state = frameJson(first);
+  assert.equal(typeof state.at, 'number');
+  assert.deepEqual({...state, at:0}, {type:'state', from:0, at:0, proto:2, timers:[], items:[], presence:[{pilot:FIOFKA, name:'Fiofka', online:true, timers:0}],
+    statuses:[], session:null, sessions:[]});
+  // Then, as the Worker's attach, everyone in the room hears who is in it.
+  assert.deepEqual(frameJson(await ws.next()).presence, [{pilot:FIOFKA, name:'Fiofka', online:true, timers:0}]);
+  assert.match(await s.log('server.log'), / GET \/api\/wing\/socket 101 pilot=2124810474\n/);
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+test('the wing room answers presence and pings, and closes when the app does', async t => {
+  const s = await fake(t), {session} = await signIn(s);
+  const ws = await wingSocket(t, s, bearer(session));
+  await ws.next(); await ws.next();
+  // WingChannel's first message on open; the room answers everyone, the sender too, with the presence list.
+  ws.send(1, JSON.stringify({type:'presence', id:'e2e-1', from:FIOFKA, at:1, online:true, timers:2}));
+  const presence = frameJson(await ws.next());
+  assert.equal(presence.type, 'presence');
+  assert.deepEqual(presence.presence, [{pilot:FIOFKA, name:'Fiofka', online:true, timers:2}]);
+  // OkHttp's heartbeat: a ping every 25 s that fails the socket when no pong comes back.
+  ws.send(9, 'beat');
+  const pong = await ws.next();
+  assert.deepEqual([pong.op, pong.data.toString()], [10, 'beat']);
+  ws.send(8, Buffer.from([0x03, 0xe8]));
+  assert.equal((await ws.next()).op, 8);
+  await ws.closed;
+});
+
+test('the wing socket refuses a missing or unknown session like the Worker, and wants an upgrade', async t => {
+  const s = await fake(t);
+  assert.equal((await wingSocket(t, s)).status, 401);
+  assert.equal((await wingSocket(t, s, bearer('e2e-not-a-session'))).status, 401);
+  const {session} = await signIn(s);
   assert.equal((await api(s, '/api/wing/socket', session)).status, 426);
-  // fetch() refuses an Upgrade header; OkHttp's WebSocket sends one, so ask with node:http.
-  const upgrade = await new Promise((ok, no) => request(`${s.url}/api/wing/socket`, {headers:{Authorization:`Bearer ${session}`, Connection:'Upgrade', Upgrade:'websocket'}}, r => { r.resume(); ok(r.statusCode); }).on('error', no).end());
-  assert.equal(upgrade, 503);
   assert.equal((await api(s, '/favicon.ico')).status, 404);
   assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+test('a reset closes every open wing socket with its session', async t => {
+  const s = await fake(t), {session} = await signIn(s);
+  const ws = await wingSocket(t, s, bearer(session));
+  await ws.next();
+  assert.equal((await fetch(`${s.url}/_e2e/reset`, {method:'POST'})).status, 200);
+  await ws.closed;
 });
 
 // FR-012: the e2e app's direct calls arrive under these prefixes, with the app's own paths and query strings.
