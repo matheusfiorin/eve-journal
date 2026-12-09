@@ -180,6 +180,15 @@ design system with animations and haptics.
 - **Scope**: needs new scope `esi-mail.read_mail.v1`.
 - **Note**: Read-only. Evanova was read-only too. Sending mail via ESI is
   possible but was not in Evanova and is not planned.
+- **Implemented** (`fly/mail/`, Fly › EVE Mail): the Worker keeps the newest 50
+  headers with the pilot's labels and mailing lists in the private snapshot
+  (`mail` extra, `worker/pilotdata.js` `stepMail`; never shared with the
+  wingmate) and reads a body only when it is opened (`GET /api/mail?id=`, own
+  headers only, not stored). The app groups the inbox by label, then by
+  mailing list, and shows a body as text: line breaks, bold, italic and
+  underline are kept, web links open in the browser, in-game links are marked
+  and open nothing, and every other tag is dropped (no WebView). Pilots
+  without the scope see a note to reconnect.
 
 #### 3.9 Contacts sub-screen
 - **Source**: ESI `GET /characters/{id}/contacts/` +
@@ -296,6 +305,11 @@ Features in Phases 4–5 need scopes not yet granted:
 
 These require a **Reconnect** flow (which already exists in the app for
 earlier scope additions).
+- **Status**: the Worker knows all three (`SOCIAL_SCOPES` in `auth.js`) but
+  only asks for them at sign-in once `ASK_SOCIAL` is true, because EVE refuses
+  a login that asks for a scope the registered application lacks. Turning it on
+  needs the three scopes ticked on the EVE developer application first, then
+  each pilot reconnects once (see `worker/README.md`).
 
 ### 4.4 Offline / caching
 Evanova cached everything locally in SQLite. Echelon uses the Worker as

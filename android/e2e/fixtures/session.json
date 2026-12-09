@@ -512,6 +512,84 @@
      "last_clone_jump_date": "{now-48h}"
     },
     "fetched": "{now+0h}"
+   },
+   "mail": {
+    "permission": true,
+    "value": {
+     "mails": [
+      {
+       "id": 9200000003,
+       "from": 9000000301,
+       "subject": "Fleet tonight at 20:00",
+       "time": "{now-2h}",
+       "labels": [
+        1,
+        4
+       ],
+       "read": false,
+       "to": [
+        [
+         98999901,
+         "corporation"
+        ]
+       ]
+      },
+      {
+       "id": 9200000002,
+       "from": 2124815118,
+       "subject": "Ore split from Sunday",
+       "time": "{now-26h}",
+       "labels": [
+        1
+       ],
+       "read": true,
+       "to": [
+        [
+         2124810474,
+         "character"
+        ]
+       ]
+      },
+      {
+       "id": 9200000001,
+       "from": 9000000302,
+       "subject": "Mining op this weekend",
+       "time": "{now-50h}",
+       "labels": [],
+       "read": false,
+       "to": [
+        [
+         145000001,
+         "mailing_list"
+        ]
+       ]
+      }
+     ],
+     "labels": [
+      {
+       "id": 1,
+       "name": "Inbox",
+       "unread": 1
+      },
+      {
+       "id": 2,
+       "name": "Sent",
+       "unread": 0
+      },
+      {
+       "id": 4,
+       "name": "[Corp]",
+       "unread": 1
+      }
+     ],
+     "lists": [
+      {
+       "id": 145000001,
+       "name": "E2E Miners"
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
    }
   }
  },
@@ -992,6 +1070,9 @@
      "last_clone_jump_date": "{now-48h}"
     },
     "fetched": "{now+0h}"
+   },
+   "mail": {
+    "permission": false
    }
   }
  }

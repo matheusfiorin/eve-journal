@@ -85,7 +85,7 @@ const post = (s, path, token, body) => api(s, path, token, {method:'POST', body:
 
 test('session endpoints need a session the redeem issued', async t => {
   const s = await fake(t);
-  for (const path of ['/api/session', '/api/wing', '/api/live', '/api/corp', '/api/assets?location=all', '/api/journal?since=0&prefs=1'])
+  for (const path of ['/api/session', '/api/wing', '/api/live', '/api/corp', '/api/assets?location=all', '/api/journal?since=0&prefs=1', '/api/mail?id=9200000003'])
     assert.equal((await api(s, path, `e2e-${'x'.repeat(39)}`)).status, 401, path);
   assert.equal((await post(s, '/api/sync', null)).status, 401);
 });
@@ -166,6 +166,26 @@ test('journal push resolves stale bases like the Worker, and keeps pilots apart'
 
 // Flows and retries share one fake backend: the runner resets it before every attempt, so no flow depends on what an
 // earlier one left there (sessions, sign-in codes, the journal).
+test('a mail body comes only for a header in the pilot\'s own inbox, like the Worker', async t => {
+  const s = await fake(t), fiofka = (await signIn(s)).session, decxus = (await signIn(s, DECXUS)).session;
+  const r = await api(s, '/api/mail?id=9200000003', fiofka);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  const mail = await r.json();
+  assert.equal(mail.mailId, 9200000003);
+  assert.equal(mail.truncated, false);
+  assert.match(mail.body, /<b>Jita<\/b>/);
+  assert.deepEqual(mail.to, [[98999901, 'corporation']]);
+  assert.ok(Math.abs(Date.parse(mail.time) - (Date.now() - 2 * 3600000)) < 60000, mail.time);
+  assert.equal((await (await api(s, '/api/mail?id=9200000001', fiofka)).json()).truncated, true);
+  assert.equal((await api(s, '/api/mail?id=nope', fiofka)).status, 400);
+  assert.equal((await api(s, '/api/mail?id=9200000099', fiofka)).status, 404);
+  // Decxus never allowed mail: nothing is stored for them, so even Fiofka's id is not theirs.
+  assert.equal((await api(s, '/api/mail?id=9200000003', decxus)).status, 404);
+  const me = await (await api(s, '/api/session', decxus)).json();
+  assert.deepEqual(me.operations.mail, {permission:false});
+});
+
 test('POST /_e2e/reset forgets every session, sign-in code and journal row', async t => {
   const s = await fake(t), {session} = await signIn(s), p = pkce();
   const code = new URL((await start(s, {pilot:FIOFKA, client:'android', challenge:p.challenge})).headers.get('location')).searchParams.get('code');
