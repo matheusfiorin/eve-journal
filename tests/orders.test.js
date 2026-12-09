@@ -145,3 +145,14 @@ test('stepMail keeps headers, rereads labels and lists only when the headers cha
   const broke = await stepMail([], undefined, {getLabels: get(labels), getLists: get(lists), room: () => 0});
   assert.deepEqual(broke, {mails: []}, 'no budget: the lists are left out so the next sync asks');
 });
+
+test('stepContacts keeps contacts, rereads labels only when the contacts changed, and stops at the budget', async () => {
+  const {stepContacts} = await import('../worker/pilotdata.js');
+  let asked = 0;
+  const getLabels = async () => { asked++; return [{label_id: 3, label_name: 'Blues'}]; };
+  const fresh = await stepContacts([{contact_id: 9, contact_type: 'alliance', standing: 5, label_ids: [3]}], undefined, {getLabels, room: () => 5});
+  assert.deepEqual(fresh, {contacts: [{id: 9, type: 'alliance', standing: 5, labels: [3]}], labels: [{id: 3, name: 'Blues'}]});
+  assert.deepEqual(await stepContacts(undefined, fresh, {getLabels, room: () => 5}), fresh, 'unchanged contacts keep everything');
+  assert.equal(asked, 1, 'and ask nothing more');
+  assert.deepEqual(await stepContacts([], undefined, {getLabels, room: () => 0}), {contacts: []}, 'no budget: the labels are left out so the next sync asks');
+});

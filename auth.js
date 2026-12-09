@@ -34,7 +34,7 @@ export const OPERATIONS_SCOPES = {
   customs:'esi-planets.read_customs_offices.v1',
   divisions:'esi-corporations.read_divisions.v1'
 };
-// The Evanova port's social scopes (mail now, contacts and calendar next). The data paths check them like the ones above, and
+// The Evanova port's social scopes (mail and contacts now, calendar next). The data paths check them like the ones above, and
 // a pilot without them sees "Needs permission". The login asks for them only once ASK_SOCIAL is on: EVE refuses a login that
 // asks for a scope the EVE application (developers.eveonline.com) does not have ticked, so they are ticked there first.
 export const SOCIAL_SCOPES = {

@@ -101,6 +101,9 @@ function setup(options={}){
   if(path.endsWith('/mail/lists/'))return json(options.mailLists||[]);
   if(/\/mail\/\d+\/$/.test(path)){const body=options.mailBody?.(Number(path.split('/').at(-2)));return body?json(body):json({error:'Mail not found'},404);}
   if(path.endsWith('/mail/'))return json(options.mails||[]);
+  // Contacts: options.contacts, options.contactLabels (options.contactLabelsFail answers 503).
+  if(path.endsWith('/contacts/labels/'))return options.contactLabelsFail?json({},503):json(options.contactLabels||[]);
+  if(path.endsWith('/contacts/'))return json(options.contacts||[]);
   if(path.endsWith('/ui/autopilot/waypoint/'))return new Response(null,{status:options.gameOffline?404:204});
   throw new Error(`Unexpected request ${path}`);
  };
@@ -498,7 +501,7 @@ test('after Expires a sync sends If-None-Match and reuses stored data on 304, wi
  const options={cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
  const first=snap(app);options.cache.unchanged=true;
  const before=app.calls.length;const row=await syncPilot(id,app.env,app.fetchImpl,{force:true});assert.equal(row.last_error,null);
- const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.length-(ASK_SOCIAL?0:1),'one per extra the login asks a scope for (mail is not asked yet)');
+ const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.filter(k=>ASK_SOCIAL||!SOCIAL_SCOPES[k]).length,'one per extra the login asks a scope for (mail and contacts are not asked yet)');
  for(const c of calls)assert.equal(c.init.headers['If-None-Match'],`"${new URL(c.url).pathname}"`);
  assert.ok(!calls.some(c=>c.url.includes('page=2')),'an unchanged first page means unchanged assets');
  const second=snap(app);
@@ -1766,4 +1769,35 @@ test('mail stays out of the wingmate\'s view',async()=>{
  const app=setup(mailFixture());const {bearer}=await connect(app,{wing3:true});
  const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
  assert.ok(!wing.includes('Fleet tonight')&&!wing.includes('Wing Ops'));
+});
+
+// ── Contacts (Evanova port, spec 3.9) ──
+const contactFixture=(extra={})=>({scopes:[...REQUESTED_SCOPES,SOCIAL_SCOPES.contacts],
+ contacts:[{contact_id:2112000002,contact_type:'character',standing:10,label_ids:[1],is_watched:true},{contact_id:98000001,contact_type:'corporation',standing:-7.556,is_blocked:false},
+  {contact_id:99000001,contact_type:'alliance',standing:5},{contact_id:500001,contact_type:'faction',standing:0,label_ids:[2,'x']},
+  {contact_id:1,contact_type:'bogus',standing:1},{contact_id:2,contact_type:'character',standing:'high'},{contact_id:3,contact_type:'character',standing:12}],
+ contactLabels:[{label_id:1,label_name:'Fleet'},{label_id:2,label_name:'x'.repeat(60)},{label_name:'no id'}],...extra});
+test('a pilot without the contacts scope keeps syncing, sees no permission, and contacts are never asked for',async()=>{
+ const app=setup({...contactFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.contacts)});await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.contacts,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/contacts\//.test(c.url)),'nothing is asked without the scope');
+});
+test('a sync keeps compact contacts and their labels',async()=>{
+ const app=setup(contactFixture());await connect(app);const contacts=snap(app).operations.contacts;
+ assert.equal(contacts.permission,true);
+ assert.deepEqual(contacts.value.contacts,[{id:2112000002,type:'character',standing:10,labels:[1],watched:true},{id:98000001,type:'corporation',standing:-7.56},
+  {id:99000001,type:'alliance',standing:5},{id:500001,type:'faction',standing:0,labels:[2]},{id:3,type:'character',standing:10}],'unknown kinds and bad standings are dropped; standings stay within -10 to 10');
+ assert.deepEqual(contacts.value.labels,[{id:1,name:'Fleet'},{id:2,name:'x'.repeat(40)}]);
+});
+test('unchanged contacts keep the stored labels; a failed label read is asked again next time',async()=>{
+ const app=setup({...contactFixture(),contactLabelsFail:true,cache:{ttl:()=>-1000,unchanged:true}});await connect(app);
+ const value=snap(app).operations.contacts.value;assert.equal(value.labels,undefined,'no labels rather than an empty list');assert.equal(value.contacts.length,5);
+ await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.equal(snap(app).operations.contacts.value.contacts.length,5,'the stored contacts stand on an unchanged answer');
+ assert.ok(app.calls.filter(c=>c.url.endsWith('/contacts/labels/')).length>=2,'labels asked again while missing');
+});
+test('contacts stay out of the wingmate\'s view',async()=>{
+ const app=setup(contactFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('2112000002')&&!wing.includes('Fleet'));
 });
