@@ -129,6 +129,14 @@ design system with animations and haptics.
   attributes table, required skills, market group breadcrumb.
 - **Note**: The SDE data is already partially loaded for the planners (types,
   groups). Extend it to cover browsing.
+- **Implemented** (`fly/itembrowser/`, Fly › Item database): `ItemCatalog` reads
+  the public ESI routes (`universe/categories|groups|types`, `markets/groups`,
+  `dogma/attributes`) through the shared `EveNames` client and keeps them for the
+  process; `ItemBrowser` holds the page stack, search and retry. Search covers what
+  has been opened plus EVE's exact-name lookup (`POST universe/ids/`), since ESI has
+  no public fuzzy type search. Required skills are marked against the flying
+  pilot's trained levels. The route takes a type id as its argument, so other
+  screens can open an item directly.
 
 ### Phase 3: Personal Ledger (extends Corp or new destination)
 
