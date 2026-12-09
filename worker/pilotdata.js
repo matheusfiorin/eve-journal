@@ -159,6 +159,39 @@ export async function stepContacts(list, old, {getLabels, room}) {
   return {contacts, ...(Array.isArray(labels) ? {labels} : {})};
 }
 
+// ── Calendar (read only) ──
+export const MAX_EVENTS = 50, MAX_EVENT_TEXT = 4000, EVENT_DETAILS_PER_SYNC = 10;
+const RESPONSE = new Set(['accepted', 'declined', 'tentative', 'not_responded']);
+const OWNER = new Set(['eve_server', 'corporation', 'faction', 'character', 'alliance']);
+/** ESI's upcoming events (the next 50) cut to what the list shows; the title at most 200 characters. */
+export const compactEvents = list => (Array.isArray(list) ? list : []).filter(e => Number.isSafeInteger(e?.event_id) && typeof e.event_date === 'string' && Number.isFinite(Date.parse(e.event_date)))
+  .slice(0, MAX_EVENTS).map(e => ({id: e.event_id, date: e.event_date, title: String(e.title ?? '').slice(0, 200),
+    response: RESPONSE.has(e.event_response) ? e.event_response : 'not_responded', ...(e.importance === 1 ? {important: true} : {})}));
+/** One event's detail: how long it runs (minutes), who owns it, and its text (EVE's HTML-ish markup, at most 4000 characters). */
+export const compactEventDetail = d => ({...(Number.isSafeInteger(d?.duration) && d.duration >= 0 ? {duration: d.duration} : {}),
+  ...(Number.isSafeInteger(d?.owner_id) ? {owner: {id: d.owner_id, name: String(d.owner_name ?? '').slice(0, 100), type: OWNER.has(d.owner_type) ? d.owner_type : 'character'}} : {}),
+  text: String(d?.text ?? '').slice(0, MAX_EVENT_TEXT)});
+/**
+ * list: ESI's next 50 events, or undefined when they did not change. Each event keeps the detail read before while its date
+ * and title stand; the others are read, at most ten a sync and while the budget allows, and `pending` says some are left for
+ * the next sync. An event ESI no longer finds (404) is kept with `detail: false` and not asked for again until it changes.
+ */
+export async function stepCalendar(list, old, {get, room}) {
+  const before = new Map((old?.events || []).map(e => [e.id, e]));
+  const events = (list === undefined ? old?.events || [] : compactEvents(list)).map(e => {
+    const was = before.get(e.id);
+    return was && was.detail !== undefined && was.date === e.date && was.title === e.title ? {...e, detail: was.detail} : {...e};
+  });
+  let read = 0;
+  for (const e of events) {
+    if (e.detail !== undefined) continue;
+    if (read >= EVENT_DETAILS_PER_SYNC || room() < 1) break;
+    read++;
+    try { e.detail = compactEventDetail(await get(e.id)); } catch (error) { if (error?.upstream === 404) e.detail = false; else break; }
+  }
+  return {events, ...(events.some(e => e.detail === undefined) ? {pending: true} : {})};
+}
+
 // ── Planets ──
 // Base hold of the pins that store goods (m3): storage facilities 12,000, launchpads 10,000, command centres 500. The pin data gives no capacity.
 const hold = new Map([...[2257, 2535, 2536, 2541, 2558, 2560, 2561, 2562].map(t => [t, 12000]), ...[2256, 2542, 2543, 2544, 2552, 2555, 2556, 2557].map(t => [t, 10000]),

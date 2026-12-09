@@ -104,6 +104,9 @@ function setup(options={}){
   // Contacts: options.contacts, options.contactLabels (options.contactLabelsFail answers 503).
   if(path.endsWith('/contacts/labels/'))return options.contactLabelsFail?json({},503):json(options.contactLabels||[]);
   if(path.endsWith('/contacts/'))return json(options.contacts||[]);
+  // Calendar: options.calendar (the list), options.event(id) (a detail, or undefined for a 404; options.eventFail answers 503).
+  if(/\/calendar\/\d+\/$/.test(path)){if(options.eventFail)return json({},503);const d=options.event?.(Number(path.split('/').at(-2)));return d?json(d):json({error:'Event not found'},404);}
+  if(path.endsWith('/calendar/'))return json(options.calendar||[]);
   if(path.endsWith('/ui/autopilot/waypoint/'))return new Response(null,{status:options.gameOffline?404:204});
   throw new Error(`Unexpected request ${path}`);
  };
@@ -1800,4 +1803,54 @@ test('contacts stay out of the wingmate\'s view',async()=>{
  const app=setup(contactFixture());const {bearer}=await connect(app,{wing3:true});
  const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
  assert.ok(!wing.includes('2112000002')&&!wing.includes('Fleet'));
+});
+
+// ── Calendar (Evanova port, spec 3.12) ──
+const eventDetail=e=>({event_id:e,date:'2026-12-20T19:00:00Z',duration:90,importance:1,owner_id:98000001,owner_name:'Wing Corp',owner_type:'corporation',response:'accepted',title:'Fleet',text:`<b>Form up</b> ${e}`});
+const calendarFixture=(extra={})=>({scopes:[...REQUESTED_SCOPES,SOCIAL_SCOPES.calendar],
+ calendar:[{event_id:7,event_date:'2026-12-20T19:00:00Z',title:'Fleet',importance:1,event_response:'accepted'},{event_id:8,event_date:'2026-12-21T12:00:00Z',title:'x'.repeat(250),importance:0,event_response:'maybe'},
+  {event_id:9,event_date:'not a date',title:'Broken'},{title:'No id',event_date:'2026-12-22T00:00:00Z'}],
+ event:eventDetail,...extra});
+test('stepCalendar keeps details while an event stands, reads ten a sync, and marks the gone ones',async()=>{
+ const {stepCalendar,EVENT_DETAILS_PER_SYNC}=await import('../worker/pilotdata.js');
+ const many=Array.from({length:12},(_,i)=>({event_id:100+i,event_date:`2026-12-${10+i}T00:00:00Z`,title:`E${i}`}));
+ let asked=0;const get=async e=>{asked++;if(e===101){const error=new Error('gone');error.upstream=404;throw error;}return {duration:60,owner_id:1,owner_name:'CCP',owner_type:'eve_server',text:`t${e}`};};
+ const first=await stepCalendar(many,undefined,{get,room:()=>40});
+ assert.equal(asked,EVENT_DETAILS_PER_SYNC);assert.equal(first.pending,true);
+ assert.deepEqual(first.events[0].detail,{duration:60,owner:{id:1,name:'CCP',type:'eve_server'},text:'t100'});
+ assert.equal(first.events[1].detail,false,'a 404 is remembered');
+ const second=await stepCalendar(undefined,first,{get,room:()=>40});
+ assert.equal(asked,12,'only the two left are read');assert.equal(second.pending,undefined);
+ const moved=await stepCalendar([{...many[0],event_date:'2026-12-30T00:00:00Z'},...many.slice(1)],second,{get,room:()=>40});
+ assert.equal(asked,13,'a moved event is read again, the rest keep theirs');assert.equal(moved.events[1].detail,false);
+ const broke=await stepCalendar([{event_id:5,event_date:'2026-12-10T00:00:00Z',title:'A'}],undefined,{get:async()=>{throw new Error('503');},room:()=>40});
+ assert.equal(broke.pending,true);assert.equal(broke.events[0].detail,undefined,'a failed read is asked again next sync');
+ assert.equal((await stepCalendar(many,undefined,{get,room:()=>0})).pending,true,'no budget: nothing read');
+});
+test('a pilot without the calendar scope keeps syncing, sees no permission, and the calendar is never asked for',async()=>{
+ const app=setup({...calendarFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.calendar)});await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.calendar,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/calendar\//.test(c.url)),'nothing is asked without the scope');
+});
+test('a sync keeps the upcoming events with their details',async()=>{
+ const app=setup(calendarFixture());await connect(app);const calendar=snap(app).operations.calendar;
+ assert.equal(calendar.permission,true);assert.equal(calendar.value.pending,undefined);
+ assert.deepEqual(calendar.value.events,[
+  {id:7,date:'2026-12-20T19:00:00Z',title:'Fleet',response:'accepted',important:true,detail:{duration:90,owner:{id:98000001,name:'Wing Corp',type:'corporation'},text:'<b>Form up</b> 7'}},
+  {id:8,date:'2026-12-21T12:00:00Z',title:'x'.repeat(200),response:'not_responded',detail:{duration:90,owner:{id:98000001,name:'Wing Corp',type:'corporation'},text:'<b>Form up</b> 8'}}],
+  'events without an id or a date are dropped; an unknown response reads as not responded');
+});
+test('an unchanged calendar keeps its details; a failed detail is read again next sync',async()=>{
+ const options={...calendarFixture(),eventFail:true,cache:{ttl:()=>-1000,unchanged:true}},app=setup(options);await connect(app);
+ let value=snap(app).operations.calendar.value;assert.equal(value.pending,true);assert.ok(value.events.every(e=>e.detail===undefined));
+ options.eventFail=false;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ value=snap(app).operations.calendar.value;assert.equal(value.pending,undefined);assert.equal(value.events.length,2,'the stored events stand on an unchanged answer');
+ assert.equal(value.events[0].detail.text,'<b>Form up</b> 7');
+ const before=app.calls.length;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.ok(!app.calls.slice(before).some(c=>/\/calendar\/\d+\/$/.test(new URL(c.url).pathname)),'details already read are not asked again');
+});
+test('the calendar stays out of the wingmate\'s view',async()=>{
+ const app=setup(calendarFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('Form up')&&!wing.includes('Wing Corp'));
 });
