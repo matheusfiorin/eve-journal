@@ -81,8 +81,22 @@ test('every base URL is a BuildConfig field, and the e2e build type points all o
   for (const name of BASES) assert.ok((field(e2e, name) ?? '').startsWith(FAKE), `e2e ${name} → ${FAKE}`);
   assert.match(e2e, /initWith\(getByName\("debug"\)\)/);
   assert.match(e2e, /applicationIdSuffix = "\.e2e"/);
-  assert.match(e2e, /manifestPlaceholders\["authScheme"\] = "echelon-e2e"/);
+  assert.match(e2e, /val authScheme = "echelon-e2e"/);
   assert.match(e2e, /matchingFallbacks \+= "debug"/);
+});
+
+// The sign-in callback scheme is named once per build type: the manifest's callback filter and BuildConfig.AUTH_SCHEME
+// (AuthManager.SCHEME) both read that one value, so they cannot drift apart (PR #28 review).
+test('one auth scheme value per build type feeds both the manifest placeholder and BuildConfig.AUTH_SCHEME', async () => {
+  const gradle = await readFile(join(APP, 'build.gradle.kts'), 'utf8');
+  const defaults = gradle.slice(gradle.indexOf('defaultConfig {'), gradle.indexOf('signingConfigs {'));
+  const start = gradle.indexOf('create("e2e") {'), e2e = gradle.slice(start, gradle.indexOf('\n        }', start));
+  for (const [name, block, scheme] of [['defaultConfig', defaults, 'echelon'], ['e2e', e2e, 'echelon-e2e']]) {
+    assert.equal(block.match(/val authScheme = "([^"]+)"/)?.[1], scheme, name);
+    assert.match(block, /manifestPlaceholders\["authScheme"\] = authScheme\n/, name);
+    assert.match(block, /buildConfigField\("String", "AUTH_SCHEME", "\\"\$authScheme\\""\)/, name);
+  }
+  assert.equal(gradle.match(/"authScheme"|"AUTH_SCHEME"/g).length, 4, 'one placeholder and one field in each of the two blocks, nowhere else');
 });
 
 test('the e2e build allows cleartext to 10.0.2.2 only, and only the e2e manifest turns that on', async () => {

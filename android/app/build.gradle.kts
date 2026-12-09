@@ -35,9 +35,11 @@ android {
         buildConfigField("String", "ZKILL_BASE", "\"https://zkillboard.com\"")
         // host:port the e2e build's HTTP clients are limited to (core.api.HostGuard); empty everywhere else.
         buildConfigField("String", "E2E_HOST", "\"\"")
-        // The custom-scheme redirect the Worker sends after EVE SSO for client=android.
-        manifestPlaceholders["authScheme"] = "echelon"
-        buildConfigField("String", "AUTH_SCHEME", "\"echelon\"")
+        // The custom-scheme redirect the Worker sends after EVE SSO for client=android. One value per build type feeds
+        // both the manifest's callback filter and BuildConfig, so the two cannot drift apart.
+        val authScheme = "echelon"
+        manifestPlaceholders["authScheme"] = authScheme
+        buildConfigField("String", "AUTH_SCHEME", "\"$authScheme\"")
     }
 
     signingConfigs {
@@ -75,8 +77,9 @@ android {
             buildConfigField("String", "EVESCOUT_BASE", "\"http://10.0.2.2:8787/_evescout\"")
             buildConfigField("String", "ZKILL_BASE", "\"http://10.0.2.2:8787/_zkill\"")
             buildConfigField("String", "E2E_HOST", "\"10.0.2.2:8787\"")
-            manifestPlaceholders["authScheme"] = "echelon-e2e"
-            buildConfigField("String", "AUTH_SCHEME", "\"echelon-e2e\"")
+            val authScheme = "echelon-e2e"
+            manifestPlaceholders["authScheme"] = authScheme
+            buildConfigField("String", "AUTH_SCHEME", "\"$authScheme\"")
         }
     }
 
