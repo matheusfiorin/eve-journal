@@ -33,6 +33,7 @@ object EveImages {
     fun typeIcon(typeId: Long, size: Dp = 32.dp) = "$BASE/types/$typeId/icon?size=${px(size).coerceAtMost(64)}"
     fun typeRender(typeId: Long, size: Dp = 128.dp) = "$BASE/types/$typeId/render?size=${px(size)}"
     fun corpLogo(corporationId: Long, size: Dp = 32.dp) = "$BASE/corporations/$corporationId/logo?size=${px(size)}"
+    fun allianceLogo(allianceId: Long, size: Dp = 32.dp) = "$BASE/alliances/$allianceId/logo?size=${px(size)}"
 }
 
 /**
