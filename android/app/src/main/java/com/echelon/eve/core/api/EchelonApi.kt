@@ -139,7 +139,8 @@ class EchelonApi(
 /**
  * OkHttp's callback API as a cancellable suspend call. The body is read here, on OkHttp's thread: callers read it right
  * after resuming, often on the main thread, where Android forbids socket reads (NetworkOnMainThreadException whenever a
- * body arrives in more than one piece). Every caller wants the whole JSON anyway.
+ * body arrives in more than one piece). Every caller wants the whole JSON anyway. Whatever that read throws goes to the
+ * caller: OkHttp calls neither callback again once onResponse throws, which would leave the caller suspended for ever.
  */
 suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     cont.invokeOnCancellation { runCatching { cancel() } }
@@ -147,7 +148,7 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
         override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
         override fun onResponse(call: Call, response: Response) {
             val read = try { response.use { it.newBuilder().body(it.body.bytes().toResponseBody(it.body.contentType())).build() } }
-                catch (e: IOException) { if (cont.isActive) cont.resumeWithException(e); return }
+                catch (e: Throwable) { if (cont.isActive) cont.resumeWithException(e); return }
             if (cont.isActive) cont.resume(read) else read.close()
         }
     })
