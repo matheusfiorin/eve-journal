@@ -662,14 +662,16 @@ export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
    if(!credentials.scopes.includes(OPERATIONS_SCOPES[key])){snapshot.operations[key]={permission:false};return true;}
    const prev=prior.operations?.[key],old=prev?.value,hint=hints[key];
    const waiting=old!==undefined&&(key==='killmails'?old.wait?.length>0:key==='planets'?old.pending:false);
-   const fresh=old!==undefined&&hint?.expires>Date.now();
+   // Losses stored before kills were kept: read the list once more, without the ETag, so the kills among them are found.
+   const upgrade=key==='killmails'&&old!==undefined&&!Array.isArray(old.kills);
+   const fresh=!upgrade&&old!==undefined&&hint?.expires>Date.now();
    const reuse=error=>{snapshot.operations[key]={...prev,permission:true,...(error?{error}:{})};if(hint)snapshot.esi[key]=hint;};
    if(fresh&&!waiting){reuse();return true;}
    if(gauge.stop||room()<1){reuse();return false;}
    try{
     let list,next=hint;
     if(!fresh){
-     const got=await esiJson(`${ESI}/characters/${id}/${EXTRA_PATHS[key]}`,{headers:{...auth,...(old!==undefined&&hint?.etag?{'If-None-Match':hint.etag}:{})}},counted,gauge);
+     const got=await esiJson(`${ESI}/characters/${id}/${EXTRA_PATHS[key]}`,{headers:{...auth,...(old!==undefined&&!upgrade&&hint?.etag?{'If-None-Match':hint.etag}:{})}},counted,gauge);
      list=got.value;next=list===undefined?{...hint,...got.hint}:got.hint;
     }
     let value=old;

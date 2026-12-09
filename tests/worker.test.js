@@ -926,7 +926,7 @@ test('a sync keeps compact orders, history, contracts, losses, blueprints, plane
  assert.equal(got.orders.value[0].junk,undefined);assert.equal(got.orders.value[0].price,5.5);
  assert.deepEqual(got.orderHistory.value.map(o=>o.order_id),[2],'history older than 30 days is dropped');
  assert.deepEqual(got.contracts.value.map(c=>c.contract_id),[7]);assert.equal(got.contracts.value[0].collateral,5e7);
- assert.deepEqual(got.killmails.value.losses.map(l=>l.id),[1],'losses are the kills whose victim is the pilot');assert.deepEqual(got.killmails.value.seen,[2]);
+ assert.deepEqual(got.killmails.value.losses.map(l=>l.id),[1],'losses are the kills whose victim is the pilot');assert.deepEqual(got.killmails.value.seen,[2]);assert.deepEqual(got.killmails.value.kills,[]);
  assert.equal(got.killmails.value.losses[0].corp,1000044);assert.equal(got.killmails.value.losses[0].attackers,2);
  assert.deepEqual(got.blueprints.value.types,[[1234,1,1,10,20,5]]);
  assert.equal(got.planets.value.planets[0].pins.ext[0][0],2268);assert.equal(got.planets.value.planets[0].pins.fac[0],121);
@@ -940,6 +940,17 @@ test('killmails are read once: a later sync asks only for the ones it has not se
  const detail=()=>app.calls.filter(c=>/\/killmails\/\d+\/\w+\/$/.test(c.url)).length;assert.equal(detail(),1);
  options.kills=[{killmail_id:3,killmail_hash:'ccc'},{killmail_id:1,killmail_hash:'aaa'}];await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
  assert.equal(detail(),2,'only the new one');assert.deepEqual(snap(app).operations.killmails.value.losses.map(l=>l.id).sort(),[1,3]);
+});
+test('kills the pilot attacked are kept beside the losses, and losses stored before that are upgraded once without the ETag',async()=>{
+ const attack=kid=>({killmail_id:kid,killmail_time:new Date(Date.now()-kid*60000).toISOString(),solar_system_id:30000142,victim:{ship_type_id:587,character_id:9000000001,corporation_id:98000001,damage_taken:900},attackers:[{character_id:id,damage_done:900,ship_type_id:11198,final_blow:true,corporation_id:1000044}]});
+ const options={kills:[{killmail_id:2,killmail_hash:'bbb'}],killmail:attack,cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
+ const km=snap(app).operations.killmails.value;assert.deepEqual(km.kills.map(k=>[k.id,k.hash,k.character_id,k.dealt,k.final]),[[2,'bbb',9000000001,900,true]]);assert.deepEqual(km.losses,[]);
+ // An old value: losses and seen, no kills. The next sync reads the list without If-None-Match and the kill again.
+ const stored=snap(app);stored.operations.killmails.value={losses:[],seen:[2],wait:[]};
+ app.env.DB.raw.prepare('UPDATE pilots SET snapshot = ? WHERE character_id = ?').run(JSON.stringify(stored),id);
+ const before=app.calls.length;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ const list=app.calls.slice(before).filter(c=>c.url.includes('/killmails/recent/'));assert.equal(list.length,1);assert.equal(list[0].init?.headers?.['If-None-Match'],undefined);
+ assert.deepEqual(snap(app).operations.killmails.value.kills.map(k=>k.id),[2]);
 });
 test('the 50 subrequest limit holds in the worst case: token refresh, 20 asset pages, 10 new killmails, 12 planets, alerts to send',async()=>{
  const T0=Date.now();

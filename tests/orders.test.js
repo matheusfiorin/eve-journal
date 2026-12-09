@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkOrder, daysLeft, outcome, historySummary} from '../orders.js';
-import {compactOrders, compactHistory, compactContracts, compactBlueprints, compactStandings, summarizeKill, summarizePins, stepKillmails, stepPlanets, diffEvents, trackOrders, fitCollector, MAX_ORDERS, MAX_CONTRACTS} from '../worker/pilotdata.js';
+import {compactOrders, compactHistory, compactContracts, compactBlueprints, compactStandings, summarizeKill, summarizeAttack, summarizePins, stepKillmails, stepPlanets, diffEvents, trackOrders, fitCollector, MAX_ORDERS, MAX_CONTRACTS} from '../worker/pilotdata.js';
 
 const JITA = 60003760, AMARR = 60008494, now = Date.parse('2026-11-18T12:00:00Z');
 const regions = [{region: 10000002, data: {types: {34: {s: [[JITA, 5, 1e6], [60000001, 6, 10]], b: [[JITA, 4.6, 1e6]]}, 35: {s: [[60000001, 12, 5]], b: []}}}}];
@@ -72,6 +72,25 @@ test('killmail steps read each new kill once, spend only what the budget leaves,
   // A detail that fails stays in the queue and stops the step instead of burning the budget.
   let tries = 0;const flaky = await stepKillmails([{killmail_id: 9, killmail_hash: 'z'}], undefined, {id: 7, room: () => 9, get: async () => { tries++; throw new Error('503'); }});
   assert.equal(tries, 1);assert.deepEqual(flaky.wait, [[9, 'z']]);
+});
+test('a kill the pilot attacked is kept as a kill with the victim and the pilot\'s own part; others stay ids', async () => {
+  const attackers = [{character_id: 7, damage_done: 1200, ship_type_id: 11198, final_blow: true, corporation_id: 55}, {character_id: 9000000002, damage_done: 300, corporation_id: 66}];
+  const mk = {1: {victim: {character_id: 9000000001, corporation_id: 98000001, alliance_id: 99000001, ship_type_id: 605, damage_taken: 1500}, solar_system_id: 30000142, killmail_time: '2026-11-12T00:00:00Z', attackers},
+    2: {victim: {character_id: 7, ship_type_id: 587, damage_taken: 99}, solar_system_id: 30000142, killmail_time: '2026-11-13T00:00:00Z', attackers: [{final_blow: true, corporation_id: 55}]},
+    3: {victim: {character_id: 9000000003, ship_type_id: 587}, solar_system_id: 30000142, killmail_time: '2026-11-11T00:00:00Z', attackers: [{character_id: 9000000004, final_blow: true}]},
+    4: {victim: {character_id: 9000000005, ship_type_id: 670}, solar_system_id: 30000142, killmail_time: '2026-11-14T00:00:00Z', attackers: [{character_id: 7, damage_done: 10, ship_type_id: 587}, {final_blow: true, corporation_id: 1000125}]}};
+  const read = [];
+  const ctx = {id: 7, room: () => 9, get: async kid => { read.push(kid); return mk[kid]; }};
+  const got = await stepKillmails([1, 2, 3, 4].map(i => ({killmail_id: i, killmail_hash: `h${i}`})), undefined, ctx);
+  assert.deepEqual(got.losses.map(l => l.id), [2]);assert.deepEqual(got.kills.map(k => k.id), [4, 1], 'newest first');assert.deepEqual(got.seen, [3]);
+  assert.deepEqual(got.kills[1], {id: 1, hash: 'h1', time: '2026-11-12T00:00:00Z', ship: 605, system: 30000142, attackers: 2, corp: 55, damage: 1500,
+    character_id: 9000000001, corporation_id: 98000001, alliance_id: 99000001, dealt: 1200, flew: 11198, final: true});
+  assert.equal(got.kills[0].final, undefined, 'final blow only when the pilot landed it');assert.equal(got.kills[0].corp, 1000125);
+  read.length = 0;await stepKillmails([1, 2, 3, 4].map(i => ({killmail_id: i, killmail_hash: `h${i}`})), got, ctx);assert.deepEqual(read, [], 'kills are known');
+  // Stored before kills were kept: the old seen ids are read once more so the kills among them are found; losses are not.
+  read.length = 0;const upgraded = await stepKillmails([1, 2, 3].map(i => ({killmail_id: i, killmail_hash: `h${i}`})), {losses: got.losses, seen: [1, 3], wait: []}, ctx);
+  assert.deepEqual(read, [1, 3]);assert.deepEqual(upgraded.kills.map(k => k.id), [1]);assert.deepEqual(upgraded.seen, [3]);
+  assert.deepEqual(summarizeAttack({killmail_id: 5, attackers: []}, 7), {id: 5, hash: undefined, time: undefined, ship: undefined, system: undefined, attackers: 0});
 });
 test('a planet step reads the oldest pins first within the budget, and says when some are still missing', async () => {
   const list = [1, 2, 3].map(i => ({planet_id: i, planet_type: 'lava', solar_system_id: 9, upgrade_level: 2, num_pins: 3, last_update: 'x'}));
