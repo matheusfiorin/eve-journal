@@ -155,7 +155,8 @@ a new feature without installing the APK.
   `E2E_PORT`/`E2E_OUT`
   override): the routes above, plus what the app calls right after sign-in (T001): `GET /api/corp`,
   `GET /api/assets`, `POST /api/push/register` → `{registered:true}`, `GET /api/wing/socket` → 426 without a WebSocket
-  upgrade and 503 with one (the wing room is out of scope), `GET /favicon.ico` → 404 (Chrome asks for it in the
+  upgrade, 401 without a session, and with one a minimal wing room (101; since the demo-polish fix, before it a 503),
+  `GET /favicon.ico` → 404 (Chrome asks for it in the
   Custom Tab). Changes from the first cut: revoke, disconnect and forget answer 200 JSON like the Worker
   (`{revoked}`, `{disconnected, revoked}`, `{forgotten, revoked, goals}`), because the app decodes a JSON object
   from disconnect and forget and an empty 204 would fail; session routes answer 401 without a session the redeem
@@ -211,7 +212,8 @@ crashed at start, see T003 below),
   and the app redeemed and opened the shell as Fiofka. All three variants passed in every image-run that kept its adb
   connection.
 - **Chrome's first-run screen appears inside the Custom Tab** ("Welcome to Chrome"); the flow must tap
-  "Use without an account" when it is visible. No other prompt was seen.
+  "Use without an account" when it is visible. No other prompt was seen. (Superseded by the demo-polish fix: the runner
+  switches it off with Chrome's command-line file, and the flow no longer taps through it.)
 - **Use `10.0.2.2`, not `adb reverse`.** With `adb reverse` (and the API base on localhost), 2 of 6 image-runs lost the
   device (`adb: device offline` at Maestro `launchApp` with clear state, while the app kept reconnecting through the
   tunnel), which failed the remaining flows of that run. With `10.0.2.2` and no tunnel: 4 of 4 image-runs,
@@ -387,8 +389,32 @@ Decisions:
 - Acceptance: green `e2e` with the three flows and a playable MP4 (runs above); flow break and unknown path turned it
   red (T005, throwaway branches deleted); fixtures and outputs scanned on every run; `npm run check` and `npm test`
   green.
-- Left, by design (Out of scope): a device matrix, FCM and the wing socket, performance runs, web videos. Known: the
+- Left, by design (Out of scope): a device matrix, FCM and the wing room beyond connecting (it starts empty and drops
+  what the app sends), performance runs, web videos. Known: the
   pinned actions run on Node 20 and GitHub warns about it (pre-existing in this workflow).
+
+### Demo polish (after PR #28)
+Three defects the owner saw in the `demo-haul-route` video (runs 48116597621, 48130675156; still there on the merged
+head, run 48203715085), each fixed at its cause:
+- **"Reconnecting" in the top bar.** The chip is `WingIndicator` showing `WingChannel.Status.Retrying`: the wing room
+  WebSocket, `GET /api/wing/socket`. The fake backend answered the upgrade with 503 on purpose (the room was out of
+  scope), OkHttp failed the socket, and the channel retried with backoff for the whole flow (`server.log`: six 503s,
+  3, 5, 10, 18 and 34 s after the first). `unknown-paths` could not see it: the route was known, and no check looked at
+  the status. Fixes: the fake backend runs a minimal room as `worker/wingroom.js` does on connect (RFC 6455 handshake
+  for a signed-in pilot, 401 without a session, the `state` snapshot first, presence, pong, close; a reset and
+  `close()` end open sockets), and a fourth run-wide check, `backend-errors`, fails a run whose `server.log` has a 5xx
+  other than 599. That check is red on run 48203715085's output (`GET /api/wing/socket 503`).
+- **The video opened on the launcher** with its long-press menu open (10–20 s while Maestro installed its driver).
+  Each attempt now starts with the app force-stopped and HOME pressed, and `screenrecord` starts once
+  `dumpsys activity activities` shows the app resumed (after 60 s it records anyway, as evidence).
+- **Chrome's welcome screen in the sign-in.** `prepareChrome` (before the first flow): `adb root`,
+  `/data/local/tmp/chrome-command-line` with `--disable-fre --no-default-browser-check --no-first-run`, Chrome as
+  debug app, force-stop. Chrome 124.0.6367.219 logs `cr_CommandLine: COMMAND-LINE FLAGS: [_, --disable-fre, …] (from
+  /data/local/tmp/chrome-command-line)`. `common/sign-in.yaml` no longer taps through the screen, so a welcome screen
+  that comes back fails the flow.
+- Verified on run 48207163081: 3/3 flows on their first attempt, all four checks passed, the wing socket answered 101
+  once per sign-in, recording started with the app in front (15.4 s, 12.4 s, 8.2 s into each flow), and the demo
+  is 37 s instead of 101 s, with no launcher, welcome screen or "Reconnecting" in any frame.
 
 ## Tasks
 Each Android task ends with the CI run on its branch green (local Android builds are not possible on the agent
