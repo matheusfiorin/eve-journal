@@ -19,6 +19,7 @@ object PilotAlerts {
     const val CHANNEL_LOSSES = "pilot_losses"
     const val CHANNEL_INDUSTRY = "pilot_industry"
     const val CHANNEL_PI = "pilot_pi"
+    const val CHANNEL_MAIL = "pilot_mail"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -35,9 +36,11 @@ object PilotAlerts {
         make(CHANNEL_LOSSES, "Ship losses", NotificationManager.IMPORTANCE_HIGH, "You lost a ship")
         make(CHANNEL_INDUSTRY, "Industry jobs", NotificationManager.IMPORTANCE_DEFAULT, "Industry job ready for delivery")
         make(CHANNEL_PI, "Planetary industry", NotificationManager.IMPORTANCE_LOW, "Extractor expired")
+        make(CHANNEL_MAIL, "EVE mail", NotificationManager.IMPORTANCE_DEFAULT, "A new mail in your EVE inbox")
     }
 
-    fun show(context: Context, channel: String, title: String, body: String, tag: String, openScreen: String? = null) {
+    /** [lines], when given, are what the notification shows expanded (one per mail, say) instead of [body]. */
+    fun show(context: Context, channel: String, title: String, body: String, tag: String, openScreen: String? = null, lines: List<String> = emptyList()) {
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
@@ -49,10 +52,13 @@ object PilotAlerts {
             context, tag.hashCode(), intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val style = if (lines.isEmpty()) NotificationCompat.BigTextStyle().bigText(body)
+            else NotificationCompat.InboxStyle().also { s -> lines.forEach { s.addLine(it) } }.setSummaryText(body)
         val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_echelon)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(style)
             .setAutoCancel(true)
             .setContentIntent(open)
             .setColor(0xFFA58CFF.toInt())
