@@ -7,7 +7,7 @@ import {signPipelineRequest} from '../worker/pipeline-auth.js';
 import {handleRequest,scheduled,cleanup,DAILY_CRON,INGEST_TYPES,logger,encrypt,decrypt,retryAt,syncPilot,scheduledSync,sampleActivity,pipelineToken,HUB_REGIONS,SYNC_EVERY,SAMPLE_EVERY,ESI_COMPAT,ESI_FLOOR,STATIC_META,joinObjects,resetLive,syncCorp,CORP_EVERY,CORP_RESUME,CORP_RETRY,assetTree,ASSET_TTL,resetJwks,JOURNAL_CHANGES,EXTRAS,SYNC_LIMIT} from '../worker/index.js';
 import {EXTRA_MAX} from '../model.js';
 import {HUBS} from '../scripts/market-pipeline.mjs';
-import {REQUESTED_SCOPES,SCOPES} from '../auth.js';
+import {REQUESTED_SCOPES,SCOPES,SOCIAL_SCOPES,ASK_SOCIAL} from '../auth.js';
 const sql=(await Promise.all(['0001_initial.sql','0002_wing_sharing.sql','0003_market.sql','0004_journal.sql','0005_journal_prefs.sql','0006_refresh_holds.sql','0007_market_docs.sql','0008_cleanup_indexes.sql','0009_alerts.sql','0010_share_alerts.sql','0011_mobile_codes.sql','0012_corp_assets.sql','0013_push_tokens.sql'].map(f=>readFile(new URL(`../worker/migrations/${f}`,import.meta.url),'utf8')))).join('\n');
 const pair=generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...pair.publicKey.export({format:'jwk'}),kid:'worker-test',alg:'RS256',use:'sig'};
@@ -96,6 +96,11 @@ function setup(options={}){
   if(/\/planets\/\d+\/$/.test(path))return json(options.planetPins||{links:[],pins:[{pin_id:1,extractor_details:{product_type_id:2268,heads:[{head_id:1}]},expiry_time:'2026-12-01T00:00:00Z'},{pin_id:2,factory_details:{schematic_id:121}},{pin_id:3,contents:[{type_id:2268,amount:300}]}],routes:[]});
   if(path.endsWith('/planets/'))return json(options.planets||[]);
   if(path.endsWith('/standings/'))return json(options.standings||[]);
+  // EVE mail: options.mails (headers), options.mailLabels, options.mailLists, options.mailBody(id) (null for a 404).
+  if(path.endsWith('/mail/labels/'))return options.mailLabelsFail?json({},503):json(options.mailLabels||{labels:[],total_unread_count:0});
+  if(path.endsWith('/mail/lists/'))return json(options.mailLists||[]);
+  if(/\/mail\/\d+\/$/.test(path)){const body=options.mailBody?.(Number(path.split('/').at(-2)));return body?json(body):json({error:'Mail not found'},404);}
+  if(path.endsWith('/mail/'))return json(options.mails||[]);
   if(path.endsWith('/ui/autopilot/waypoint/'))return new Response(null,{status:options.gameOffline?404:204});
   throw new Error(`Unexpected request ${path}`);
  };
@@ -493,7 +498,7 @@ test('after Expires a sync sends If-None-Match and reuses stored data on 304, wi
  const options={cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
  const first=snap(app);options.cache.unchanged=true;
  const before=app.calls.length;const row=await syncPilot(id,app.env,app.fetchImpl,{force:true});assert.equal(row.last_error,null);
- const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.length);
+ const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.length-(ASK_SOCIAL?0:1),'one per extra the login asks a scope for (mail is not asked yet)');
  for(const c of calls)assert.equal(c.init.headers['If-None-Match'],`"${new URL(c.url).pathname}"`);
  assert.ok(!calls.some(c=>c.url.includes('page=2')),'an unchanged first page means unchanged assets');
  const second=snap(app);
@@ -1703,4 +1708,62 @@ test('the wing room\'s 101 upgrade reaches the runtime untouched (rebuilding a 1
  app.env.WING_ROOM={idFromName:n=>n,get:()=>({fetch:async()=>upgrade})};
  const res=await app.request('/api/wing/socket',{headers:{Upgrade:'websocket',Authorization:`Bearer ${bearer}`,Origin:'https://matheusfiorin.github.io'}});
  assert.equal(res,upgrade,'the handshake is passed through');assert.equal(res.webSocket,socket);
+});
+
+// ── EVE mail (Evanova port, spec 3.8) ──
+const MAIL_SCOPES=[...REQUESTED_SCOPES,SOCIAL_SCOPES.mail];
+const mailFixture=(extra={})=>({scopes:MAIL_SCOPES,
+ mails:[{mail_id:11,from:2112000002,subject:'Fleet tonight',timestamp:'2026-12-08T20:00:00Z',labels:[1],is_read:false,recipients:[{recipient_id:id,recipient_type:'character'}]},
+  {mail_id:10,from:id,subject:'x'.repeat(300),timestamp:'2026-12-07T10:00:00Z',labels:[2],is_read:true,recipients:[{recipient_id:145000001,recipient_type:'mailing_list'},{recipient_id:1,recipient_type:'bogus'}]}],
+ mailLabels:{labels:[{label_id:1,name:'Inbox',unread_count:1,color:'#ffffff'},{label_id:2,name:'Sent',unread_count:0},{label_id:4,name:'[Corp]',unread_count:0,color:'not a colour'}],total_unread_count:1},
+ mailLists:[{mailing_list_id:145000001,name:'Wing Ops'}],
+ mailBody:mid=>mid===11?{body:'<font size="12">Form up at <b>Jita</b></font><br><a href="showinfo:5//30000142">Jita</a>',from:2112000002,subject:'Fleet tonight',timestamp:'2026-12-08T20:00:00Z',read:false,labels:[1],recipients:[{recipient_id:id,recipient_type:'character'}]}:null,...extra});
+test('the social scopes are known, optional, and not asked for until they are ticked on the EVE application',()=>{
+ assert.deepEqual(SOCIAL_SCOPES,{mail:'esi-mail.read_mail.v1',contacts:'esi-characters.read_contacts.v1',calendar:'esi-calendar.read_calendar_events.v1'});
+ for(const scope of Object.values(SOCIAL_SCOPES)){assert.equal(REQUESTED_SCOPES.includes(scope),ASK_SOCIAL,scope);assert.ok(!SCOPES.includes(scope),`${scope} is not required`);}
+});
+test('a pilot without the mail scope keeps syncing, sees no permission, and mail is never asked for',async()=>{
+ const app=setup({...mailFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.mail)});const {bearer}=await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.mail,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/mail\//.test(c.url)),'nothing is asked without the scope');
+ app.env.DB.raw.prepare('UPDATE pilots SET snapshot = ?').run(JSON.stringify({operations:{mail:{permission:true,value:{mails:[{id:11}]}}}}));
+ assert.equal((await app.request('/api/mail?id=11',{headers:{Authorization:`Bearer ${bearer}`}})).status,403,'the reader needs the scope too');
+});
+test('a sync keeps compact mail headers, labels and mailing lists, never a body',async()=>{
+ const app=setup(mailFixture());await connect(app);const mail=snap(app).operations.mail;
+ assert.equal(mail.permission,true);
+ assert.deepEqual(mail.value.mails[0],{id:11,from:2112000002,subject:'Fleet tonight',time:'2026-12-08T20:00:00Z',labels:[1],read:false,to:[[id,'character']]});
+ assert.equal(mail.value.mails[1].subject.length,200,'long subjects are cut');assert.deepEqual(mail.value.mails[1].to,[[145000001,'mailing_list']],'unknown recipient kinds are dropped');
+ assert.deepEqual(mail.value.labels,[{id:1,name:'Inbox',unread:1,color:'#ffffff'},{id:2,name:'Sent',unread:0},{id:4,name:'[Corp]',unread:0}]);
+ assert.deepEqual(mail.value.lists,[{id:145000001,name:'Wing Ops'}]);
+ assert.ok(!JSON.stringify(mail).includes('Form up'),'bodies stay out of the snapshot');
+ assert.ok(!app.calls.some(c=>/\/mail\/\d+\//.test(c.url)),'the sync never reads a body');
+});
+test('unchanged mail headers keep the stored labels; a failed label read is asked again next time',async()=>{
+ const app=setup({...mailFixture(),mailLabelsFail:true,cache:{ttl:()=>-1000,unchanged:true}});await connect(app);
+ let mail=snap(app).operations.mail.value;assert.equal(mail.labels,undefined,'no labels rather than an empty list');assert.equal(mail.mails.length,2);
+ await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.ok(app.calls.filter(c=>c.url.endsWith('/mail/labels/')).length>=2,'labels asked again while missing');
+});
+test('one mail body is read on demand, only for the caller\'s own mails, and is passed on as text',async()=>{
+ const app=setup(mailFixture());const {bearer}=await connect(app);const headers={Authorization:`Bearer ${bearer}`};
+ assert.equal((await app.request('/api/mail?id=11')).status,401);
+ const res=await app.request('/api/mail?id=11',{headers});assert.equal(res.status,200);assert.equal(res.headers.get('Cache-Control'),'no-store');
+ const got=await res.json();
+ assert.equal(got.mailId,11);assert.match(got.body,/^<font size="12">Form up/);assert.equal(got.truncated,false);assert.equal(got.subject,'Fleet tonight');assert.deepEqual(got.to,[[id,'character']]);assert.deepEqual(got.labels,[1]);
+ assert.equal((await app.request('/api/mail?id=99',{headers})).status,404,'not in the pilot\'s headers');
+ assert.equal(app.calls.filter(c=>/\/mail\/99\//.test(c.url)).length,0,'a stranger\'s mail id never reaches ESI');
+ assert.equal((await app.request('/api/mail?id=abc',{headers})).status,400);
+ assert.equal((await app.request('/api/mail?id=10',{headers})).status,404,'deleted in game');
+ assert.ok(!app.calls.some(c=>c.init?.method==='PUT'),'reading never marks a mail read');
+});
+test('a long mail body is cut and says so',async()=>{
+ const app=setup(mailFixture({mailBody:()=>({body:'a'.repeat(70000),subject:'s'})}));const {bearer}=await connect(app);
+ const got=await(await app.request('/api/mail?id=11',{headers:{Authorization:`Bearer ${bearer}`}})).json();
+ assert.equal(got.body.length,65536);assert.equal(got.truncated,true);
+});
+test('mail stays out of the wingmate\'s view',async()=>{
+ const app=setup(mailFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('Fleet tonight')&&!wing.includes('Wing Ops'));
 });

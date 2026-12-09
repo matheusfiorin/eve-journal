@@ -108,6 +108,33 @@ export async function stepKillmails(list, old, {id, get, room}) {
   return {losses: losses.slice(0, MAX_LOSSES), kills: kills.slice(0, MAX_KILLS), seen: seen.slice(-60), wait: wait.filter(w => !done.has(w[0]))};
 }
 
+// ── EVE mail (read only) ──
+export const MAX_MAILS = 50, MAX_LABELS = 30, MAX_LISTS = 30, MAX_RECIPIENTS = 10, MAX_MAIL_BODY = 65536;
+const RECIPIENT = new Set(['alliance', 'character', 'corporation', 'mailing_list']);
+/** ESI's mail headers cut to what the inbox shows: [id, type] recipients, at most ten; the subject at most 200 characters. */
+export const compactMails = list => (Array.isArray(list) ? list : []).filter(m => Number.isSafeInteger(m?.mail_id)).slice(0, MAX_MAILS).map(m => ({
+  id: m.mail_id, ...(Number.isSafeInteger(m.from) ? {from: m.from} : {}), subject: String(m.subject ?? '').slice(0, 200), ...(m.timestamp ? {time: m.timestamp} : {}),
+  labels: (m.labels || []).filter(Number.isSafeInteger).slice(0, 10), read: m.is_read === true,
+  to: (m.recipients || []).filter(r => Number.isSafeInteger(r?.recipient_id) && RECIPIENT.has(r.recipient_type)).slice(0, MAX_RECIPIENTS).map(r => [r.recipient_id, r.recipient_type])}));
+export const compactLabels = got => (Array.isArray(got?.labels) ? got.labels : []).filter(l => Number.isSafeInteger(l?.label_id)).slice(0, MAX_LABELS)
+  .map(l => ({id: l.label_id, name: String(l.name ?? '').slice(0, 40), unread: Number.isSafeInteger(l.unread_count) ? l.unread_count : 0, ...(typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? {color: l.color} : {})}));
+export const compactLists = list => (Array.isArray(list) ? list : []).filter(l => Number.isSafeInteger(l?.mailing_list_id)).slice(0, MAX_LISTS).map(l => ({id: l.mailing_list_id, name: String(l.name ?? '').slice(0, 60)}));
+/**
+ * list: ESI's newest mail headers (up to 50), or undefined when they did not change. Labels (with unread counts) and the
+ * mailing lists the pilot is on (their names cannot be looked up anywhere else) are read again when the headers changed or
+ * were never read, while the budget allows; otherwise the stored ones stand. Bodies are never kept: the app asks for one
+ * when it is opened (GET /api/mail).
+ */
+export async function stepMail(list, old, {getLabels, getLists, room}) {
+  const mails = list === undefined ? old?.mails || [] : compactMails(list);
+  let labels = old?.labels, lists = old?.lists;
+  const stale = list !== undefined || !Array.isArray(labels) || !Array.isArray(lists);
+  if (stale && room() >= 1) { try { labels = compactLabels(await getLabels()); } catch { /* the stored ones stand */ } }
+  if (stale && room() >= 1) { try { lists = compactLists(await getLists()); } catch { /* the stored ones stand */ } }
+  // A list that could not be read stays out, so the next sync asks for it again.
+  return {mails, ...(Array.isArray(labels) ? {labels} : {}), ...(Array.isArray(lists) ? {lists} : {})};
+}
+
 // ── Planets ──
 // Base hold of the pins that store goods (m3): storage facilities 12,000, launchpads 10,000, command centres 500. The pin data gives no capacity.
 const hold = new Map([...[2257, 2535, 2536, 2541, 2558, 2560, 2561, 2562].map(t => [t, 12000]), ...[2256, 2542, 2543, 2544, 2552, 2555, 2556, 2557].map(t => [t, 10000]),
