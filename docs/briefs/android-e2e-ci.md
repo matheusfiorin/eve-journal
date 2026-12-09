@@ -1,7 +1,7 @@
 # Android E2E and demo videos in CI (spec, plan, tasks)
 
-Status: **spec approved by the owner (Dec 2026); T001–T007 done, in review on the final PR #28 from
-`feat/android-e2e-ci` (see "Delivery status" at the end of the Plan).**
+Status: **spec approved by the owner (Dec 2026); T001–T007 done; the owner's review of PR #28 addressed (5 items, see
+"Delivery status"); delivered by PR #28 from `feat/android-e2e-ci` (merge authorized by the owner).**
 Rev. 2 (forge review, after approval): FRs made testable; FR-012 added because the app calls ESI, the image server,
 EVE-Scout and zKillboard directly, which the approved FR-003 already forbids. No other scope change.
 
@@ -253,7 +253,8 @@ Decisions:
 - Host fence (FR-012): `core.api.HostGuard` is an OkHttp application interceptor (wrong host or port → IOException
   before a connection), a network interceptor (every hop, a redirect's included: an IP literal or the fake backend's
   host on another port, which `Dns` never sees, fails before the request is sent; PR #28 review) and the client's `Dns`
-  (any other name → UnknownHostException); each refusal logs `E2E-BLOCKED <host>` (tag `Echelon`). It lives in `main` and is installed by
+  (any other name → UnknownHostException); each refusal logs `E2E-BLOCKED <host>` (tag `Echelon`). It lives in `main`
+  and is installed by
   `AppContainer` only when `BuildConfig.E2E_HOST` is set, rather than in the e2e source set, so the debug unit tests
   exercise it; in debug and release `e2eOnly("")` leaves the client untouched. Coil and the wing socket share that
   client.
@@ -356,6 +357,12 @@ Decisions:
 ### Delivery status (T007)
 - Done: T001 spike, T002 fake backend, T003 `e2e` build type, T004 flows (`navigation`, `sign-in`, demo `haul-route`),
   T005 e2e job, T006 PR report, T007 docs (`android/e2e/README.md`, a section in `android/README.md`, this status).
+- Owner review of PR #28, addressed: (1) `Call.await()` hands any exception from the body read to the caller
+  (`AwaitTest`); (2) `HostGuard` is also a network interceptor, so a redirect to an IP literal or to the fake backend's
+  host on another port is refused (`HostGuardTest`); (3) the runner resets the fake backend (`POST /_e2e/reset`)
+  before every attempt, retries included; (4) the fake backend listens on `127.0.0.1`; (5) one auth scheme value per
+  build type feeds the manifest and `BuildConfig`. The tests for 1 and 2 were red on CI run 48200778186 before the
+  fixes; run 48202327102 is green (3/3 flows, all checks, three resets in `server.log`).
 - FR → what checks it:
   - FR-001: the `e2e` job (same `paths` as the workflow) runs every `flows/*.yaml`; `discoverFlows` test in
     `tests/android-e2e-flows.test.js`; green runs above.
