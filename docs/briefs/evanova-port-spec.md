@@ -202,6 +202,13 @@ design system with animations and haptics.
 - **Note**: The web's Losses view only shows the character's own losses. The
   full killmail viewer shows kills the pilot was on (both victim and attacker
   roles), matching Evanova.
+- **Implemented** (`fly/killmails/`, Fly › Killmails): the Worker keeps the
+  pilot's kills beside the losses (`killmails.value.kills`, summaries only, at
+  most 25; `worker/pilotdata.js`). The app lists both with All/Kills/Losses
+  filters and reads a killmail's detail from public ESI by id and hash when it is
+  opened (kept for the process, since killmails never change): victim card,
+  attackers by damage with the final blow and the pilot marked, items by slot
+  with destroyed and dropped counts. An item opens in the item database.
 
 ### Phase 5: EVE Universe
 

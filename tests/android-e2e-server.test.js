@@ -250,6 +250,12 @@ test('/_esi/ serves the public ESI routes the app reads', async t => {
   assert.ok((await ok(orders, 'orders')).every(o => o.type_id === 34 && o.is_buy_order));
   assert.deepEqual(await ok(await fetch(`${s.url}/_esi/markets/10000002/orders/${ESI_Q}&type_id=999&order_type=buy&page=1`), 'no orders'), []);
   assert.equal((await fetch(`${s.url}/_esi/universe/types/424242/${ESI_Q}`)).status, 404, 'a known route, an unknown id');
+  // Every killmail the session fixture lists opens: the detail is read by the id and hash the Worker kept.
+  const session = JSON.parse(await readFile(new URL('../android/e2e/fixtures/session.json', import.meta.url), 'utf8'));
+  const refs = Object.values(session).flatMap(p => [...(p.operations?.killmails?.value?.losses || []), ...(p.operations?.killmails?.value?.kills || [])]);
+  assert.ok(refs.length >= 2);
+  for (const r of refs) { const km = await ok(await fetch(`${s.url}/_esi/killmails/${r.id}/${r.hash}/${ESI_Q}`), `killmail ${r.id}`); assert.equal(km.victim.ship_type_id, r.ship);assert.ok(Date.parse(km.killmail_time) < Date.now()); }
+  assert.equal((await fetch(`${s.url}/_esi/killmails/${refs[0].id}/wrong/${ESI_Q}`)).status, 422, 'a wrong hash');
   assert.equal(await s.log('unknown-paths.log'), '');
 });
 

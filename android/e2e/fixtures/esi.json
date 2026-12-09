@@ -37,7 +37,11 @@
   "60008494": "Amarr VIII (Oris) - Emperor Family Academy",
   "98999901": "E2E Test Corporation",
   "2124810474": "Fiofka",
-  "2124815118": "Decxus"
+  "2124815118": "Decxus",
+  "9000000101": "E2E Victim",
+  "9000000102": "E2E Raider",
+  "98999902": "E2E Opponents",
+  "3001": "125mm Gatling AutoCannon I"
  },
  "types": {
   "34": [
@@ -463,5 +467,118 @@
    "ship_jumps": 1500
   }
  ],
- "incursions": []
+ "incursions": [],
+ "killmails": {
+  "9100001": {
+   "hash": "e2ekill1",
+   "killmail": {
+    "killmail_id": 9100001,
+    "killmail_time": "{now-3h}",
+    "solar_system_id": 30002187,
+    "victim": {
+     "character_id": 9000000101,
+     "corporation_id": 98999902,
+     "ship_type_id": 16236,
+     "damage_taken": 4200,
+     "items": [
+      {
+       "item_type_id": 5003,
+       "flag": 19,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5006,
+       "flag": 92,
+       "quantity_dropped": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 34,
+       "flag": 5,
+       "quantity_dropped": 1200,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5007,
+       "flag": 87,
+       "quantity_destroyed": 2,
+       "singleton": 0
+      }
+     ]
+    },
+    "attackers": [
+     {
+      "character_id": 2124810474,
+      "corporation_id": 98999901,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 3100,
+      "final_blow": true,
+      "security_status": 1.2
+     },
+     {
+      "character_id": 9000000102,
+      "corporation_id": 98999902,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 1100,
+      "final_blow": false,
+      "security_status": -2.0
+     }
+    ]
+   }
+  },
+  "9100002": {
+   "hash": "e2eloss2",
+   "killmail": {
+    "killmail_id": 9100002,
+    "killmail_time": "{now-20h}",
+    "solar_system_id": 30000142,
+    "victim": {
+     "character_id": 2124810474,
+     "corporation_id": 98999901,
+     "ship_type_id": 605,
+     "damage_taken": 2600,
+     "items": [
+      {
+       "item_type_id": 5004,
+       "flag": 27,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5005,
+       "flag": 28,
+       "quantity_dropped": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5002,
+       "flag": 20,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5008,
+       "flag": 5,
+       "quantity_dropped": 40,
+       "singleton": 0
+      }
+     ]
+    },
+    "attackers": [
+     {
+      "character_id": 9000000102,
+      "corporation_id": 98999902,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 2600,
+      "final_blow": true,
+      "security_status": -2.0
+     }
+    ]
+   }
+  }
+ }
 }
