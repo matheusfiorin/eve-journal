@@ -205,6 +205,24 @@ test('contacts come in the pilot\'s own snapshot, in the Worker\'s shape, with n
   assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.contacts, {permission:false});
 });
 
+test('the calendar comes in the pilot\'s own snapshot, in the Worker\'s shape, with times relative to now', async t => {
+  const s = await fake(t), fiofka = (await signIn(s)).session, decxus = (await signIn(s, DECXUS)).session;
+  const mine = (await (await api(s, '/api/session', fiofka)).json()).operations.calendar;
+  assert.equal(mine.permission, true);
+  const responses = new Set(['accepted', 'declined', 'tentative', 'not_responded']), owners = new Set(['eve_server', 'corporation', 'faction', 'character', 'alliance']);
+  const now = Date.now();
+  for (const e of mine.value.events) {
+    assert.ok(Number.isSafeInteger(e.id) && Number.isFinite(Date.parse(e.date)), String(e.id));
+    assert.ok(responses.has(e.response), e.response);
+    if (e.detail) { assert.equal(typeof e.detail.text, 'string'); if (e.detail.owner) assert.ok(owners.has(e.detail.owner.type), e.detail.owner.type); }
+    else assert.equal(e.detail, false, 'a detail is an object or false');
+  }
+  assert.deepEqual([...new Set(mine.value.events.map(e => e.response))].sort(), [...responses].sort(), 'every answer is on screen');
+  assert.ok(mine.value.events.some(e => Date.parse(e.date) < now && Date.parse(e.date) + e.detail.duration * 60000 > now), 'one event is under way');
+  assert.ok(mine.value.events.some(e => e.important), 'one is important');
+  assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.calendar, {permission:false});
+});
+
 test('POST /_e2e/reset forgets every session, sign-in code and journal row', async t => {
   const s = await fake(t), {session} = await signIn(s), p = pkce();
   const code = new URL((await start(s, {pilot:FIOFKA, client:'android', challenge:p.challenge})).headers.get('location')).searchParams.get('code');

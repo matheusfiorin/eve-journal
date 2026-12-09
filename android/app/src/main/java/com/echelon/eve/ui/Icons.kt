@@ -67,6 +67,8 @@ object EchelonIcons {
     val Waypoint = lineIcon("waypoint", "M10 17.5s-5.5-5-5.5-9a5.5 5.5 0 0 1 11 0c0 4-5.5 9-5.5 9Z", circle(10f, 8.5f, 1.8f))
     /** The cockpit: a gauge with its needle. */
     val Gauge = lineIcon("gauge", "M3.5 14.5a6.5 6.5 0 1 1 13 0", "M10 14.5l3-4.5", "M3.5 14.5h2M14.5 14.5h2M10 6.2V8")
+    /** A calendar page: the EVE calendar. */
+    val Calendar = lineIcon("calendar", "M3.5 5h13v11.5h-13Z", "M3.5 8.5h13", "M7 3v3.5M13 3v3.5")
     /** A target lock. */
     val Target = lineIcon("target", circle(10f, 10f, 6.5f), circle(10f, 10f, 2.2f), "M10 1.8v3M10 15.2v3M1.8 10h3M15.2 10h3")
 }

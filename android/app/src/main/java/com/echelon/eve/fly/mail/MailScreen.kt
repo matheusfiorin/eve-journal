@@ -155,7 +155,7 @@ fun MailReaderScreen(ui: MailMessageUi, box: MailBox, names: Map<Long, String>, 
 
 /** The body's spans as an AnnotatedString: only http and https links get a link annotation, opened by the system browser. */
 @Composable
-private fun styled(body: MailText): AnnotatedString {
+internal fun styled(body: MailText): AnnotatedString {
     val c = Echelon.colors
     val linkStyle = TextLinkStyles(SpanStyle(color = c.accentStrong, textDecoration = TextDecoration.Underline))
     return buildAnnotatedString {

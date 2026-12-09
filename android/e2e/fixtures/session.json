@@ -643,6 +643,81 @@
      ]
     },
     "fetched": "{now+0h}"
+   },
+   "calendar": {
+    "permission": true,
+    "value": {
+     "events": [
+      {
+       "id": 7001,
+       "date": "{now-1h}",
+       "title": "Moon mining op",
+       "response": "accepted",
+       "detail": {
+        "duration": 180,
+        "owner": {
+         "id": 98999901,
+         "name": "E2E Test Corporation",
+         "type": "corporation"
+        },
+        "text": "Bring <b>Procurers</b>; boosts on grid."
+       }
+      },
+      {
+       "id": 7002,
+       "date": "{now+2h}",
+       "title": "Wing fleet: Jita roam",
+       "response": "accepted",
+       "important": true,
+       "detail": {
+        "duration": 90,
+        "owner": {
+         "id": 2124815118,
+         "name": "Decxus",
+         "type": "character"
+        },
+        "text": "Form up in <b>Jita 4-4</b> undock.<br>Comms: <a href=\"https://example.com/comms\">wing channel</a>"
+       }
+      },
+      {
+       "id": 7003,
+       "date": "{now+30h}",
+       "title": "Corp meeting",
+       "response": "not_responded",
+       "detail": {
+        "duration": 60,
+        "owner": {
+         "id": 98999902,
+         "name": "E2E Opponents",
+         "type": "corporation"
+        },
+        "text": ""
+       }
+      },
+      {
+       "id": 7004,
+       "date": "{now+50h}",
+       "title": "Downtime extended",
+       "response": "tentative",
+       "detail": {
+        "owner": {
+         "id": 1,
+         "name": "CCP",
+         "type": "eve_server"
+        },
+        "text": "Server maintenance."
+       }
+      },
+      {
+       "id": 7005,
+       "date": "{now+70h}",
+       "title": "Structure timer",
+       "response": "declined",
+       "detail": false
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
    }
   }
  },
@@ -1128,6 +1203,9 @@
     "permission": false
    },
    "contacts": {
+    "permission": false
+   },
+   "calendar": {
     "permission": false
    }
   }

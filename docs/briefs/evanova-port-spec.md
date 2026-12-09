@@ -246,6 +246,17 @@ design system with animations and haptics.
   details (description, importance, location).
 - **UI**: Chronological list of upcoming events → detail sheet.
 - **Scope**: needs new scope `esi-calendar.read_calendar_events.v1`.
+- **Implemented** (`fly/calendar/`, Fly › Calendar): the Worker keeps the
+  pilot's next 50 events with their details (duration, owner, text) in the
+  private snapshot (`calendar` extra, `worker/pilotdata.js` `stepCalendar`;
+  details read in the sync, ten a run; never shared with the wingmate). The app
+  lists the events not yet over, soonest first, grouped by EVE day (UTC, with
+  Today and Tomorrow), each with its start, duration, owner and the pilot's
+  answer (accepted, tentative, declined, no reply); important events are framed
+  in amber. A card over the list counts down to the next event with rolling
+  digits. A tap opens the event: start, end, duration, owner (portrait or logo)
+  and its text, read from the mail reader's markup whitelist. Answering stays
+  in EVE. Pilots without the scope see a note to reconnect.
 
 ### Phase 6: Enhanced Notifications & Widgets
 
