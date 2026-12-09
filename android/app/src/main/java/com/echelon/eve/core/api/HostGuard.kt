@@ -14,9 +14,12 @@ private val warn: (String) -> Unit = { Log.w("Echelon", it) }
 
 /**
  * The e2e build's network fence (FR-012, docs/briefs/android-e2e-ci.md): a request to any host:port but [only] (the
- * fake backend) fails before it connects, and so does a name lookup for any other host, which also stops a redirect
- * from leaving the fake backend. Each refusal logs `E2E-BLOCKED <host>`; the CI job fails when logcat has that line,
- * because the app may swallow the error.
+ * fake backend) fails, and so does a name lookup for any other host. Installed as an application interceptor (the first
+ * request fails before it connects) and as a network interceptor, which sees every hop, a redirect's included: OkHttp
+ * follows a redirect past the application interceptors and asks [Dns] nothing for an IP literal or for the fake
+ * backend's own host on another port, so only the network interceptor stops those, before the request is sent. Each
+ * refusal logs `E2E-BLOCKED <host>` (or `<host>:<port>`); the CI job fails when logcat has that line, because the app may
+ * swallow the error.
  */
 class HostGuard(only: String, private val log: (String) -> Unit = warn) : Interceptor, Dns {
     private val host = only.substringBeforeLast(':')
@@ -38,7 +41,7 @@ class HostGuard(only: String, private val log: (String) -> Unit = warn) : Interc
 
 /** Limits the client to [hostPort] (BuildConfig.E2E_HOST); an empty one, as in debug and release, changes nothing. */
 fun OkHttpClient.Builder.e2eOnly(hostPort: String, log: (String) -> Unit = warn): OkHttpClient.Builder =
-    if (hostPort.isEmpty()) this else HostGuard(hostPort, log).let { addInterceptor(it).dns(it) }
+    if (hostPort.isEmpty()) this else HostGuard(hostPort, log).let { addInterceptor(it).addNetworkInterceptor(it).dns(it) }
 
 /** The fake backend's host, which EchelonApi accepts over plain HTTP in the e2e build; null in every other build. */
 fun e2eCleartextHost(): String? = BuildConfig.E2E_HOST.substringBeforeLast(':').ifEmpty { null }

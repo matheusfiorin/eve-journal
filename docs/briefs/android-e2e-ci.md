@@ -250,9 +250,10 @@ Decisions:
   `AuthManager.SCHEME` read `BuildConfig`; SellData, CorpData, BuildRoute and ProfileData go through `EveNames.ESI`.
 - `src/e2e`: manifest overlay with a network security config (base cleartext off, `10.0.2.2` on, no subdomains).
   `EchelonApi` takes a `cleartextHost` (`e2eCleartextHost()`, null outside e2e) instead of a wider `http` rule.
-- Host fence (FR-012): `core.api.HostGuard` is both an OkHttp interceptor (wrong host or port → IOException before a
-  connection) and the client's `Dns` (any other name → UnknownHostException, which also stops a redirect away from the
-  fake backend); each refusal logs `E2E-BLOCKED <host>` (tag `Echelon`). It lives in `main` and is installed by
+- Host fence (FR-012): `core.api.HostGuard` is an OkHttp application interceptor (wrong host or port → IOException
+  before a connection), a network interceptor (every hop, a redirect's included: an IP literal or the fake backend's
+  host on another port, which `Dns` never sees, fails before the request is sent; PR #28 review) and the client's `Dns`
+  (any other name → UnknownHostException); each refusal logs `E2E-BLOCKED <host>` (tag `Echelon`). It lives in `main` and is installed by
   `AppContainer` only when `BuildConfig.E2E_HOST` is set, rather than in the e2e source set, so the debug unit tests
   exercise it; in debug and release `e2eOnly("")` leaves the client untouched. Coil and the wing socket share that
   client.

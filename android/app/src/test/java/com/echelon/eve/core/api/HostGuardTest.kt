@@ -52,6 +52,34 @@ class HostGuardTest {
         assertEquals(listOf("E2E-BLOCKED images.evetech.net"), logged)
     }
 
+    // A redirect's hop never reaches the application interceptor, and OkHttp asks Dns nothing for an IP literal or for
+    // the fake backend's own host: the guard must check every hop's host and port itself (as a network interceptor,
+    // before the request goes out). These name the fake backend "localhost", so 127.0.0.1 is another host.
+    private fun redirect(to: String) = server.enqueue(MockResponse.Builder().code(302).addHeader("Location", to).build())
+    private val local get() = "localhost:${server.port}"
+
+    @Test fun `a redirect to an IP literal is refused although no name lookup happens`() {
+        val other = MockWebServer().apply { start(InetAddress.getByName("127.0.0.1"), 0) }
+        try {
+            other.enqueue(MockResponse.Builder().body("left the fake backend").build())
+            redirect("http://127.0.0.1:${other.port}/x")
+            assertThrows(IOException::class.java) { get(client(local), "http://$local/_images/x") }
+            assertEquals(listOf("E2E-BLOCKED 127.0.0.1"), logged)
+            assertEquals(0, other.requestCount)
+        } finally { other.close() }
+    }
+
+    @Test fun `a redirect to the fake backend's host on another port is refused`() {
+        val other = MockWebServer().apply { start() }
+        try {
+            other.enqueue(MockResponse.Builder().body("left the fake backend").build())
+            redirect("http://localhost:${other.port}/x")
+            assertThrows(IOException::class.java) { get(client(local), "http://$local/_images/x") }
+            assertEquals(listOf("E2E-BLOCKED localhost:${other.port}"), logged)
+            assertEquals(0, other.requestCount)
+        } finally { other.close() }
+    }
+
     @Test fun `name lookups answer only the fake backend's host`() {
         val guard = HostGuard("10.0.2.2:8787") { logged += it }
         assertEquals(listOf(InetAddress.getByName("10.0.2.2")), guard.lookup("10.0.2.2"))
@@ -62,6 +90,7 @@ class HostGuardTest {
     @Test fun `without an e2e host the client is left as it is`() {
         val plain = OkHttpClient.Builder().e2eOnly("").build()
         assertTrue(plain.interceptors.isEmpty())
+        assertTrue(plain.networkInterceptors.isEmpty())
         assertTrue(plain.dns !is HostGuard)
     }
 
