@@ -51,9 +51,6 @@ import com.echelon.eve.fly.skillbrowser.SkillBrowserUi
 import com.echelon.eve.fly.contracts.ContractsLoader
 import com.echelon.eve.fly.contracts.ContractsScreen
 import com.echelon.eve.fly.contracts.ContractsUi
-import com.echelon.eve.fly.killmails.KillmailsLoader
-import com.echelon.eve.fly.killmails.KillmailsScreen
-import com.echelon.eve.fly.killmails.KillmailsUi
 import com.echelon.eve.fly.status.ServerStatusLoader
 import com.echelon.eve.fly.status.ServerStatusScreen
 import com.echelon.eve.fly.status.ServerStatusUi
@@ -109,7 +106,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
         registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
         registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
-        registry.register(destination, SubScreen("killmails", "Losses", "Recent ship losses", EchelonIcons.Fly, 80) { KillmailsRoute(it) })
+        registry.register(destination, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 80) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
         registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 90) { ServerStatusRoute(it) })
     }
 }
@@ -303,22 +300,6 @@ private fun ContractsRoute(ctx: ScreenContext) {
         }
     }
     ContractsScreen(pilot, ui)
-}
-
-@Composable
-private fun KillmailsRoute(ctx: ScreenContext) {
-    val container = LocalAppContainer.current
-    var picked by rememberSaveable(ctx.pilot) { mutableStateOf(ctx.pilot?.name) }
-    val pilot = picked?.let { runCatching { Pilot.valueOf(it) }.getOrNull() }
-    val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
-    var ui by remember(pilot) { mutableStateOf(KillmailsUi(pilot = pilot, loading = container != null)) }
-    LaunchedEffect(pilot, pilots) {
-        if (pilot == null || container == null) return@LaunchedEffect
-        ui = runCatching { KillmailsLoader(container).load(pilot) }.getOrElse {
-            KillmailsUi(pilot = pilot, note = "Killmails could not be read: ${it.message}")
-        }
-    }
-    KillmailsScreen(pilot, ui)
 }
 
 @Composable

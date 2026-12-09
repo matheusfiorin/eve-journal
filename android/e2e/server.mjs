@@ -129,6 +129,8 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     if (/^universe\/stations\/\d+\/$/.test(p)) return known(e.stations[id], st => ({station_id:id, ...st}));
     if (/^corporations\/\d+\/$/.test(p)) return known(e.corporations[id]);
     if (/^characters\/\d+\/$/.test(p)) return known(e.characters[id]);
+    // A killmail by id and hash (fly/killmails): a wrong hash is a 422, as ESI answers.
+    if (/^killmails\/\d+\/\w+\/$/.test(p)) { const [, kid, hash] = p.split('/'), k = e.killmails[kid]; return k && k.hash === hash ? json(k.killmail) : fail(k ? 422 : 404, 'Invalid killmail_id and/or killmail_hash.'); }
     if (/^characters\/\d+\/corporationhistory\/$/.test(p)) return known(e.characters[Number(p.split('/')[1])] && e.corporationHistory);
     return null;
   }

@@ -392,9 +392,37 @@
    "killmails": {
     "permission": true,
     "value": {
-     "losses": [],
+     "losses": [
+      {
+       "id": 9100002,
+       "hash": "e2eloss2",
+       "time": "{now-20h}",
+       "ship": 605,
+       "system": 30000142,
+       "attackers": 1,
+       "corp": 98999902,
+       "damage": 2600
+      }
+     ],
      "seen": [],
-     "wait": []
+     "wait": [],
+     "kills": [
+      {
+       "id": 9100001,
+       "hash": "e2ekill1",
+       "time": "{now-3h}",
+       "ship": 16236,
+       "system": 30002187,
+       "attackers": 2,
+       "corp": 98999901,
+       "damage": 4200,
+       "character_id": 9000000101,
+       "corporation_id": 98999902,
+       "dealt": 3100,
+       "flew": 587,
+       "final": true
+      }
+     ]
     },
     "fetched": "{now+0h}"
    },
