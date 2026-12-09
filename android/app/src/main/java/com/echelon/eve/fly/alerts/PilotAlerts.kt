@@ -20,6 +20,7 @@ object PilotAlerts {
     const val CHANNEL_INDUSTRY = "pilot_industry"
     const val CHANNEL_PI = "pilot_pi"
     const val CHANNEL_MAIL = "pilot_mail"
+    const val CHANNEL_CALENDAR = "pilot_calendar"
 
     fun ensureChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -37,6 +38,7 @@ object PilotAlerts {
         make(CHANNEL_INDUSTRY, "Industry jobs", NotificationManager.IMPORTANCE_DEFAULT, "Industry job ready for delivery")
         make(CHANNEL_PI, "Planetary industry", NotificationManager.IMPORTANCE_LOW, "Extractor expired")
         make(CHANNEL_MAIL, "EVE mail", NotificationManager.IMPORTANCE_DEFAULT, "A new mail in your EVE inbox")
+        make(CHANNEL_CALENDAR, "Calendar events", NotificationManager.IMPORTANCE_DEFAULT, "An EVE calendar event starts within 24 hours")
     }
 
     /** [lines], when given, are what the notification shows expanded (one per mail, say) instead of [body]. */
