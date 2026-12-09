@@ -5,7 +5,7 @@
 const num = v => Number.isFinite(v) ? v : undefined;
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined && o[k] !== null).map(k => [k, o[k]]));
 
-export const MAX_ORDERS = 100, MAX_HISTORY = 60, MAX_CONTRACTS = 100, MAX_LOSSES = 25, NEW_LOSSES = 10, MAX_BLUEPRINTS = 400, MAX_PLANETS = 12, MAX_STANDINGS = 120, MAX_FIT = 150, MAX_STACKS = 300;
+export const MAX_ORDERS = 100, MAX_HISTORY = 60, MAX_CONTRACTS = 100, MAX_LOSSES = 25, MAX_KILLS = 25, NEW_LOSSES = 10, MAX_BLUEPRINTS = 400, MAX_PLANETS = 12, MAX_STANDINGS = 120, MAX_FIT = 150, MAX_STACKS = 300;
 
 export const compactOrders = list => list.slice(0, MAX_ORDERS).map(o => pick(o, ['order_id', 'type_id', 'location_id', 'region_id', 'is_buy_order', 'price', 'volume_remain', 'volume_total', 'issued', 'duration', 'range', 'escrow']));
 // An order's history entry: kept when it was issued or ran out in the last 30 days, newest first.
@@ -64,19 +64,33 @@ export const stacksCover = (stored, stations) => [...stations].filter(Number.isS
 /** A station or structure id a pilot may name as pickup: NPC stations 60,000,000 to 64,000,000, player structures above 1e12. */
 export const isStationId = n => Number.isSafeInteger(n) && ((n >= 60000000 && n <= 64000000) || n > 1e12);
 
-// ── Losses ──
+// ── Killmails ──
 export function summarizeKill(k) {
   const final = (k.attackers || []).find(a => a.final_blow) || {};
   return {id: k.killmail_id, hash: k.killmail_hash, time: k.killmail_time, ship: k.victim?.ship_type_id, system: k.solar_system_id, attackers: (k.attackers || []).length,
     ...(final.corporation_id ? {corp: final.corporation_id} : {}), ...(num(k.victim?.damage_taken) !== undefined ? {damage: k.victim.damage_taken} : {})};
 }
 /**
+ * A kill the pilot was on as an attacker: the loss summary plus the victim (pilot, corp) and the pilot's own part
+ * (damage dealt, ship flown, final blow). The full killmail (every attacker and item) is public, so the app reads it
+ * from ESI by id and hash when it is opened; only this summary rides in the snapshot.
+ */
+export function summarizeAttack(k, id) {
+  const me = (k.attackers || []).find(a => a.character_id === id) || {}, v = k.victim || {};
+  return {...summarizeKill(k), ...pick(v, ['character_id', 'corporation_id', 'alliance_id']),
+    ...(num(me.damage_done) !== undefined ? {dealt: me.damage_done} : {}), ...(me.ship_type_id ? {flew: me.ship_type_id} : {}), ...(me.final_blow ? {final: true} : {})};
+}
+/**
  * list: ESI's recent killmail references, or undefined when they did not change. The newest 10 not yet looked at are read
- * (public, cached forever by ESI, so each is read once); `wait` is what is left when the budget ran out. A kill the pilot
- * got is remembered by id (`seen`) so it is not read again.
+ * (public, cached forever by ESI, so each is read once); `wait` is what is left when the budget ran out. A kill whose
+ * victim is the pilot is a loss; one the pilot attacked is a kill; anything else ESI answered is remembered by id
+ * (`seen`) so it is not read again. A value stored before kills were kept (no `kills`) does not count its `seen` as
+ * known, so those kills are read once more and land in `kills`.
  */
 export async function stepKillmails(list, old, {id, get, room}) {
-  const losses = [...(old?.losses || [])], seen = [...(old?.seen || [])], known = new Set([...losses.map(l => l.id), ...seen]);
+  const upgraded = Array.isArray(old?.kills);
+  const losses = [...(old?.losses || [])], kills = [...(upgraded ? old.kills : [])], seen = [...(upgraded ? old?.seen || [] : [])];
+  const known = new Set([...losses.map(l => l.id), ...kills.map(k => k.id), ...seen]);
   let wait = list ? list.slice(0, NEW_LOSSES).filter(k => !known.has(k.killmail_id)).map(k => [k.killmail_id, k.killmail_hash]) : [...(old?.wait || [])];
   const done = new Set();
   for (const [kid, hash] of wait) {
@@ -84,10 +98,14 @@ export async function stepKillmails(list, old, {id, get, room}) {
     let k;
     try { k = await get(kid, hash); } catch { wait = [...wait.filter(w => w[0] !== kid), [kid, hash]]; break; }
     done.add(kid);
-    if (k?.victim?.character_id === id) losses.push(summarizeKill({...k, killmail_id: kid, killmail_hash: hash})); else seen.push(kid);
+    const full = {...k, killmail_id: kid, killmail_hash: hash};
+    if (k?.victim?.character_id === id) losses.push(summarizeKill(full));
+    else if ((k?.attackers || []).some(a => a.character_id === id)) kills.push(summarizeAttack(full, id));
+    else seen.push(kid);
   }
-  losses.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
-  return {losses: losses.slice(0, MAX_LOSSES), seen: seen.slice(-60), wait: wait.filter(w => !done.has(w[0]))};
+  const newest = (a, b) => Date.parse(b.time) - Date.parse(a.time);
+  losses.sort(newest);kills.sort(newest);
+  return {losses: losses.slice(0, MAX_LOSSES), kills: kills.slice(0, MAX_KILLS), seen: seen.slice(-60), wait: wait.filter(w => !done.has(w[0]))};
 }
 
 // ── Planets ──
