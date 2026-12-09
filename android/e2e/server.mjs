@@ -43,7 +43,7 @@ async function load(dir) {
   return out;
 }
 
-export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fixtures = FIXTURES, now = Date.now} = {}) {
+export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, fixtures = FIXTURES, now = Date.now} = {}) {
   await mkdir(out, {recursive:true});
   const data = await load(fixtures), fx = name => dated(data[name], now());
   const codes = new Map(), sessions = new Map(), journal = {rows:new Map(), rev:0};
@@ -220,7 +220,8 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   return {url:`http://${host}:${server.address().port}`, close:() => new Promise(ok => { server.close(ok); server.closeAllConnections(); })};
 }
 
-// node android/e2e/server.mjs: 0.0.0.0:8787 (E2E_PORT to change it), logs in android/e2e/out/ (E2E_OUT).
+// node android/e2e/server.mjs: 127.0.0.1:8787, which the emulator reaches as 10.0.2.2:8787 (nothing on the network
+// can), E2E_PORT to change the port; logs in android/e2e/out/ (E2E_OUT).
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const s = await startServer({port:Number(process.env.E2E_PORT ?? 8787), out:process.env.E2E_OUT || OUT});
   console.log(`Echelon e2e fake backend listening on ${s.url}`);

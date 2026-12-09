@@ -115,7 +115,8 @@ a new feature without installing the APK.
   `actions/cache` (key: API level + target + runner image). Actions pinned by SHA like the rest of the workflow.
 - Flows: Maestro CLI, pinned version, installed in the job; flows in `android/e2e/flows/*.yaml`, shared sub-flows in
   `android/e2e/flows/common/`.
-- Fake backend: a small Node server (`android/e2e/server.mjs`, no new dependencies) on `0.0.0.0:8787`, reached from
+- Fake backend: a small Node server (`android/e2e/server.mjs`, no new dependencies) on `127.0.0.1:8787` (loopback only;
+  owner review of PR #28), reached from
   the emulator at `http://10.0.2.2:8787`. Fixtures in `android/e2e/fixtures/*.json`, derived where possible from the
   web's mocked backend (`e2e/fixtures.js`) so both clients see the same synthetic world.
 - Hosts the app calls directly today (found in `android/app/src/main/java`): `EveNames.ESI`
@@ -150,7 +151,8 @@ a new feature without installing the APK.
   `GET/POST /api/journal`; `POST /api/session/revoke`, `/api/disconnect`, `/api/forget` → 204; `/_esi/…`,
   `/_images/…` (placeholder PNG), `/_evescout/…`, `/_zkill/…` for the paths the flows use. Everything else → 599
   (FR-003).
-- As built in T002 (`android/e2e/server.mjs`, `node android/e2e/server.mjs` → `0.0.0.0:8787`, `E2E_PORT`/`E2E_OUT`
+- As built in T002 (`android/e2e/server.mjs`, `node android/e2e/server.mjs` → `127.0.0.1:8787` since the PR #28 review,
+  `E2E_PORT`/`E2E_OUT`
   override): the routes above, plus what the app calls right after sign-in (T001): `GET /api/corp`,
   `GET /api/assets`, `POST /api/push/register` → `{registered:true}`, `GET /api/wing/socket` → 426 without a WebSocket
   upgrade and 503 with one (the wing room is out of scope), `GET /favicon.ico` → 404 (Chrome asks for it in the

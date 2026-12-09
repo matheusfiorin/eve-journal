@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, readFile, rm} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
+import {tmpdir, networkInterfaces} from 'node:os';
 import {join} from 'node:path';
 import {createHash, randomBytes} from 'node:crypto';
 import {request} from 'node:http';
@@ -274,13 +274,16 @@ test('/_evescout/ and /_zkill/ serve their synthetic feeds', async t => {
   assert.equal(await s.log('unknown-paths.log'), '');
 });
 
-test('run on its own, the server listens on every interface (the emulator reaches it at 10.0.2.2) and writes to out/', async t => {
+test('run on its own, the server listens on the loopback only (the emulator reaches it at 10.0.2.2) and writes to out/', async t => {
   const out = await mkdtemp(join(tmpdir(), 'echelon-e2e-'));
   const child = spawn(process.execPath, [fileURLToPath(new URL('../android/e2e/server.mjs', import.meta.url))], {env:{...process.env, E2E_PORT:'0', E2E_OUT:out}, stdio:['ignore', 'pipe', 'inherit']});
   t.after(async () => { child.kill(); await rm(out, {recursive:true, force:true}); });
   const line = await new Promise((ok, no) => { child.stdout.once('data', d => ok(String(d))); child.once('exit', code => no(new Error(`exited ${code}`))); });
   const [, host, port] = line.match(/listening on http:\/\/([\d.]+):(\d+)/);
-  assert.equal(host, '0.0.0.0');
+  assert.equal(host, '127.0.0.1');
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/public/pilots`)).status, 200);
+  // Not reachable from the network: the machine's own LAN address (when it has one) refuses the connection.
+  const lan = Object.values(networkInterfaces()).flat().find(i => i.family === 'IPv4' && !i.internal)?.address;
+  if (lan) await assert.rejects(fetch(`http://${lan}:${port}/api/public/pilots`), lan);
   assert.match(await readFile(join(out, 'server.log'), 'utf8'), /GET \/api\/public\/pilots 200/);
 });

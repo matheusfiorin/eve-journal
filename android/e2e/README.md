@@ -7,7 +7,8 @@ it are in [docs/briefs/android-e2e-ci.md](../../docs/briefs/android-e2e-ci.md).
 - `flows/*.yaml`: one [Maestro](https://docs.maestro.dev) flow per file; every file there is run. `flows/common/` holds
   shared steps (`launch.yaml`: a fresh app on the pilot picker; `sign-in.yaml`: sign `PILOT` in through the Custom
   Tab), which are not run on their own.
-- `server.mjs`: the fake backend on `0.0.0.0:8787`, reached from the emulator at `http://10.0.2.2:8787`. It serves the
+- `server.mjs`: the fake backend on `127.0.0.1:8787` (the host's loopback only, so nothing on the network reaches it),
+  which the emulator reaches at `http://10.0.2.2:8787`. It serves the
   Worker API at `/` and stands in for ESI, the image server, EVE-Scout and zKillboard under `/_esi/`, `/_images/`,
   `/_evescout/` and `/_zkill/`. A path it does not know answers 599 and is written to `out/unknown-paths.log`.
 - `fixtures/*.json`: the synthetic world it serves. `allowed-locations.json` lists the only places a fixture may name.

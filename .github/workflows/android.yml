@@ -150,7 +150,7 @@ jobs:
         run: |
           mkdir -p android/e2e/out
           nohup node android/e2e/server.mjs > android/e2e/out/server.out 2>&1 &
-          for _ in $(seq 1 40); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/favicon.ico)" = 404 ] && exit 0; sleep 0.5; done
+          for _ in $(seq 1 40); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/favicon.ico)" = 404 ] && exit 0; sleep 0.5; done
           cat android/e2e/out/server.out; exit 1
       # Animations off; the snapshot is not saved back. The step stops at 20 min so the output is still uploaded.
       - name: Flows
