@@ -1,0 +1,35 @@
+appId: com.echelon.eve.e2e
+name: Plan a haul from Jita to Amarr
+tags: [demo]
+# Demo (recorded, FR-007): sign in, then Plan → Haul routes plans the trip from where the pilot is (Jita in the fixtures)
+# to Amarr with the web's route planner in QuickJS, prices in the live gate kills, and lists the jumps.
+# server-log: POST /api/mobile/redeem 200 pilot=2124810474
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- scrollUntilVisible:
+    element: "Haul routes"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Haul routes"
+# The plan comes first on the screen, the trip form under it.
+- extendedWaitUntil:
+    visible: "Balanced route"
+    timeout: 60000
+- assertVisible: "Jita → Amarr"
+- tapOn: "Safest"
+- extendedWaitUntil:
+    visible: "Safest route"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Live: .* kills in the last hour.*"
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Niarja"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: haul-route

@@ -1,0 +1,38 @@
+{
+ "pilots": [
+  {
+   "characterId": 2124810474,
+   "name": "Fiofka",
+   "skills": {
+    "total_sp": 333000
+   },
+   "queue": [
+    {
+     "skill_id": 3300,
+     "finished_level": 5,
+     "queue_position": 0,
+     "start_date": "{now-1h}",
+     "finish_date": "{now+30h}"
+    }
+   ],
+   "fetchedAt": "{now+0h}"
+  },
+  {
+   "characterId": 2124815118,
+   "name": "Decxus",
+   "skills": {
+    "total_sp": 333000
+   },
+   "queue": [
+    {
+     "skill_id": 3300,
+     "finished_level": 5,
+     "queue_position": 0,
+     "start_date": "{now-1h}",
+     "finish_date": "{now+30h}"
+    }
+   ],
+   "fetchedAt": "{now+0h}"
+  }
+ ]
+}

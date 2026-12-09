@@ -27,7 +27,7 @@ import com.echelon.eve.ui.theme.Radii
 
 /** EVE's image server. Sizes are powers of two from 32 to 1024; ask for twice the drawn size for sharp pixels. */
 object EveImages {
-    private const val BASE = "https://images.evetech.net"
+    private const val BASE = com.echelon.eve.BuildConfig.IMAGES_BASE
     private fun px(dp: Dp) = listOf(32, 64, 128, 256, 512, 1024).first { it >= dp.value * 2 || it == 1024 }
     fun portrait(characterId: Long, size: Dp = 40.dp) = "$BASE/characters/$characterId/portrait?size=${px(size)}"
     fun typeIcon(typeId: Long, size: Dp = 32.dp) = "$BASE/types/$typeId/icon?size=${px(size).coerceAtMost(64)}"

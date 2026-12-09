@@ -30,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -52,9 +53,11 @@ class EchelonApi(
     private val client: OkHttpClient,
     private val cache: ConditionalCache = MemoryConditionalCache(),
     private val json: Json = EchelonJson,
+    /** The one plain-HTTP host allowed besides localhost: the e2e build's fake backend (e2eCleartextHost), else none. */
+    cleartextHost: String? = null,
     private val onUnauthorized: (token: String) -> Unit = {},
 ) {
-    val base: HttpUrl = baseUrl.toHttpUrl().also { require(it.isHttps || it.host == "localhost" || it.host == "127.0.0.1") { "The backend URL must use HTTPS." } }
+    val base: HttpUrl = baseUrl.toHttpUrl().also { require(it.isHttps || it.host == "localhost" || it.host == "127.0.0.1" || it.host == cleartextHost) { "The backend URL must use HTTPS." } }
 
     fun url(path: String): HttpUrl = base.resolve(path) ?: throw IllegalArgumentException("Bad path $path")
 
@@ -133,11 +136,20 @@ class EchelonApi(
     companion object { val JSON = "application/json".toMediaType() }
 }
 
-/** OkHttp's callback API as a cancellable suspend call. */
+/**
+ * OkHttp's callback API as a cancellable suspend call. The body is read here, on OkHttp's thread: callers read it right
+ * after resuming, often on the main thread, where Android forbids socket reads (NetworkOnMainThreadException whenever a
+ * body arrives in more than one piece). Every caller wants the whole JSON anyway. Whatever that read throws goes to the
+ * caller: OkHttp calls neither callback again once onResponse throws, which would leave the caller suspended for ever.
+ */
 suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
     cont.invokeOnCancellation { runCatching { cancel() } }
     enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) { if (cont.isActive) cont.resumeWithException(e) }
-        override fun onResponse(call: Call, response: Response) { if (cont.isActive) cont.resume(response) else response.close() }
+        override fun onResponse(call: Call, response: Response) {
+            val read = try { response.use { it.newBuilder().body(it.body.bytes().toResponseBody(it.body.contentType())).build() } }
+                catch (e: Throwable) { if (cont.isActive) cont.resumeWithException(e); return }
+            if (cont.isActive) cont.resume(read) else read.close()
+        }
     })
 }

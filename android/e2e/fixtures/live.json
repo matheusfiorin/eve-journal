@@ -1,0 +1,28 @@
+{
+ "2124810474": {
+  "system": 30000142,
+  "station": 60003760,
+  "shipType": 605,
+  "shipItem": 1001,
+  "shipName": "Our first explorer",
+  "online": {
+   "online": true,
+   "lastLogin": "{now-1h}",
+   "lastLogout": "{now-20h}"
+  },
+  "at": "{now+0h}"
+ },
+ "2124815118": {
+  "system": 30000142,
+  "station": 60003760,
+  "shipType": 605,
+  "shipItem": 2002,
+  "shipName": "Second explorer",
+  "online": {
+   "online": true,
+   "lastLogin": "{now-1h}",
+   "lastLogout": "{now-20h}"
+  },
+  "at": "{now+0h}"
+ }
+}

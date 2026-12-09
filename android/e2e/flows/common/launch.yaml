@@ -1,0 +1,18 @@
+appId: com.echelon.eve.e2e
+---
+# A fresh app (no session, no saved pilot) on the pilot picker.
+- launchApp:
+    clearState: true
+# Right after the emulator boots, its launcher can stay busy long enough for Android to put a system "Pixel Launcher
+# isn't responding" dialog over every app (seen in CI). Answer it with Wait, then carry on with the app.
+- extendedWaitUntil:
+    visible: "Whose phone is this\\?|.* isn.t responding"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: ".* isn.t responding"
+    commands:
+      - tapOn: "Wait"
+- extendedWaitUntil:
+    visible: "Whose phone is this\\?"
+    timeout: 30000
