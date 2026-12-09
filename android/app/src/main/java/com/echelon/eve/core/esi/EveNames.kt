@@ -75,6 +75,17 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
     /** GET on a public ESI path (pinned like the rest), or null when ESI didn't answer with JSON. */
     suspend fun get(path: String): JsonObject? = getJson(path)
 
+    /** GET on a public ESI path that answers with a list (universe/categories/), or null. */
+    suspend fun getArray(path: String): JsonArray? = runCatching {
+        http.newCall(Request.Builder().url(url(path)).build()).await().use { r -> if (r.isSuccessful) json.parseToJsonElement(r.body.string()) as JsonArray else null }
+    }.getOrNull()
+
+    /** Exact names to ids (POST universe/ids/): ESI answers by kind, items under inventory_types; null on a failure. */
+    suspend fun ids(names: List<String>): JsonObject? = runCatching {
+        val body = buildJsonArray { names.forEach { add(it) } }.toString().toRequestBody(JSON)
+        http.newCall(Request.Builder().url(url("universe/ids/")).post(body).build()).await().use { r -> if (r.isSuccessful) json.parseToJsonElement(r.body.string()) as JsonObject else null }
+    }.getOrNull()
+
     companion object {
         /** Public ESI, or the fake backend's /_esi/ in the e2e build (build.gradle.kts). */
         const val ESI = com.echelon.eve.BuildConfig.ESI_BASE

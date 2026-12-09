@@ -105,6 +105,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
         registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
         registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
+        registry.register(destination, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 62) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
         registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
         registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
         registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
