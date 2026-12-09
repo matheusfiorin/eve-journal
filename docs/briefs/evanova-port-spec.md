@@ -314,11 +314,10 @@ Features in Phases 4–5 need scopes not yet granted:
 
 These require a **Reconnect** flow (which already exists in the app for
 earlier scope additions).
-- **Status**: the Worker knows all three (`SOCIAL_SCOPES` in `auth.js`) but
-  only asks for them at sign-in once `ASK_SOCIAL` is true, because EVE refuses
-  a login that asks for a scope the registered application lacks. Turning it on
-  needs the three scopes ticked on the EVE developer application first, then
-  each pilot reconnects once (see `worker/README.md`).
+- **Status**: the login asks for all three (`SOCIAL_SCOPES` in `auth.js`,
+  `ASK_SOCIAL` on), and they are ticked on the EVE developer application. A
+  pilot who signed in before reconnects once to grant them (see
+  `worker/README.md`).
 
 ### 4.4 Offline / caching
 Evanova cached everything locally in SQLite. Echelon uses the Worker as

@@ -501,7 +501,7 @@ test('after Expires a sync sends If-None-Match and reuses stored data on 304, wi
  const options={cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
  const first=snap(app);options.cache.unchanged=true;
  const before=app.calls.length;const row=await syncPilot(id,app.env,app.fetchImpl,{force:true});assert.equal(row.last_error,null);
- const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.filter(k=>ASK_SOCIAL||!SOCIAL_SCOPES[k]).length,'one per extra the login asks a scope for (mail and contacts are not asked yet)');
+ const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.filter(k=>ASK_SOCIAL||!SOCIAL_SCOPES[k]).length,'one per extra the login asks a scope for');
  for(const c of calls)assert.equal(c.init.headers['If-None-Match'],`"${new URL(c.url).pathname}"`);
  assert.ok(!calls.some(c=>c.url.includes('page=2')),'an unchanged first page means unchanged assets');
  const second=snap(app);
@@ -1721,7 +1721,7 @@ const mailFixture=(extra={})=>({scopes:MAIL_SCOPES,
  mailLabels:{labels:[{label_id:1,name:'Inbox',unread_count:1,color:'#ffffff'},{label_id:2,name:'Sent',unread_count:0},{label_id:4,name:'[Corp]',unread_count:0,color:'not a colour'}],total_unread_count:1},
  mailLists:[{mailing_list_id:145000001,name:'Wing Ops'}],
  mailBody:mid=>mid===11?{body:'<font size="12">Form up at <b>Jita</b></font><br><a href="showinfo:5//30000142">Jita</a>',from:2112000002,subject:'Fleet tonight',timestamp:'2026-12-08T20:00:00Z',read:false,labels:[1],recipients:[{recipient_id:id,recipient_type:'character'}]}:null,...extra});
-test('the social scopes are known, optional, and not asked for until they are ticked on the EVE application',()=>{
+test('the social scopes are known, optional, and asked for at sign-in',()=>{
  assert.deepEqual(SOCIAL_SCOPES,{mail:'esi-mail.read_mail.v1',contacts:'esi-characters.read_contacts.v1',calendar:'esi-calendar.read_calendar_events.v1'});
  for(const scope of Object.values(SOCIAL_SCOPES)){assert.equal(REQUESTED_SCOPES.includes(scope),ASK_SOCIAL,scope);assert.ok(!SCOPES.includes(scope),`${scope} is not required`);}
 });
