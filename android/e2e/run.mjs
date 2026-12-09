@@ -112,6 +112,7 @@ export function forbiddenHosts(gradle) {
 // swallow the error. unknown-paths: the fake backend's 599 log (FR-003). e2e-blocked: the e2e host fence's line in any
 // attempt's logcat (FR-012). forbidden-hosts: every text output (Maestro, logcat, server logs) scanned for the hosts
 // above (FR-004); images and videos are not text. The runner's own report files are rewritten after this, so skipped.
+// backend-errors: a 5xx in server.log, a route the fake backend knows but cannot serve (the app retries those quietly).
 const NOT_TEXT = /\.(mp4|png|jpe?g|gif|webp|zip)$/i, OWN = new Set(['report.json', 'artifacts.json']);
 export async function postChecks(out, forbidden) {
   const unique = xs => [...new Set(xs)];
@@ -126,9 +127,13 @@ export async function postChecks(out, forbidden) {
     if (hosts.length) named.push(`${f}: ${hosts.join(', ')}`);
   }
   const check = (name, found, say, glue = ', ') => ({name, ok: !found.length, detail: found.length ? `${say}: ${unique(found).join(glue)}` : null});
+  // A known route the fake backend refused or broke on (5xx; 599 is unknown-paths'), as server.log has it, without time.
+  const errors = (await readFile(join(out, 'server.log'), 'utf8').catch(() => '')).split('\n')
+    .map(l => l.match(/^\S+ (\S+ \S+ (5\d\d))(?: |$)/)).filter(m => m && m[2] !== '599').map(m => m[1]);
   return [check('unknown-paths', unknown, 'The app asked the fake backend for paths it does not know'),
     check('e2e-blocked', blocked, 'The app tried to leave the fake backend'),
-    check('forbidden-hosts', named, 'Outputs name a host no e2e run may reach', '; ')];
+    check('forbidden-hosts', named, 'Outputs name a host no e2e run may reach', '; '),
+    check('backend-errors', errors, 'The fake backend answered with a server error')];
 }
 
 // The job fails on a flow that failed twice or on a failed check; a flaky flow alone keeps it green (FR-008).
@@ -194,6 +199,20 @@ export async function waitForBackend(tries = 60) {
 // The fake backend as the runner reaches it, on the host's loopback (server.mjs listens on 127.0.0.1:8787).
 export const BACKEND = 'http://127.0.0.1:8787';
 
+// Chrome without its first-run screen, which otherwise opens inside the sign-in Custom Tab ("Welcome to Chrome") the
+// first time a flow signs in. google_apis is a userdebug image: adb root works, and Chrome reads its switches from
+// /data/local/tmp/chrome-command-line (the first word stands for argv[0]); being the debug app is the other condition
+// some Chrome versions check. The snapshot is never saved back, so this runs on every boot, before the first flow.
+export const CHROME = 'com.android.chrome', CHROME_FLAGS = '_ --disable-fre --no-default-browser-check --no-first-run';
+export async function prepareChrome() {
+  await adb('root');
+  await adb('wait-for-device');
+  await adb('shell', `echo '${CHROME_FLAGS}' > /data/local/tmp/chrome-command-line && chmod 644 /data/local/tmp/chrome-command-line`);
+  await adb('shell', 'am', 'set-debug-app', '--persistent', CHROME);
+  // Chrome reads the file when it starts.
+  await adb('shell', 'am', 'force-stop', CHROME);
+}
+
 // A clean fake backend for the next attempt: no session, sign-in code or journal row from an earlier one.
 export async function resetBackend(base = BACKEND) {
   const r = await fetch(`${base}/_e2e/reset`, {method: 'POST'});
@@ -201,24 +220,52 @@ export async function resetBackend(base = BACKEND) {
   if (r.status !== 200) throw new Error(`The fake backend's reset answered ${r.status}`);
 }
 
+// The app under test (every flow's appId) and how long the recorder waits for it to come to the front.
+export const APP_ID = 'com.echelon.eve.e2e';
+const FOREGROUND_WAIT_MS = 60_000;
+// Whether the app is the resumed activity, from `dumpsys activity activities` (topResumedActivity since API 29).
+export const inForeground = (dumpsys, app = APP_ID) => new RegExp(`(?:topResumedActivity|mResumedActivity)[=:].* ${app.replace(/\./g, '\\.')}/`).test(dumpsys);
+// Resolves once the app is in the foreground, `stop()` is true or waitMs ran out; true only in the first case.
+async function waitForApp(stop, waitMs) {
+  for (const end = Date.now() + waitMs; Date.now() < end && !stop();) {
+    if (inForeground((await adb('shell', 'dumpsys', 'activity', 'activities')).out)) return true;
+    await new Promise(ok => setTimeout(ok, 250));
+  }
+  return false;
+}
+
 // One attempt of one flow, recorded, with its own logcat (a lost adb connection ends a running logcat, T001).
-export async function deviceAttempt(f, n, {out = OUT} = {}) {
+// The recording starts once the app is in the front, so a demo opens on the app and not on the home screen while
+// Maestro installs its driver; an app that does not show up within foregroundWaitMs is recorded anyway, as evidence.
+export async function deviceAttempt(f, n, {out = OUT, foregroundWaitMs = FOREGROUND_WAIT_MS} = {}) {
   const dir = join(out, 'flows', f.name, `attempt-${n}`), serverLog = join(out, 'server.log');
   await rm(dir, {recursive: true, force: true}); await mkdir(join(dir, 'maestro'), {recursive: true});
   const before = (await readFile(serverLog).catch(() => Buffer.alloc(0))).length;
   // A system dialog left over from the last flow or from boot (a busy launcher's "isn't responding") covers the app.
   await adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
+  // A stopped app on a clean home screen (HOME also closes a launcher menu): the app the recorder waits for is this
+  // attempt's, not the last flow's still in front.
+  await adb('shell', 'am', 'force-stop', APP_ID);
+  await adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
   await adb('logcat', '-c');
   const logcat = spawn('adb', ['logcat', '-v', 'threadtime'], {stdio: ['ignore', 'pipe', 'pipe']}), logFile = createWriteStream(join(dir, 'logcat.txt'));
   logcat.stdout.pipe(logFile, {end: false}); logcat.stderr.pipe(logFile, {end: false});
   const remote = `/sdcard/e2e-${f.name}.mp4`, t0 = Date.now();
-  const recorder = spawn('adb', ['shell', 'screenrecord', '--time-limit', String(DEMO_LIMIT_S), '--bit-rate', '4000000', remote], {stdio: 'ignore'});
-  const m = await run('maestro', ['test', '--test-output-dir', join(dir, 'maestro'), '--debug-output', join(dir, 'maestro'), f.file], {file: join(dir, 'maestro.txt'), timeoutMs: MAESTRO_TIMEOUT_MS});
-  // A recorder that already stopped on its own hit the time limit or lost the device: the recording is incomplete.
-  const recorderStopped = over(recorder), seconds = (Date.now() - t0) / 1000;
-  await adb('shell', 'pkill', '-INT', 'screenrecord');
-  await exited(recorder, 15_000);
-  await adb('pull', remote, join(dir, 'screen.mp4')); await adb('shell', 'rm', '-f', remote);
+  let maestroDone = false;
+  const maestro = run('maestro', ['test', '--test-output-dir', join(dir, 'maestro'), '--debug-output', join(dir, 'maestro'), f.file], {file: join(dir, 'maestro.txt'), timeoutMs: MAESTRO_TIMEOUT_MS})
+    .then(r => { maestroDone = true; return r; });
+  const shown = await waitForApp(() => maestroDone, foregroundWaitMs);
+  const recorder = maestroDone ? null : spawn('adb', ['shell', 'screenrecord', '--time-limit', String(DEMO_LIMIT_S), '--bit-rate', '4000000', remote], {stdio: 'ignore'});
+  console.log(`  recording ${recorder ? `from ${Math.round((Date.now() - t0) / 100) / 10} s (${shown ? 'app in front' : 'app not in front, wait ran out'})` : 'never started: Maestro ended first'}`);
+  const m = await maestro;
+  // A recorder that already stopped on its own hit the time limit or lost the device, and one that never started has
+  // nothing: the recording is incomplete either way.
+  const recorderStopped = !recorder || over(recorder), seconds = (Date.now() - t0) / 1000;
+  if (recorder) {
+    await adb('shell', 'pkill', '-INT', 'screenrecord');
+    await exited(recorder, 15_000);
+    await adb('pull', remote, join(dir, 'screen.mp4')); await adb('shell', 'rm', '-f', remote);
+  }
   logcat.kill(); await exited(logcat, 5_000); await new Promise(ok => logFile.end(ok));
   const log = (await readFile(serverLog).catch(() => Buffer.alloc(0))).subarray(before).toString('utf8');
   await writeFile(join(dir, 'server.log'), log);
@@ -253,6 +300,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await writeFile(join(out, 'artifacts.json'), JSON.stringify(list));
   };
   await report([]);
+  await prepareChrome();
   console.log(`Fake backend reachable from the emulator after ${await waitForBackend()} s.`);
   const results = await runFlows(flows, async (f, n) => {
     console.log(`▶ ${f.name}${f.demo ? ' (demo)' : ''}, attempt ${n}`);
