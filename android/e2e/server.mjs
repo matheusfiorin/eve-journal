@@ -138,8 +138,21 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
   const market = req => req.headers['if-none-match'] === MARKET_TAG ? new Answer(304, null, {ETag:MARKET_TAG}) : json(fx('market'), 200, {ETag:MARKET_TAG});
 
   // Worker routes that need a session, by "METHOD path".
-  const SESSION = new Set(['GET /api/session', 'POST /api/sync', 'GET /api/wing', 'GET /api/live', 'GET /api/corp', 'GET /api/assets', 'GET /api/journal', 'POST /api/journal',
+  const SESSION = new Set(['GET /api/session', 'POST /api/sync', 'GET /api/wing', 'GET /api/live', 'GET /api/corp', 'GET /api/assets', 'GET /api/journal', 'POST /api/journal', 'GET /api/mail',
     'POST /api/push/register', 'POST /api/session/revoke', 'POST /api/disconnect', 'POST /api/forget']);
+  // GET /api/mail like the Worker: only a mail in the pilot's own stored headers, and only with the mail scope.
+  function mailBody(s, q) {
+    const id = Number(q.get('id'));
+    if (!Number.isSafeInteger(id) || id <= 0) return fail(400, 'Send a mail id.');
+    const op = fx('session')[s.pilot]?.operations?.mail;
+    const header = op?.value?.mails?.find(x => x.id === id);
+    if (!header) return fail(404, 'That mail is not one of yours.');
+    if (op.permission === false) return fail(403, 'Permission not granted. Reconnect to allow reading mail.');
+    const got = fx('mail')[id];
+    if (!got) return fail(404, 'That mail is gone (deleted in game).');
+    const {to, ...rest} = header;
+    return json({mailId:id, body:got.body, truncated:got.truncated, ...rest, to}, 200, {'Cache-Control':'no-store'});
+  }
   function signedIn(req, p, m, q, body) {
     const s = caller(req);
     if (!s) return fail(401, 'Backend session expired.');
@@ -150,6 +163,7 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
       if (p === '/api/corp') return json(fx('corp'));
       if (p === '/api/assets') return json(fx('assets'));
       if (p === '/api/journal') return m === 'GET' ? journalPull(s, q) : journalPush(s, body);
+      if (p === '/api/mail') return mailBody(s, q);
       if (p === '/api/push/register') return json({registered:true});
       sessions.delete(s.token);
       if (p === '/api/session/revoke') return json({revoked:true});
