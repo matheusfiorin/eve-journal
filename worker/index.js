@@ -2,7 +2,7 @@ import {REQUESTED_SCOPES,OPERATIONS_SCOPES,SOCIAL_SCOPES,base64url,challenge,val
 import {validateBackup,validatePref} from '../model.js';
 import {history,lastHour} from './activity.js';
 import {pipelineSignature,PIPELINE_WINDOW} from './pipeline-auth.js';
-import {compactOrders,compactHistory,compactContracts,compactBlueprints,compactStandings,fitCollector,stackCollector,stacksCover,isStationId,stepKillmails,stepPlanets,stepMail,MAX_MAIL_BODY,diffEvents,trackOrders} from './pilotdata.js';
+import {compactOrders,compactHistory,compactContracts,compactBlueprints,compactStandings,fitCollector,stackCollector,stacksCover,isStationId,stepKillmails,stepPlanets,stepMail,stepContacts,MAX_MAIL_BODY,diffEvents,trackOrders} from './pilotdata.js';
 import {sendAlerts} from './alerts.js';
 import {WingRoom} from './wingroom.js';
 import {CORP_SECTIONS,roleNote,towerSize,starbaseHealth,structureHealth,withHealth} from './corp.js';
@@ -600,8 +600,8 @@ async function wingCall(env,pilot,path,init={}){
 export const SYNC_LIMIT=44;
 // Endpoints a sync reads after the core ones, taking turns when the budget runs short (snapshot.cursor names the next).
 // Most are cached by ESI for an hour or more, so a run usually skips them.
-const EXTRA_PATHS={orders:'orders/',orderHistory:'orders/history/',contracts:'contracts/',killmails:'killmails/recent/',blueprints:'blueprints/',planets:'planets/',standings:'standings/',mail:'mail/'};
-// The scope an extra needs: the operations ones, and the Evanova port's social ones (mail).
+const EXTRA_PATHS={orders:'orders/',orderHistory:'orders/history/',contracts:'contracts/',killmails:'killmails/recent/',blueprints:'blueprints/',planets:'planets/',standings:'standings/',mail:'mail/',contacts:'contacts/'};
+// The scope an extra needs: the operations ones, and the Evanova port's social ones (mail, contacts).
 const extraScope=key=>OPERATIONS_SCOPES[key]??SOCIAL_SCOPES[key];
 export const EXTRAS=Object.keys(EXTRA_PATHS);
 const SHAPE={orders:compactOrders,orderHistory:list=>compactHistory(list),contracts:compactContracts,blueprints:compactBlueprints,standings:compactStandings};
@@ -696,6 +696,7 @@ export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
     let value=old;
     if(key==='killmails')value=await stepKillmails(list,old,{id,room,get:(kid,hash)=>esiJson(`${ESI}/killmails/${kid}/${hash}/`,{headers:{Accept:'application/json'}},counted,gauge).then(r=>r.value)});
     else if(key==='mail')value=await stepMail(list,old,{room,getLabels:()=>esiJson(`${ESI}/characters/${id}/mail/labels/`,{headers:auth},counted,gauge).then(r=>r.value),getLists:()=>esiJson(`${ESI}/characters/${id}/mail/lists/`,{headers:auth},counted,gauge).then(r=>r.value)});
+    else if(key==='contacts')value=await stepContacts(list,old,{room,getLabels:()=>esiJson(`${ESI}/characters/${id}/contacts/labels/`,{headers:auth},counted,gauge).then(r=>r.value)});
     else if(key==='planets')value=await stepPlanets(list,old,{room,get:planet=>esiJson(`${ESI}/characters/${id}/planets/${planet}/`,{headers:auth},counted,gauge).then(r=>r.value)});
     else if(list!==undefined)value=SHAPE[key](list);
     snapshot.operations[key]={permission:true,value,fetched:list!==undefined||waiting?snapshot.fetchedAt:prev?.fetched};

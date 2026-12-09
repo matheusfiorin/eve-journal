@@ -198,6 +198,15 @@ design system with animations and haptics.
 - **UI**: Standing-coloured list (red < 0, blue ≥ 0, dark blue ≥ 5), grouped
   by label; search.
 - **Scope**: needs new scope `esi-characters.read_contacts.v1`.
+- **Implemented** (`fly/contacts/`, Fly › Contacts): the Worker keeps the
+  pilot's contacts (ESI's first page, up to 1024) and contact labels in the
+  private snapshot (`contacts` extra, `worker/pilotdata.js` `stepContacts`;
+  never shared with the wingmate). The app groups them by label in ESI's order,
+  then the contacts with no label (a contact with two labels shows in both),
+  best standing first; the standing badge is red below 0, blue from 0 and dark
+  blue from +5. The search matches name, kind and label. Characters show a
+  portrait, corporations and alliances a logo. Pilots without the scope see a
+  note to reconnect.
 
 #### 3.10 Killmail Viewer sub-screen
 - **Source**: ESI `GET /characters/{id}/killmails/recent/` +

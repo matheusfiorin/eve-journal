@@ -186,6 +186,25 @@ test('a mail body comes only for a header in the pilot\'s own inbox, like the Wo
   assert.deepEqual(me.operations.mail, {permission:false});
 });
 
+test('contacts come in the pilot\'s own snapshot, in the Worker\'s shape, with names the fake ESI knows', async t => {
+  const s = await fake(t), fiofka = (await signIn(s)).session, decxus = (await signIn(s, DECXUS)).session;
+  const ok = async (r, path) => { assert.equal(r.status, 200, path); return r.json(); };
+  const mine = (await (await api(s, '/api/session', fiofka)).json()).operations.contacts;
+  assert.equal(mine.permission, true);
+  const kinds = new Set(['character', 'corporation', 'alliance', 'faction']), labels = new Set(mine.value.labels.map(l => l.id));
+  for (const c of mine.value.contacts) {
+    assert.ok(kinds.has(c.type), c.type);
+    assert.ok(c.standing >= -10 && c.standing <= 10, String(c.standing));
+    for (const l of c.labels || []) assert.ok(labels.has(l), `label ${l}`);
+  }
+  assert.deepEqual([...new Set(mine.value.contacts.map(c => c.type))].sort(), [...kinds].sort(), 'every kind is on screen');
+  assert.ok(mine.value.contacts.some(c => c.standing < 0) && mine.value.contacts.some(c => c.standing >= 5) && mine.value.contacts.some(c => c.standing >= 0 && c.standing < 5), 'every colour band');
+  const ids = mine.value.contacts.map(c => c.id);
+  const names = await ok(await fetch(`${s.url}/_esi/universe/names/${ESI_Q}`, {method:'POST', body:JSON.stringify(ids)}), 'names');
+  assert.deepEqual(names.map(n => n.id).sort(), [...ids].sort(), 'every contact has a name');
+  assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.contacts, {permission:false});
+});
+
 test('POST /_e2e/reset forgets every session, sign-in code and journal row', async t => {
   const s = await fake(t), {session} = await signIn(s), p = pkce();
   const code = new URL((await start(s, {pilot:FIOFKA, client:'android', challenge:p.challenge})).headers.get('location')).searchParams.get('code');

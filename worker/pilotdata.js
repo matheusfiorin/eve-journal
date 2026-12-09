@@ -135,6 +135,30 @@ export async function stepMail(list, old, {getLabels, getLists, room}) {
   return {mails, ...(Array.isArray(labels) ? {labels} : {}), ...(Array.isArray(lists) ? {lists} : {})};
 }
 
+// ── Contacts (read only) ──
+export const MAX_CONTACTS = 1024, MAX_CONTACT_LABELS = 64;
+const CONTACT = new Set(['character', 'corporation', 'alliance', 'faction']);
+/** ESI's contacts (its first page, up to 1024) cut to what the list shows; the standing is rounded to two places. */
+export const compactContacts = list => (Array.isArray(list) ? list : []).filter(c => Number.isSafeInteger(c?.contact_id) && CONTACT.has(c.contact_type) && Number.isFinite(c.standing))
+  .slice(0, MAX_CONTACTS).map(c => {
+    const labels = (c.label_ids || []).filter(Number.isSafeInteger).slice(0, 10);
+    return {id: c.contact_id, type: c.contact_type, standing: Math.max(-10, Math.min(10, Math.round(c.standing * 100) / 100)), ...(labels.length ? {labels} : {}),
+      ...(c.is_watched === true ? {watched: true} : {}), ...(c.is_blocked === true ? {blocked: true} : {})};
+  });
+export const compactContactLabels = list => (Array.isArray(list) ? list : []).filter(l => Number.isSafeInteger(l?.label_id)).slice(0, MAX_CONTACT_LABELS)
+  .map(l => ({id: l.label_id, name: String(l.label_name ?? '').slice(0, 40)}));
+/**
+ * list: ESI's contacts, or undefined when they did not change. The labels are read again when the contacts changed or were
+ * never read, while the budget allows; otherwise the stored ones stand. A label list that could not be read stays out, so the
+ * next sync asks for it again.
+ */
+export async function stepContacts(list, old, {getLabels, room}) {
+  const contacts = list === undefined ? old?.contacts || [] : compactContacts(list);
+  let labels = old?.labels;
+  if ((list !== undefined || !Array.isArray(labels)) && room() >= 1) { try { labels = compactContactLabels(await getLabels()); } catch { /* the stored ones stand */ } }
+  return {contacts, ...(Array.isArray(labels) ? {labels} : {})};
+}
+
 // ── Planets ──
 // Base hold of the pins that store goods (m3): storage facilities 12,000, launchpads 10,000, command centres 500. The pin data gives no capacity.
 const hold = new Map([...[2257, 2535, 2536, 2541, 2558, 2560, 2561, 2562].map(t => [t, 12000]), ...[2256, 2542, 2543, 2544, 2552, 2555, 2556, 2557].map(t => [t, 10000]),
