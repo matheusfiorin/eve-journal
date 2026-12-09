@@ -131,3 +131,17 @@ test('pin summaries give extractor yield and the storage hold', () => {
   assert.deepEqual(s.ext, [[2268, 'e', 1, 600, 1800]]);assert.equal(s.cap, 12500);assert.deepEqual(s.vault, [[2268, 12]]);
   assert.equal(summarizePins({pins: [{extractor_details: {product_type_id: 1, heads: []}}]}).cap, undefined);
 });
+
+test('stepMail keeps headers, rereads labels and lists only when the headers changed, and stops at the budget', async () => {
+  const {stepMail} = await import('../worker/pilotdata.js');
+  let asked = 0;
+  const get = v => async () => { asked++; return v; };
+  const labels = {labels: [{label_id: 1, name: 'Inbox', unread_count: 2}]}, lists = [{mailing_list_id: 7, name: 'Ops'}];
+  const fresh = await stepMail([{mail_id: 1, subject: 'hi', labels: [1], is_read: false, recipients: []}], undefined, {getLabels: get(labels), getLists: get(lists), room: () => 5});
+  assert.deepEqual(fresh, {mails: [{id: 1, subject: 'hi', labels: [1], read: false, to: []}], labels: [{id: 1, name: 'Inbox', unread: 2}], lists: [{id: 7, name: 'Ops'}]});
+  assert.equal(asked, 2);
+  assert.deepEqual(await stepMail(undefined, fresh, {getLabels: get(labels), getLists: get(lists), room: () => 5}), fresh, 'unchanged headers keep everything');
+  assert.equal(asked, 2, 'and ask nothing more');
+  const broke = await stepMail([], undefined, {getLabels: get(labels), getLists: get(lists), room: () => 0});
+  assert.deepEqual(broke, {mails: []}, 'no budget: the lists are left out so the next sync asks');
+});
