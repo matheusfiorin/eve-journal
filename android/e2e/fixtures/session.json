@@ -590,6 +590,59 @@
      ]
     },
     "fetched": "{now+0h}"
+   },
+   "contacts": {
+    "permission": true,
+    "value": {
+     "contacts": [
+      {
+       "id": 2124815118,
+       "type": "character",
+       "standing": 10,
+       "labels": [
+        1
+       ],
+       "watched": true
+      },
+      {
+       "id": 99000777,
+       "type": "alliance",
+       "standing": 5,
+       "labels": [
+        1
+       ]
+      },
+      {
+       "id": 500001,
+       "type": "faction",
+       "standing": 2.5
+      },
+      {
+       "id": 9000000401,
+       "type": "character",
+       "standing": 0
+      },
+      {
+       "id": 98999902,
+       "type": "corporation",
+       "standing": -10,
+       "labels": [
+        2
+       ]
+      }
+     ],
+     "labels": [
+      {
+       "id": 1,
+       "name": "Wing"
+      },
+      {
+       "id": 2,
+       "name": "Reds"
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
    }
   }
  },
@@ -1072,6 +1125,9 @@
     "fetched": "{now+0h}"
    },
    "mail": {
+    "permission": false
+   },
+   "contacts": {
     "permission": false
    }
   }

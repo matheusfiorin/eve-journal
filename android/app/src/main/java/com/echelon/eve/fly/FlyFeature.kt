@@ -107,6 +107,7 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
         registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
         registry.register(destination, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 78) { com.echelon.eve.fly.mail.MailRoute(it) })
+        registry.register(destination, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 79) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
         registry.register(destination, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 80) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
         registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 90) { ServerStatusRoute(it) })
     }
