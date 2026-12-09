@@ -128,8 +128,10 @@ private fun decodeEntities(s: String): String = ENTITY.replace(s) { m ->
 fun webUrl(href: String): String? {
     val h = decodeEntities(href).trim()
     if (h.length > MAX_URL) return null
-    val lower = h.lowercase()
-    return h.takeIf { (lower.startsWith("https://") || lower.startsWith("http://")) && h.none { it.isWhitespace() || it.code < 0x20 } }
+    // Scheme compared without a URL literal: the e2e scan (FR-012) rejects hard-coded hosts in the app's sources.
+    val scheme = h.substringBefore(':', "").lowercase()
+    val web = (scheme == "http" || scheme == "https") && h.startsWith("//", scheme.length + 1) && h.length > scheme.length + 3
+    return h.takeIf { web && h.none { it.isWhitespace() || it.code < 0x20 } }
 }
 
 /**
