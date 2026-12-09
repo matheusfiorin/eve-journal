@@ -12,7 +12,9 @@ it are in [docs/briefs/android-e2e-ci.md](../../docs/briefs/android-e2e-ci.md).
   `/_evescout/` and `/_zkill/`. A path it does not know answers 599 and is written to `out/unknown-paths.log`.
 - `fixtures/*.json`: the synthetic world it serves. `allowed-locations.json` lists the only places a fixture may name.
 - `run.mjs`: the runner. It runs each flow, retries a failure once, records the screen, checks the logs and writes the
-  report. `report.mjs` turns that report into the PR comment.
+  report. Before every attempt (retries too) it calls the fake backend's `POST /_e2e/reset`, which forgets every
+  session, sign-in code and journal row, so no flow depends on another. `report.mjs` turns that report into the PR
+  comment.
 - `out/` (git-ignored): everything a run writes.
 
 The app under test is the `e2e` build type (`:app:assembleE2e`, application id `com.echelon.eve.e2e`): debug with every

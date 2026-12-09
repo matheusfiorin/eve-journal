@@ -48,6 +48,12 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
   const data = await load(fixtures), fx = name => dated(data[name], now());
   const codes = new Map(), sessions = new Map(), journal = {rows:new Map(), rev:0};
   let issued = 0;
+  // run.mjs calls POST /_e2e/reset before every attempt (retries too): no flow sees what an earlier one left here. The
+  // Worker has no such route; it exists only in this fake backend.
+  function reset() {
+    codes.clear(); sessions.clear(); journal.rows.clear(); journal.rev = 0; issued = 0;
+    return json({reset:true});
+  }
 
   // The Worker's mobile sign-in (worker/index.js /auth/start with client=android, then /api/mobile/redeem), minus EVE SSO:
   // the code goes straight back to the app, and the redeem checks the PKCE pair for real.
@@ -154,6 +160,7 @@ export async function startServer({port = 8787, host = '0.0.0.0', out = OUT, fix
 
   async function route(req, url, body) {
     const p = url.pathname, m = req.method, q = url.searchParams;
+    if (m === 'POST' && p === '/_e2e/reset') return reset();
     if (m === 'GET' && p === '/auth/start') return authStart(q);
     if (m === 'POST' && p === '/api/mobile/redeem') return redeem(body);
     if (m === 'GET' && p === '/api/public/pilots') return json(fx('public-pilots'));

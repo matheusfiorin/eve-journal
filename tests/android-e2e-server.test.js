@@ -164,6 +164,23 @@ test('journal push resolves stale bases like the Worker, and keeps pilots apart'
   assert.deepEqual(other, {applied:[], conflicts:[], denied:[{kind:'entry', id:'entry-e2e'}]});
 });
 
+// Flows and retries share one fake backend: the runner resets it before every attempt, so no flow depends on what an
+// earlier one left there (sessions, sign-in codes, the journal).
+test('POST /_e2e/reset forgets every session, sign-in code and journal row', async t => {
+  const s = await fake(t), {session} = await signIn(s), p = pkce();
+  const code = new URL((await start(s, {pilot:FIOFKA, client:'android', challenge:p.challenge})).headers.get('location')).searchParams.get('code');
+  await post(s, '/api/journal', session, {changes:[{kind:'goal', id:'goal-e2e', base:0, record:{id:'goal-e2e', title:'Fly a cruiser'}}]});
+  const r = await fetch(`${s.url}/_e2e/reset`, {method:'POST'});
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), {reset:true});
+  assert.equal((await api(s, '/api/session', session)).status, 401, 'the session from before the reset');
+  assert.equal((await redeem(s, {code, verifier:p.verifier})).status, 400, 'a code issued before the reset');
+  const fresh = (await signIn(s)).session;
+  assert.deepEqual(await (await api(s, '/api/journal?since=0&prefs=1', fresh)).json(), {rev:0, more:false, records:[]});
+  assert.match(await s.log('server.log'), /POST \/_e2e\/reset 200\n/);
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
 // A bug in a handler must not take the fake backend down mid-run: the request gets a 500, the log says so, and the
 // next request is served.
 test('a handler that throws answers 500, is logged, and the server keeps serving', async t => {

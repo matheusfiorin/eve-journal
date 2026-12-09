@@ -8,7 +8,8 @@ import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises
 import {tmpdir} from 'node:os';
 import {delimiter, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {annotations, artifacts, deviceAttempt, failed, flowInfo, forbiddenHosts, judge, postChecks, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
+import {annotations, artifacts, deviceAttempt, failed, flowInfo, forbiddenHosts, judge, postChecks, resetBackend, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
+import {startServer} from '../android/e2e/server.mjs';
 
 test('flowInfo reads the tags of the config header, inline or as a list', () => {
   assert.deepEqual(flowInfo('haul', 'appId: com.echelon.eve.e2e\ntags: [demo, plan]\n---\n- launchApp\n').tags, ['demo', 'plan']);
@@ -68,6 +69,35 @@ test('runFlows counts a thrown attempt as a failed one', async () => {
   assert.equal(r.status, 'flaky');
   assert.equal(r.attempts[0].ok, false);
   assert.match(r.attempts[0].reason, /device offline/);
+});
+
+// The fake backend lives for the whole run: without a reset a flow (or its retry) would see the sessions and journal
+// rows an earlier attempt left there.
+test('runFlows resets the fake backend before every attempt, retries included', async () => {
+  const calls = [];
+  const results = await runFlows([flow('a'), flow('b')], async (f, n) => { calls.push(`${f.name}#${n}`); return {ok: f.name === 'b' || n === 2, seconds: 1}; },
+    null, {reset: async (f, n) => { calls.push(`reset ${f.name}#${n}`); }});
+  assert.deepEqual(calls, ['reset a#1', 'a#1', 'reset a#2', 'a#2', 'reset b#1', 'b#1']);
+  assert.deepEqual(results.map(r => r.status), ['flaky', 'passed']);
+});
+
+test('runFlows fails an attempt whose reset failed, without running it', async () => {
+  const calls = [];
+  let n = 0;
+  const [r] = await runFlows([flow('a')], async (f, k) => { calls.push(`a#${k}`); return {ok: true, seconds: 1}; },
+    null, {reset: async () => { if (++n === 1) throw new Error('reset answered 599'); }});
+  assert.deepEqual(calls, ['a#2']);
+  assert.equal(r.status, 'flaky');
+  assert.match(r.attempts[0].reason, /Runner error: reset answered 599/);
+});
+
+test('resetBackend posts /_e2e/reset to the fake backend and throws when it does not answer 200', async t => {
+  const out = await mkdtemp(join(tmpdir(), 'echelon-e2e-'));
+  const s = await startServer({port: 0, out});
+  t.after(async () => { await s.close(); await rm(out, {recursive: true, force: true}); });
+  await resetBackend(s.url);
+  assert.match(await readFile(join(out, 'server.log'), 'utf8'), /POST \/_e2e\/reset 200\n$/);
+  await assert.rejects(resetBackend(`${s.url}/elsewhere`), /599/);
 });
 
 test('judge passes a flow only when Maestro passed and every server-log line is there', () => {

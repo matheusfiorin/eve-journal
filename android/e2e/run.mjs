@@ -1,8 +1,9 @@
 // The Android E2E runner (docs/briefs/android-e2e-ci.md): runs every flow in flows/ (not common/) one at a time on the
-// connected emulator, retries a failed flow once and reports a pass on the retry as flaky (FR-008), records each attempt
-// and keeps the recording of `demo` flows (FR-007), keeps the evidence of a failed attempt (FR-006), then fails the run on
-// an unknown path, an E2E-BLOCKED line or a forbidden host in its outputs (FR-003, FR-012, FR-004) and writes
-// $GITHUB_STEP_SUMMARY. A flow may declare server-log lines it needs, in order: `# server-log: POST /api/mobile/redeem 200`.
+// connected emulator, resets the fake backend before each attempt, retries a failed flow once and reports a pass on the
+// retry as flaky (FR-008), records each attempt and keeps the recording of `demo` flows (FR-007), keeps the evidence of a
+// failed attempt (FR-006), then fails the run on an unknown path, an E2E-BLOCKED line or a forbidden host in its outputs
+// (FR-003, FR-012, FR-004) and writes $GITHUB_STEP_SUMMARY. A flow may declare server-log lines it needs, in order:
+// `# server-log: POST /api/mobile/redeem 200`.
 //
 // node android/e2e/run.mjs [--only <flow>]... with the emulator on adb, the fake backend running (server.mjs, same
 // E2E_OUT) and the e2e APK installed. Output in android/e2e/out/ (E2E_OUT): report.json, artifacts.json, demos/<flow>.mp4
@@ -65,12 +66,13 @@ export function judge(flow, {exit, seconds, missing, recorderStopped = false}) {
 
 // Every flow in order, each retried once when it fails (FR-008): passed, flaky (passed on the retry) or failed.
 // onFlow gets the results so far after each flow, so a run the job's time limit cuts short still leaves a report.
-export async function runFlows(flows, attempt, onFlow) {
+// reset runs before every attempt (the fake backend's POST /_e2e/reset); one that fails fails that attempt.
+export async function runFlows(flows, attempt, onFlow, {reset = async () => {}} = {}) {
   const results = [];
   for (const f of flows) {
     const attempts = [];
     for (let n = 1; n <= 2; n++) {
-      const a = await attempt(f, n).catch(e => ({ok: false, seconds: 0, reason: `Runner error: ${e.message}`}));
+      const a = await reset(f, n).then(() => attempt(f, n)).catch(e => ({ok: false, seconds: 0, reason: `Runner error: ${e.message}`}));
       attempts.push(a);
       if (a.ok) break;
     }
@@ -189,6 +191,16 @@ export async function waitForBackend(tries = 60) {
   throw new Error('The emulator cannot reach the fake backend at 10.0.2.2:8787');
 }
 
+// The fake backend as the runner reaches it, on the host's loopback (server.mjs listens on 127.0.0.1:8787).
+export const BACKEND = 'http://127.0.0.1:8787';
+
+// A clean fake backend for the next attempt: no session, sign-in code or journal row from an earlier one.
+export async function resetBackend(base = BACKEND) {
+  const r = await fetch(`${base}/_e2e/reset`, {method: 'POST'});
+  await r.arrayBuffer();
+  if (r.status !== 200) throw new Error(`The fake backend's reset answered ${r.status}`);
+}
+
 // One attempt of one flow, recorded, with its own logcat (a lost adb connection ends a running logcat, T001).
 export async function deviceAttempt(f, n, {out = OUT} = {}) {
   const dir = join(out, 'flows', f.name, `attempt-${n}`), serverLog = join(out, 'server.log');
@@ -247,7 +259,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const a = await deviceAttempt(f, n, {out});
     console.log(`  ${a.ok ? 'passed' : `failed: ${a.reason}`} in ${a.seconds} s`);
     return a;
-  }, report);
+  }, report, {reset: () => resetBackend()});
   const checks = await postChecks(out, forbidden);
   await report(results, checks);
   const md = summary(results, checks);
