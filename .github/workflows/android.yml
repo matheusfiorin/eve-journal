@@ -70,6 +70,8 @@ jobs:
         env:
           HEAD_REF: ${{ github.head_ref }}
         run: |
+          # Only when a screenshot itself failed: another failing test is no reason to record.
+          if ! ls app/build/paparazzi/failures/delta-* >/dev/null 2>&1; then echo "No screenshot failed."; exit 0; fi
           ./gradlew --no-configuration-cache :app:recordPaparazziDebug || true
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
