@@ -193,7 +193,8 @@ private fun EditorForm(ui: LogbookEditorUi, actions: LogbookEditorActions) {
 /** A field's line under it: its error, else its counter near the limit. */
 private fun supporting(error: String?, counter: String?): (@Composable () -> Unit)? {
     val text = error ?: counter ?: return null
-    return @Composable { Text(text) }
+    val line: @Composable () -> Unit = { Text(text) }
+    return line
 }
 
 @Composable
