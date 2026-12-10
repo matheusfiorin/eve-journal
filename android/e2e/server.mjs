@@ -17,7 +17,7 @@ const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const MARKET_TAG = '"e2e-market-1"';
 // A 1x1 PNG in the app's surface green: every portrait, icon, render and logo (the app draws its own ring around it).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQcDcDAAFAAKYlsxhGAAAAAElFTkSuQmCC', 'base64');
-const IMAGE = /^\/_images\/(characters|corporations|alliances|types)\/\d+\/(portrait|logo|icon|render)$/;
+const IMAGE = /^\/_images\/(characters|corporations|alliances|types)\/\d+\/(portrait|logo|icon|render|bp|bpc|relic)$/;
 const ZKILL = /^\/_zkill\/api\/regionID\/(\d+)\/pastSeconds\/\d+\/?$/;
 
 class Answer { constructor(status, body, headers = {}) { Object.assign(this, {status, body, headers}); } }
