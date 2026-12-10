@@ -69,6 +69,17 @@ class ContactsTest {
         assertTrue(groupContacts(book, names, "nobody here").isEmpty())
     }
 
+    @Test fun `the chips keep the blues, the reds and the watched, and count them`() {
+        val book = parseContacts(stored)
+        assertEquals(mapOf(ContactFilter.All to 5, ContactFilter.Positive to 4, ContactFilter.Negative to 1, ContactFilter.Watched to 1), filterCounts(book))
+        assertEquals(listOf(98999902L), groupContacts(book, names, filter = ContactFilter.Negative).flatMap { g -> g.contacts.map { it.id } })
+        assertEquals(listOf("label:1"), groupContacts(book, names, filter = ContactFilter.Watched).map { it.key })
+        // Zero is a blue standing, as in the bands.
+        assertTrue(groupContacts(book, names, filter = ContactFilter.Positive).any { g -> g.contacts.any { it.id == 500001L } })
+        // A search and a chip together keep only what both keep.
+        assertTrue(groupContacts(book, names, "decx", ContactFilter.Negative).isEmpty())
+    }
+
     @Test fun `without labels every contact sits in one group`() {
         val groups = groupContacts(parseContacts(obj("""{"contacts":[{"id":5,"type":"character","standing":-10}]}""")), emptyMap())
         assertEquals(listOf("Contacts"), groups.map { it.name })

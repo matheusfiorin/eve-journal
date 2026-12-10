@@ -3,16 +3,11 @@ package com.echelon.eve.fly.contacts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -28,18 +23,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.echelon.eve.core.model.Pilot
-import com.echelon.eve.fly.FlyPage
+import com.echelon.eve.fly.PilotRefresh
 import com.echelon.eve.ui.EchelonIcons
-import com.echelon.eve.ui.components.EchelonCard
-import com.echelon.eve.ui.components.EmptyState
-import com.echelon.eve.ui.components.ErrorState
+import com.echelon.eve.ui.components.AvatarRowDividerInset
+import com.echelon.eve.ui.components.CollectionFilter
+import com.echelon.eve.ui.components.CollectionGroup
+import com.echelon.eve.ui.components.CollectionScreen
+import com.echelon.eve.ui.components.CollectionSearch
+import com.echelon.eve.ui.components.CollectionStatus
 import com.echelon.eve.ui.components.EveImages
-import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.ListRow
-import com.echelon.eve.ui.components.SectionHeader
-import com.echelon.eve.ui.components.SkeletonRows
-import com.echelon.eve.ui.components.StatRow
-import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.components.SummaryLine
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
@@ -64,7 +58,10 @@ private fun StandingBand.color(): Color = when (this) {
     StandingBand.Excellent -> StandingPalette.Excellent
 }
 
-/** Fly › Contacts: the pilot's contacts by label, coloured by standing, with a search over names, kinds and labels. */
+/**
+ * Fly › Contacts: the pilot's contacts by label, coloured by standing, with a search over names, kinds and labels and
+ * chips for the blues, the reds and the watched. A lazy list: a pilot can have a thousand contacts.
+ */
 @Composable
 fun ContactsScreen(
     pilot: Pilot?,
@@ -72,45 +69,40 @@ fun ContactsScreen(
     query: String,
     onQuery: (String) -> Unit,
     modifier: Modifier = Modifier,
-) = FlyPage(modifier) {
-    if (pilot == null) {
-        EmptyState("Choose who is flying at the top of the screen.", title = "No pilot", icon = EchelonIcons.Pilot)
-        return@FlyPage
-    }
+    filter: ContactFilter = ContactFilter.All,
+    onFilter: (ContactFilter) -> Unit = {},
+    onRetry: (() -> Unit)? = null,
+    refresh: PilotRefresh? = null,
+) {
     val book = ui.book
-    val c = Echelon.colors
-    when {
-        ui.loading -> SkeletonRows(rows = 6, label = "Loading ${pilot.displayName}'s contacts…")
-        book == null -> ErrorState("Contacts unavailable", ui.note ?: "No contacts synced yet.", tone = Tone.Warn)
-        book.contacts.isEmpty() -> EmptyState("${pilot.displayName} has no contacts in EVE.", title = "No contacts", icon = EchelonIcons.Wing)
-        else -> {
-            val counts = remember(book) { bandCounts(book) }
-            StatRow(Modifier) {
-                StatTile("Contacts", book.contacts.size.toDouble(), Modifier.weight(1f))
-                StatTile("Positive", ((counts[StandingBand.Good] ?: 0) + (counts[StandingBand.Excellent] ?: 0)).toDouble(), Modifier.weight(1f), tone = Tone.Info)
-                StatTile("Negative", (counts[StandingBand.Bad] ?: 0).toDouble(), Modifier.weight(1f), tone = if ((counts[StandingBand.Bad] ?: 0) > 0) Tone.Danger else Tone.Neutral)
-            }
-            if (ui.note != null) Text(ui.note, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-            OutlinedTextField(
-                query, onQuery, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Search contacts or labels") },
-                leadingIcon = { Icon(EchelonIcons.Search, null, Modifier.size(18.dp), tint = c.textMuted) },
-                trailingIcon = { if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(EchelonIcons.Close, "Clear search", Modifier.size(18.dp), tint = c.textMuted) } },
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text),
-            )
-            val groups = remember(book, ui.names, query) { groupContacts(book, ui.names, query) }
-            if (groups.isEmpty()) EmptyState("No contact matches “${query.trim()}”.", title = "Nothing found", icon = EchelonIcons.Search)
-            groups.forEach { g ->
-                SectionHeader(g.name, subtitle = if (g.contacts.size == 1) "1 contact" else "${g.contacts.size} contacts")
-                EchelonCard(padding = false) {
-                    g.contacts.forEachIndexed { i, contact ->
-                        if (i > 0) Hairline()
-                        ContactRow(contact, contactName(contact, ui.names))
-                    }
-                }
-            }
-        }
+    val status = when {
+        pilot == null -> CollectionStatus.Empty("No pilot", "Choose who is flying at the top of the screen.", EchelonIcons.Pilot)
+        ui.loading -> CollectionStatus.Loading("Loading ${pilot.displayName}'s contacts…")
+        book == null -> CollectionStatus.Failed("Contacts unavailable", ui.note ?: "No contacts synced yet.", Tone.Warn, onRetry)
+        book.contacts.isEmpty() -> CollectionStatus.Empty("No contacts", "${pilot.displayName} has no contacts in EVE.", EchelonIcons.Wing)
+        else -> CollectionStatus.Ready
     }
+    val groups = remember(book, ui.names, query, filter) {
+        if (book == null) emptyList<CollectionGroup<Contact>>() else groupContacts(book, ui.names, query, filter).map { CollectionGroup(it.key, it.name, it.contacts) }
+    }
+    val counts = remember(book) { book?.let(::filterCounts).orEmpty() }
+    val filters = ContactFilter.entries.filter { it != ContactFilter.Watched || (counts[it] ?: 0) > 0 }.map { f ->
+        CollectionFilter(f.label, selected = f == filter, onClick = { onFilter(f) }, count = counts[f] ?: 0)
+    }
+    val q = query.trim()
+    CollectionScreen(
+        status = status,
+        groups = groups,
+        modifier = modifier,
+        summary = if (book != null && ui.note != null) { { SummaryLine(ui.note.orEmpty()) } } else null,
+        search = CollectionSearch(query, onQuery, "Search contacts or labels"),
+        filters = filters,
+        noMatch = if (q.isNotEmpty()) "No contact matches “$q”." else "No ${filter.label.lowercase()} contacts.",
+        onClear = { onQuery(""); onFilter(ContactFilter.All) },
+        dividerInset = AvatarRowDividerInset,
+        refreshing = refresh?.refreshing == true,
+        onRefresh = refresh?.refresh,
+    ) { contact -> ContactRow(contact, contactName(contact, ui.names)) }
 }
 
 @Composable

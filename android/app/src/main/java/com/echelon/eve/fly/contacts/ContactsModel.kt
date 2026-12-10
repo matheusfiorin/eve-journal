@@ -81,17 +81,35 @@ fun contactName(c: Contact, names: Map<Long, String>): String = names[c.id] ?: "
 /** One block of the list: a label, or the contacts that carry none. [key] is stable across syncs. */
 data class ContactGroup(val key: String, val name: String, val contacts: List<Contact>)
 
+/** The chips over the list: every contact, the blues (standing from zero), the reds (below zero), the watched ones. */
+enum class ContactFilter(val label: String) {
+    All("All"),
+    Positive("Positive"),
+    Negative("Negative"),
+    Watched("Watched");
+
+    fun keeps(c: Contact): Boolean = when (this) {
+        All -> true
+        Positive -> bandOf(c.standing) != StandingBand.Bad
+        Negative -> bandOf(c.standing) == StandingBand.Bad
+        Watched -> c.watched
+    }
+}
+
+/** How many contacts each chip keeps (with no search), for the counts on the chips. */
+fun filterCounts(book: ContactBook): Map<ContactFilter, Int> = ContactFilter.entries.associateWith { f -> book.contacts.count(f::keeps) }
+
 /**
  * The list grouped by label in ESI's order, then the contacts with no label; a contact with two labels sits in both, as in
  * EVE. Each group runs from the best standing to the worst, then by name. [query] keeps the contacts whose name, kind or
- * label contains it (any case); groups left empty are dropped.
+ * label contains it (any case), and [filter] those its chip keeps; groups left empty are dropped.
  */
-fun groupContacts(book: ContactBook, names: Map<Long, String>, query: String = ""): List<ContactGroup> {
+fun groupContacts(book: ContactBook, names: Map<Long, String>, query: String = "", filter: ContactFilter = ContactFilter.All): List<ContactGroup> {
     val q = query.trim().lowercase(Locale.ROOT)
     val labelNames = book.labels.associate { it.id to it.name }
     val matches: (Contact) -> Boolean = { c ->
-        q.isEmpty() || contactName(c, names).lowercase(Locale.ROOT).contains(q) || c.kind.label.lowercase(Locale.ROOT).contains(q) ||
-            c.labels.any { labelNames[it]?.lowercase(Locale.ROOT)?.contains(q) == true }
+        filter.keeps(c) && (q.isEmpty() || contactName(c, names).lowercase(Locale.ROOT).contains(q) || c.kind.label.lowercase(Locale.ROOT).contains(q) ||
+            c.labels.any { labelNames[it]?.lowercase(Locale.ROOT)?.contains(q) == true })
     }
     val order = compareByDescending<Contact> { it.standing }.thenBy { contactName(it, names).lowercase(Locale.ROOT) }
     val shown = book.contacts.filter(matches).sortedWith(order)
@@ -101,5 +119,5 @@ fun groupContacts(book: ContactBook, names: Map<Long, String>, query: String = "
     return groups.filter { it.contacts.isNotEmpty() }
 }
 
-/** How many contacts sit in each band, for the tiles over the list. */
+/** How many contacts sit in each band. */
 fun bandCounts(book: ContactBook): Map<StandingBand, Int> = StandingBand.entries.associateWith { b -> book.contacts.count { bandOf(it.standing) == b } }
