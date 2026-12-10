@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,6 +188,8 @@ fun SessionCard(
     val name = s.title ?: (activityLabel(s.activity) + (s.where?.let { " in ${systemName(it) ?: "system $it"}" } ?: ""))
     // One tap would end the session for both pilots, so the button asks first.
     var ending by remember(s.id) { mutableStateOf(false) }
+    // Losing the wing room closes the dialog for good, so it doesn't pop up again by itself when the room comes back.
+    LaunchedEffect(canSend) { if (!canSend) ending = false }
     if (ending && canSend) {
         val (title, body) = endSessionPrompt(name, value, s.ops.size)
         AlertDialog(
