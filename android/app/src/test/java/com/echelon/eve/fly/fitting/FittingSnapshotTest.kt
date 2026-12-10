@@ -1,12 +1,16 @@
 package com.echelon.eve.fly.fitting
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
+import com.echelon.eve.ui.theme.Spacing
 import org.junit.Rule
 import org.junit.Test
 
-/** The fitting screen: a brawling Rifter's numbers (a little over on powergrid), and before any fit is read. */
+/** The fitting screen: a brawling Rifter's numbers (a little over on powergrid), as changed here, one module's sheet, and before any fit is read. */
 class FittingSnapshotTest {
     @get:Rule val paparazzi = echelonPaparazzi(tall = true)
 
@@ -41,6 +45,16 @@ class FittingSnapshotTest {
 
     @Test fun aFitsNumbers() = paparazzi.echelon {
         FittingScreen(FittingUi("Brawler", "Rifter", rifter, source = FitSource.Pasted, leftOut = listOf("Nanite Repair Paste")), Pilot.Fiofka, {}, {}, {}, scroll = false)
+    }
+
+    @Test fun aModuleSheet() = paparazzi.echelon {
+        val variants = listOf(TypeRef(486, "125mm Gatling AutoCannon I"), TypeRef(484, "150mm Light AutoCannon I"), TypeRef(2873, "150mm Light AutoCannon II"),
+            TypeRef(13773, "Domination 150mm Light AutoCannon"), TypeRef(488, "200mm AutoCannon I"))
+        Column(Modifier.padding(Spacing.gutter)) { ModuleOptions(rifter.modules[2].copy(type = 2873), OpenModule(2, variants), {}, {}, {}) }
+    }
+
+    @Test fun anEditedFit() = paparazzi.echelon {
+        FittingScreen(FittingUi("Brawler", "Rifter", rifter, source = FitSource.Pasted, edited = true), Pilot.Fiofka, {}, {}, {}, scroll = false)
     }
 
     @Test fun noFitYet() = paparazzi.echelon {

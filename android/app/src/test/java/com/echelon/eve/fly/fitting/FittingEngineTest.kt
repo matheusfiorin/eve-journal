@@ -22,7 +22,7 @@ import java.io.File
  */
 class FittingEngineTest {
     companion object {
-        const val RIFTER = 587L; const val AUTOCANNON = 484L; const val EMP_S = 185L; const val AB = 12052L; const val PLATE = 11293L; const val WARRIOR = 2486L
+        const val RIFTER = 587L; const val AUTOCANNON = 484L; const val EMP_S = 185L; const val AB = 12052L; const val PLATE = 11293L; const val WARRIOR = 2486L; const val MWD = 5973L
         private lateinit var bridge: PlannerBridge
         private val pack: JsonObject = Json.parseToJsonElement(File("src/test/resources/dogma-pack.json").readText()).jsonObject
         private val names: Map<String, Long> = pack.getValue("types").jsonObject.entries.associate { (id, t) -> t.jsonObject.getValue("name").jsonPrimitive.content to id.toLong() }
@@ -80,6 +80,45 @@ class FittingEngineTest {
         assertEquals(Placement("mid", "active", false), placed[AB])
         assertEquals("high", placed[AUTOCANNON]?.slot)
         assertNull(placed[EMP_S])
+    }
+
+    @Test fun editsChangeTheNumbers() = runTest {
+        val e = engine()
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S), FitModule(AB)))
+        // An afterburner set offline no longer pushes the hull: back to the Rifter's own speed.
+        assertEquals(350.0, e.stats(fit.withState(1, "offline"))!!.navigation.speed, 1e-9)
+        // Without the autocannon nothing deals damage, and the afterburner moves up to index 0.
+        val bare = e.stats(fit.without(0))!!
+        assertEquals(0.0, bare.damage.dps, 1e-9)
+        assertEquals(listOf(0 to AB), bare.modules.map { it.index to it.type })
+        // Overheating the gun raises its damage; the numbers are the web engine's for the same fit.
+        assertEquals(28.66230936819172, e.stats(fit.withState(0, "overload"))!!.damage.dps, 1e-9)
+    }
+
+    @Test fun aSwapTakesTheNewTypesPlacement() = runTest {
+        val e = engine()
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S), FitModule(AB, state = "offline")))
+        val mwd = fit.replaced(1, MWD, e.place(listOf(MWD))[MWD])
+        assertEquals(FitModule(MWD, slot = "mid", state = "active"), mwd.modules[1])
+        val stats = e.stats(mwd)!!
+        assertEquals(2100.0, stats.navigation.speed, 1e-9)
+        assertEquals(210.0, stats.navigation.sig, 1e-9)
+        assertEquals(24.36296296296296, stats.damage.dps, 1e-9)
+        assertEquals(EMP_S, stats.modules[0].charge?.type)
+    }
+
+    @Test fun aChargeLoadsOnlyInAModuleThatTakesIt() = runTest {
+        val e = engine()
+        assertTrue(e.canLoad(AUTOCANNON, EMP_S))
+        assertFalse(e.canLoad(PLATE, EMP_S))
+        assertFalse(e.canLoad(AB, EMP_S))
+        // What the screen's swap does: the gun swapped for a plate leaves its ammo behind, and the plate's numbers come through.
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S), FitModule(AB)))
+        val plated = fit.replaced(0, PLATE, e.place(listOf(PLATE))[PLATE], loads = e.canLoad(PLATE, EMP_S))
+        assertEquals(FitModule(PLATE, slot = "low", state = "online"), plated.modules[0])
+        val stats = e.stats(plated)!!
+        assertNull(stats.modules[0].charge)
+        assertEquals(0.0, stats.damage.dps, 1e-9)
     }
 
     @Test fun readsAnEftFit() = runTest {

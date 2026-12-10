@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pack, simulate, multiply, penalty, slotOf, defaultState, canActivate, canOverload, requiredSkills, OP} from '../dogma.js';
+import {pack, simulate, multiply, penalty, slotOf, defaultState, canActivate, canOverload, requiredSkills, canLoad, OP} from '../dogma.js';
 import {RAW, A, T, E, type, effect, mod, attr, extend} from './fixtures/dogma-pack.js';
 
 const P = pack(RAW);
@@ -220,4 +220,24 @@ test('a subsystem’s bonus counts per level of its own skill; its slot changes 
 test('a module with only a target effect (a remote repairer, a web) can be switched on', () => {
   const P2 = pack(extend({effects:[effect(9170, 'remoteArmorRepair', 2, [], {duration_attribute_id:A.duration})], types:[type(9205, 'Remote Armor Repairer', 325, 7, {}, [E.medPower, 9170])]}));
   assert.equal(defaultState(P2, 9205), 'active');
+});
+
+test('a charge loads when the module lists its group and, for sized modules, has the same charge size', () => {
+  assert.ok(canLoad(P, T.autocannon, T.ammo));
+  // Not a charge the module takes at all, or a module that takes none.
+  assert.ok(!canLoad(P, T.autocannon, T.drone) && !canLoad(P, T.plate, T.ammo) && !canLoad(P, T.autocannon, 999999));
+  const raw = {...RAW, types:{...RAW.types,
+    // Artillery shares the autocannon's group and its ammo's group, not its size; a Tech II gun lists a second group.
+    1:type(1, '280mm Howitzer Artillery I', 55, 7, {604:83, 128:2}, [E.hiPower]),
+    2:type(2, '150mm Light AutoCannon II', 55, 7, {604:83, 605:372, 128:1}, [E.hiPower]),
+    3:type(3, 'Barrage S', 372, 8, {128:1}),
+    // A module without a charge size takes its groups' charges whatever theirs, here through a later chargeGroup attribute.
+    4:type(4, 'Probe Launcher', 481, 7, {2076:479}, [E.hiPower]),
+    5:type(5, 'Core Scanner Probe I', 479, 8, {128:1}),
+  }};
+  const p = pack(raw);
+  assert.ok(!canLoad(p, 1, T.ammo), 'artillery takes no S ammo');
+  assert.ok(canLoad(p, 2, T.ammo) && canLoad(p, 2, 3));
+  assert.ok(!canLoad(p, T.autocannon, 3), 'Tech II ammo stays out of the Tech I gun');
+  assert.ok(canLoad(p, 4, 5));
 });
