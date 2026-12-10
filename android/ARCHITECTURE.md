@@ -67,17 +67,28 @@ object FlyFeature : Feature {
 }
 ```
 
-- The hub (`nav/Hub.kt`) shows the tab's title on one line (no hero), any sign-in or outage banner, then the
-  destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
+- One top bar per screen (`nav/Bars.kt`), drawn by the screen inside the NavHost (not by the Scaffold), 56 dp under the
+  status bar, flat on `bg`, a 1 dp `line` hairline at its foot (on a hub only once the list is scrolled under it; homes,
+  sub-screens and Settings always). A tab root (hub or home) has `TopBar`: the tab's title on the left (`tabTitle`, a
+  heading; nothing under it repeats it), and on the right the wing badge (48 dp, `WingStatusIndicator(compact = true)`:
+  the wingmate's dart and initial with the wing's status dot, the whole state as its description, a tap opens Fly →
+  Wing; the two pilots fly together, so every tab root keeps it), the sync dot (48 dp; its whole line, "Synced 09:46",
+  is its description and shows on a tap, with Reconnect or Retry when there is a fix; an amber warning sign, not colour
+  alone, when a sign-in expired or EVE isn't answering), a `search` slot (48 dp, right before the pilot; null today,
+  so nothing is drawn), the pilot chip (avatar and name; the avatar alone under `compactBelow`: 360 dp plus 48 per
+  slot in use, so 408 dp with the wing) and Settings. A sub-screen has
+  `BackBar`: back arrow and its title (`screenTitle`, a heading, flown in from the hub row), then only the screen's
+  own `SubScreen.actions` and the pilot chip (avatar alone under 480 dp). Settings has the back bar alone.
+- The hub (`nav/Hub.kt`) shows, under its top bar, any sign-in or outage banner, then the destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
   one flush card of `NavRow`s (56 dp, hairlines between them), and sections follow their lowest `order`. `live` feeds a
   row while it is on screen: `RowLive(supporting, value, tone, spoken)`, e.g. `RowLive.countdown(endsAt, now)` for the
   next timer. The Pilot tab's rows read only what the app already holds for the flying pilot (snapshot, public
   snapshot, wing summary; `fly/PilotHubLive.kt`) and keep their summary when it is missing. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
   miniature (no tab uses it today). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
-  title flies into the back bar.
+  title flies into the sub-screen's top bar.
 - Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
   most one per destination; the registry fails to build on a second). The shell keeps the hub's banner on top and its
-  pull-to-refresh, and draws `homeBody(ctx, rest)`, where `rest` is the tab's other visible entries
+  pull-to-refresh (under the tab's `TopBar`, as on a hub), and draws `homeBody(ctx, rest)`, where `rest` is the tab's other visible entries
   (`registry.entries(d)`, which never lists the home) for the home to offer its own way: Fly's Cockpit puts them in a
   48 dp strip of shortcuts (`CockpitHome`), Corp's console under itself as a "More" section of rows (`HomeRows`).
   Without a `homeBody` the root shows `content`. The home's route and its aliases resolve as `ResolvedRoute.home`:
@@ -96,7 +107,8 @@ object FlyFeature : Feature {
   `src/test/resources/routes-v1.txt` (append-only: old lines stay, a posted notification may still hold one).
   `RouteCompatTest` checks every listed route still opens a screen, that every registered screen is listed, and that
   pushes and widgets emit a screen's own route rather than an alias.
-- The shell draws the top bar, the back bar with your title, the bottom bar and the insets. Your `content` fills the
+- The shell draws your screen's one top bar (back arrow, your title, your `actions` if you pass any, the pilot chip),
+  the bottom bar and the insets; never draw your screen's title again at the top of `content`. Your `content` fills the
   rest; make it scrollable yourself (`EchelonPage`, or your feature's `FlyPage`/`PlanPage`/`CorpPage`). The shell's
   Scaffold already pads for the bottom bar and the navigation bar, so never add `navigationBarsPadding()` at a page's
   bottom (only a side navigation bar, in landscape, is the page's to keep clear of).
@@ -186,8 +198,10 @@ The room's coordination types (worker/README.md, "Coordination types") on top of
   while the app is in the background and something holds the socket; with no socket the room pushes through FCM).
 - For other features: `wingServices.follow(route)` shares the route the pilot is about to fly (follow mode; the Wing
   screen does it when "Set my autopilot" is used), `wingServices.startSession(plan)`, `wingServices.jumpsToWingmate()`.
-- Top bar: `WingStatusIndicator(onClick = { open Fly → wing })` (wing/WingIndicator.kt) reads the container itself and
-  draws nothing without one; `WingIndicator(WingIndicatorState(...))` is the stateless form for screenshots.
+- Top bar: `WingStatusIndicator(compact = true, onClick = { open Fly → wing })` (wing/WingIndicator.kt) reads the
+  container itself and draws nothing without one; every tab root's `TopBar` carries it (`WingBadge`, one 48 dp target).
+  Without `compact` it is the wider chip with the wingmate's name and jumps; `WingIndicator(WingIndicatorState(...))`
+  and `WingBadge(WingIndicatorState(...))` are the stateless forms for screenshots.
 
 ### Gas operations (fly.timers, fly.wing, core.wing)
 
