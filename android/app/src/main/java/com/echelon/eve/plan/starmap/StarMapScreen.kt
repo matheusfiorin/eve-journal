@@ -59,6 +59,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.echelon.eve.core.map.MapLive
 import com.echelon.eve.core.model.SolarSystem
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
@@ -109,6 +110,8 @@ data class StarMapUi(
     val range: List<RangeHit> = emptyList(),
     /** Alliance and faction names known so far (sov, faction warfare). */
     val names: Map<Long, String> = emptyMap(),
+    /** The live feeds' last read, null until the first one; its `failed` names the feeds that didn't answer. */
+    val live: MapLive.Status? = null,
 ) {
     val hereName: String? get() = here?.let { systems[it]?.name }
     val overlayInfo: OverlayInfo? get() = overlays.firstOrNull { it.key == overlay }
@@ -379,7 +382,7 @@ private fun SystemSheet(ui: StarMapUi, actions: StarMapActions) {
         val info = ui.overlayInfo
         val value = ui.frame?.text?.get(p.id)
         if (info != null && info.key != MapOverlays.SECURITY && !value.isNullOrEmpty()) KeyValueRow(info.label, value)
-        p.live?.let { LiveFacts(it, ui.names) }
+        p.live?.let { LiveFacts(it, ui.names, ui.live) }
         SectionHeader("Gates", count = p.gates.size)
         p.gates.forEachIndexed { i, g ->
             if (i > 0) Hairline()
@@ -412,12 +415,17 @@ private fun SystemSheet(ui: StarMapUi, actions: StarMapActions) {
 
 /** The system's last hour from ESI, its ~24 h kills, and who holds it. Only what has something to say. */
 @Composable
-private fun LiveFacts(l: PanelLive, names: Map<Long, String>) {
-    SectionHeader("Last hour")
-    KeyValueRow("Ship kills", "${l.shipKills}", numeric = true)
-    if (l.podKills > 0) KeyValueRow("Pod kills", "${l.podKills}", numeric = true)
-    if (l.npcKills > 0) KeyValueRow("NPC kills", "${l.npcKills}", numeric = true)
-    KeyValueRow("Jumps", "${l.jumps}", numeric = true)
+private fun LiveFacts(l: PanelLive, names: Map<Long, String>, live: MapLive.Status?) {
+    // Before the first read, or when a feed failed, its zeros mean nothing: leave those rows out.
+    val kills = live != null && "kills" !in live.failed
+    val jumps = live != null && "jumps" !in live.failed
+    if (kills || jumps) SectionHeader("Last hour")
+    if (kills) {
+        KeyValueRow("Ship kills", "${l.shipKills}", numeric = true)
+        if (l.podKills > 0) KeyValueRow("Pod kills", "${l.podKills}", numeric = true)
+        if (l.npcKills > 0) KeyValueRow("NPC kills", "${l.npcKills}", numeric = true)
+    }
+    if (jumps) KeyValueRow("Jumps", "${l.jumps}", numeric = true)
     l.kills24?.let { KeyValueRow("Ship kills (~24 h)", "~${Math.round(it)}", numeric = true) }
     l.sov?.let { KeyValueRow("Sovereignty", names[it] ?: "Alliance $it") }
     l.fw?.let { f -> KeyValueRow("Faction warfare", listOfNotNull(f.occupier?.let { names[it] ?: "Faction $it" }, if (f.contested == "uncontested") "uncontested" else "${f.contested} ${Math.round(f.share * 100)}%").joinToString(" · ")) }
@@ -430,7 +438,9 @@ private fun LiveFacts(l: PanelLive, names: Map<Long, String>) {
 private fun LegendChip(ui: StarMapUi, onClick: () -> Unit, modifier: Modifier) {
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.control)
-    val text = MapOverlays.summary(ui.overlayInfo, ui.frame, ui.map?.name.orEmpty(), ui.ship?.takeIf { ui.selected != null }?.let { it to ui.range.size }) { ui.names[it] }
+    val info = ui.overlayInfo
+    val text = if (ui.live == null && info?.feed != null) "${info.label} · loading live data"
+        else MapOverlays.summary(info, ui.frame, ui.map?.name.orEmpty(), ui.ship?.takeIf { ui.selected != null }?.let { it to ui.range.size }) { ui.names[it] }
     Row(
         modifier.widthIn(max = 320.dp).heightIn(min = Spacing.touch).clip(shape).background(c.surface2).border(1.dp, c.lineStrong, shape)
             .clickable(onClickLabel = "Change the overlay and jump range", role = Role.Button, onClick = onClick).padding(horizontal = Spacing.md),
@@ -447,7 +457,7 @@ private fun Swatches(ui: StarMapUi) {
     val c = Echelon.colors
     val colors = when (ui.overlay) {
         MapOverlays.SECURITY -> listOf(1.0, 0.4, -0.5).map(::secColor)
-        "sov" -> ui.frame?.legend?.ownerColors?.values?.take(3).orEmpty().ifEmpty { listOf(c.textFaint) }
+        "sov" -> ui.frame?.legend?.let { lg -> lg.owners.take(3).mapNotNull { lg.ownerColors[it.first] } }.orEmpty().ifEmpty { listOf(c.textFaint) }
         else -> listOf(ui.overlayInfo?.color ?: c.accent)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { colors.forEach { Box(Modifier.size(9.dp).clip(RoundedCornerShape(99.dp)).background(it)) } }

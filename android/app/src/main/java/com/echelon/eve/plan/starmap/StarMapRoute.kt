@@ -8,7 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.nav.LocalAppContainer
@@ -58,6 +61,7 @@ fun StarMapRoute(ctx: ScreenContext) {
     var ships by remember { mutableStateOf<List<JumpShip>>(emptyList()) }
     var live by remember { mutableStateOf<com.echelon.eve.core.map.MapLive.Status?>(null) }
     var frame by remember { mutableStateOf<OverlayFrame?>(null) }
+    var frameRegion by remember { mutableStateOf<Long?>(null) }
     var range by remember { mutableStateOf<List<RangeHit>>(emptyList()) }
 
     // Where to open: the argument, else the pilot's system, else Jita. Chosen once the systems are known.
@@ -88,16 +92,26 @@ fun StarMapRoute(ctx: ScreenContext) {
         }
     }
 
-    // The overlay list and the jump ships once; then the live feeds (kept 10 minutes, shared with the rest of the app).
+    // The overlay list and the jump ships, once.
     LaunchedEffect(data != null, tries) {
         if (data == null) return@LaunchedEffect
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             if (overlays.isEmpty()) overlays = OverlayInfo.parseAll(bridge.call("map.overlays"))
             if (ships.isEmpty()) ships = EchelonJson.decodeFromJsonElement(ListSerializer(JumpShip.serializer()), bridge.call("map.jumpShips"))
-            // ensure() reads ESI only when its copy is stale (10 minutes, 1 after a failure), so asking each minute is cheap.
-            while (true) { live = c.mapLive.ensure(); delay(60_000) }
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the map works without live data; the legend names the feed */ }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { /* the map works without overlays */ }
+    }
+    // While the map is on screen: ensure() reads ESI only when its copy is stale (10 minutes, 1 after a failure),
+    // so asking each minute is cheap. A failed read doesn't end the loop; the legend names the feed that failed.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(data != null, lifecycle) {
+        if (data == null) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                try { live = c.mapLive.ensure() } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                delay(60_000)
+            }
+        }
     }
 
     // The overlay over this region, again when the feeds or the owners' names arrive. Owner names are looked up after.
@@ -105,14 +119,14 @@ fun StarMapRoute(ctx: ScreenContext) {
     val ownerNames = remember(names, ownerIds) { names.filterKeys { it in ownerIds } }
     LaunchedEffect(overlay, region, live, ownerNames, data) {
         if (region == null || data == null) return@LaunchedEffect
-        if (overlay == MapOverlays.SECURITY) { frame = OverlayFrame(); return@LaunchedEffect }
+        if (overlay == MapOverlays.SECURITY) { frame = OverlayFrame(); frameRegion = region; return@LaunchedEffect }
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             val f = OverlayFrame.parse(bridge.call("map.overlay", buildJsonObject {
                 put("overlay", overlay); put("region", region); put("now", System.currentTimeMillis())
                 putJsonObject("names") { ownerNames.forEach { (id, n) -> put(id.toString(), JsonPrimitive(n)) } }
             }))
-            frame = f
+            frame = f; frameRegion = region
             val missing = f.owner.values.toSet() - ownerNames.keys
             if (missing.isNotEmpty()) c.eveNames.resolve(missing)
         } catch (e: CancellationException) { throw e } catch (_: Exception) { frame = null }
@@ -147,7 +161,7 @@ fun StarMapRoute(ctx: ScreenContext) {
         ui = ui.copy(query = "", focus = ui.focus + if (sel != null) 1 else 0, map = if (region == ui.map?.region) ui.map else null)
     }
     val shown = ui.copy(systems = systems, regionNames = regionNames, selected = selected, here = here, hits = hits,
-        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay }, ships = ships, jump = jump, range = range, names = names)
+        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live)
     StarMapScreen(shown, StarMapActions(
         select = { id -> place = place?.copy(selected = id) },
         openRegion = { r, s -> go(r, s) },
