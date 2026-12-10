@@ -260,8 +260,8 @@
     const raw = net(bid(ore.ore)), compressed = net(bid(ore.comp));
     const share = refineYield(ore.n, level);
     const refined = ore.m.reduce((t, [mineral, qty]) => t + Math.floor(qty * share) * net(bid(mineral)), 0) / ore.portion;
-    const options = [["raw", raw, bid(ore.ore)], ["compressed", compressed, bid(ore.comp)], ["reprocessed", refined, null]];
-    const [how, perUnit, order2] = options.reduce((a, b) => b[1] > a[1] ? b : a);
+    const options2 = [["raw", raw, bid(ore.ore)], ["compressed", compressed, bid(ore.comp)], ["reprocessed", refined, null]];
+    const [how, perUnit, order2] = options2.reduce((a, b) => b[1] > a[1] ? b : a);
     return { n: ore.n, how, perUnit, perM3: perUnit / ore.vol, at: order2?.loc, raw, compressed, refined };
   }
   var DOCK_SECONDS = 240;
@@ -789,13 +789,13 @@
     return out4;
   }
   var FLOOR = { hi: 2e-4, low: 5e-3, null: 0.02 };
-  function systemRisk(system, { history = {}, traffic = {}, live = /* @__PURE__ */ new Map(), value = 0, hull = "t1", via = [], now = Date.now() } = {}) {
+  function systemRisk(system, { history = {}, traffic = {}, live: live2 = /* @__PURE__ */ new Map(), value = 0, hull = "t1", via = [], now = Date.now() } = {}) {
     const sec = secClass(system.sec), h = HULLS[hull];
     const [d24 = 0, d168 = 0] = history[system.id] || [];
-    const rate = 0.6 * d24 / 24 + 0.4 * d168 / 168, passing = Math.max(traffic[system.id] || 0, 30);
+    const rate = 0.6 * d24 / 24 + 0.4 * d168 / 168, passing2 = Math.max(traffic[system.id] || 0, 30);
     const attract = sec === "hi" ? Math.min(8, Math.max(0.05, (value / 1e8) ** 0.7)) : 1 + Math.min(value / 1e9, 2);
-    const background = Math.min(0.9, Math.max(rate / passing, FLOOR[sec]) * attract * h.tank);
-    const camp = live.get(system.id);
+    const background = Math.min(0.9, Math.max(rate / passing2, FLOOR[sec]) * attract * h.tank);
+    const camp = live2.get(system.id);
     let fresh = 0;
     if (camp) {
       const known = via.length && Object.keys(camp.gates).some((k) => k !== "?");
@@ -807,7 +807,7 @@
     const bubbles = camp?.dictor && sec !== "hi";
     const evade = hull === "br" && bubbles ? 0.6 : h.evade;
     const campRisk = fresh ? 1 - Math.exp(-0.35 * fresh * (camp.sb ? 1.5 : 1) * (bubbles ? 2 : 1) * evade) : 0;
-    return { p: 1 - (1 - background) * (1 - campRisk), background, camp: campRisk, rate, passing };
+    return { p: 1 - (1 - background) * (1 - campRisk), background, camp: campRisk, rate, passing: passing2 };
   }
   var MODES = { safest: { label: "Safest", perJump: 2e4 }, balanced: { label: "Balanced", perJump: 1e6 }, shortest: { label: "Shortest", perJump: Infinity } };
   function weigher(g2, ctx2, { mode, lowsec, avoid, allow }) {
@@ -942,8 +942,8 @@
     const head = items.filter((c) => firsts.includes(c)), tail = items.filter((c) => !firsts.includes(c));
     return perms(head).flatMap((a) => perms(tail).map((b) => [...a, ...b]));
   };
-  function planSell({ g: g2, lots = [], ships = [], quotes = /* @__PURE__ */ new Map(), stations = /* @__PURE__ */ new Map(), salesTax = 0, risk = {}, options = {} }) {
-    const o = { ...SELL_DEFAULTS, ...options }, floorOf = o.floor instanceof Map ? o.floor : new Map(o.floor || []);
+  function planSell({ g: g2, lots = [], ships = [], quotes = /* @__PURE__ */ new Map(), stations = /* @__PURE__ */ new Map(), salesTax = 0, risk = {}, options: options2 = {} }) {
+    const o = { ...SELL_DEFAULTS, ...options2 }, floorOf = o.floor instanceof Map ? o.floor : new Map(o.floor || []);
     const keep = 1 - salesTax, notes = [];
     const sysOf = (loc) => g2.stations.get(loc)?.system ?? stations.get(loc)?.system;
     const regionOf = (sys, loc) => g2.systems.get(sys)?.region ?? stations.get(loc)?.region;
@@ -1094,7 +1094,7 @@
       c.reg = regionOf(c.sys, c.loc);
       for (let i = 0; i < ord.length; i++) if (fillsAt(ord[i], c.loc, c.sys, c.reg)) cmask[i] |= 1 << k;
     });
-    const live = byType.map((list2) => list2.filter((i) => cmask[i]));
+    const live2 = byType.map((list2) => list2.filter((i) => cmask[i]));
     const candAt = new Map(cands.map((c, k) => [c.loc, k]));
     for (let t = 0; t < T; t++) if (quoted[t] && !floored[t] && !buyer[t]) notes.push({ kind: "no-buyer", type: typeIds[t], maxJumps: o.maxJumps });
     for (const p of picks) if (p.sys === void 0 || !home.some((h) => jumps(h.sys, p.sys) <= o.maxJumps)) notes.push({ kind: "unreachable", station: p.loc });
@@ -1109,7 +1109,7 @@
         const chunks = [];
         for (let t = 0; t < T; t++) {
           let skip = own[s][t], left = hq[t];
-          for (const i of live[t]) {
+          for (const i of live2[t]) {
             if (left <= 0) break;
             if (!(cmask[i] & union)) continue;
             let q = rem2[i];
@@ -1136,7 +1136,7 @@
       for (let t = 0; t < T; t++) {
         let supply = own[s][t] + want[t], mine = own[s][t], fromHangar = 0;
         if (supply <= 0) continue;
-        for (const i of live[t]) {
+        for (const i of live2[t]) {
           if (supply <= 0) break;
           if (!(cmask[i] & union)) continue;
           const left = rem2[i];
@@ -1353,7 +1353,7 @@
         record([a, b]);
         record([b, a]);
       }
-      for (let round = 0; round < 3; round++) {
+      for (let round2 = 0; round2 < 3; round2++) {
         const best2 = bestOf(records.filter((r) => r.score !== void 0 && !r.together));
         let better = false;
         for (const k of [0, 1]) {
@@ -1450,7 +1450,7 @@
       unsold2.push(...stray);
       for (let t = 0; t < T; t++) {
         if (!sold[t]) continue;
-        const book2 = live[t].reduce((v, i) => v + (cmask[i] & umask ? ord[i].volume : 0), 0), share = sold[t] / book2;
+        const book2 = live2[t].reduce((v, i) => v + (cmask[i] & umask ? ord[i].volume : 0), 0), share = sold[t] / book2;
         if (share > 0.5 && !(thin.get(t)?.share >= share)) thin.set(t, { kind: "thin", type: typeIds[t], qty: sold[t], volume: book2, share, plan: key });
       }
       const kept = unsold2.reduce((v, u) => v + u.qty * (tNo.has(u.type) ? worth[tNo.get(u.type)] : 0), 0);
@@ -1464,8 +1464,8 @@
     }
   }
   var entries = (m) => m instanceof Map ? [...m] : Array.isArray(m) ? m : Object.entries(m || {}).map(([k, v]) => [Number(k), v]);
-  function toSellMessage({ lots = [], ships = [], quotes, stations, salesTax = 0, risk = {}, options = {} }) {
-    const { floor, ...rest } = options;
+  function toSellMessage({ lots = [], ships = [], quotes, stations, salesTax = 0, risk = {}, options: options2 = {} }) {
+    const { floor, ...rest } = options2;
     return { lots, ships, quotes: entries(quotes), stations: entries(stations), salesTax, risk: { ...risk, live: entries(risk.live) }, options: { ...rest, ...floor ? { floor: entries(floor) } : {} } };
   }
   function fromSellMessage(msg, g2) {
@@ -1742,12 +1742,12 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       if (ids.length < 2) return { error: "need-two-stops" };
       const suggested = suggestHull(volume, value), use = HULLS[hull] ? hull : suggested;
       const history = m.risk?.s || {}, traffic = Object.fromEntries(Object.entries(m.activity || {}).map(([id, a]) => [id, a[2]]));
-      const live = kills ? campIntel(kills, { combat: m.combat, gateTo: new Map(Object.entries(gateTo).map(([k, v]) => [Number(k), v])), now }) : /* @__PURE__ */ new Map();
-      const ctx2 = { history, traffic, live, value, hull: use, now };
-      const options = { lowsec, avoid: new Set(avoid), optimize, end };
+      const live2 = kills ? campIntel(kills, { combat: m.combat, gateTo: new Map(Object.entries(gateTo).map(([k, v]) => [Number(k), v])), now }) : /* @__PURE__ */ new Map();
+      const ctx2 = { history, traffic, live: live2, value, hull: use, now };
+      const options2 = { lowsec, avoid: new Set(avoid), optimize, end };
       const modes = {}, crossed = /* @__PURE__ */ new Set();
       for (const mode of Object.keys(MODES)) {
-        const p = plan(g2, ids, ctx2, { ...options, mode });
+        const p = plan(g2, ids, ctx2, { ...options2, mode });
         if (p.unreachable) {
           modes[mode] = { unreachable: p.unreachable.map((id) => out2(g2.systems.get(id))) };
           continue;
@@ -1762,7 +1762,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           minutes: p.minutes,
           lowsec: p.lowsec,
           steps: p.steps.map((st) => {
-            const c = live.get(st.system.id);
+            const c = live2.get(st.system.id);
             const gateKills = c ? Object.entries(c.gates).filter(([to]) => to === "?" || st.via.includes(Number(to))).reduce((t, [, x]) => t + x.n, 0) : 0;
             return {
               system: out2(st.system),
@@ -2159,7 +2159,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * → {ready, hauls, spreads, builds, tooDear, index, fees, brokers, needOwners, regions, items}
      */
     "trade.plan": ({ from, maxJumps = 5, cargo = 5e3, budget = null, me = {}, owners = {} }) => {
-      const g2 = graph2(), m = meta2(), b = book2(), { adjusted: adjusted2, costIndices: costIndices2 } = esiLists();
+      const g2 = graph2(), m = meta2(), b = book2(), { adjusted: adjusted2, costIndices: costIndices3 } = esiLists();
       if (!b.items.size) return { ready: false };
       const types = m.types || {}, skills = me.skills;
       const ownerOf2 = (loc) => {
@@ -2175,7 +2175,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const near = (j) => j !== null && j <= maxJumps;
       const item = (id) => types[id]?.n || null, sysName = (id) => g2.systems.get(id)?.name || null;
       const place = (loc) => ({ loc, station: station(loc), system: sys(loc) ?? null, systemName: sysName(sys(loc)) });
-      const index = costIndices2.get(from)?.manufacturing || 0;
+      const index = costIndices3.get(from)?.manufacturing || 0;
       const haulRows = hauls(b, { salesTax: f.salesTax, cargo: hold, volumeOf: (id) => types[id]?.v, budget: cap, limit: 40 }).map((h) => ({ ...h, toA: jumps(from, sys(h.from.loc)), ab: jumps(sys(h.from.loc), sys(h.to.loc)) })).filter((h) => near(h.toA) && h.ab !== null).map((h) => ({ ...h, perJump: h.profit / Math.max(1, h.toA + h.ab) })).sort((a, c) => c.perJump - a.perJump).slice(0, 12);
       const tradeRows = stationTrades(b, { ...f, budget: cap, limit: 60 }).map((t) => ({ ...t, j: jumps(from, sys(t.loc)) })).filter((t) => near(t.j)).slice(0, 12);
       const allBuilds = manufacturing(b, m.recipes, { ...f, adjusted: adjusted2, costIndex: index, alpha: isAlpha(skills) });
@@ -2350,7 +2350,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
        * {lots:[{type, qty, m3, from}], ships:[{pilot, name, shipType, capacity, system, station}], quotes:{type:[quote]}, skills, options:{perJump, maxJumps, lowsec, together, returnHome}, now}
        * → {plans:[{key, label, also, jumps, net, expectedLoss, score, soldShare, ships:[{pilot, name, route, routeNames, jumps, net, stops:[…]}], unsold}], notes}
        */
-      "sell.plan": ({ lots = [], ships = [], quotes = {}, skills = null, options = {}, now = Date.now() }) => {
+      "sell.plan": ({ lots = [], ships = [], quotes = {}, skills = null, options: options2 = {}, now = Date.now() }) => {
         const g2 = graph2(), m = meta2(), b = book2();
         const stations = /* @__PURE__ */ new Map();
         for (const [loc, s] of b.stations) if (g2.systems.has(s.system)) stations.set(loc, { system: s.system, name: s.name, region: g2.systems.get(s.system).region });
@@ -2359,7 +2359,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const byOrder = /* @__PURE__ */ new Map();
         for (const list2 of quoteMap.values()) for (const q of list2) byOrder.set(q.order, q);
         const traffic = Object.fromEntries(Object.entries(m.activity || {}).map(([id, a]) => [id, a[2]]));
-        const r = planSell({ g: g2, lots, ships, quotes: quoteMap, stations, salesTax: fees(skills, m.skills).salesTax, risk: { history: m.risk?.s || {}, traffic, now }, options: { ...SELL_DEFAULTS, ...options } });
+        const r = planSell({ g: g2, lots, ships, quotes: quoteMap, stations, salesTax: fees(skills, m.skills).salesTax, risk: { history: m.risk?.s || {}, traffic, now }, options: { ...SELL_DEFAULTS, ...options2 } });
         const shipOut = (s) => ({
           pilot: s.pilot,
           name: s.name,
@@ -2397,6 +2397,395 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           notes: r.notes.map((n) => ({ kind: n.kind, type: n.type, qty: n.qty ?? null, share: n.share ?? null, plan: n.plan ?? null }))
         };
       }
+    };
+  };
+
+  // map.js
+  var SEC = ["#8d3264", "#722020", "#bb1116", "#ce440f", "#dc6d07", "#f3fd82", "#71e554", "#60dba3", "#4ecef8", "#399aeb", "#2c75e1"];
+  var lum = (hex) => {
+    const c = hex.match(/\w\w/g).map((h) => parseInt(h, 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  var contrast = (a, b) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  function readable(hex, bg = "#121C2E", min = 4.5) {
+    const rgb = hex.match(/\w\w/g).map((h) => parseInt(h, 16));
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const out4 = `#${rgb.map((v) => Math.round(v + (255 - v) * t).toString(16).padStart(2, "0")).join("")}`;
+      if (contrast(out4, bg) >= min) return out4;
+    }
+    return "#ffffff";
+  }
+  var SEC_TEXT = SEC.map((c) => readable(c));
+  var GRID = 2.05;
+  function regionLayout(g2, region, { cell = 28, pad = 70 } = {}) {
+    const inside = [...g2.systems.values()].filter((s) => s.region === region && s.p2);
+    if (!inside.length) return { nodes: [], edges: [], exits: [], width: 0, height: 0 };
+    const xs = inside.map((s) => s.p2[0]), ys = inside.map((s) => s.p2[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const k = cell / GRID;
+    const at = (s) => [pad + Math.round((s.p2[0] - x0) / GRID) * cell, pad + Math.round((y1 - s.p2[1]) / GRID) * cell];
+    const width = 2 * pad + Math.round((x1 - x0) / GRID) * cell, height = 2 * pad + Math.round((y1 - y0) / GRID) * cell;
+    const nodes = inside.map((s) => ({ system: s, xy: at(s) })), index = new Map(nodes.map((n) => [n.system.id, n]));
+    const edges = [], exits = [];
+    for (const n of nodes) for (const to of n.system.links) {
+      const m = index.get(to);
+      if (m) {
+        if (n.system.id < to) edges.push([n, m]);
+        continue;
+      }
+      const other = g2.systems.get(to);
+      if (!other?.p2) continue;
+      const dx = (other.p2[0] - n.system.p2[0]) * k, dy = -(other.p2[1] - n.system.p2[1]) * k, len = Math.hypot(dx, dy) || 1;
+      exits.push({ from: n, to: other, xy: [n.xy[0] + dx / len * 52, n.xy[1] + dy / len * 52] });
+    }
+    const byTarget = /* @__PURE__ */ new Map();
+    for (const e of exits) byTarget.set(e.to.id, [...byTarget.get(e.to.id) || [], e]);
+    for (const list2 of byTarget.values()) if (list2.length > 1) {
+      const xy = [0, 1].map((i) => list2.reduce((t, e) => t + e.xy[i], 0) / list2.length);
+      list2.forEach((e, i) => {
+        e.xy = xy;
+        e.label = i === 0;
+      });
+    }
+    for (const e of exits) e.label ?? (e.label = true);
+    return { nodes, edges, exits, width, height };
+  }
+  function frame(systems) {
+    const pts = systems.map((s) => s.pos).filter(Boolean);
+    if (!pts.length) return { center: [0, 0, 0], radius: 1 };
+    const center = [0, 1, 2].map((i) => pts.reduce((t, p) => t + p[i], 0) / pts.length);
+    return { center, radius: Math.max(1, ...pts.map((p) => Math.hypot(p[0] - center[0], p[1] - center[1], p[2] - center[2]))) };
+  }
+  var lightYears = (a, b) => a?.pos && b?.pos ? Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]) : Infinity;
+  var JUMP_SHIPS = { blops: { name: "Black Ops", ly: 8 }, jf: { name: "Jump freighter", ly: 10 }, capital: { name: "Carrier / Dreadnought / FAX", ly: 7 }, super: { name: "Supercarrier / Titan", ly: 6 } };
+  function inRange2(g2, from, ly) {
+    const origin = g2.systems.get(from), out4 = [];
+    for (const s of g2.systems.values()) {
+      if (s.id === from || s.sec >= 0.45) continue;
+      const d = lightYears(origin, s);
+      if (d <= ly) out4.push({ system: s, ly: d });
+    }
+    return out4.sort((a, b) => a.ly - b.ly);
+  }
+  function liveFrom({ kills = [], jumps = [], sov = [], fw = [], incursions = [], failed = [], at = Date.now() } = {}) {
+    return {
+      at,
+      failed,
+      kills: Object.fromEntries(kills.map((k) => [k.system_id, k])),
+      jumps: Object.fromEntries(jumps.map((j) => [j.system_id, j.ship_jumps])),
+      sov: Object.fromEntries(sov.filter((x) => x.alliance_id || x.faction_id).map((x) => [x.system_id, x])),
+      fw: Object.fromEntries(fw.map((x) => [x.solar_system_id, x])),
+      incursions: new Map(incursions.flatMap((i) => i.infested_solar_systems.map((id) => [id, i])))
+    };
+  }
+  function strengths(values) {
+    const max = Math.max(0, ...Object.values(values).filter(Number.isFinite));
+    return (id) => max > 0 && values[id] > 0 ? Math.sqrt(values[id] / max) : 0;
+  }
+
+  // mapoverlay.js
+  var DANGER = { value: 1e8, hull: "t1" };
+  var EMPTY_LIVE = { kills: {}, jumps: {}, sov: {}, fw: {}, incursions: /* @__PURE__ */ new Map(), failed: [] };
+  var passing = (meta2, id) => meta2.activity?.[id]?.[2] ?? (meta2.traffic?.s?.[id] || 0) / 24;
+  var sovOwner = (live2, id) => {
+    const s = live2.sov[id];
+    return s ? s.alliance_id || s.faction_id : null;
+  };
+  var fwShare = (f) => f.victory_points / (f.victory_points_threshold || 1);
+  function overlayValues(g2, overlay, { live: live2 = EMPTY_LIVE, meta: meta2 = {}, costIndices: costIndices3 = null, camps = /* @__PURE__ */ new Map(), now } = {}) {
+    const out4 = {};
+    if (overlay === "danger") {
+      const history = meta2.risk?.s || {};
+      for (const sys of g2.systems.values()) out4[sys.id] = systemRisk(sys, { history, traffic: { [sys.id]: passing(meta2, sys.id) }, live: camps, ...DANGER, ...now ? { now } : {} }).p;
+      return out4;
+    }
+    const L = live2, get = {
+      shipKills: (id) => L.kills[id]?.ship_kills,
+      podKills: (id) => L.kills[id]?.pod_kills,
+      npcKills: (id) => L.kills[id]?.npc_kills,
+      jumps: (id) => L.jumps[id],
+      kills24: (id) => meta2.risk?.s?.[id]?.[0],
+      kills7: (id) => meta2.risk?.s?.[id]?.[1],
+      jumps24: (id) => meta2.traffic?.s?.[id],
+      belts: (id, sys) => sys.belts,
+      sov: (id) => L.sov[id] ? 1 : 0,
+      fw: (id) => L.fw[id] ? L.fw[id].contested === "uncontested" ? 0.3 : 0.6 + 0.4 * fwShare(L.fw[id]) : 0,
+      incursion: (id) => L.incursions.has(id) ? 1 : 0,
+      industry: (id) => costIndices3?.get(id)?.manufacturing,
+      stations: () => 0
+    }[overlay] || (() => void 0);
+    for (const sys of g2.systems.values()) out4[sys.id] = get(sys.id, sys);
+    if (overlay === "stations") for (const st of g2.stations.values()) out4[st.system] = (out4[st.system] || 0) + 1;
+    return out4;
+  }
+  var pct = (p) => `${p < 1e-3 ? "<0.1" : (p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
+  function valueText(overlay, id, v, { live: live2 = EMPTY_LIVE, name = (x) => String(x), camps = /* @__PURE__ */ new Map() } = {}) {
+    const L = live2;
+    if (overlay === "sov") return sovOwner(L, id) ? name(sovOwner(L, id)) : "";
+    if (overlay === "fw") {
+      const f = L.fw[id];
+      return f ? `${name(f.occupier_faction_id)} · ${f.contested === "uncontested" ? "uncontested" : `${f.contested} ${Math.round(100 * fwShare(f))}%`}` : "";
+    }
+    if (overlay === "incursion") return L.incursions.get(id)?.state || "";
+    if (overlay === "industry") return Number.isFinite(v) ? `${(v * 100).toFixed(2)}%` : "";
+    if (overlay === "kills24" || overlay === "kills7" || overlay === "jumps24") return Number.isFinite(v) ? `~${Math.round(v).toLocaleString()}` : "";
+    if (overlay === "danger") return Number.isFinite(v) ? `${pct(v)} per pass${camps.get(id)?.gateKills ? " · live gate camp" : ""}` : "";
+    return Number.isFinite(v) ? v.toLocaleString() : "";
+  }
+  function feedDown(feed, { live: live2 = EMPTY_LIVE, meta: meta2 = {}, costIndices: costIndices3 = null } = {}) {
+    if (!feed) return "";
+    if (feed === "risk") return meta2.risk?.s ? "" : "risk";
+    if (feed === "industry") return costIndices3 ? "" : "industry";
+    if (feed === "traffic") return meta2.traffic?.s ? "" : "traffic";
+    return live2.failed?.includes(feed) ? feed : "";
+  }
+  function legendFacts(overlay, scope, values, { live: live2 = EMPTY_LIVE, camps = /* @__PURE__ */ new Map() } = {}) {
+    const max = Math.max(0, ...scope.map((id) => values[id]).filter(Number.isFinite));
+    const owners = /* @__PURE__ */ new Map();
+    if (overlay === "sov") for (const id of scope) {
+      const o = sovOwner(live2, id);
+      if (o) owners.set(o, (owners.get(o) || 0) + 1);
+    }
+    return {
+      max,
+      owners: [...owners].sort((a, b) => b[1] - a[1]).slice(0, 4),
+      ownerCount: owners.size,
+      empty: overlay !== "security" && !scope.some((id) => values[id] > 0),
+      campCount: scope.filter((id) => camps.get(id)?.gateKills).length
+    };
+  }
+  var SERVICES = [[1, "Factory"], [2, "Lab"], [4, "Market"]];
+  function listRows(g2, region, { live: live2 = EMPTY_LIVE, meta: meta2 = {}, costIndices: costIndices3 = null } = {}) {
+    const L = live2, stations = /* @__PURE__ */ new Map();
+    for (const st of g2.stations.values()) {
+      if (!stations.has(st.system)) stations.set(st.system, []);
+      stations.get(st.system).push(st);
+    }
+    return [...g2.systems.values()].filter((s) => s.region === region).map((s) => {
+      const st = stations.get(s.id) || [], fw = L.fw[s.id], inc = L.incursions.get(s.id);
+      return {
+        id: s.id,
+        name: s.name,
+        sec: s.sec,
+        shipKills: L.kills[s.id]?.ship_kills ?? 0,
+        kills24: meta2.risk?.s?.[s.id]?.[0],
+        kills7: meta2.risk?.s?.[s.id]?.[1],
+        jumps: L.jumps[s.id] ?? 0,
+        belts: s.belts || 0,
+        stations: st.length,
+        services: SERVICES.filter(([bit]) => st.some((x) => x.flags & bit)).map(([, l]) => l).join(", "),
+        industry: costIndices3?.get(s.id)?.manufacturing,
+        special: [inc ? `Incursion (${inc.state})` : "", fw ? `FW ${fw.contested === "uncontested" ? "uncontested" : `${Math.round(100 * fwShare(fw))}%`}` : ""].filter(Boolean).join(" · ")
+      };
+    });
+  }
+
+  // ui/mapstate.js
+  var VIEWS = { region: "region", region3d: "3d", universe: "universe", list: "list" };
+  var VIEW_OF = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [v, k]));
+  var OVERLAY_IDS = ["security", "danger", "shipKills", "podKills", "npcKills", "jumps", "kills24", "kills7", "jumps24", "sov", "fw", "incursion", "industry", "belts", "stations"];
+  var MAX_LAYERS = 4;
+  var LAYER_COLORS = ["#A99BFF", "#5CD3DE", "#F0BB5C", "#FF6FAE", "#62D99B"];
+  function addLayer(layers, { label = "Route", kind = "route", ids = [], color } = {}) {
+    const clean = ids.map(Number).filter(Number.isSafeInteger);
+    const same2 = layers.find((l) => l.kind === kind && l.label === label && l.ids.join() === clean.join());
+    if (same2) return layers;
+    const kept = layers.slice(-(MAX_LAYERS - 1));
+    const used = new Set(kept.map((l) => l.color));
+    const layer = { id: `L${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, label, kind, ids: clean, color: color || LAYER_COLORS.find((c) => !used.has(c)) || LAYER_COLORS[0] };
+    return [...kept, layer];
+  }
+  var removeLayer = (layers, layerId) => layers.filter((l) => l.id !== layerId);
+  function routeInRegion(ids, inside) {
+    const runs = [];
+    let run = null;
+    ids.forEach((sys, i) => {
+      if (inside(sys)) {
+        if (!run) runs.push(run = { start: i, ids: [] });
+        run.ids.push(sys);
+        run.end = i;
+      } else run = null;
+    });
+    return runs.map((r) => ({ ids: r.ids, from: r.start > 0 ? ids[r.start - 1] : null, to: r.end < ids.length - 1 ? ids[r.end + 1] : null, remaining: ids.length - 1 - r.end, before: r.start }));
+  }
+  var DIRS = { ArrowRight: 0, ArrowDown: Math.PI / 2, ArrowLeft: Math.PI, ArrowUp: -Math.PI / 2 };
+  function sortRows(rows, key, dir = 0) {
+    const sign = dir || (typeof rows.find((r) => r[key] !== void 0 && r[key] !== null)?.[key] === "number" ? -1 : 1);
+    return [...rows].sort((a, b) => {
+      const x = a[key] ?? (sign < 0 ? -Infinity : ""), y = b[key] ?? (sign < 0 ? -Infinity : "");
+      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sign;
+    });
+  }
+
+  // ui/screens/starmap-markup.js
+  var OVERLAYS = {
+    security: { label: "Security" },
+    danger: { label: "Danger to haulers", color: "#FF4D4D", feed: "risk" },
+    shipKills: { label: "Ship kills (last hour)", color: "#FF7E70", feed: "kills" },
+    podKills: { label: "Pod kills (last hour)", color: "#FFA26B", feed: "kills" },
+    npcKills: { label: "NPC kills (last hour)", color: "#F4C55A", feed: "kills" },
+    jumps: { label: "Jumps (last hour)", color: "#5CD3DE", feed: "jumps" },
+    kills24: { label: "Ship kills (~24 h)", color: "#FF5C8A", feed: "risk" },
+    kills7: { label: "Ship kills (~7 days)", color: "#E0457B", feed: "risk" },
+    jumps24: { label: "Jumps (~24 h)", color: "#3FB8C9", feed: "traffic" },
+    sov: { label: "Sovereignty", color: "#C3B9FF", feed: "sov" },
+    fw: { label: "Faction warfare", color: "#B8E05A", feed: "fw" },
+    incursion: { label: "Incursions", color: "#FF4FD8", feed: "incursions" },
+    industry: { label: "Manufacturing index", color: "#8FB2FF", feed: "industry" },
+    belts: { label: "Asteroid belts", color: "#E8956A" },
+    stations: { label: "NPC stations", color: "#62D99B" }
+  };
+  var VIEW_OPTIONS = [["region", "Region map"], ["region3d", "Region in 3D"], ["universe", "New Eden in 3D"], ["list", "List"]];
+  var JUMP_OPTIONS = [["", "Off"], ...Object.entries({ blops: "Black Ops · 8 ly", jf: "Jump freighter · 10 ly", capital: "Carrier, Dread, FAX · 7 ly", super: "Super, Titan · 6 ly" })];
+  var options = (list2) => list2.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  var icon = (n) => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  var markup = { map: `<div id="map-controls-home" class="map-controls-home"><div id="map-controls" class="map-toolbar">
+   <nav id="map-crumbs" class="map-crumbs" aria-label="Map location"></nav>
+   <div class="map-selects">
+    <label>Region<select id="map-region"></select></label>
+    <label>View<select id="map-view">${options(VIEW_OPTIONS)}</select></label>
+    <label>Overlay<select id="map-overlay">${options(Object.entries(OVERLAYS).map(([k, v]) => [k, v.label]))}</select></label>
+    <label>Jump range<select id="map-jump">${options(JUMP_OPTIONS)}</select></label>
+   </div>
+   <p id="map-status" class="hint map-status" role="status">Loading the map…</p>
+  </div></div>
+ <div class="map-layout">
+  <div id="map-stage" class="map-stage">
+   <form id="map-find" class="map-find" role="search"><label><span class="sr-only">Find system</span><input id="map-search" list="systems" data-filter placeholder="Find a system" autocomplete="off" enterkeyhint="go"></label><button class="secondary small" aria-label="Go to system">Go</button></form>
+   <button type="button" id="map-layers-open" class="secondary map-layers-btn" aria-haspopup="dialog">${icon("navigate")}Layers</button>
+   <div id="map-route" class="map-route" hidden></div>
+   <div id="map-canvas-wrap" class="map-canvas-wrap"></div>
+   <div class="map-zoom" role="group" aria-label="Zoom"><button type="button" class="secondary" data-zoom="0.75" aria-label="Zoom in">+</button><button type="button" class="secondary" data-zoom="1.33" aria-label="Zoom out">−</button><button type="button" class="secondary" data-zoom="0" aria-label="Fit the whole region">Fit</button><button type="button" class="secondary" data-locate aria-label="Show my location">◎</button></div>
+   <div id="map-tip" class="map-tip" role="tooltip" hidden></div>
+   <div id="map-legend" class="map-legend"></div>
+  </div>
+  <section id="map-panel" class="map-panel" aria-label="System details" data-snap="peek"><h2 class="sr-only">System details</h2><button type="button" class="sheet-handle" id="map-sheet-handle" aria-label="Expand the details sheet" aria-expanded="false"></button><div id="map-panel-body" class="map-panel-body"></div></section>
+ </div>` };
+
+  // android/js/plan/map.js
+  var ALL_SERVICES = [[1, "Factory"], [2, "Lab"], [4, "Market"], [8, "Refinery"], [16, "Clone bay"]];
+  var round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+  var asMap = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [Number(k), v]));
+  var live = liveFrom({ at: 0 });
+  var costIndices2 = null;
+  var state = () => ({ live, costIndices: costIndices2 });
+  var api7 = ({ graph: graph2, meta: meta2 }) => {
+    const ctxMeta = () => {
+      try {
+        return meta2() || {};
+      } catch {
+        return {};
+      }
+    };
+    return {
+      /** Raw answers of the five public ESI feeds ({kills, jumps, sov, fw, incursions}: arrays; failed: feed keys) → a summary for the status line. */
+      "map.live": (raw) => {
+        live = liveFrom(raw || {});
+        return {
+          at: live.at,
+          failed: live.failed,
+          shipKills: Object.values(live.kills).reduce((t, k) => t + (k.ship_kills || 0), 0),
+          jumps: Object.values(live.jumps).reduce((t, j) => t + j, 0),
+          incursions: new Set(live.incursions.values()).size
+        };
+      },
+      /** ESI industry/systems rows, or null when the feed failed (the web keeps an empty map then). */
+      "map.costIndices": ({ rows }) => {
+        costIndices2 = new Map((rows || []).map((row) => [row.solar_system_id, Object.fromEntries(row.cost_indices.map((c) => [c.activity, c.cost_index]))]));
+        return { systems: costIndices2.size };
+      },
+      /** The overlays in the web's order: key, label, halo colour (#rrggbb, none for security and per-owner sov) and the feed it reads. */
+      "map.overlays": () => OVERLAY_IDS.map((key) => ({ key, label: OVERLAYS[key].label, color: OVERLAYS[key].color ?? null, feed: OVERLAYS[key].feed ?? null })),
+      "map.jumpShips": () => Object.entries(JUMP_SHIPS).map(([key, s]) => ({ key, name: s.name, ly: s.ly })),
+      /**
+       * {region, layers:[{ids}]} → the region's schematic layout: nodes [id, x, y], gates [a, b, crossConstellation],
+       * exits {from, to, x, y, label, region}, and for each layer the runs of its route inside the region.
+       */
+      "map.region": ({ region, layers = [] }) => {
+        const g2 = graph2(), l = regionLayout(g2, region);
+        const inside = new Set(l.nodes.map((n) => n.system.id));
+        return {
+          region,
+          name: g2.regions[region] || "",
+          width: l.width,
+          height: l.height,
+          nodes: l.nodes.map((n) => [n.system.id, n.xy[0], n.xy[1]]),
+          edges: l.edges.map(([a, b]) => [a.system.id, b.system.id, a.system.constellation !== b.system.constellation]),
+          exits: l.exits.map((e) => ({ from: e.from.system.id, to: e.to.id, x: round(e.xy[0]), y: round(e.xy[1]), label: e.label, region: e.to.region })),
+          runs: layers.map((layer) => routeInRegion((layer.ids || []).map(Number), (id) => inside.has(id)))
+        };
+      },
+      /**
+       * {overlay, region (null: all of New Eden), camps:{id: campIntel}, names:{id: name}, now} → values, halo strengths and
+       * words per system in scope (only systems with something to say), the legend's facts and which feed is down.
+       */
+      "map.overlay": ({ overlay, region = null, camps = {}, names = {}, now }) => {
+        const g2 = graph2(), m = asMap(camps), opts = { ...state(), meta: ctxMeta(), camps: m, now };
+        const values = overlayValues(g2, overlay, opts);
+        const scope = region == null ? [...g2.systems.keys()] : [...g2.systems.values()].filter((s) => s.region === region).map((s) => s.id);
+        const k = overlay === "security" ? () => 0 : strengths(Object.fromEntries(scope.map((id) => [id, values[id]])));
+        const out4 = { value: {}, strength: {}, text: {} };
+        const name = (id) => names[id] ?? String(id);
+        for (const id of scope) {
+          const v = values[id];
+          if (Number.isFinite(v)) out4.value[id] = v;
+          const s = k(id);
+          if (s) out4.strength[id] = s;
+          const t = overlay === "security" ? "" : valueText(overlay, id, v, { live, name, camps: m });
+          if (t) out4.text[id] = t;
+        }
+        const facts = legendFacts(overlay, scope, values, { live, camps: m });
+        return {
+          overlay,
+          ...out4,
+          legend: { ...facts, maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
+          down: feedDown(OVERLAYS[overlay]?.feed, { live, meta: ctxMeta(), costIndices: costIndices2 })
+        };
+      },
+      /** {from, ship} → low/null-sec systems within the ship's jump range, nearest first: [{id, ly}]. */
+      "map.range": ({ from, ship }) => JUMP_SHIPS[ship] && graph2().systems.get(from)?.pos ? inRange2(graph2(), from, JUMP_SHIPS[ship].ly).map((r) => ({ id: r.system.id, ly: round(r.ly, 2) })) : [],
+      /** {region, sort, dir} → the List view's rows, sorted as the web sorts them. */
+      "map.list": ({ region, sort = "shipKills", dir = 0 }) => sortRows(listRows(graph2(), region, { ...state(), meta: ctxMeta() }), sort, dir),
+      /** {system, here} → the system panel's facts: constellation, gates, NPC stations and their services, the safe route from `here`. */
+      "map.panel": ({ system, here = null }) => {
+        const g2 = graph2(), s = g2.systems.get(system);
+        if (!s) return { error: "unknown-system" };
+        const sys = (x) => x && { id: x.id, name: x.name, sec: x.sec, region: x.region };
+        const route = here && here !== system && g2.systems.has(here) ? leg(g2, here, system) : null;
+        const k = live.kills[system], sov = live.sov[system], fw = live.fw[system], inc = live.incursions.get(system), idx = costIndices2?.get(system);
+        return {
+          ...sys(s),
+          regionName: g2.regions[s.region] || "",
+          constellation: g2.constellations[s.constellation]?.[0] || "",
+          belts: s.belts || 0,
+          gates: s.links.map((id) => sys(g2.systems.get(id))).filter(Boolean),
+          stations: [...g2.stations.values()].filter((st) => st.system === system).map((st) => ({ id: st.id, name: st.name || `Station ${st.id}`, services: ALL_SERVICES.filter(([bit]) => st.flags & bit).map(([, l]) => l) })),
+          live: {
+            shipKills: k?.ship_kills ?? 0,
+            podKills: k?.pod_kills ?? 0,
+            npcKills: k?.npc_kills ?? 0,
+            jumps: live.jumps[system] ?? 0,
+            kills24: ctxMeta().risk?.s?.[system]?.[0] ?? null,
+            sov: sov ? sov.alliance_id || sov.faction_id : null,
+            fw: fw ? { occupier: fw.occupier_faction_id, contested: fw.contested, share: fw.victory_points / (fw.victory_points_threshold || 1) } : null,
+            incursion: inc ? { state: inc.state, influence: inc.influence || 0 } : null,
+            industry: idx ? { manufacturing: idx.manufacturing, me: idx.researching_material_efficiency || 0 } : null
+          },
+          route: route && { jumps: route.jumps, risky: route.risky, ids: route.systems.map((x) => x.id) }
+        };
+      },
+      /** {ids} → where the 3D camera points and how far it sits (map.js frame), plus each pair's light-years for a route. */
+      "map.frame": ({ ids = [] }) => {
+        const g2 = graph2(), list2 = ids.map((id) => g2.systems.get(id)).filter(Boolean);
+        const f = frame(list2);
+        return { center: f.center, radius: f.radius, ly: list2.slice(1).map((s, i) => round(lightYears(list2[i], s), 2)) };
+      },
+      // Layers keep the web's colours and limit (MAX_LAYERS), so a route sent from Plan looks the same on both.
+      "map.layers.add": ({ layers = [], layer = {} }) => addLayer(layers, layer),
+      "map.layers.remove": ({ layers = [], id }) => removeLayer(layers, id)
     };
   };
 
@@ -2518,7 +2907,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return left.shift();
     };
   };
-  var api7 = () => ({
+  var api8 = () => ({
     /** {entry} → {entry}: the record as the website would store it (key order, extra fields kept), or {error}. */
     "journal.validateEntry": ({ entry }) => {
       try {
@@ -2593,7 +2982,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return orders2;
   };
   var ctx = { graph: need, meta: needMeta, book: needBook, regions: () => rawRegions };
-  var api8 = {
+  var api9 = {
     "universe.load": ({ universe: u }) => {
       universe = u;
       g = graph(u);
@@ -2650,16 +3039,17 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     ...api4(ctx),
     ...api5(ctx),
     ...api6(ctx),
+    ...api7(ctx),
     // The Logbook (journal entries and their sync), android/js/journal.js.
-    ...api7()
+    ...api8()
   };
   var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports };
   globalThis.EchelonPlanners = {
     version: 1,
-    names: () => JSON.stringify(Object.keys(api8)),
+    names: () => JSON.stringify(Object.keys(api9)),
     modules: () => JSON.stringify(Object.fromEntries(Object.entries(modules).map(([k, m]) => [k, Object.keys(m).sort()]))),
     call(name, args) {
-      const fn = api8[name];
+      const fn = api9[name];
       if (!fn) throw new Error(`Unknown planner call ${name}`);
       return JSON.stringify(fn(args ?? {}) ?? null);
     }

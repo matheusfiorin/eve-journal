@@ -7,6 +7,9 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.ui.EchelonIcons
+import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.format.clock
+import com.echelon.eve.ui.format.duration
 import kotlinx.serialization.Serializable
 
 // The shell's extension points. A feature package (plan, fly, corp) owns a Feature object that registers its
@@ -14,10 +17,10 @@ import kotlinx.serialization.Serializable
 // never touches the shell: write the composable, register it in your Feature, done. See ARCHITECTURE.md.
 
 /** The three bottom-bar destinations; [selectedIcon] is the filled twin the tab bar shows when selected. */
-enum class Destination(val label: String, val icon: ImageVector, val blurb: String, val selectedIcon: ImageVector = icon) {
-    Plan("Plan", EchelonIcons.Plan, "Decide what to do next", EchelonIcons.PlanSelected),
-    Fly("Fly", EchelonIcons.Fly, "Timers and help while you play", EchelonIcons.FlySelected),
-    Corp("Corp", EchelonIcons.Corp, "Structures, wallet and assets", EchelonIcons.CorpSelected),
+enum class Destination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon) {
+    Plan("Plan", EchelonIcons.Plan, EchelonIcons.PlanSelected),
+    Fly("Fly", EchelonIcons.Fly, EchelonIcons.FlySelected),
+    Corp("Corp", EchelonIcons.Corp, EchelonIcons.CorpSelected),
 }
 
 // Type-safe routes (Navigation Compose with kotlinx.serialization).
@@ -41,10 +44,14 @@ data class ScreenContext(
 )
 
 /**
- * One entry on a destination's hub.
+ * One entry on a destination's hub: a row ([title], [summary], [icon]) in its [section].
  * - [key] is unique within its destination and is the route's key (keep it stable: it is in saved back stacks).
- * - [card] optionally replaces the default hub card with a live summary (a timer, fuel left); it should call onOpen
- *   when tapped. Without it the hub shows [title], [summary] and [icon].
+ * - [section] groups the hub's rows under a header; sections follow the lowest [order] among their rows. Rows with no
+ *   section sit in an untitled group.
+ * - [live] optionally feeds the row live: a supporting line in place of [summary] and a value on its right (the next
+ *   timer's countdown, ISK, a count). It runs while the row is composed, so keep it to reading state.
+ * - [card] replaces the row with a card of the feature's own, on its own above or between sections; it should call
+ *   onOpen when tapped. Reserved for a destination's home in miniature (the Corp console).
  * - [content] is the full screen, drawn under the shell's top bar with its own back arrow and title.
  * - [order] sorts the hub (lower first); [visible] hides an entry, e.g. when a pilot lacks a scope (it still opens by
  *   route: a notification or a link reaches it).
@@ -60,10 +67,53 @@ class SubScreen(
     val icon: ImageVector,
     val order: Int = 100,
     val visible: (Pilot?) -> Boolean = { true },
+    val section: String? = null,
+    val live: (@Composable (ScreenContext) -> RowLive)? = null,
     val card: (@Composable (ctx: ScreenContext, onOpen: () -> Unit) -> Unit)? = null,
     val aliases: List<String> = emptyList(),
     val content: @Composable (ScreenContext) -> Unit,
 )
+
+/**
+ * What a hub row shows live ([SubScreen.live]): [supporting] in place of the summary, a [value] on the right in its
+ * [tone], and [spoken], how a screen reader says that value ("4 min left" for "4:05"). Nulls keep the row's defaults.
+ */
+@Immutable
+data class RowLive(val supporting: String? = null, val value: String? = null, val tone: Tone = Tone.Neutral, val spoken: String? = null) {
+    companion object {
+        /** A countdown to [endsAt] as the value, as Countdown draws it: "4:05", amber under a minute, "Done" at zero. */
+        fun countdown(endsAt: Long, now: Long, supporting: String? = null): RowLive {
+            val left = endsAt - now
+            return when {
+                left <= 0 -> RowLive(supporting, "Done", Tone.Ok, "Done")
+                else -> RowLive(supporting, clock(left), if (left <= 60_000) Tone.Warn else Tone.Neutral, "${duration(left / 1000.0)} left")
+            }
+        }
+    }
+}
+
+/** A hub's layout, top to bottom: a feature's own card, or a section of rows ([title] null: rows with no section). */
+sealed interface HubBlock {
+    val key: String
+    data class Card(val screen: SubScreen) : HubBlock { override val key: String get() = "card:${screen.key}" }
+    data class Section(val title: String?, val screens: List<SubScreen>) : HubBlock { override val key: String get() = "section:${title.orEmpty()}" }
+}
+
+/**
+ * Lays out [entries] (already sorted by order): each card where it falls, and each section where its first row falls,
+ * holding all of its rows in order, so a feature can interleave orders without splitting a section.
+ */
+fun hubBlocks(entries: List<SubScreen>): List<HubBlock> {
+    val rows = entries.filter { it.card == null }.groupBy { it.section }
+    val placed = mutableSetOf<String?>()
+    return entries.mapNotNull { s ->
+        when {
+            s.card != null -> HubBlock.Card(s)
+            placed.add(s.section) -> HubBlock.Section(s.section, rows.getValue(s.section))
+            else -> null
+        }
+    }
+}
 
 /** A feature package's entry point: registers sub-screens and, if it needs them, routes of its own. */
 interface Feature {

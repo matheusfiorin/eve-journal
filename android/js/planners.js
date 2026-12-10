@@ -22,6 +22,7 @@ import * as planMine from './plan/mine.js';
 import * as planBuild from './plan/build.js';
 import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
+import * as planMap from './plan/map.js';
 import * as journal from './journal.js';
 
 // The gate map is about 1 MB: it is loaded once with universe.load and kept, with its graph.
@@ -64,6 +65,7 @@ const api = {
   ...planBuild.api(ctx),
   ...planTrade.api(ctx),
   ...planSell.api(ctx),
+  ...planMap.api(ctx),
   // The Logbook (journal entries and their sync), android/js/journal.js.
   ...journal.api(),
 };
