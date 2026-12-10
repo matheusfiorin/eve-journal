@@ -3,6 +3,7 @@ package com.echelon.eve.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -83,8 +84,12 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val shape = RoundedCornerShape(Radii.control)
     val interaction = remember { MutableInteractionSource() }
     val tap = { haptics.select(); onClick() }
-    val pick = if (role == Role.Checkbox || role == Role.Switch) Modifier.toggleable(selected, interactionSource = interaction, indication = null, role = role, onValueChange = { tap() })
-    else Modifier.selectable(selected, interactionSource = interaction, indication = null, role = role, onClick = tap)
+    // A button chip is clickable, not selectable: a selectable node is announced as "not selected" even when it holds no state.
+    val pick = when (role) {
+        Role.Checkbox, Role.Switch -> Modifier.toggleable(selected, interactionSource = interaction, indication = null, role = role, onValueChange = { tap() })
+        Role.Button -> Modifier.clickable(interactionSource = interaction, indication = null, role = role, onClick = tap)
+        else -> Modifier.selectable(selected, interactionSource = interaction, indication = null, role = role, onClick = tap)
+    }
     Box(modifier.defaultMinSize(minHeight = Spacing.touch).then(pick), contentAlignment = Alignment.Center) {
         Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.accent)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
             Text(text, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = if (selected) c.text else c.textMuted, maxLines = 1)
