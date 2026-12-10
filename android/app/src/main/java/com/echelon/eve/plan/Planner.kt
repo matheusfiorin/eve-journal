@@ -145,7 +145,7 @@ fun PlannerScaffold(
                 LazyPlannerScope(this).content()
             }
         } else {
-            val items = ColumnPlannerScope().apply(content).items
+            val items = ColumnPlannerScope().also { it.content() }.items
             Column(Modifier.fillMaxWidth().padding(pad), verticalArrangement = Arrangement.spacedBy(Layout.blockGap)) {
                 items.forEach { (k, block) -> key(k) { block() } }
             }
