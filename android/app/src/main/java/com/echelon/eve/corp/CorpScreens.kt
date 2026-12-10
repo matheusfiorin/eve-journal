@@ -114,19 +114,20 @@ fun sectionProblem(e: String): String = when {
 fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry: () -> Unit, modifier: Modifier = Modifier, scroll: Boolean = true, focus: Long? = null) = CorpPage(modifier, scroll) {
     CorpSection(load, now, { it.starbases }, onRetry, "The corporation has no starbases.") { _, list ->
         val c = Echelon.colors
-        val low = list.count { it.state == "online" && (it.fuelHoursLeft ?: Double.MAX_VALUE) < 24 }
+        // State and colour come from the shared health (CorpFuel.kt), the same the overview, its rings and the alerts use.
+        val low = list.count { it.health() == Health.Low }
         PrimaryPanel {
             StatRow {
                 StatTile("Towers", list.size.toDouble(), Modifier.weight(1f))
                 StatTile("Online", list.count { it.state == "online" }.toDouble(), Modifier.weight(1f))
-                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under a day", tone = if (low > 0) Tone.Danger else Tone.Ok)
+                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under a day", tone = if (low > 0) Health.Low.tone() else Tone.Ok)
             }
             Text("Fuel and strontium hours use EVE University’s burn rates by tower size: a faction tower burns a little less, so its warning comes early, never late.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
-        list.sortedWith(compareBy({ it.state != "reinforced" }, { it.fuelHoursLeft ?: Double.MAX_VALUE })).forEach { t ->
+        list.sortedWith(compareBy({ !it.isReinforced() }, { it.fuelHoursLeft ?: Double.MAX_VALUE })).forEach { t ->
             val left = t.fuelHoursLeft
-            val tone = when { t.state == "reinforced" -> Tone.Danger; left != null && left < 24 -> Tone.Danger; left != null && left < 72 -> Tone.Warn; else -> Tone.Neutral }
-            EchelonCard(Modifier.deepLinkFocus(t.id == focus), tone = tone) {
+            val health = t.health()
+            EchelonCard(Modifier.deepLinkFocus(t.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(t.isReinforced()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     TypeIcon(t.type, size = 40.dp, contentDescription = names.type(t.type))
                     Column(Modifier.weight(1f)) {
@@ -136,10 +137,10 @@ fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRet
                             Text(names.system(t.system), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                         }
                     }
-                    Tag(stateWord(t.state), tone = if (t.state == "online") Tone.Ok else if (t.state == "reinforced") Tone.Danger else Tone.Warn)
+                    Tag(stateWord(t.state), tone = if (t.isReinforced()) Health.Reinforced.tone() else if (t.state == "online") Tone.Ok else Tone.Warn)
                 }
                 if (left != null) {
-                    LiquidGauge((left / Thresholds.TOWER_GAUGE_HOURS).toFloat(), when (tone) { Tone.Danger -> c.danger; Tone.Warn -> c.warn; else -> c.ok }, Modifier.padding(top = Spacing.sm), mark = (Thresholds.TOWER_HOURS / Thresholds.TOWER_GAUGE_HOURS).toFloat())
+                    LiquidGauge((left / Thresholds.TOWER_GAUGE_HOURS).toFloat(), health.color(), Modifier.padding(top = Spacing.sm), mark = (Thresholds.TOWER_HOURS / Thresholds.TOWER_GAUGE_HOURS).toFloat())
                     KeyValueRow("Fuel left", if (t.state == "online") duration(left * 3600) else "${duration(left * 3600)} (not burning)")
                 } else KeyValueRow("Fuel", "Not read")
                 KeyValueRow("Fuel blocks", "%,d".format(t.fuelBlocks))
@@ -151,7 +152,8 @@ fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRet
     }
 }
 
-private fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "Online"; "offline" -> "Offline"; "onlining" -> "Onlining"; "reinforced" -> "Reinforced"; "unanchored" -> "Unanchored"
+/** A tower or structure state in words, the label it shows on every Corp screen. */
+internal fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "Online"; "offline" -> "Offline"; "onlining" -> "Onlining"; "reinforced" -> "Reinforced"; "unanchored" -> "Unanchored"
     "shield_vulnerable" -> "Vulnerable"; "armor_reinforce" -> "Armor reinforced"; "hull_reinforce" -> "Hull reinforced"; "armor_vulnerable" -> "Armor vulnerable"; "hull_vulnerable" -> "Hull vulnerable"
     "low_power" -> "Low power"; "abandoned" -> "Abandoned"; "anchoring" -> "Anchoring"; "deploy_vulnerable" -> "Deploying"; "fitting_invulnerable" -> "Fitting"; "onlining_vulnerable" -> "Onlining"
     else -> s.replace('_', ' ').replaceFirstChar { it.uppercase() } }
@@ -161,20 +163,21 @@ private fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "O
 fun StructuresScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry: () -> Unit, modifier: Modifier = Modifier, scroll: Boolean = true, focus: Long? = null) = CorpPage(modifier, scroll) {
     CorpSection(load, now, { it.structures }, onRetry, "The corporation has no Upwell structures.") { _, list ->
         val c = Echelon.colors
-        val low = list.count { (it.fuelDaysLeft ?: Double.MAX_VALUE) < 3 }
-        val attacked = list.count { it.state == "armor_reinforce" || it.state == "hull_reinforce" }
+        // Shared health (CorpFuel.kt): low includes low power, reinforced includes the armor and hull vulnerable windows.
+        val low = list.count { it.health() == Health.Low }
+        val attacked = list.count { it.isReinforced() }
         PrimaryPanel {
             StatRow {
                 StatTile("Structures", list.size.toDouble(), Modifier.weight(1f))
-                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under 3 days", tone = if (low > 0) Tone.Warn else Tone.Ok)
-                StatTile("Reinforced", attacked.toDouble(), Modifier.weight(1f), tone = if (attacked > 0) Tone.Danger else Tone.Ok)
+                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under 3 days", tone = if (low > 0) Health.Low.tone() else Tone.Ok)
+                StatTile("Reinforced", attacked.toDouble(), Modifier.weight(1f), tone = if (attacked > 0) Health.Reinforced.tone() else Tone.Ok)
             }
         }
-        list.sortedWith(compareBy({ !(it.state == "armor_reinforce" || it.state == "hull_reinforce") }, { it.fuelDaysLeft ?: Double.MAX_VALUE })).forEach { s ->
+        list.sortedWith(compareBy({ !it.isReinforced() }, { it.fuelDaysLeft ?: Double.MAX_VALUE })).forEach { s ->
             val days = s.fuelDaysLeft
-            val reinforced = s.state == "armor_reinforce" || s.state == "hull_reinforce"
-            val tone = when { reinforced -> Tone.Danger; days != null && days < 3 -> Tone.Warn; else -> Tone.Neutral }
-            EchelonCard(Modifier.deepLinkFocus(s.id == focus), tone = tone) {
+            val reinforced = s.isReinforced()
+            val health = s.health()
+            EchelonCard(Modifier.deepLinkFocus(s.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(reinforced), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     TypeIcon(s.type, size = 40.dp, contentDescription = names.type(s.type))
                     Column(Modifier.weight(1f)) {
@@ -184,9 +187,9 @@ fun StructuresScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRe
                             Text("${names.system(s.system)} · ${names.type(s.type)}", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                         }
                     }
-                    Tag(stateWord(s.state), tone = if (reinforced) Tone.Danger else if (s.state == "shield_vulnerable") Tone.Ok else Tone.Warn)
+                    Tag(stateWord(s.state), tone = if (reinforced) Health.Reinforced.tone() else if (s.state == "shield_vulnerable") Tone.Ok else Tone.Warn)
                 }
-                if (days != null) LiquidGauge((days / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat(), when (tone) { Tone.Danger -> c.danger; Tone.Warn -> c.warn; else -> c.ok }, Modifier.padding(top = Spacing.xs), mark = (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
+                if (days != null) LiquidGauge((days / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat(), health.color(), Modifier.padding(top = Spacing.xs), mark = (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
                 KeyValueRow("Fuel", days?.let { if (it <= 0) "Out of fuel" else "${duration(it * 86400)} left" } ?: "No fuel (low power or never fuelled)")
                 iso(s.stateTimerEnd)?.let { KeyValueRow("State timer ends", if (it > now) "in ${duration((it - now) / 1000.0)}" else "passed") }
                 s.reinforceHour?.let { KeyValueRow("Reinforce hour", "%02d:00 EVE".format(it)) }

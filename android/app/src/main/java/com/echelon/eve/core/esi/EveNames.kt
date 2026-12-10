@@ -55,6 +55,18 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         }
     }
 
+    /**
+     * One item type's name from universe/types/{id}/, for an id [resolve] left unnamed: that POST is all or nothing (ESI
+     * answers 404 for the whole list when one id is unknown), while this GET names the type alone and the HTTP cache
+     * keeps it. The name joins [names] like any other; null when ESI didn't answer.
+     */
+    suspend fun typeName(id: Long): String? {
+        _names.value[id]?.let { return it }
+        val name = getJson("universe/types/$id/")?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        _names.update { it + (id to name) }
+        return name
+    }
+
     /** The ids among [types] whose category is Charge (8). Types ESI would not describe count as not charges. */
     suspend fun charges(types: Collection<Long>): Set<Long> = mutex.withLock {
         for (type in types.distinct().filter { it !in categories }) {

@@ -213,13 +213,16 @@ type ids are in `android/FLY_TIMERS.md`.
   miniature (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings), the
   full screen adds the fuel bay (`LiquidGauge`: the fill sloshes when its value changes, a notch marks the alert line,
   reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game role a section needs and who can fix it).
-  The thresholds (`Thresholds`, `Starbase.health()`) are shared with the alerts. Reduced motion and screenshots stand still.
+  One health (`Thresholds`, `Starbase.health()`, `Structure.health()`; `Health.color()`/`tone()`/`cardTone()`) drives the
+  overview, the Starbases and Structures screens and the alerts alike: a structure in armor or hull reinforcement or in the
+  armor/hull vulnerable window after it counts as reinforced (under attack), low power counts as low. The overview buzzes
+  only for something newly under attack (`underAttack()`, remembered for the app's life). Reduced motion and screenshots stand still.
 - Refuel planner (`CorpFuel.kt`, `CorpRefuel.kt`): `refuelPlan(snapshot, days)` tops each tower (blocks per hour by size,
   block by race) and structure (online services' burn, an estimate by service name) up to 7/14/30 days from what its bay
   holds, 5 m³ a block; `multibuy(plan)` is the "name quantity" list Copy shopping list puts on the clipboard.
 - Local alerts (`CorpAlerts.kt`, `CorpAlertWork.kt`, `CorpAlertSettings.kt`): `CorpFeature.start` enqueues unique hourly
   `CorpAlertWorker` work (network required). It reads `/api/corp` for each connected pilot (one snapshot per corporation)
-  and `evaluateAlerts` returns what is new: a tower under 24 h, a structure under 3 days, a reinforced tower or structure.
+  and `evaluateAlerts` returns what is new: a tower under 24 h, a structure under 3 days, a reinforced (or armor/hull vulnerable) tower or structure.
   Told keys (`kind:corp:item`, per reinforcement phase) are stored in SharedPreferences `corp_alerts` and forgotten once the
   condition clears, so a refuel re-arms the item; a switched-off type or an unread section keeps its keys. Each type has a
   switch in Settings (`CorpAlertSettingsSection`, one line in `nav/Settings.kt`). A tap opens `MainActivity.open(ctx,

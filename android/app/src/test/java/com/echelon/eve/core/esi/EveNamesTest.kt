@@ -40,6 +40,31 @@ class EveNamesTest {
         assertEquals("/universe/ids/", request.url.encodedPath)
     }
 
+    @Test fun namesOneTypeWithAGetWhenTheListFailed() = runBlocking {
+        // universe/names is all or nothing: one unknown id and ESI answers 404 for the whole list.
+        server.enqueue(json("""{"error":"Ensure all IDs are valid before resolving."}""", code = 404))
+        server.enqueue(json("""{"type_id":3392,"name":"Mechanics","group_id":275}"""))
+        val names = EveNames(OkHttpClient(), server.url("/"))
+        names.resolve(listOf(3392L, 1L))
+        assertNull(names.name(3392L))
+        server.takeRequest()
+        assertEquals("Mechanics", names.typeName(3392L))
+        assertEquals("Mechanics", names.names.value[3392L])
+        val request = server.takeRequest()
+        assertEquals("GET", request.method)
+        assertEquals("/universe/types/3392/", request.url.encodedPath)
+        // Known now: no second request.
+        assertEquals("Mechanics", names.typeName(3392L))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun anUnknownTypeHasNoName() = runBlocking {
+        server.enqueue(json("""{"error":"Type not found!"}""", code = 404))
+        val names = EveNames(OkHttpClient(), server.url("/"))
+        assertNull(names.typeName(3392L))
+        assertNull(names.name(3392L))
+    }
+
     @Test fun aFailureIsNull() = runBlocking {
         server.enqueue(json("""{"error":"down"}""", code = 503))
         server.enqueue(json("not json"))
