@@ -21,6 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** The skill groups for the pilot title: ESI's published groups, kept 7 days on disk like ui/esi.js loadSkillGroups. */
@@ -34,7 +35,7 @@ class SkillGroupsTest {
     /** Routes by path (the group requests run in parallel); a path in [failing] answers 503. */
     private class FakeEsi : Dispatcher() {
         val calls = CopyOnWriteArrayList<String>()
-        val failing = mutableSetOf<String>()
+        val failing: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private fun json(body: String, code: Int = 200) = MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.url.encodedPath

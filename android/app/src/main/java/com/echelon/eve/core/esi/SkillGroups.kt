@@ -2,11 +2,13 @@ package com.echelon.eve.core.esi
 
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.cache.atomicWrite
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -41,12 +43,13 @@ class SkillGroups(private val names: EveNames, private val dir: File, private va
      * the next call tries ESI again), else null. Concurrent callers wait for one fetch.
      */
     suspend fun load(): List<SkillGroup>? = mutex.withLock {
-        val known = memory ?: read()?.also { memory = it }
+        val known = memory ?: withContext(Dispatchers.IO) { read() }?.also { memory = it }
         if (known != null && fresh(known)) return@withLock known.groups
         val fetched = fetch() ?: return@withLock known?.groups
         val stored = Stored(now(), fetched)
         memory = stored
-        runCatching { dir.mkdirs(); atomicWrite(file, codec.encodeToString(Stored.serializer(), stored)) }
+        // Disk work off the caller's thread: the title is loaded from screens (LogbookStore does the same).
+        withContext(Dispatchers.IO) { runCatching { dir.mkdirs(); atomicWrite(file, codec.encodeToString(Stored.serializer(), stored)) } }
         fetched
     }
 
@@ -58,9 +61,9 @@ class SkillGroups(private val names: EveNames, private val dir: File, private va
     /** A cache file that can't be read or parsed is a miss: the groups are fetched again (like the web's try/catch). */
     private fun read(): Stored? = runCatching { file.takeIf { it.exists() }?.let { codec.decodeFromString(Stored.serializer(), it.readText()) } }.getOrNull()
 
-    /** Every published group, or null when the category or any one group didn't answer (never a partial list). */
+    /** Every published group, or null when the category is empty or it or any one group didn't answer (never a partial list). */
     private suspend fun fetch(): List<SkillGroup>? {
-        val ids = (names.get("universe/categories/$CATEGORY/")?.get("groups") as? JsonArray)?.map { (it as? JsonPrimitive)?.longOrNull ?: return null } ?: return null
+        val ids = (names.get("universe/categories/$CATEGORY/")?.get("groups") as? JsonArray)?.map { (it as? JsonPrimitive)?.longOrNull ?: return null }?.takeIf { it.isNotEmpty() } ?: return null
         val answers = coroutineScope { ids.map { id -> async { names.get("universe/groups/$id/") } }.awaitAll() }
         val out = mutableListOf<SkillGroup>()
         for (g in answers) {
