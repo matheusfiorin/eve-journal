@@ -57,8 +57,13 @@ class NextUpLoaderTest {
         assertEquals(3300L, (((p.queue!![0] as JsonObject)["skill_id"]) as JsonPrimitive).content.toLong())
     }
 
-    @Test fun aJobsScopeThatIsOffFallsBackToTheWing() {
-        val p = nextUpPilot(own(Pilot.Fiofka, jobs = Operation(permission = false)), wing(Pilot.Fiofka))
+    @Test fun aJobsScopeThatIsOffAddsNoJobs() {
+        // As on the website (opsOf): a pilot connected here reads their own snapshot only.
+        assertNull(nextUpPilot(own(Pilot.Fiofka, jobs = Operation(permission = false)), wing(Pilot.Fiofka)).jobs)
+    }
+
+    @Test fun withoutASnapshotTheWingsJobsCount() {
+        val p = nextUpPilot(PilotState(Pilot.Fiofka), wing(Pilot.Fiofka))
         assertEquals(1, p.jobs!!.size)
         val job = p.jobs!![0] as JsonObject
         // Encoded with every field: nextup.js reads status, end_date, product_type_id and runs.
@@ -72,13 +77,17 @@ class NextUpLoaderTest {
         assertNull(p.queue); assertNull(p.jobs)
         assertFalse(nextUpConnected(PilotState(Pilot.Decxus), null))
         assertTrue(nextUpConnected(PilotState(Pilot.Decxus), wing(Pilot.Decxus, jobs = null)))
+        // /api/wing also lists a pilot who doesn't share: that links nothing and brings no jobs.
+        val quiet = wing(Pilot.Decxus).copy(sharing = false)
+        assertFalse(nextUpConnected(PilotState(Pilot.Decxus), quiet))
+        assertNull(nextUpPilot(PilotState(Pilot.Decxus), quiet).jobs)
     }
 
     @Test fun thePublicQueueStandsInWithoutASnapshot() {
         val state = PilotState(Pilot.Decxus, public = PublicPilot(Pilot.Decxus.id, "Decxus", queue = QUEUE))
         assertEquals(1, nextUpPilot(state, null).queue!!.size)
-        // An empty own queue reads the public one, as the Crew map does.
-        assertEquals(1, nextUpPilot(own(Pilot.Decxus, queue = emptyList()).copy(public = state.public), null).queue!!.size)
+        // An empty own queue stays empty: that is the "Add a skill to your queue" alert.
+        assertEquals(0, nextUpPilot(own(Pilot.Decxus, queue = emptyList()).copy(public = state.public), null).queue!!.size)
     }
 
     @Test fun theMarketSaysWhetherPicksAreComing() {

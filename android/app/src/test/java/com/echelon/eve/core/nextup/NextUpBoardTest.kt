@@ -58,4 +58,13 @@ class NextUpBoardTest {
         assertTrue(board.state.value.loaded)
         assertEquals(listOf(row), board.state.value.steps)
     }
+
+    @Test fun aFirstFailureStillEndsTheLoading() = runTest {
+        val board = NextUpBoard(backgroundScope)
+        backgroundScope.launch { board.state.collect {} }
+        board.install { error("bridge down") }
+        advanceUntilIdle()
+        assertTrue(board.state.value.loaded)
+        assertEquals(emptyList<NextUpStep>(), board.state.value.steps)
+    }
 }

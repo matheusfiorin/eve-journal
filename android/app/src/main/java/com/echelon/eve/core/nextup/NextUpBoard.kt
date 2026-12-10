@@ -49,7 +49,7 @@ enum class NextUpMarket { Loading, Ready, Failed }
 /**
  * What the Plan tab and the Cockpit draw. [loaded] is false until the first answer; [connected] is false when the flying
  * pilot ([pilot] names them, null with no pilot chosen) has no snapshot on this phone and shares nothing with the wing:
- * the list then says to connect them. [market] says whether the missing picks are coming, or failed until the next refresh.
+ * the rows the phone can still build show, and the list says to connect them for the rest. [market] says whether the missing picks are coming, or failed until the next refresh.
  */
 data class NextUpState(
     val steps: List<NextUpStep> = emptyList(),
@@ -83,7 +83,8 @@ class NextUpBoard(private val scope: CoroutineScope, private val settle: Long = 
                         _state.value = load()
                         done = v
                     } catch (e: CancellationException) { throw e } catch (_: Exception) {
-                        // The last list stays; the next change or refresh tries again.
+                        // The last list stays (a first failure shows as loaded with nothing to suggest); the next change tries again.
+                        _state.update { it.copy(loaded = true) }
                         done = v
                     }
                 }
