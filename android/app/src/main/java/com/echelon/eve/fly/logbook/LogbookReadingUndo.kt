@@ -30,9 +30,14 @@ class LogbookUndo(
     private var job: Job? = null
     private var sending: Pending? = null
 
-    /** Deletes [id] after [wait] ms, unless [undo] comes first. */
+    /**
+     * Deletes [id] after [wait] ms, unless [undo] comes first. The same entry asked for again while it waits or is
+     * being sent changes nothing; another entry sends the waiting one at once (once: never one already being sent).
+     */
     fun request(id: String, title: String) {
-        _pending.value?.let { prior -> job?.cancel(); send(prior) }
+        val prior = _pending.value
+        if (prior?.id == id) return
+        if (prior != null) { job?.cancel(); if (sending != prior) send(prior) }
         val p = Pending(id, title)
         _pending.value = p
         job = scope.launch { delay(wait); send(p) }

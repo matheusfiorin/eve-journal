@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +78,7 @@ import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
 import java.time.LocalDate
 import java.util.Date
+import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
 /** What the list draws: the journal as saved (less an entry waiting to be deleted), the losses, the filter and the sync line. */
@@ -122,12 +124,15 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
     var losses by remember { mutableStateOf(emptyList<LossLine>()) }
     val pilots = c?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(logbook) {
-        try {
-            logbook.store.load()
-            // Opening the Logbook pulls what other devices wrote, unless a sync ran moments ago (journalsync.js).
-            val s = logbook.sync.status.value
-            if (s.on && !s.busy && System.currentTimeMillis() - s.lastAt > LogbookSync.STALE_AFTER) logbook.sync.sync() else logbook.sync.refresh()
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        try { logbook.store.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
+        // Opening the Logbook pulls what other devices wrote, unless a sync ran moments ago (journalsync.js). The sync
+        // runs in the app's scope: leaving the list mid-sync doesn't cut it off between the server and the store.
+        (c?.scope ?: this).launch {
+            try {
+                val s = logbook.sync.status.value
+                if (s.on && !s.busy && System.currentTimeMillis() - s.lastAt > LogbookSync.STALE_AFTER) logbook.sync.sync() else logbook.sync.refresh()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
     }
     LaunchedEffect(c, pilots) {
         if (c == null) return@LaunchedEffect
@@ -153,14 +158,21 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
     )
     LogbookListScreen(ui, LogbookListActions(
         filter = { f -> query = f.query; pilot = f.pilot; category = f.category; show = f.show.name },
-        open = { e -> ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.Read(e.id))) },
-        // There is no route to one killmail: the Killmails screen opens on its list.
-        openLoss = { ctx.open(Destination.Pilot, "killmails", null) },
-        addLoss = { l -> ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.New(l.id))) },
-        new = { ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.New())) },
+        open = { e -> openOwn(ctx, LogbookPlace.Read(e.id)) },
+        // The Killmails screen opens on that killmail's detail (its argument is the killmail id).
+        openLoss = { l -> ctx.open(Destination.Pilot, "killmails", l.id.toString()) },
+        addLoss = { l -> openOwn(ctx, LogbookPlace.New(l.id)) },
+        new = { openOwn(ctx, LogbookPlace.New()) },
         sync = { sheet = true },
     ), snackbar = host)
     if (sheet) LogbookSyncSheet(logbook) { sheet = false }
+}
+
+/** Opens one of the Logbook's own screens over the list, telling it the list is underneath (LogbookTrail). */
+private fun openOwn(ctx: ScreenContext, place: LogbookPlace) {
+    val arg = LogbookPlace.arg(place)
+    LogbookTrail.shared.leavingList(arg)
+    ctx.open(Destination.Pilot, "logbook", arg)
 }
 
 private fun LossItem.line() = LossLine(ref.id, ref.time.take(10), pilot.displayName, ship, system, ref.attackers, finalBlowCorp)
@@ -309,7 +321,7 @@ private fun EntryRow(e: Entry, onClick: () -> Unit) {
 private fun LossRow(l: LossLine, open: () -> Unit, add: () -> Unit) {
     val c = Echelon.colors
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open killmails", onClick = open)
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open the killmail", onClick = open)
             .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -322,6 +334,6 @@ private fun LossRow(l: LossLine, open: () -> Unit, add: () -> Unit) {
             }
         }
         // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
-        LinkButton("Add to journal", add)
+        LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
     }
 }

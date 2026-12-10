@@ -85,6 +85,8 @@ fun LogbookReadingRoute(ctx: ScreenContext, logbook: Logbook, id: String) {
     val state by logbook.store.state.collectAsStateWithLifecycle()
     val fallback = rememberCoroutineScope()
     val undo = remember(logbook) { logbook.undo(c?.scope ?: fallback) }
+    // Whether the list is under this screen (it opened it, or the editor it opened did): see LogbookTrail.
+    val fromList = rememberSaveable(id) { LogbookTrail.shared.take(ctx.arg) }
     LaunchedEffect(logbook) { try { logbook.store.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
     // An entry waiting to be deleted still shows here while the screen slides away to the list.
     val entry = state.entries.firstOrNull { it.id == id }
@@ -92,7 +94,13 @@ fun LogbookReadingRoute(ctx: ScreenContext, logbook: Logbook, id: String) {
     LogbookReadingScreen(ui, LogbookReadingActions(
         edit = { ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.Edit(id))) },
         // Back to the list first: its snackbar offers Undo, and the delete is sent 5 s later even if the pilot leaves.
-        delete = { entry?.let { undo.request(it.id, it.title) }; ctx.back() },
+        // When the list isn't underneath (a killmail's Add to journal, or a link from outside), it opens in this
+        // screen's place, so Undo is always offered.
+        delete = {
+            entry?.let { undo.request(it.id, it.title) }
+            ctx.back()
+            if (!fromList) ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.List))
+        },
         openLink = { url -> openLink(context, url) },
         back = ctx.back,
     ))

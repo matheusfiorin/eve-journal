@@ -144,4 +144,8 @@ class LogbookListModelTest {
         assertNull(LogbookList.hubValue(false, false, 0, SyncStatus()))
         assertEquals(true, LogbookList.hubValue(true, true, 0, SyncStatus())?.warn)
     }
+
+    @Test fun theAddToJournalButtonSaysWhichLoss() {
+        assertEquals("Add the loss of Heron to the journal", f.heron.addLabel)
+    }
 }

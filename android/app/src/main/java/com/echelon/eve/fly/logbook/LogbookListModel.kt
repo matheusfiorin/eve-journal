@@ -33,6 +33,8 @@ data class LossLine(
     val title: String get() = "Lost a $ship in $system"
     /** "3 attackers · final blow by Some Corp" (lossLine). */
     val line: String get() = LogbookList.plural(attackers, "attacker") + (corp?.takeIf { it.isNotEmpty() }?.let { " · final blow by $it" } ?: "")
+    /** What a screen reader says for the row's "Add to journal" button (the website's aria-label). */
+    val addLabel: String get() = "Add the loss of $ship to the journal"
 }
 
 /** One row of the list: an entry written here or on the website, or a loss. */
