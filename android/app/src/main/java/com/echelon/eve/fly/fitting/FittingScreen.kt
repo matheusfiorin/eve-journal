@@ -71,7 +71,8 @@ data class OpenModule(
  * A picker over one EVE category ([pickCategory]): a hull for a new fit, a module for the empty [rack] slot, drones.
  * [groups] null while they load; with [groupId] open, its [items] (null while they load). A [query] of two letters or
  * more shows [hits] instead (null while searching). [busy] while a picked module's data is read, [note] when a pick
- * was turned down or a read failed.
+ * was turned down or a read failed. [ship] is the hull a module picker fits, so rig and subsystem slots list only
+ * what goes on it.
  */
 data class PickerUi(
     val kind: PickKind,
@@ -84,6 +85,7 @@ data class PickerUi(
     val hits: List<SearchHit>? = null,
     val busy: Boolean = false,
     val note: String? = null,
+    val ship: Long? = null,
 ) {
     val searching: Boolean get() = query.trim().length >= 2
 }
@@ -106,6 +108,7 @@ data class FitEditActions(
     val onCharge: (Int, Long?) -> Unit = { _, _ -> },
     val onDrone: (Long) -> Unit = {},
     val onCloseDrone: () -> Unit = {},
+    /** A drone type's count changed by this many (a step, not a count read off numbers that may lag the fit). */
     val onDroneQty: (Long, Int) -> Unit = { _, _ -> },
     val onDroneActive: (Long, Boolean) -> Unit = { _, _ -> },
     val onRemoveDrone: (Long) -> Unit = {},
@@ -175,7 +178,7 @@ fun FittingScreen(
     val module = open?.let { o -> stats?.modules?.firstOrNull { it.index == o.index } }
     if (open != null && module != null) ModuleSheet(module, open, onCloseModule, { onState(module.index, it) }, { onRemove(module.index) }, { onSwap(module.index, it) },
         edit.onLoadCharge, { edit.onCharge(module.index, it) })
-    val drone = ui.drone?.let { t -> stats?.drones?.firstOrNull { it.type == t } }
+    val drone = ui.drone?.let { t -> stats?.drones?.byType()?.firstOrNull { it.type == t } }
     if (drone != null) Sheet(edit.onCloseDrone) { DroneOptions(drone, { edit.onDroneQty(drone.type, it) }, { edit.onDroneActive(drone.type, it) }, { edit.onRemoveDrone(drone.type) }, it) }
     ui.picker?.let { p -> Sheet(edit.onClosePicker) { PickerContent(p, edit, it) } }
 }
@@ -231,14 +234,15 @@ private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onRes
     }
     // A hull without a drone bay gets no section, unless a pasted fit put drones in it anyway (the problems say so).
     if (s.drones.isNotEmpty() || s.resources.droneBay.total > 0) {
-        SectionHeader("Drones", count = s.drones.sumOf { it.qty })
+        val drones = s.drones.byType()
+        SectionHeader("Drones", count = drones.sumOf { it.qty })
         EchelonCard(padding = false) {
-            s.drones.forEachIndexed { i, d ->
+            drones.forEachIndexed { i, d ->
                 if (i > 0) Hairline()
                 ListRow(d.name, supporting = droneText(d), leading = { TypeIcon(d.type, size = 32.dp) },
                     trailing = { Text("×${d.qty}", style = Echelon.type.num, color = c.textMuted) }, onClick = { edit.onDrone(d.type) })
             }
-            if (s.drones.isNotEmpty()) Hairline()
+            if (drones.isNotEmpty()) Hairline()
             AddRow("Add drones", edit.onAddDrones)
         }
     }
@@ -388,7 +392,10 @@ internal fun ModuleOptions(
     }
 }
 
-/** One drone type's options: how many are in the bay, whether they fly, removing them. Kept apart from the sheet for a snapshot. */
+/**
+ * One drone type's options: how many the fit carries, whether they fly, removing them. [onQty] gets a step (−1, +1).
+ * Kept apart from the sheet for a snapshot.
+ */
 @Composable
 internal fun DroneOptions(d: DroneStats, onQty: (Int) -> Unit, onActive: (Boolean) -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val c = Echelon.colors
@@ -401,9 +408,9 @@ internal fun DroneOptions(d: DroneStats, onQty: (Int) -> Unit, onActive: (Boolea
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("×${d.qty} in the bay", Modifier.weight(1f), style = Echelon.type.num, color = c.text, maxLines = 1)
-            SecondaryButton("−", { onQty(d.qty - 1) }, enabled = d.qty > 1)
-            SecondaryButton("+", { onQty(d.qty + 1) })
+            Text(droneQtyText(d), Modifier.weight(1f), style = Echelon.type.num, color = c.text, maxLines = 1)
+            SecondaryButton("−", { onQty(-1) }, enabled = d.qty > 1)
+            SecondaryButton("+", { onQty(1) })
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             ChoiceChip("In space", selected = d.active, onClick = { onActive(true) }, modifier = Modifier.weight(1f))

@@ -116,6 +116,14 @@ class FittingScreenTest {
         assertEquals("1 of 2 in space", droneText(DroneStats(2486, "Warrior I", qty = 2, flying = 1)))
         assertEquals("Kept in the bay", droneText(DroneStats(2486, "Warrior I", qty = 2, active = false)))
         assertEquals("None can launch", droneText(DroneStats(2486, "Warrior I", qty = 2, flying = 0)))
+        // The sheet's count says where they are set to be.
+        assertEquals("×3 in space", droneQtyText(DroneStats(2486, "Warrior I", qty = 3, flying = 2)))
+        assertEquals("×3 in the bay", droneQtyText(DroneStats(2486, "Warrior I", qty = 3, active = false)))
+    }
+
+    @Test fun aCopiedFitSaysWhatItLeavesOut() {
+        assertEquals("Fit copied, without cargo. Paste it into EVE’s fitting window (Import from clipboard).", copiedText(false))
+        assertTrue(copiedText(true).startsWith("Fit copied, without cargo or the items EVE couldn’t read."))
     }
 
     @Test fun pickersSayWhatTheyPick() {
@@ -137,6 +145,9 @@ class FittingScreenTest {
         assertEquals("[185]", args.getValue("charges").toString())
         assertEquals("{\"587\":\"Rifter\",\"484\":\"Gun\",\"185\":\"EMP S\",\"12052\":\"AB\",\"2486\":\"Warrior I\"}", args.getValue("names").toString())
         assertEquals("\"Brawler\"", args.getValue("title").toString())
+        assertEquals("[]", args.getValue("offline").toString())
+        val cold = stats.copy(modules = stats.modules.map { if (it.index == 1) it.copy(state = "offline") else it })
+        assertEquals("[\"MedSlot0\"]", eftArgs(cold, null)!!.getValue("offline").toString())
         assertNull(eftArgs(FitStats(), null))
         assertFalse(eftArgs(stats, " ")!!.containsKey("title"))
     }

@@ -59,10 +59,20 @@ fun FitSpec.sameAs(other: FitSpec, defaults: Map<Long, String>): Boolean {
 /** [type] fitted into a free slot, in the rack and state [placement] gives (the engine's place()). */
 fun FitSpec.withModule(type: Long, placement: Placement): FitSpec = copy(modules = modules + FitModule(type, placement.slot, placement.state))
 
+/**
+ * A module picked for an empty slot. A hull holds one subsystem of each group (offensive, defensive, core, propulsion),
+ * so a subsystem of [group] takes the place of the one of that group already fitted ([groups]: fitted types' groups);
+ * anything else goes into a free slot.
+ */
+fun FitSpec.withPicked(type: Long, placement: Placement, group: Int?, groups: Map<Long, Int>): FitSpec {
+    val at = if (placement.slot != "sub" || group == null) -1 else modules.indexOfFirst { groups[it.type] == group }
+    return if (at < 0) withModule(type, placement) else replaced(at, type, placement, loads = false)
+}
+
 /*
  * Drones are addressed by type, not by position: the engine drops a drone it cannot read from its list, so a position in
  * the numbers can point past the fit's own list, and EFT gives one stack per type anyway. An edit folds every stack of
- * the type into the first one.
+ * the type into the first one, and the screen shows one row per type (byType) so what it shows is what an edit changes.
  */
 
 /** [qty] of [type] in the drone bay, where its first stack was (or at the end); 0 or less takes them out. */
@@ -74,12 +84,20 @@ fun FitSpec.withDrones(type: Long, qty: Int): FitSpec {
     return copy(drones = drones.mapIndexedNotNull { i, d -> if (i == at) first else d.takeIf { it.type != type } })
 }
 
-/** [qty] more of [type]: picked again, a drone already in the bay adds to its stack. */
+/**
+ * [qty] more of [type] (fewer when negative), counted from every stack of it in the fit: picked again, a drone already in
+ * the bay adds to its stack. A change is a step from the fit, not a count read off the numbers, which may lag behind it.
+ */
 fun FitSpec.plusDrones(type: Long, qty: Int = 1): FitSpec = withDrones(type, drones.filter { it.type == type }.sumOf { it.qty } + qty)
 
-/** Every drone of [type] in space ([active]) or kept in the bay. */
-fun FitSpec.withDronesActive(type: Long, active: Boolean): FitSpec =
-    if (drones.none { it.type == type }) this else copy(drones = drones.map { if (it.type == type) it.copy(active = active) else it })
+/** Every drone of [type] in space ([active]) or kept in the bay, as one stack. */
+fun FitSpec.withDronesActive(type: Long, active: Boolean): FitSpec {
+    val n = drones.filter { it.type == type }.sumOf { it.qty }
+    return if (n == 0) this else withDrones(type, n).let { f -> f.copy(drones = f.drones.map { if (it.type == type) it.copy(active = active) else it }) }
+}
+
+/** The numbers' drones one row per type, as an edit sees them: the stacks' counts added up, in the place and state of the first. */
+fun List<DroneStats>.byType(): List<DroneStats> = groupBy { it.type }.values.map { s -> s[0].copy(qty = s.sumOf { it.qty }, flying = s.sumOf { it.flying }) }
 
 /** Why a picked type can't go in the empty [rack] slot that was tapped, or null when it can ([placement] null: not a module). */
 fun rackNote(rack: String, placement: Placement?): String? = when {
