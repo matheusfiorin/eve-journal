@@ -75,12 +75,35 @@ fun clock(remainingMillis: Long): String {
     }
 }
 
-/** "12.5m", "2b", "750k", "1,000,000", "3 ISK" → a whole number of ISK; null when it isn't one. */
+/**
+ * "12.5m", "2b", "750k", "1,000,000", "3 ISK", and from a Brazilian keyboard "1,5b" or "1.234.567,5" → a whole number of ISK;
+ * null when it isn't one. Whether "." and "," group thousands or mark the decimals is read from where they stand: see [plainDecimal].
+ */
 fun parseIsk(text: String): Long? {
-    val t = text.trim().lowercase().replace(Regex("[,\\s_]"), "").removeSuffix("isk")
-    val m = Regex("^(\\d*\\.?\\d+)([kmbt]?)$").find(t) ?: return null
+    val t = text.trim().lowercase().replace(Regex("[\\s_\\u00a0\\u202f]"), "").removeSuffix("isk")
+    val m = Regex("^([\\d.,]+)([kmbt]?)$").find(t) ?: return null
+    val number = plainDecimal(m.groupValues[1])?.toDoubleOrNull() ?: return null
     val mult = mapOf("" to 1.0, "k" to 1e3, "m" to 1e6, "b" to 1e9, "t" to 1e12).getValue(m.groupValues[2])
-    return (m.groupValues[1].toDouble() * mult).roundToLong()
+    return (number * mult).roundToLong()
+}
+
+/**
+ * Digits with "." and "," → "1234.5", or null. With both, the last one to appear is the decimal mark ("1.234,5", "1,234.5").
+ * One kind repeated groups thousands ("1.234.567", "1,234,567"). A lone "." is a decimal mark ("1.5"); a lone "," is one too
+ * ("1,5", "12,50") unless exactly three digits follow it, where it groups thousands as it always has here ("1,000").
+ */
+private fun plainDecimal(s: String): String? {
+    val dots = s.count { it == '.' }
+    val commas = s.count { it == ',' }
+    val mark = when {
+        dots > 0 && commas > 0 -> if (s.lastIndexOf('.') > s.lastIndexOf(',')) '.' else ','
+        dots == 1 -> '.'
+        commas == 1 -> if (s.length - s.indexOf(',') - 1 == 3) null else ','
+        else -> null
+    }
+    if (mark != null && s.count { it == mark } > 1) return null
+    val plain = buildString { s.forEach { if (it.isDigit()) append(it) else if (it == mark) append('.') } }
+    return plain.takeIf { Regex("^(\\d+\\.?\\d*|\\.\\d+)$").matches(it) }
 }
 
 /** "just now", "3 min ago", "2h ago", "4d ago": how long since [atMillis]. */

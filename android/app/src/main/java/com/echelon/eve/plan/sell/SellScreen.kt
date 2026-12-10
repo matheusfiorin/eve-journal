@@ -38,6 +38,7 @@ import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.format.IskKeyboard
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.parseIsk
@@ -180,7 +181,7 @@ fun SellScreen(ui: SellUi, actions: SellActions, modifier: Modifier = Modifier, 
     EchelonCard {
         OutlinedTextField(f.perJump, { actions.form(f.copy(perJump = it)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("A jump is worth (ISK)") },
             supportingText = parseIsk(f.perJump)?.let { { Text("${format(it.toDouble(), Kind.Isk)} a jump: a longer trip must earn at least this much more") } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = fieldColors)
+            keyboardOptions = IskKeyboard, colors = fieldColors)
         Text("Look for buyers within", style = Echelon.type.label, color = c.textMuted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             listOf(0, 5, 10, 15, 20).forEach { j -> ChoiceChip(if (j == 0) "Here" else "$j jumps", selected = f.maxJumps == j, onClick = { actions.form(f.copy(maxJumps = j)) }) }
