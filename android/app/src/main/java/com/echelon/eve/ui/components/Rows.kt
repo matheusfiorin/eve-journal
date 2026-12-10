@@ -51,7 +51,7 @@ fun ListRow(
     val interaction = remember { MutableInteractionSource() }
     Row(
         modifier.fillMaxWidth().heightIn(min = if (supporting == null && meta == null) Dimens.rowOneLine else Dimens.rowTwoLine)
-            .then(if (onClick != null) Modifier.pressScale(interaction, Press.scale).clickable(interaction, ripple(color = c.accent), onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.pressScale(interaction, Press.scale).clickable(interaction, ripple(color = c.text), onClick = onClick) else Modifier)
             .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {

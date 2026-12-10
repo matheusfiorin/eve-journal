@@ -247,9 +247,9 @@ fun BottomBar(selected: Destination?, onSelect: (Destination) -> Unit, modifier:
             if (selected != null) {
                 val l = if (placed) left.value else targetLeft
                 val r = if (placed) right.value else targetRight
-                val shape = formationShape(cut = 9.dp, radius = 10.dp)
+                val shape = formationShape(cut = 9.dp, radius = Radii.control)
                 Box(Modifier.offset(x = l, y = 8.dp).size(r - l, 34.dp).clip(shape)
-                    .background(Brush.verticalGradient(listOf(c.accent.copy(alpha = .30f), c.accentSoft))).border(1.dp, c.accentLine, shape))
+                    .background(c.accentSoft).border(1.dp, c.accentLine, shape))
             }
             Row(Modifier.fillMaxWidth().fillMaxHeight()) {
                 items.forEach { d ->
@@ -257,7 +257,7 @@ fun BottomBar(selected: Destination?, onSelect: (Destination) -> Unit, modifier:
                     val tint by animateColorAsState(if (on) c.accentStrong else c.textMuted, motionSpec(Springs.select()), label = "tint")
                     val lift by animateFloatAsState(if (on) 1.1f else 1f, motionSpec(Springs.pop()), label = "lift")
                     val interaction = remember { MutableInteractionSource() }
-                    Column(Modifier.weight(1f).fillMaxHeight().selectable(on, interaction, ripple(bounded = false, radius = 40.dp, color = c.accent), role = Role.Tab, onClick = { if (!on) haptics.select(); onSelect(d) }),
+                    Column(Modifier.weight(1f).fillMaxHeight().selectable(on, interaction, ripple(bounded = false, radius = 40.dp, color = c.text), role = Role.Tab, onClick = { if (!on) haptics.select(); onSelect(d) }),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Top) {
                         Box(Modifier.padding(top = 13.dp).height(24.dp).pressScale(interaction, .88f), contentAlignment = Alignment.Center) {
                             Crossfade(on, animationSpec = motionSpec(tween(160), androidx.compose.animation.core.snap()), label = "icon") { sel ->

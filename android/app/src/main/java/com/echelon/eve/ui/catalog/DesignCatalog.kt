@@ -79,7 +79,7 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
     val c = Echelon.colors
     Column((if (scroll) modifier.verticalScroll(rememberScrollState()) else modifier).padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         HeroBackground(Modifier.fillMaxWidth().height(132.dp).clip(formationShape(Radii.cut, Radii.panel))) {
-            Wordmark(Modifier.align(Alignment.CenterStart).padding(Spacing.lg), size = 48.dp, tagline = "FORMATION · DESIGN SYSTEM")
+            Wordmark(Modifier.align(Alignment.CenterStart).padding(Spacing.lg), size = 48.dp, tagline = "Hull · design system")
         }
 
         SectionHeader("Identity", subtitle = "Launcher icon, themed icon, the emblem's highlight and the motif")
@@ -166,7 +166,7 @@ private fun LauncherIcon(themed: Boolean) {
 @Composable
 private fun Palette() {
     val c = Echelon.colors
-    val swatches = listOf("bg" to c.bg, "surface 1" to c.surface1, "surface 2" to c.surface2, "surface 3" to c.surface3, "Ion" to c.accent, "Flare" to c.flare,
+    val swatches = listOf("bg" to c.bg, "surface 1" to c.surface1, "surface 2" to c.surface2, "surface 3" to c.surface3, "selected" to c.accent, "line" to c.line,
         "Fiofka" to PilotColors.Fiofka.color, "Decxus" to PilotColors.Decxus.color, "ok" to c.ok, "warn" to c.warn, "danger" to c.danger, "info" to c.info)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         swatches.forEach { (name, color) ->
@@ -182,9 +182,9 @@ private fun Palette() {
 private fun TypeSpecimen() {
     val c = Echelon.colors
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("FORMATION · OXANIUM", style = Echelon.type.overline, color = c.accentStrong)
+        Text("Hull · Archivo", style = Echelon.type.overline, color = c.textMuted)
         Text("Plan the next op", style = Echelon.type.screenTitle, color = c.text)
-        Text("Saira for the interface: compact, open at 12 sp, built for a HUD.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        Text("Archivo throughout: condensed for titles and figures, open at 12 sp for the interface.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
         Text("1,234,567.89 ISK  ·  0:04:05  ·  0.9", style = Echelon.type.num, color = c.text)
     }
 }

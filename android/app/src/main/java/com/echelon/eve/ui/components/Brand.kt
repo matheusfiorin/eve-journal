@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,12 +30,12 @@ import androidx.compose.ui.unit.sp
 import com.echelon.eve.ui.theme.Easings
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.LocalReduceMotion
-import com.echelon.eve.ui.theme.Oxanium
+import com.echelon.eve.ui.theme.ArchivoDisplay
 import com.echelon.eve.ui.theme.PilotColors
 
 /**
  * The Echelon emblem ("Formation"): Fiofka's dart leading and Decxus's stepped back to the right, in echelon, inside a
- * plotted arc that opens toward their heading, with the Ion → Flare beacon where the arc begins. The same geometry is
+ * plotted arc that opens toward their heading, with a flat cyan beacon where the arc begins (no halo). The same geometry is
  * the launcher icon (res/drawable/ic_launcher_foreground.xml) and the splash. [highlight] dims the other pilot's dart,
  * so the emblem doubles as a "who's flying" mark. With [animate] the formation assembles on first composition: the
  * arc plots itself, the leader then the wingman slide into place, and the beacon lights (skipped with reduced motion
@@ -63,10 +62,7 @@ fun Emblem(modifier: Modifier = Modifier, size: Dp = 28.dp, highlight: PilotColo
                 drawPath(EmblemPaths.decxus, (if (highlight == null || highlight == PilotColors.Decxus) dec else dec.copy(alpha = .35f)).let { it.copy(alpha = it.alpha * wing) })
             }
             val beacon = phase(.7f, 1f)
-            if (beacon > 0f) {
-                drawCircle(c.flare.copy(alpha = .25f * beacon), 3.4f, Offset(25f, 5.3f))
-                drawCircle(Brush.linearGradient(c.brand, Offset(23.5f, 3.8f), Offset(26.5f, 6.8f)), 1.8f * beacon, Offset(25f, 5.3f))
-            }
+            if (beacon > 0f) drawCircle(c.accent, 1.8f * beacon, Offset(25f, 5.3f))
         }
     }
 }
@@ -78,7 +74,7 @@ fun Wordmark(modifier: Modifier = Modifier, size: Dp = 40.dp, tagline: String? =
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(size * .3f)) {
         Emblem(size = size, animate = animate)
         Column {
-            Text("ECHELON", style = TextStyle(fontFamily = Oxanium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = (size.value * .52f).sp, lineHeight = (size.value * .6f).sp, letterSpacing = .14.em), color = c.text)
+            Text("ECHELON", style = TextStyle(fontFamily = ArchivoDisplay, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = (size.value * .52f).sp, lineHeight = (size.value * .6f).sp, letterSpacing = .04.em), color = c.text)
             if (tagline != null) Text(tagline, style = Echelon.type.overline, color = c.textMuted)
         }
     }

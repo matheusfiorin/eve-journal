@@ -46,14 +46,14 @@ import com.echelon.eve.ui.theme.Radii
 
 /**
  * The standing badge's colours, AA on every card surface (ColorContrastTest): Excellent (+5 and above) is a solid blue
- * fill under dark text, so it reads strongest; Good (the theme's info blue) and Bad (danger) are tinted outlines whose
+ * fill under dark text, so it reads strongest; Good (the theme's info cyan) and Bad (danger) are tinted outlines whose
  * text is the band's colour over a [TINT_ALPHA] wash of it.
  */
 internal object StandingPalette {
     /** Excellent's fill; textOnAccent on it is 6.8:1 (the old #3D6EF2 text was 3.4:1 on its own wash). */
     val Excellent = Color(0xFF6B9BFF)
-    /** The wash behind an outlined badge's text. */
-    const val TINT_ALPHA = .16f
+    /** The wash behind an outlined badge's text: light enough that the band's colour stays AA on the hull's lightest surface. */
+    const val TINT_ALPHA = .08f
 }
 
 /** The band's colour: red below zero, blue from zero, a brighter, filled blue from +5. */

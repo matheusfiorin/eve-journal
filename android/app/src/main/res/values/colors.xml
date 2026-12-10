@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Formation palette (ui/theme/Tokens.kt) for the window, the launcher icon and the splash, before Compose draws. -->
-    <color name="bg">#090C18</color>
-    <color name="accent">#A58CFF</color>
-    <color name="flare">#FF7AC6</color>
+    <!-- The Hull palette (ui/theme/Tokens.kt) for the window and the splash, before Compose draws. -->
+    <color name="bg">#1D2125</color>
+    <color name="accent">#5FC4D9</color>
+    <!-- No second brand hue on the hull: kept equal to the accent. -->
+    <color name="flare">#5FC4D9</color>
     <color name="fiofka">#F0BB5C</color>
     <color name="decxus">#5CD3DE</color>
-    <color name="line_strong">#3A4270</color>
+    <color name="line_strong">#4A545C</color>
 
     <!-- The home-screen widgets ("Hull instrument"): a flat hull, hairline rules, cool inks, one caution amber. The pilot's
          own colour (fiofka, decxus above) is set from code (fly.widgets.widgetPilotColor). -->

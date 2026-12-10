@@ -31,7 +31,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
@@ -56,15 +55,14 @@ import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.theme.formationShape
 
 /**
- * The app ground: ink, a plotting grid of dots (every 24 dp, brighter every 96 dp) and a faint glow of the flying
- * pilot's colour from the top, so the whole app is quietly tinted by who is flying. Static: drawn once per size.
- * The OLED backdrop is true black with no grid and no glow.
+ * The app ground: flat hull gray. The colours' `bgGrid` still feeds a plotting grid of dots (every 24 dp, brighter
+ * every 96 dp), but it is transparent on the hull, so nothing is drawn unless a palette gives it a colour. Static:
+ * drawn once per size. The OLED backdrop is true black with no grid.
  */
 @Composable
 fun GridBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = Echelon.colors
-    val pilot = Echelon.pilot.color
-    val grid = Echelon.backdrop != Backdrop.Oled
+    val grid = Echelon.backdrop != Backdrop.Oled && c.bgGrid.alpha > 0f
     Box(modifier.background(c.bg).drawWithCache {
         val step = 24.dp.toPx()
         val minor = ArrayList<Offset>(); val major = ArrayList<Offset>()
@@ -73,29 +71,28 @@ fun GridBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.
                 (if (i % 4 == 0 && j % 4 == 0) major else minor) += Offset(i * step + step / 2, j * step + step / 2)
             }
         }
-        val glow = Brush.radialGradient(listOf(pilot.copy(alpha = .07f), Color.Transparent), center = Offset(size.width * .5f, 0f), radius = size.maxDimension * .6f)
         val dot = 1.2.dp.toPx(); val bigDot = 2.dp.toPx()
         onDrawBehind {
             if (!grid) return@onDrawBehind
-            drawRect(glow)
             drawPoints(minor, PointMode.Points, c.bgGrid, strokeWidth = dot, cap = StrokeCap.Round)
             drawPoints(major, PointMode.Points, c.bgGrid.copy(alpha = (c.bgGrid.alpha * 2.2f).coerceAtMost(1f)), strokeWidth = bigDot, cap = StrokeCap.Round)
         }
     }, content = content)
 }
 
-/** A hero area (a screen's top, the sign-in screen): the animated Formation starfield when the Space backdrop is on. */
+/** A hero area (a screen's top, the sign-in screen): plain by default; the animated starfield only when the user picked the Space backdrop. */
 @Composable
 fun HeroBackground(modifier: Modifier = Modifier, seed: Int = 7, content: @Composable BoxScope.() -> Unit) {
     if (Echelon.backdrop == Backdrop.Space) Starfield(modifier, seed = seed, content = content) else Box(modifier, content = content)
 }
 
 /**
- * The basic panel: surface-1 with a hairline that is brighter along the top (light from above), [Radii.panel] corners.
- * Clickable when [onClick] is set: the accent ripple, and the card sinks a little under the finger ([pressScale]).
- * [tone] tints the ground and border for warnings and errors; [shape] swaps the silhouette (formationShape() for a
- * card that leads somewhere). Enters with the screen's staggered entrance. Children sit [gap] apart: 8 dp in a padded
- * card, none without padding, so rows divided by a [Hairline] sit flush (each row brings its own padding).
+ * The basic panel: a flat surface-1 plate with a 1 dp line border and [Radii.panel] (2 dp) corners; no shadow, no glow.
+ * Clickable when [onClick] is set: a neutral ripple, and the card sinks a little under the finger ([pressScale]).
+ * [tone] tints the ground and border for warnings and errors (pair it with a word or an icon: colour never stands
+ * alone); [shape] swaps the silhouette (formationShape() for a card that leads somewhere). Enters with the screen's
+ * staggered entrance. Children sit [gap] apart: 8 dp in a padded card, none without padding, so rows divided by a
+ * [Hairline] sit flush (each row brings its own padding).
  */
 @Composable
 fun EchelonCard(
@@ -110,46 +107,45 @@ fun EchelonCard(
 ) {
     val c = Echelon.colors
     val interaction = remember { MutableInteractionSource() }
-    val edge = if (tone == Tone.Neutral) Brush.verticalGradient(listOf(c.lineStrong, c.line, c.line)) else Brush.verticalGradient(listOf(tone.color().copy(alpha = .6f), tone.color().copy(alpha = .3f)))
+    val edge = if (tone == Tone.Neutral) c.line else tone.color().copy(alpha = .5f)
     Column(
         modifier.entrance()
             .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
             .clip(shape).background(if (tone == Tone.Neutral) c.surface1 else tone.soft()).border(1.dp, edge, shape)
-            .then(if (onClick != null) Modifier.clickable(interaction, ripple(color = c.accent), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(interaction, ripple(color = c.text), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
             .then(if (padding) Modifier.padding(Layout.cardPadding) else Modifier),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) { NoEntrance { content() } }
 }
 
 /**
- * The screen's main panel: the one bold element. The Formation silhouette (top-end corner cut at 45°) with its cut
- * edge lit in the brand gradient, a plotter's tick ruler along the top (major every 64 dp, minor every 8 dp), and a
- * ground that lifts from surface-2 at the top to surface-1.
+ * The screen's main panel: the one bold element. A flat surface-1 plate with the top-end corner chamfered at 45° (the
+ * chamfer is kept as a cue, not decoration), a 1 dp line border, and an instrument's tick ruler along the top (major
+ * every 64 dp, minor every 8 dp). No gradient, no lit edge.
  */
 @Composable
 fun PrimaryPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val c = Echelon.colors
     val shape = formationShape(Radii.cut, Radii.panel)
     Column(
-        modifier.entrance().clip(shape).background(Brush.verticalGradient(listOf(c.surface2, c.surface1)))
-            .border(1.dp, Brush.verticalGradient(listOf(c.lineStrong, c.line)), shape)
+        modifier.entrance().clip(shape).background(c.surface1)
+            .border(1.dp, c.line, shape)
             .drawBehind {
                 val cut = Radii.cut.toPx(); val inset = Radii.panel.toPx(); val w = size.width - cut
                 val minor = 8.dp.toPx()
                 for (i in 1..((w - inset) / minor).toInt()) { val tall = i % 8 == 0; val x = inset + i * minor; drawLine(if (tall) c.tick else c.line, Offset(x, 0f), Offset(x, (if (tall) 8 else 4).dp.toPx()), 1f) }
-                // The cut edge, lit Ion → Flare: the motif's signature.
-                drawLine(Brush.linearGradient(c.brand, Offset(w, 0f), Offset(size.width, cut)), Offset(w, 0f), Offset(size.width, cut), 2.dp.toPx(), cap = StrokeCap.Round)
             }.padding(start = Spacing.xl, end = Spacing.xl, top = 24.dp, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) { NoEntrance { content() } }
 }
 
 /**
- * The Formation motif as a mark: [count] short bars slanted at 45° and stepped like aircraft in echelon, fading back.
- * Section headers lead with it; heroes and the welcome screen use it larger.
+ * The echelon mark: [count] short bars slanted at 45° and stepped like aircraft in echelon, fading back. Section
+ * headers lead with it; heroes and the welcome screen use it larger. Neutral tick gray by default: it marks structure,
+ * not state.
  */
 @Composable
-fun EchelonStripes(modifier: Modifier = Modifier, color: Color = Echelon.colors.accent, count: Int = 3, height: Dp = 10.dp) {
+fun EchelonStripes(modifier: Modifier = Modifier, color: Color = Echelon.colors.tick, count: Int = 3, height: Dp = 10.dp) {
     Canvas(modifier.size(width = height * (count * .6f + .5f), height = height)) {
         val h = size.height; val bar = h * .32f; val gap = h * .6f
         for (i in 0 until count) {

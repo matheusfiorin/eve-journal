@@ -22,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 
 
 import androidx.compose.ui.graphics.Color
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.format.secBand
 import com.echelon.eve.ui.format.secColor
+import com.echelon.eve.ui.format.readable
 import com.echelon.eve.ui.format.secLabel
 import com.echelon.eve.ui.format.secText
 import com.echelon.eve.ui.motion.Springs
@@ -93,24 +93,30 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
         else -> Modifier.selectable(selected, interactionSource = interaction, indication = null, role = role, onClick = tap)
     }
     Box(modifier.defaultMinSize(minHeight = Spacing.touch).then(pick), contentAlignment = Alignment.Center) {
-        Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.accent)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
+        Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.text)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
             Text(text, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = if (selected) c.text else c.textMuted, maxLines = 1)
         }
     }
 }
 
-/** A security light and figure (map.js secLight): a glowing dot in EVE's hue and the one-decimal status. */
+/**
+ * A security light and figure (map.js secLight): a flat dot in EVE's hue and the one-decimal status. The figure's
+ * colour is lifted until it reads 4.5:1 on surface-3, the lightest hull surface (the web's secText was tuned for a
+ * darker card).
+ */
 @Composable
 fun SecurityBadge(sec: Double, modifier: Modifier = Modifier, outlined: Boolean = false) {
     val hue = secColor(sec)
+    val surface = Echelon.colors.surface3
+    val figure = remember(sec, surface) { readable(secText(sec), surface) }
     val shape = RoundedCornerShape(99.dp)
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = "Security ${secLabel(sec)}, ${secBand(sec).label}" }
             .then(if (outlined) Modifier.border(1.dp, hue, shape).padding(horizontal = 10.dp, vertical = 4.dp) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(9.dp).shadow(6.dp, CircleShape, ambientColor = hue, spotColor = hue).clip(CircleShape).background(hue))
-        Text(secLabel(sec), style = Echelon.type.numSmall, color = secText(sec))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(hue))
+        Text(secLabel(sec), style = Echelon.type.numSmall, color = figure)
     }
 }
 

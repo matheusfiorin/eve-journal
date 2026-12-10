@@ -269,31 +269,34 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   bottom inset); `PageSection(title, count, action) { … }` is a header, 8 dp, then blocks 12 dp apart, and enters as
   one piece. `FlyPage`, `PlanPage` and `CorpPage` are `EchelonPage`s with a 12 dp gap until their screens move to
   sections; meanwhile `SectionHeader` brings 12 dp above itself, so sections still read 24 dp apart.
-- Colours: ink grounds with a violet cast (`bg` `#090C18`, `surface1..3`); **Ion** violet `accent` `#A58CFF` is the UI
-  accent; **Flare** `#FF7AC6` is brand-only (`colors.flare`, `colors.brand` = Ion → Flare: the beacon, celebrations,
-  a progress bar's fill, never a state). Pilot colours are identity only (`PilotColors.Fiofka` `#F0BB5C`,
-  `PilotColors.Decxus` `#5CD3DE`, `PilotColors.of(id)`); `ok`/`warn`/`danger`/`info` are states; security uses EVE's
-  palette (`secColor`, `secText`, `SecurityBadge`). Every text colour is WCAG AA on every surface, and the pilots stay
-  far apart in hue: `ColorContrastTest` checks both.
-- Type (variable fonts, OFL, in `res/font`, licences in `assets/licenses`): **Oxanium** for display
-  (`Echelon.type.hero`, `tabTitle`, `screenTitle`, `overline` for spaced capitals, Material's display/headline slots),
-  **Saira** at 90 % width for the UI (every body/title/label slot, and `bodyDense` 14/20 for compact detail rows),
-  **JetBrains Mono** for figures (`Echelon.type.numHero`, `numLarge`, `numStrip`, `num`, `numSmall`; tabular, slashed
-  zero). Nothing is smaller than 12 sp. `Michroma`/`Barlow`/`MartianMono` remain as deprecated aliases.
-- Shapes: `formationShape(cut, radius)` (top-end corner cut, RTL-aware) for primary panels, hub cards, the primary
-  button and the tab pill; `cutCornerShape()` is its square-cornered form.
+- Colours ("Hull instrument"): a gray hull ground (`bg` `#1D2125`, `surface1..3` `#262B30`/`#2C3237`/`#333A40`);
+  colour only for state, always beside a shape or a word (ISA-101 / FAA AC 25-11B). The `accent` cyan `#5FC4D9`
+  means "selected"; `ok`/`warn`/`danger` are normal, caution and warning, `info` is advisory (the cyan). `flare` is
+  kept equal to the accent, `brand` is a flat two-stop of it and `glow`/`bgGrid` are transparent, so old callers
+  compile but draw nothing pink, no glow and no grid. Pilot colours are identity only (`PilotColors.Fiofka` `#F0BB5C`,
+  `PilotColors.Decxus` `#5CD3DE`, `PilotColors.of(id)`); security uses EVE's palette (`secColor`, `secText`,
+  `SecurityBadge`). Every text colour is WCAG AA on every surface (`ColorContrastTest`). The default backdrop is plain
+  hull (`Backdrop.Plain`); the starfield (`Backdrop.Space`) is an opt-in in Settings.
+- Type (one variable font, Archivo, OFL, in `res/font`, licence in `assets/licenses`): `ArchivoDisplay` (width 88)
+  for `hero`, `tabTitle`, `screenTitle` and Material's display/headline slots; `Archivo` (width 98) for every
+  body/title/label slot, `bodyDense` and `overline` (a sentence-case label, no tracked capitals); `ArchivoFigures`
+  (width 85, `tnum`, slashed zero) for `numHero`, `numLarge`, `numStrip`, `num`, `numSmall`. Nothing is smaller than
+  12 sp. `Oxanium`/`Saira`/`JetBrainsMono` and `Michroma`/`Barlow`/`MartianMono` remain as deprecated aliases.
+- Shapes: 2 dp radii for panels, cards, controls and chips, 4 dp for pop-ups, sheets and dialogs (`Radii`).
+  `formationShape(cut, radius)` (top-end corner chamfered, RTL-aware) stays on primary panels, hub cards, the primary
+  button and the tab pill as a cue; `cutCornerShape()` is its square-cornered form. Don't add it elsewhere.
 - Brand (`ui.components`): `Emblem(size, highlight, animate)` (with `animate` the formation assembles: arc, leader,
   wingman, beacon), `Wordmark`, `EchelonStripes`, `Dart` (the pilot marker in `PilotBadge`/`WingChip`). The launcher
   icon (`ic_launcher_background`/`_foreground`/`_monochrome` for themed icons), `ic_emblem`, the notification
   silhouette `ic_stat_echelon` and the splash (`avd_splash`: the same assembly, then a lift-and-fade hand-off in
   `MainActivity`) share the emblem's geometry.
 - Components (`ui.components`): `EchelonCard` (`shape`, `onClickLabel`; sinks under the finger when clickable),
-  `PrimaryPanel` (tick ruler and lit cut edge: one per screen), `SectionHeader` (one line: title, a count or short note
+  `PrimaryPanel` (flat, chamfered, tick ruler: one per screen), `SectionHeader` (one line: title, a count or short note
   on the right, an action), `Hairline`, `StatTile`/`StatRow`,
   `Tag`, `ChoiceChip`, `SecurityBadge`, `PilotBadge`, `StatusDot` (`live` breathes), `ListRow` (48/56 dp, one
   supporting line unless `supportingLines = 2`; in a card with `padding = false` its rows and hairlines sit flush),
   `KeyValueRow`,
-  `ProgressBar` (brand fill; a sheen when it reaches 100 %), `ProgressRing`, `SkeletonRows`/`Modifier.shimmer()`,
+  `ProgressBar` (flat fill; a sheen when it reaches 100 %), `ProgressRing`, `SkeletonRows`/`Modifier.shimmer()`,
   `LoadingCrossfade(loading) { content }`, `EmptyState`, `ErrorState`, `Countdown` (bursts when it reaches zero;
   `celebrate = false` to opt out)/`RollingText`/`rememberNow`, `Portrait`, `TypeIcon`, `EveImages`,
   `PrimaryButton`/`SecondaryButton`/`LinkButton`, `WingChip`, `GridBackground` (dot grid and a glow of the flying
