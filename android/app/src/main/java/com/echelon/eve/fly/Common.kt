@@ -39,7 +39,7 @@ fun missing(state: PilotState?, op: Operation?, what: String, sharedByWing: Bool
     return when {
         state == null || (!state.connected && state.private == null) -> "$name does not share $what with the wing yet. They turn it on when connecting on their own phone."
         state.problem != null && state.private == null -> state.problem.message
-        op == null -> "Not synced yet. Pull down on the Fly hub to sync."
+        op == null -> "Not synced yet. Pull down on a tab’s hub to sync."
         op.permission == false -> "$name has not allowed Echelon to read $what. Reconnect them in Settings to grant it."
         op.error != null && !op.hasValue -> "EVE did not answer for $what: ${op.error}"
         !op.hasValue -> "Nothing to show yet."

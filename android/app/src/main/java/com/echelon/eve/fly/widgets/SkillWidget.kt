@@ -17,6 +17,8 @@ class SkillWidget : PilotWidgetProvider() {
 
     companion object {
         private const val OPEN_CODE = 70
+        /** The screen a tap opens (the Pilot tab; "Fly/skills" still resolves for widgets placed before it moved). */
+        internal const val OPEN = "Pilot/skills"
 
         fun refresh(context: Context) {
             val ids = PilotWidgets.ids(context, SkillWidget::class.java)
@@ -55,7 +57,7 @@ class SkillWidget : PilotWidgetProvider() {
                 val progress = t.progress
                 setViewVisibility(R.id.skill_widget_progress, if (progress != null) View.VISIBLE else View.GONE)
                 if (progress != null) setProgressBar(R.id.skill_widget_progress, WIDGET_PROGRESS_MAX, (progress * WIDGET_PROGRESS_MAX).toInt(), false)
-                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/skills", OPEN_CODE))
+                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, OPEN, OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
         }

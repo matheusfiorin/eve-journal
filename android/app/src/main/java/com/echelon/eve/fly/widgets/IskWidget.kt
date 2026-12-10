@@ -18,6 +18,8 @@ class IskWidget : PilotWidgetProvider() {
 
     companion object {
         private const val OPEN_CODE = 71
+        /** The screen a tap opens (the Pilot tab; "Fly/wallet" still resolves for widgets placed before it moved). */
+        internal const val OPEN = "Pilot/wallet"
 
         fun refresh(context: Context) {
             val ids = PilotWidgets.ids(context, IskWidget::class.java)
@@ -34,7 +36,7 @@ class IskWidget : PilotWidgetProvider() {
                 setTextViewText(R.id.isk_widget_who, t.who)
                 setTextViewText(R.id.isk_widget_amount, amount(context, t))
                 setTextViewText(R.id.isk_widget_detail, t.detail)
-                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/wallet", OPEN_CODE))
+                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, OPEN, OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
         }

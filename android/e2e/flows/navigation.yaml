@@ -1,13 +1,14 @@
 appId: com.echelon.eve.e2e
-name: Shell navigation across Plan, Fly and Corp
+name: Shell navigation across Plan, Fly, Pilot and Corp
 tags: [shell]
 ---
 # Public data is enough to move around the shell: no sign-in here (sign-in.yaml covers it).
 - runFlow: common/launch.yaml
 - tapOn: "Fiofka"
 - tapOn: "Continue without connecting"
-# Each tab is checked by the bottom bar's selected cell and the first row of its hub (Plan: Explore; Fly: Cockpit;
-# Corp: Starbases, under the corporation's card).
+# Each tab is checked by the bottom bar's selected cell and a row of its hub that only that hub has (Plan: Explore; Fly:
+# Cockpit; Pilot: Skill queue, under Character; Corp: Starbases, under the corporation's card). A hub's title repeats its
+# tab's word, so a tab's label is only ever tapped from another tab.
 - extendedWaitUntil:
     visible:
       selected: true
@@ -22,6 +23,15 @@ tags: [shell]
     timeout: 15000
 - extendedWaitUntil:
     visible: "Cockpit"
+    timeout: 15000
+- tapOn: "Pilot"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Pilot"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Skill queue"
     timeout: 15000
 - tapOn: "Corp"
 - extendedWaitUntil:

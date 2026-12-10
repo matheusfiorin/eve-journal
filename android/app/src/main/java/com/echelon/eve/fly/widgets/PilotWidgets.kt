@@ -179,7 +179,7 @@ object PilotWidgets {
 
     private fun anyPlaced(context: Context) = listOf(SkillWidget::class.java, IskWidget::class.java, SummaryWidget::class.java).any { ids(context, it).isNotEmpty() }
 
-    /** A tap that opens one sub-screen of the app ("Fly/skills"); [code] keeps each widget's intent apart. */
+    /** A tap that opens one sub-screen of the app ("Pilot/skills"); [code] keeps each widget's intent apart. */
     fun open(context: Context, target: String, code: Int): PendingIntent =
         PendingIntent.getActivity(context, code, MainActivity.open(context, target), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
