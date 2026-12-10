@@ -35,7 +35,7 @@ interface PilotAlertPrefs {
     fun setEnabled(kind: InboxAlertKind, on: Boolean)
     fun memory(): InboxMemory
     fun setMemory(memory: InboxMemory)
-    /** Extractor alerts (ExtractorAlerts.kt). Their switches arrive with the Planets screen; until then [ExtractorAlertKind.onByDefault] holds. */
+    /** Extractor alerts (ExtractorAlerts.kt), switched in Settings › Pilot alerts; [ExtractorAlertKind.onByDefault] when never set. */
     fun enabled(kind: ExtractorAlertKind): Boolean = kind.onByDefault
     fun setEnabled(kind: ExtractorAlertKind, on: Boolean) {}
     fun extractorMemory(): ExtractorMemory = ExtractorMemory()
@@ -46,7 +46,7 @@ fun PilotAlertPrefs.enabledExtractorKinds() = ExtractorAlertKind.entries.filter 
 
 fun PilotAlertPrefs.enabledKinds() = InboxAlertKind.entries.filter { enabled(it) }.toSet()
 
-/** SharedPreferences "pilot_alerts": every kind on by default; the newest mail looked at, per pilot; the events told. */
+/** SharedPreferences "pilot_alerts": each kind on by default but "Extractor ending soon"; the newest mail looked at, per pilot; the events told. */
 class SharedPilotAlertPrefs(private val sp: SharedPreferences) : PilotAlertPrefs {
     constructor(context: Context) : this(context.applicationContext.getSharedPreferences("pilot_alerts", Context.MODE_PRIVATE))
     override fun enabled(kind: InboxAlertKind) = sp.getBoolean("on:${kind.id}", true)

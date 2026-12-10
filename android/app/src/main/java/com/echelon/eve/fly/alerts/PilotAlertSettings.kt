@@ -69,7 +69,8 @@ fun PilotAlertSettingsCard(
             if (i > 0) Hairline()
             AlertSwitch(kind.label, kind.summary, on[kind] ?: true) { onSet(kind, it) }
         }
-        ExtractorAlertKind.entries.filter { it in extractor }.forEach { kind ->
+        // The extractor rows show where the caller passes their state (Settings does); kinds it never set keep their default.
+        if (extractor.isNotEmpty()) ExtractorAlertKind.entries.forEach { kind ->
             Hairline()
             AlertSwitch(kind.label, kind.summary, extractor[kind] ?: kind.onByDefault) { onExtractor(kind, it) }
         }
