@@ -1,6 +1,7 @@
 package com.echelon.eve.fly.fitting
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -26,6 +28,10 @@ import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.FlyPage
 import com.echelon.eve.fly.PilotPicker
+import com.echelon.eve.fly.itembrowser.Group
+import com.echelon.eve.fly.itembrowser.HitKind
+import com.echelon.eve.fly.itembrowser.ItemRow
+import com.echelon.eve.fly.itembrowser.SearchHit
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
@@ -48,20 +54,71 @@ import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
 
-/** Where the fit on screen came from: the pilot's ship as last synced, or an EFT text pasted in. */
-enum class FitSource { Current, Pasted }
+/** Where the fit on screen came from: the pilot's ship as last synced, an EFT text pasted in, or an empty hull to fit. */
+enum class FitSource { Current, Pasted, New }
 
 /**
  * The module sheet's state: the module at [index] of the fit, its [variants] (null while they load, empty when EVE's
- * data couldn't say), [busy] while a picked variant's data is read, [note] when that failed.
+ * data couldn't say), [busy] while a picked variant's data is read, [note] when that failed. [charges] are the ones it
+ * can load (null while they load or when EVE's data couldn't say, empty when it loads none), listed when [showCharges].
  */
-data class OpenModule(val index: Int, val variants: List<TypeRef>? = null, val busy: Boolean = false, val note: String? = null)
+data class OpenModule(
+    val index: Int, val variants: List<TypeRef>? = null, val busy: Boolean = false, val note: String? = null,
+    val charges: List<TypeRef>? = null, val showCharges: Boolean = false,
+)
+
+/**
+ * A picker over one EVE category ([pickCategory]): a hull for a new fit, a module for the empty [rack] slot, drones.
+ * [groups] null while they load; with [groupId] open, its [items] (null while they load). A [query] of two letters or
+ * more shows [hits] instead (null while searching). [busy] while a picked module's data is read, [note] when a pick
+ * was turned down or a read failed. [ship] is the hull a module picker fits, so rig and subsystem slots list only
+ * what goes on it.
+ */
+data class PickerUi(
+    val kind: PickKind,
+    val rack: String? = null,
+    val groups: List<Group>? = null,
+    val groupId: Int? = null,
+    val groupName: String? = null,
+    val items: List<ItemRow>? = null,
+    val query: String = "",
+    val hits: List<SearchHit>? = null,
+    val busy: Boolean = false,
+    val note: String? = null,
+    val ship: Long? = null,
+) {
+    val searching: Boolean get() = query.trim().length >= 2
+}
+
+/**
+ * What the fit editor does when tapped; every one does nothing by default, so a screen without an editor (a snapshot,
+ * a test) passes none. Drones are named by type (FittingEdit.kt says why), modules by their index in the fit.
+ */
+data class FitEditActions(
+    val onNewFit: () -> Unit = {},
+    val onCopyEft: () -> Unit = {},
+    val onEmptySlot: (String) -> Unit = {},
+    val onAddDrones: () -> Unit = {},
+    val onQuery: (String) -> Unit = {},
+    val onGroup: (Int, String) -> Unit = { _, _ -> },
+    val onAllGroups: () -> Unit = {},
+    val onPick: (Long, String) -> Unit = { _, _ -> },
+    val onClosePicker: () -> Unit = {},
+    val onLoadCharge: () -> Unit = {},
+    val onCharge: (Int, Long?) -> Unit = { _, _ -> },
+    val onDrone: (Long) -> Unit = {},
+    val onCloseDrone: () -> Unit = {},
+    /** A drone type's count changed by this many (a step, not a count read off numbers that may lag the fit). */
+    val onDroneQty: (Long, Int) -> Unit = { _, _ -> },
+    val onDroneActive: (Long, Boolean) -> Unit = { _, _ -> },
+    val onRemoveDrone: (Long) -> Unit = {},
+)
 
 /**
  * The fitting screen's state. [title] is the fit's name (EFT's "[Ship, title]"), [shipName] the hull's type name,
  * [stats] the engine's numbers (null while loading or when there are none, [note] then says why), [leftOut] the names
  * and lines of the EFT text that are not in the numbers. [edited]: the numbers are for the fit as changed here, not
- * as read; [module] is the module sheet, when open.
+ * as read; [module] is the module sheet, when open; [picker] a picker sheet.
  */
 data class FittingUi(
     val title: String? = null,
@@ -73,13 +130,17 @@ data class FittingUi(
     val leftOut: List<String> = emptyList(),
     val edited: Boolean = false,
     val module: OpenModule? = null,
+    val picker: PickerUi? = null,
+    /** The drone sheet, open on this drone type. */
+    val drone: Long? = null,
 )
 
 /**
  * The fitting simulator's first screen: one fit's numbers as EVE's fitting window gives them, in dense rows grouped like
  * its panels (offense, defense, capacitor, navigation, targeting, fitting, then the modules by rack). [pilot] null hides
  * the pilot chips and "Use current fit"; a pasted fit needs no pilot. A module row opens its sheet ([onModule], with
- * its index in the fit): its states, removing it, and swapping it for another of its kind.
+ * its index in the fit): its states, its charge, removing it, and swapping it for another of its kind. [edit] is the rest
+ * of the editor: a new fit from a picked hull, an empty slot's module picker, drones, and copying the fit as EFT.
  */
 @Composable
 fun FittingScreen(
@@ -96,25 +157,34 @@ fun FittingScreen(
     onRemove: (Int) -> Unit = {},
     onSwap: (Int, Long) -> Unit = { _, _ -> },
     onReset: () -> Unit = {},
+    edit: FitEditActions = FitEditActions(),
 ) = FlyPage(modifier, scroll) {
     if (pilot != null) PilotPicker(pilot, onPick)
+    val stats = ui.stats
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         PrimaryButton("Use current fit", onUseCurrent, Modifier.weight(1f), enabled = pilot != null && !ui.loading)
         SecondaryButton("Paste EFT", onPaste, Modifier.weight(1f), enabled = !ui.loading)
     }
-    val stats = ui.stats
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        SecondaryButton("New fit", edit.onNewFit, Modifier.weight(1f), enabled = !ui.loading)
+        SecondaryButton("Copy as EFT", edit.onCopyEft, Modifier.weight(1f), enabled = !ui.loading && stats?.ship != null)
+    }
     when {
         ui.loading -> SkeletonRows(rows = 6, label = "Working out the fit…")
-        stats != null -> FitBlocks(ui, stats, onModule, onReset)
-        else -> EmptyState(ui.note ?: "Use the current fit, or paste one copied from EVE or pyfa.", title = "No fit", icon = EchelonIcons.Fly)
+        stats != null -> FitBlocks(ui, stats, onModule, onReset, edit)
+        else -> EmptyState(ui.note ?: "Use the current fit, paste one copied from EVE or pyfa, or start a new one.", title = "No fit", icon = EchelonIcons.Fly)
     }
     val open = ui.module
     val module = open?.let { o -> stats?.modules?.firstOrNull { it.index == o.index } }
-    if (open != null && module != null) ModuleSheet(module, open, onCloseModule, { onState(module.index, it) }, { onRemove(module.index) }, { onSwap(module.index, it) })
+    if (open != null && module != null) ModuleSheet(module, open, onCloseModule, { onState(module.index, it) }, { onRemove(module.index) }, { onSwap(module.index, it) },
+        edit.onLoadCharge, { edit.onCharge(module.index, it) })
+    val drone = ui.drone?.let { t -> stats?.drones?.byType()?.firstOrNull { it.type == t } }
+    if (drone != null) Sheet(edit.onCloseDrone) { DroneOptions(drone, { edit.onDroneQty(drone.type, it) }, { edit.onDroneActive(drone.type, it) }, { edit.onRemoveDrone(drone.type) }, it) }
+    ui.picker?.let { p -> Sheet(edit.onClosePicker) { PickerContent(p, edit, it) } }
 }
 
 @Composable
-private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onReset: () -> Unit) {
+private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onReset: () -> Unit, edit: FitEditActions) {
     val c = Echelon.colors
     PrimaryPanel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -125,7 +195,8 @@ private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onRes
                 Text(SKILLS_NOTE, style = Echelon.type.label, color = c.textFaint)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Tag(if (ui.edited) "Edited" else if (ui.source == FitSource.Pasted) "Pasted" else "Current fit", tone = if (ui.edited) Tone.Accent else Tone.Neutral)
+                Tag(if (ui.edited) "Edited" else when (ui.source) { FitSource.Pasted -> "Pasted"; FitSource.New -> "New fit"; FitSource.Current -> "Current fit" },
+                    tone = if (ui.edited) Tone.Accent else Tone.Neutral)
                 if (ui.edited) LinkButton("Reset", onReset)
             }
         }
@@ -154,20 +225,34 @@ private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onRes
         meters(s.resources).forEachIndexed { i, m -> if (i > 0) Hairline(); MeterRow(m) }
         slotFigures(s.slots).forEach { Hairline(); FigureRow(it) }
     }
-    racks(s.modules).forEach { (title, list) ->
-        SectionHeader(title, count = list.size)
-        EchelonCard(padding = false) { list.forEachIndexed { i, m -> if (i > 0) Hairline(); ModuleRow(m) { onModule(m.index) } } }
-    }
-    if (s.drones.isNotEmpty()) {
-        SectionHeader("Drones", count = s.drones.sumOf { it.qty })
+    rackSections(s).forEach { r ->
+        SectionHeader(r.title, trailing = if (r.slot == "other") null else slotText(r.use), count = if (r.slot == "other") r.modules.size else null)
         EchelonCard(padding = false) {
-            s.drones.forEachIndexed { i, d ->
-                if (i > 0) Hairline()
-                ListRow(d.name, supporting = if (d.flying > 0) "${d.flying} in space" else "In the bay", leading = { TypeIcon(d.type, size = 32.dp) },
-                    trailing = { Text("×${d.qty}", style = Echelon.type.num, color = c.textMuted) })
-            }
+            r.modules.forEachIndexed { i, m -> if (i > 0) Hairline(); ModuleRow(m) { onModule(m.index) } }
+            repeat(r.empty) { i -> if (r.modules.isNotEmpty() || i > 0) Hairline(); AddRow(emptySlotText(r.slot)) { edit.onEmptySlot(r.slot) } }
         }
     }
+    // A hull without a drone bay gets no section, unless a pasted fit put drones in it anyway (the problems say so).
+    if (s.drones.isNotEmpty() || s.resources.droneBay.total > 0) {
+        val drones = s.drones.byType()
+        SectionHeader("Drones", count = drones.sumOf { it.qty })
+        EchelonCard(padding = false) {
+            drones.forEachIndexed { i, d ->
+                if (i > 0) Hairline()
+                ListRow(d.name, supporting = droneText(d), leading = { TypeIcon(d.type, size = 32.dp) },
+                    trailing = { Text("×${d.qty}", style = Echelon.type.num, color = c.textMuted) }, onClick = { edit.onDrone(d.type) })
+            }
+            if (drones.isNotEmpty()) Hairline()
+            AddRow("Add drones", edit.onAddDrones)
+        }
+    }
+}
+
+/** A row that adds something (an empty slot, drones): a plus where a fitted item has its icon. */
+@Composable
+private fun AddRow(text: String, onClick: () -> Unit) {
+    val c = Echelon.colors
+    ListRow(text, leading = { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Icon(EchelonIcons.Plus, null, Modifier.size(Dimens.iconSmall), tint = c.textFaint) } }, onClick = onClick)
 }
 
 @Composable
@@ -228,21 +313,29 @@ private fun ModuleRow(m: ModuleStats, onClick: () -> Unit) {
     ListRow(m.name, supporting = m.charge?.let { "Loaded: ${it.name}" }, leading = { TypeIcon(m.type, size = 32.dp) }, trailing = { Tag(stateLabel(m.state), tone = tone) }, onClick = onClick)
 }
 
-/** The module sheet over the fitting screen, holding [ModuleOptions]. */
+/** A sheet over the fitting screen; [content] gets the modifier that scrolls it, since a list of variants, charges or a picker's groups outgrows a phone. */
 @Composable
-private fun ModuleSheet(m: ModuleStats, open: OpenModule, onDismiss: () -> Unit, onState: (String) -> Unit, onRemove: () -> Unit, onSwap: (Long) -> Unit) {
+private fun Sheet(onDismiss: () -> Unit, content: @Composable (Modifier) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Echelon.colors.surface1) {
-        // A group can hold a few dozen variants, more than a phone's height: the sheet's content scrolls.
-        ModuleOptions(m, open, onState, onRemove, onSwap, Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl))
+        content(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl))
     }
 }
 
+/** The module sheet over the fitting screen, holding [ModuleOptions]. */
+@Composable
+private fun ModuleSheet(m: ModuleStats, open: OpenModule, onDismiss: () -> Unit, onState: (String) -> Unit, onRemove: () -> Unit, onSwap: (Long) -> Unit,
+    onLoadCharge: () -> Unit, onCharge: (Long?) -> Unit) = Sheet(onDismiss) { ModuleOptions(m, open, onState, onRemove, onSwap, it, onLoadCharge, onCharge) }
+
 /**
- * One module's options: its states as segments (only those it can take), Remove, and the variants of its group to swap
- * it for, the fitted one marked. Kept apart from the sheet so a snapshot can render it.
+ * One module's options: its states as segments (only those it can take), Remove, its charge (load one of those it takes,
+ * or unload), and the variants of its group to swap it for, the fitted one marked. Kept apart from the sheet so a
+ * snapshot can render it.
  */
 @Composable
-internal fun ModuleOptions(m: ModuleStats, open: OpenModule, onState: (String) -> Unit, onRemove: () -> Unit, onSwap: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun ModuleOptions(
+    m: ModuleStats, open: OpenModule, onState: (String) -> Unit, onRemove: () -> Unit, onSwap: (Long) -> Unit, modifier: Modifier = Modifier,
+    onLoadCharge: () -> Unit = {}, onCharge: (Long?) -> Unit = {},
+) {
     val c = Echelon.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -262,6 +355,23 @@ internal fun ModuleOptions(m: ModuleStats, open: OpenModule, onState: (String) -
             }
         }
         SecondaryButton("Remove from the fit", onRemove, Modifier.fillMaxWidth(), enabled = !open.busy)
+        val charges = open.charges
+        // Only modules that load something get a charge section; until their charges are read, a loaded one can still go.
+        if (m.charge != null || !charges.isNullOrEmpty()) {
+            SectionHeader("Charge", trailing = m.charge?.name ?: "None loaded")
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                if (!charges.isNullOrEmpty()) SecondaryButton(if (open.showCharges) "Hide charges" else "Load charge…", onLoadCharge, Modifier.weight(1f), enabled = !open.busy)
+                if (m.charge != null) SecondaryButton("Unload", { onCharge(null) }, Modifier.weight(1f), enabled = !open.busy)
+            }
+            if (open.showCharges && !charges.isNullOrEmpty()) EchelonCard(padding = false) {
+                charges.forEachIndexed { i, ch ->
+                    if (i > 0) Hairline()
+                    val loaded = ch.type == m.charge?.type
+                    ListRow(ch.name, leading = { TypeIcon(ch.type, size = 32.dp) }, trailing = if (loaded) ({ Tag("Loaded", tone = Tone.Accent) }) else null,
+                        onClick = if (loaded || open.busy) null else ({ onCharge(ch.type) }))
+                }
+            }
+        }
         SectionHeader("Swap for…", trailing = open.variants?.size?.takeIf { it > 1 }?.let { "${it - 1} other${if (it == 2) "" else "s"}" })
         open.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.warn) }
         if (open.busy) Text("Reading the module’s data…", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
@@ -280,6 +390,88 @@ internal fun ModuleOptions(m: ModuleStats, open: OpenModule, onState: (String) -
             }
         }
     }
+}
+
+/**
+ * One drone type's options: how many the fit carries, whether they fly, removing them. [onQty] gets a step (−1, +1).
+ * Kept apart from the sheet for a snapshot.
+ */
+@Composable
+internal fun DroneOptions(d: DroneStats, onQty: (Int) -> Unit, onActive: (Boolean) -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Echelon.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            TypeIcon(d.type, size = 40.dp, contentDescription = d.name)
+            Column(Modifier.weight(1f)) {
+                Text(d.name, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(droneText(d), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text(droneQtyText(d), Modifier.weight(1f), style = Echelon.type.num, color = c.text, maxLines = 1)
+            SecondaryButton("−", { onQty(-1) }, enabled = d.qty > 1)
+            SecondaryButton("+", { onQty(1) })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            ChoiceChip("In space", selected = d.active, onClick = { onActive(true) }, modifier = Modifier.weight(1f))
+            ChoiceChip("In the bay", selected = !d.active, onClick = { onActive(false) }, modifier = Modifier.weight(1f))
+        }
+        SecondaryButton("Remove from the fit", onRemove, Modifier.fillMaxWidth())
+    }
+}
+
+/**
+ * A picker's content: a search box over the category's groups; a group opens its types, and a type is the pick. While
+ * a query is typed the hits replace the groups. Kept apart from the sheet so a snapshot can render it.
+ */
+@Composable
+internal fun PickerContent(p: PickerUi, edit: FitEditActions, modifier: Modifier = Modifier) {
+    val c = Echelon.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Text(pickerTitle(p.kind, p.rack), style = MaterialTheme.typography.titleSmall, color = c.text)
+        OutlinedTextField(
+            p.query, edit.onQuery, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text(searchLabel(p.kind)) },
+            leadingIcon = { Icon(EchelonIcons.Search, null, Modifier.size(18.dp), tint = c.textMuted) },
+            trailingIcon = { if (p.query.isNotEmpty()) IconButton({ edit.onQuery("") }) { Icon(EchelonIcons.Close, "Clear search", Modifier.size(18.dp), tint = c.textMuted) } },
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text),
+        )
+        p.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.warn) }
+        if (p.busy) Text("Checking where it goes…", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        val pick: (Long, String) -> Unit = { id, name -> if (!p.busy) edit.onPick(id, name) }
+        val groups = p.groups
+        val items = p.items
+        when {
+            p.searching -> {
+                val hits = p.hits
+                when {
+                    hits == null -> SkeletonRows(rows = 3, label = "Searching…")
+                    hits.isEmpty() -> Text("Nothing by that name in what has been read. Open a group first, or type the full name.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                    else -> PickList(hits) { h ->
+                        if (h.kind == HitKind.Group) ListRow(h.name, supporting = "Group", onClick = { edit.onGroup(h.id.toInt(), h.name) })
+                        else ListRow(h.name, supporting = h.context, leading = { TypeIcon(h.id, size = 32.dp) }, onClick = { pick(h.id, h.name) })
+                    }
+                }
+            }
+            p.groupId != null -> {
+                LinkButton("All groups", edit.onAllGroups)
+                SectionHeader(p.groupName ?: "Group", count = items?.size)
+                when {
+                    items == null -> SkeletonRows(rows = 4, label = "Reading the group…")
+                    items.isEmpty() -> Text("This group has nothing EVE lists.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                    else -> PickList(items) { t -> ListRow(t.name, leading = { TypeIcon(t.id, size = 32.dp) }, onClick = { pick(t.id, t.name) }) }
+                }
+            }
+            groups == null -> SkeletonRows(rows = 6, label = "Reading EVE’s groups…")
+            groups.isEmpty() -> Text(if (p.note == null) "EVE lists nothing here." else "Close this and try again in a moment.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            else -> PickList(groups) { g -> ListRow(g.name, supporting = typeCount(g.typeIds.size), onClick = { edit.onGroup(g.id, g.name) }) }
+        }
+    }
+}
+
+@Composable
+private fun <T> PickList(rows: List<T>, row: @Composable (T) -> Unit) = EchelonCard(padding = false) {
+    rows.forEachIndexed { i, r -> if (i > 0) Hairline(); row(r) }
 }
 
 /** A box to paste an EFT fit into (EVE's and pyfa's "copy to clipboard"); [text] may come filled from the clipboard. */
