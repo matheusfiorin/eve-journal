@@ -129,6 +129,8 @@ fun ExploreScreen(ui: ExploreUi, now: Long, actions: ExploreActions, canSend: Bo
     // The ranking resolves like a probe scan when the first results arrive; a changed setting doesn't replay it.
     val sweep = rememberScanSweep(r?.let { true })
     val openRow = r?.rows?.firstOrNull { it.system.id == ui.open }
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
     PlannerScaffold(
         params = listOf(
             Param("From", startLabel(ui.starts, s.from), changed = s.from != home),
@@ -149,7 +151,7 @@ fun ExploreScreen(ui: ExploreUi, now: Long, actions: ExploreActions, canSend: Bo
                 EmptyState("High-sec is the safe place to start.", title = "Pick at least one security band", icon = EchelonIcons.Search,
                     action = { SecondaryButton("Use high-sec", { actions.settings(s.copy(bands = setOf("hi"))) }) })
             }
-            ui.problem != null -> item("state") { ErrorState("Couldn’t rank systems", ui.problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            problem != null -> item("state") { ErrorState("Couldn’t rank systems", problem, action = { SecondaryButton("Try again", actions.retry) }) }
             r == null -> item("state") { SkeletonRows(rows = 5, label = "Reading traffic across New Eden…") }
             else -> results(ui, r, now, actions, canSend, sweep)
         }

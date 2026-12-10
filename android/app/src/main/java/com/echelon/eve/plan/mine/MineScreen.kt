@@ -94,6 +94,8 @@ fun MineScreen(ui: MineUi, actions: MineActions, modifier: Modifier = Modifier, 
     val home = ui.starts.firstOrNull()?.first ?: s.from
     val me = r?.me
     val openBelt = me?.sites?.firstOrNull { it.system.id == ui.open }
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
     PlannerScaffold(
         params = listOf(
             Param("From", startLabel(ui.starts, s.from), changed = s.from != home),
@@ -109,7 +111,7 @@ fun MineScreen(ui: MineUi, actions: MineActions, modifier: Modifier = Modifier, 
         sheets = { if (me != null && openBelt != null) BeltDetail(openBelt, me, ui, actions) },
     ) {
         when {
-            ui.problem != null -> item("state") { ErrorState("Couldn’t rank belts", ui.problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            problem != null -> item("state") { ErrorState("Couldn’t rank belts", problem, action = { SecondaryButton("Try again", actions.retry) }) }
             r == null -> item("state") { SkeletonRows(rows = 5, label = "Pricing ore…") }
             !r.ready || me == null -> item("state") { EmptyState("The hourly pipeline prices ore on its next run.", title = "No ore prices yet", icon = EchelonIcons.Search) }
             else -> results(ui, r, me, actions)

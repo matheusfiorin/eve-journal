@@ -125,6 +125,8 @@ fun BuildScreen(ui: BuildUi, actions: BuildActions, modifier: Modifier = Modifie
     val home = ui.starts.firstOrNull()?.first ?: s.system
     val budget = parseIsk(s.budget)
     val openPick = r?.picks?.firstOrNull { it.bp == ui.open }
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
     PlannerScaffold(
         params = listOf(
             Param("From", startLabel(ui.starts, s.system), changed = s.system != home),
@@ -140,7 +142,7 @@ fun BuildScreen(ui: BuildUi, actions: BuildActions, modifier: Modifier = Modifie
         sheets = { if (openPick != null) PickDetail(openPick, ui, actions) },
     ) {
         when {
-            ui.problem != null -> item("state") { ErrorState("Couldn’t price blueprints", ui.problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            problem != null -> item("state") { ErrorState("Couldn’t price blueprints", problem, action = { SecondaryButton("Try again", actions.retry) }) }
             r == null -> item("state") { SkeletonRows(rows = 5, label = "Pricing starter blueprints…") }
             !r.ready -> item("state") { EmptyState("The hourly pipeline prices starter blueprints on its next run.", title = "No blueprint prices yet", icon = EchelonIcons.Plan) }
             else -> results(ui, r, actions)
@@ -203,7 +205,7 @@ private fun PlannerScope.results(ui: BuildUi, r: BuildResult, actions: BuildActi
         }
     }
     item("wing") { CollapsibleSection("Wing build plan", count = r.wing.count { it.chosen.isNotEmpty() }) { WingPlan(r) } }
-    r.guide?.let { g -> item("guide") { CollapsibleSection("Build guide") { Guide(g) } } }
+    r.guide?.let { g -> item("guide") { CollapsibleSection("Build guide") { GuideCard(g) } } }
     val facilities = r.facilities.build.map { "Build" to it } + r.facilities.research.map { "Research (ME)" to it }
     item("facilities") {
         CollapsibleSection("Facilities", count = facilities.size) {
@@ -320,7 +322,7 @@ private fun PickDetail(p: Pick, ui: BuildUi, actions: BuildActions) {
 }
 
 @Composable
-private fun Guide(g: Guide) {
+private fun GuideCard(g: Guide) {
     val c = Echelon.colors
     EchelonCard {
         Text(g.stage, style = MaterialTheme.typography.titleMedium, color = c.text)

@@ -134,6 +134,8 @@ fun TradeScreen(ui: TradeUi, actions: TradeActions, modifier: Modifier = Modifie
     val home = ui.starts.firstOrNull()?.first ?: s.from
     val budget = parseIsk(s.budget)
     val cargo = s.cargo.replace(",", "").toDoubleOrNull()
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
     PlannerScaffold(
         params = listOf(
             Param("From", startLabel(ui.starts, s.from), changed = s.from != home),
@@ -149,7 +151,7 @@ fun TradeScreen(ui: TradeUi, actions: TradeActions, modifier: Modifier = Modifie
         sheets = { if (r != null) OpenDetail(ui, r, actions) },
     ) {
         when {
-            ui.problem != null -> item("state") { ErrorState("Couldn’t scan the market", ui.problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            problem != null -> item("state") { ErrorState("Couldn’t scan the market", problem, action = { SecondaryButton("Try again", actions.retry) }) }
             r == null -> item("state") { SkeletonRows(rows = 5, label = "Scanning stations…") }
             !r.ready -> item("state") { EmptyState("The hourly pipeline stores its first scan on its next run.", title = "No market data yet", icon = EchelonIcons.Swap) }
             else -> results(ui, r, actions)
@@ -220,8 +222,9 @@ private fun PlannerScope.results(ui: TradeUi, r: TradeResult, actions: TradeActi
         }
         else -> {
             val list = sortedBuilds(r.builds, s.sort)
+            val recipesError = r.recipesError
             when {
-                r.recipesError != null -> item("list") { ErrorState("Manufacturing data is missing", r.recipesError, tone = Tone.Warn) }
+                recipesError != null -> item("list") { ErrorState("Manufacturing data is missing", recipesError, tone = Tone.Warn) }
                 list.isEmpty() -> item("list") { EmptyState("It appears after the next hourly scan.", title = "No manufacturing data yet", icon = EchelonIcons.Swap) }
                 else -> item("list") {
                     val c = Echelon.colors

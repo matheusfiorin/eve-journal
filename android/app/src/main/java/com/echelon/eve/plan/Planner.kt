@@ -65,6 +65,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -138,8 +139,14 @@ fun PlannerScaffold(
     val pad = PaddingValues(start = Layout.gutter, end = Layout.gutter, top = Layout.pageTop, bottom = Layout.pageBottom)
     Column(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))) {
         ParamBar(params, adjustChanged, onOpen = { adjusting = true })
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Echelon.colors.accent, trackColor = Color.Transparent)
-        else Hairline()
+        // A fixed 2 dp slot, so the list doesn't shift when a recalculation starts or ends. Reduced motion gets a still line.
+        Box(Modifier.fillMaxWidth().height(2.dp), contentAlignment = Alignment.BottomCenter) {
+            when {
+                !busy -> Hairline()
+                Echelon.reduceMotion -> Box(Modifier.fillMaxSize().background(Echelon.colors.accent))
+                else -> LinearProgressIndicator(Modifier.fillMaxSize(), color = Echelon.colors.accent, trackColor = Color.Transparent)
+            }
+        }
         if (scroll) {
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = pad, verticalArrangement = Arrangement.spacedBy(Layout.blockGap)) {
                 LazyPlannerScope(this).content()
@@ -182,13 +189,14 @@ fun ParamPill(
     icon: ImageVector? = null,
     badge: Int = 0,
     description: String = "$label: $value",
+    clickLabel: String = "Adjust",
 ) {
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.control)
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier.defaultMinSize(minHeight = Dimens.touch)
-            .clickable(interactionSource = interaction, indication = null, onClickLabel = "Adjust", role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, onClickLabel = clickLabel, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -300,13 +308,15 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
 fun SortPill(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        ParamPill("Sort", options.firstOrNull { it.first == selected }?.second ?: options.firstOrNull()?.second ?: "", { open = true })
+        ParamPill("Sort", options.firstOrNull { it.first == selected }?.second ?: options.firstOrNull()?.second ?: "", { open = true }, clickLabel = "Change sort")
         DropdownMenu(open, { open = false }) {
             options.forEach { (k, label) ->
+                val chosen = k == selected
                 DropdownMenuItem(
                     text = { Text(label, style = MaterialTheme.typography.bodyMedium) },
                     onClick = { open = false; onSelect(k) },
-                    trailingIcon = if (k == selected) ({ Icon(EchelonIcons.Check, null, Modifier.size(Dimens.iconSmall), tint = Echelon.colors.accent) }) else null,
+                    modifier = Modifier.semantics { this.selected = chosen },
+                    trailingIcon = if (chosen) ({ Icon(EchelonIcons.Check, null, Modifier.size(Dimens.iconSmall), tint = Echelon.colors.accent) }) else null,
                 )
             }
         }
@@ -324,8 +334,8 @@ fun CollapsibleSection(title: String, modifier: Modifier = Modifier, count: Int?
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Dimens.touch)
-                .clickable(onClickLabel = if (open) "Close" else "Open", role = Role.Button) { open = !open }
-                .semantics { heading(); stateDescription = if (open) "Open" else "Closed" },
+                .clickable(onClickLabel = if (open) "Collapse" else "Expand", role = Role.Button) { open = !open }
+                .semantics { heading(); stateDescription = if (open) "Expanded" else "Collapsed" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             EchelonStripes(height = 9.dp)
