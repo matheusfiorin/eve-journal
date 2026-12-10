@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -20,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.plan.Fact
 import com.echelon.eve.plan.PlanPage
@@ -45,6 +43,7 @@ import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.format.IskKeyboard
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.duration
@@ -124,7 +123,7 @@ fun BuildScreen(ui: BuildUi, actions: BuildActions, modifier: Modifier = Modifie
             ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.system, onClick = { actions.settings(s.copy(system = id)) }) }
         }
         OutlinedTextField(s.budget, { actions.settings(s.copy(budget = it)) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), singleLine = true, label = { Text("Budget (ISK)") },
-            supportingText = parseIsk(s.budget)?.let { { Text(format(it.toDouble(), Kind.Isk)) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            supportingText = parseIsk(s.budget)?.let { { Text(format(it.toDouble(), Kind.Isk)) } }, keyboardOptions = IskKeyboard,
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text))
         ui.result?.categories?.takeIf { it.isNotEmpty() }?.let { cats ->
             Text("Category", style = Echelon.type.label, color = c.textMuted)
