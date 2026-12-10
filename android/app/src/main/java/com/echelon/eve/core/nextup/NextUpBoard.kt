@@ -83,8 +83,9 @@ class NextUpBoard(private val scope: CoroutineScope, private val settle: Long = 
                         _state.value = load()
                         done = v
                     } catch (e: CancellationException) { throw e } catch (_: Exception) {
-                        // The last list stays (a first failure shows as loaded with nothing to suggest); the next change tries again.
-                        _state.update { it.copy(loaded = true) }
+                        // The last list stays; a first failure ends the loading as a failed market (a hint, not a
+                        // skeleton that never resolves). The next change tries again.
+                        _state.update { if (it.loaded) it else it.copy(loaded = true, market = NextUpMarket.Failed) }
                         done = v
                     }
                 }

@@ -57,6 +57,8 @@ class NextUpBoardTest {
         board.refresh(); advanceUntilIdle()
         assertTrue(board.state.value.loaded)
         assertEquals(listOf(row), board.state.value.steps)
+        // A later failure keeps the list as it was, market included.
+        assertEquals(NextUpMarket.Loading, board.state.value.market)
     }
 
     @Test fun aFirstFailureStillEndsTheLoading() = runTest {
@@ -65,6 +67,7 @@ class NextUpBoardTest {
         board.install { error("bridge down") }
         advanceUntilIdle()
         assertTrue(board.state.value.loaded)
+        assertEquals(NextUpMarket.Failed, board.state.value.market)
         assertEquals(emptyList<NextUpStep>(), board.state.value.steps)
     }
 }
