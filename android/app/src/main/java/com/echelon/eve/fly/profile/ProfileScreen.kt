@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.FlyPage
 import com.echelon.eve.ui.EchelonIcons
@@ -31,6 +32,8 @@ import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.components.Tag
+import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.format
@@ -92,6 +95,8 @@ private fun HeroCard(pilot: Pilot, ui: ProfileUi) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                // The same title the website shows on the Bridge; nothing while the skill groups are still unknown.
+                (ui.pilotTitle as? PilotTitle.Known)?.let { Tag(it.title, tone = Tone.Accent) }
                 val race = RACES[info.raceId] ?: "Unknown"
                 val bloodline = BLOODLINES[info.bloodlineId] ?: ""
                 val gender = info.gender?.replaceFirstChar { it.uppercase() } ?: ""

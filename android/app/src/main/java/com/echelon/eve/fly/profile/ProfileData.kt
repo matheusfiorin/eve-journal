@@ -3,10 +3,14 @@ package com.echelon.eve.fly.profile
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.api.await
+import com.echelon.eve.core.data.PilotTitle
+import com.echelon.eve.core.data.pilotTitles
 import com.echelon.eve.core.esi.EveNames
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.Skills
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -50,6 +54,8 @@ data class ProfileUi(
     val pilot: Pilot? = null,
     val info: CharacterPublicInfo? = null,
     val attributes: CharacterAttributes? = null,
+    /** The website's title ("Veteran Industrialist"): rank from total SP, specialty from the strongest role. */
+    val pilotTitle: PilotTitle = PilotTitle.None,
     val totalSp: Long? = null,
     val unallocatedSp: Long? = null,
     val corpHistory: List<CorpHistoryEntry> = emptyList(),
@@ -70,9 +76,11 @@ val BLOODLINES = mapOf(
 class ProfileLoader(private val c: AppContainer) {
     private val names get() = c.eveNames
 
-    suspend fun load(pilot: Pilot): ProfileUi {
+    suspend fun load(pilot: Pilot): ProfileUi = coroutineScope {
         val state = c.pilots.state(pilot)
         val skills: Skills? = state.private?.skills ?: state.public?.skills
+        // The first time, the title waits on the skill groups from ESI: fetch them beside the rest, not after.
+        val title = async { c.pilotTitles.of(skills) }
 
         val info = runCatching {
             names.get("characters/${pilot.id}/")?.let {
@@ -90,10 +98,11 @@ class ProfileLoader(private val c: AppContainer) {
             listOfNotNull(info?.corporationId, info?.allianceId)
         if (idsToResolve.isNotEmpty()) names.resolve(idsToResolve.distinct())
 
-        return ProfileUi(
+        ProfileUi(
             pilot = pilot,
             info = info,
             attributes = attributes,
+            pilotTitle = title.await(),
             totalSp = skills?.totalSp,
             unallocatedSp = skills?.unallocatedSp,
             corpHistory = history,
