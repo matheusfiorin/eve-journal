@@ -241,9 +241,12 @@ type ids are in `android/FLY_TIMERS.md`.
   time axis), a Jump radar (systems by jumps from here) and one card per system with ring countdowns, here first.
   Notifications name the system ("Gas site in Tama").
 - Cockpit (`fly/cockpit`): the screen to keep open while playing — where you are (security warnings on entering
-  low/null), the next timer, the wingmate, and one-tap calls and timers. It is the Fly tab's root (`CockpitHome`: a
-  strip of shortcuts to Timers with how many run, Wing with a dot while a session runs, and Current fit, over
-  `CockpitRoute`), so the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
+  low/null), the next timer, the wingmate, and one-tap calls and timers. Flat sections with a hairline under each, no
+  panels: the latest change as a strip, the security as a solid block beside the system, the ship's row, the next
+  timer's countdown as the main figure (`numHero`), the wingmate's row; the 2-column grid of 64 dp buttons pinned at
+  the bottom. Empty states are one quiet line. It is the Fly tab's root (`CockpitHome`: a strip of shortcuts in equal
+  cells to Timers with how many run, Wing with a dot while a session runs, and Current fit, over `CockpitRoute`), so
+  the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
   runs (`keepAwake`); `CockpitActivity` always does. `CockpitLive` polls `GET /api/live` while the Cockpit is started
   (so on every app start with a connected pilot; the e2e backend serves it). The same screen runs as `CockpitActivity`
   (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app on a screen through
