@@ -191,7 +191,7 @@ fun FittingRoute(ctx: ScreenContext) {
         },
         onReset = { clearEdits() },
         edit = FitEditActions(
-            onNewFit = { open = null; drone = null; picker = PickerUi(PickKind.Hull) },
+            onNewFit = { pick?.cancel(); pick = null; open = null; drone = null; picker = PickerUi(PickKind.Hull) },
             onCopyEft = {
                 val fit = current
                 // The numbers on screen can be for the fit before a change still being worked out: then the fit as it
@@ -249,7 +249,9 @@ fun FittingRoute(ctx: ScreenContext) {
             onCharge = { i, charge -> current?.let { change(it.withCharge(i, charge)) }; open = null },
             onDrone = { type -> if (current?.drones?.any { it.type == type } == true) { open = null; drone = type } },
             onCloseDrone = { drone = null },
-            onDroneQty = { type, more -> current?.let { change(it.plusDrones(type, more)) } },
+            onDroneQty = { type, more ->
+                current?.let { val next = it.plusDrones(type, more); change(next); if (next.drones.none { d -> d.type == type }) drone = null }
+            },
             onDroneActive = { type, active -> current?.let { change(it.withDronesActive(type, active)) } },
             onRemoveDrone = { type -> current?.let { change(it.withDrones(type, 0)) }; drone = null },
         ),
