@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:colorAccent">@color/accent</item>
     </style>
-    <!-- The splash: the formation assembles on ink (avd_splash), then MainActivity hands over with a lift and a fade. -->
+    <!-- The splash: the formation assembles on the hull (avd_splash), then MainActivity hands over with a lift and a fade. -->
     <style name="Theme.Echelon.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/bg</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/avd_splash</item>

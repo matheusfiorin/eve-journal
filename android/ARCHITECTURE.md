@@ -305,7 +305,9 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   wingman, beacon), `Wordmark`, `EchelonStripes`, `Dart` (the pilot marker in `PilotBadge`/`WingChip`). The launcher
   icon (`ic_launcher_background`/`_foreground`/`_monochrome` for themed icons), `ic_emblem`, the notification
   silhouette `ic_stat_echelon` and the splash (`avd_splash`: the same assembly, then a lift-and-fade hand-off in
-  `MainActivity`) share the emblem's geometry.
+  `MainActivity`) share the emblem's geometry, flat in the Hull palette: Fiofka's dart `#F0BB5C`, Decxus's
+  `#5CD3DE`, the arc `#9AA5AC`, the beacon `#E4EAEE`, on the hull `#1D2125` with one `#3A4249` hairline ring (no
+  glows or gradients). The app shortcut icons are `#4A545C`, since launchers draw them on a light disc.
 - Components (`ui.components`): `EchelonCard` (`shape`, `onClickLabel`; sinks under the finger when clickable),
   `PrimaryPanel` (flat, chamfered, tick ruler: one per screen), `SectionHeader` (one line: title, a count or short note
   on the right, an action), `Hairline`, `StatTile`/`StatRow`,
