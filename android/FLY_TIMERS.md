@@ -86,3 +86,14 @@ class (the gate map is known space), so the card says "J-space" with the system 
 A Sleeper timer still counting (or paused) is shared with the wingmate and its clock can't be got back, so the Cockpit's Sleeper
 gas button restarts it only on a second tap within 3 s (`QuickTimer.restartAllowed`, `RESTART_ARM_MS`): the first tap arms the
 button ("Tap again"). `CockpitControl.cycleFromOutside` (the widget, the Mining cycle tile and shortcut) never resets one.
+
+## Home-screen widgets
+
+Two widgets show the timers. The Cockpit widget (4×2, `fly/cockpit/CockpitWidget.kt`) lists up to three, with where the pilot
+is. The Timer widget (2×2, `fly/widgets/TimerWidget.kt`) shows one timer big: the next to end, yours or the wingmate's, in the
+Timers screen's order (running first, soonest end first, then paused), with "+N" for the others still going. Its one button
+pauses or resumes the flying pilot's own timer (the PiP's path through `TimerService`; the wingmate's timers get no button,
+since only the owner may change a timer), or starts the next mining cycle when nothing runs (`CockpitControl.cycleFromOutside`).
+A tap elsewhere opens Timers. What it shows is `timerWidgetFace` (`TimerWidgetFaceTest`); `drawTimerFace` writes it into
+RemoteViews, and into real views in `TimerWidgetSnapshotTest`, so the golden is drawn by the widget's own code. Both widgets
+count down with a system chronometer and are redrawn by their `watch` (from `FlyFeature.start`) on every change and at each end.
