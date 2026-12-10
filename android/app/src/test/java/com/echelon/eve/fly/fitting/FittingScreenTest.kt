@@ -96,6 +96,51 @@ class FittingScreenTest {
         assertEquals(listOf("Active", "Overheated", "Offline", "Online"), listOf("active", "overload", "offline", "online").map(::stateLabel))
     }
 
+    @Test fun racksListTheirModulesThenTheirFreeSlots() {
+        val s = FitStats(
+            slots = Slots(high = Use(1.0, 4.0), mid = Use(0.0, 3.0), low = Use(3.0, 3.0), rig = Use(0.0, 0.0)),
+            modules = listOf(ModuleStats(1, 484, "Gun", "high"), ModuleStats(0, 1, "A", "low"), ModuleStats(2, 2, "B", "low"), ModuleStats(3, 3, "C", "low"), ModuleStats(4, 9, "Odd", null)),
+        )
+        val r = rackSections(s)
+        assertEquals(listOf("High slots", "Mid slots", "Low slots", "Other"), r.map { it.title })
+        assertEquals(listOf(3, 3, 0, 0), r.map { it.empty })
+        assertEquals(listOf("A", "B", "C"), r[2].modules.map { it.name })
+        assertEquals("1 / 4", slotText(r[0].use))
+        // A hull's empty racks still show, so a new fit has somewhere to start; a rack it lacks does not.
+        assertEquals(listOf("high", "mid", "low"), rackSections(FitStats(slots = Slots(high = Use(0.0, 2.0), mid = Use(0.0, 1.0), low = Use(0.0, 1.0)))).map { it.slot })
+        assertEquals(listOf("Empty high slot", "Empty mid slot", "Empty rig slot", "Empty subsystem slot"), listOf("high", "mid", "rig", "sub").map(::emptySlotText))
+    }
+
+    @Test fun dronesSayWhereTheyAre() {
+        assertEquals("In space", droneText(DroneStats(2486, "Warrior I", qty = 2, flying = 2)))
+        assertEquals("1 of 2 in space", droneText(DroneStats(2486, "Warrior I", qty = 2, flying = 1)))
+        assertEquals("Kept in the bay", droneText(DroneStats(2486, "Warrior I", qty = 2, active = false)))
+        assertEquals("None can launch", droneText(DroneStats(2486, "Warrior I", qty = 2, flying = 0)))
+    }
+
+    @Test fun pickersSayWhatTheyPick() {
+        assertEquals("New fit: pick a hull", pickerTitle(PickKind.Hull, null))
+        assertEquals("Fit the empty low slot", pickerTitle(PickKind.Module, "low"))
+        assertEquals("Add drones", pickerTitle(PickKind.Drone, null))
+        assertEquals(listOf("Search ships", "Search modules", "Search drones"), PickKind.entries.map(::searchLabel))
+        assertEquals(listOf("1 type", "12 types"), listOf(1, 12).map(::typeCount))
+    }
+
+    @Test fun eftArgsCarryRowsByRackWithChargesAndNames() {
+        val stats = FitStats(
+            ship = TypeRef(587, "Rifter"),
+            modules = listOf(ModuleStats(0, 484, "Gun", "high", charge = TypeRef(185, "EMP S")), ModuleStats(1, 12052, "AB", "mid"), ModuleStats(2, 484, "Gun", "high"), ModuleStats(3, 5, "Odd", null)),
+            drones = listOf(DroneStats(2486, "Warrior I", qty = 2), DroneStats(2488, "Hobgoblin I", qty = 0)),
+        )
+        val args = eftArgs(stats, "Brawler")!!
+        assertEquals("[[484,\"HiSlot0\",1],[185,\"HiSlot0\",1],[484,\"HiSlot1\",1],[12052,\"MedSlot0\",1],[2486,\"DroneBay\",2]]", args.getValue("items").toString())
+        assertEquals("[185]", args.getValue("charges").toString())
+        assertEquals("{\"587\":\"Rifter\",\"484\":\"Gun\",\"185\":\"EMP S\",\"12052\":\"AB\",\"2486\":\"Warrior I\"}", args.getValue("names").toString())
+        assertEquals("\"Brawler\"", args.getValue("title").toString())
+        assertNull(eftArgs(FitStats(), null))
+        assertFalse(eftArgs(stats, " ")!!.containsKey("title"))
+    }
+
     @Test fun eftOutcomesBecomePlainNotes() {
         assertEquals("EVE doesn’t know a ship called Rifterr.", eftNote(EftResult.UnknownShip("Rifterr")))
         assertTrue(eftNote(EftResult.NotEft)!!.startsWith("That text isn’t an EFT fit"))

@@ -172,6 +172,16 @@ class FittingEngine(
         return bridge.callRaw("fitting.canLoad", buildJsonObject { put("module", module); put("charge", charge) }.toString()) == "true"
     }
 
+    /**
+     * The fit as EFT text ("[Ship, title]", lows, mids, highs, rigs, subsystems, drones), written by the web's fit.eft from
+     * the numbers worked out for it, so the names are the engine's; null without a hull. EFT has no word for a module's
+     * state, so an offline module is written like any other.
+     */
+    suspend fun eft(stats: FitStats, title: String? = null): String? {
+        val args = eftArgs(stats, title) ?: return null
+        return bridge.call("fit.eft", args).jsonPrimitive.content
+    }
+
     /** Reads an EFT text (EVE's or pyfa's "copy to clipboard"): names are looked up in EVE, slots come from each item's data. */
     suspend fun importEft(text: String): EftResult {
         val parsedText = bridge.callRaw("fitting.parseEft", buildJsonObject { put("text", text) }.toString())
@@ -188,6 +198,36 @@ class FittingEngine(
         val read = json.decodeFromString<FromEft>(bridge.callRaw("fitting.fromEft", args.toString()))
         if (read.fit.ship == null) return EftResult.UnknownShip(parsed.ship)
         return EftResult.Read(ImportedFit(parsed.title, read.fit, read.cargo, read.unknown, parsed.problems))
+    }
+}
+
+private val FLAGS = mapOf("high" to "HiSlot", "mid" to "MedSlot", "low" to "LoSlot", "rig" to "RigSlot", "sub" to "SubSystemSlot")
+
+/**
+ * fit.eft's input for a fit's numbers: the item rows a ship's contents come in ([type, location flag, quantity]), a
+ * loaded charge on its module's flag, with the names and the charge types. Modules in no known rack are left out, since
+ * EFT places a module by its block. Null without a hull.
+ */
+fun eftArgs(stats: FitStats, title: String? = null): JsonObject? {
+    val ship = stats.ship ?: return null
+    val names = mutableMapOf(ship.type to ship.name)
+    val charges = mutableSetOf<Long>()
+    val rows = buildList {
+        stats.modules.filter { it.slot in FLAGS }.groupBy { it.slot }.forEach { (slot, list) ->
+            list.sortedBy { it.index }.forEachIndexed { n, m ->
+                val flag = "${FLAGS.getValue(slot!!)}$n"
+                add(listOf(JsonPrimitive(m.type), JsonPrimitive(flag), JsonPrimitive(1))); names[m.type] = m.name
+                m.charge?.let { ch -> add(listOf(JsonPrimitive(ch.type), JsonPrimitive(flag), JsonPrimitive(1))); names[ch.type] = ch.name; charges += ch.type }
+            }
+        }
+        stats.drones.filter { it.qty > 0 }.forEach { d -> add(listOf(JsonPrimitive(d.type), JsonPrimitive("DroneBay"), JsonPrimitive(d.qty))); names[d.type] = d.name }
+    }
+    return buildJsonObject {
+        put("ship", ship.type)
+        title?.takeIf { it.isNotBlank() }?.let { put("title", it) }
+        put("items", JsonArray(rows.map(::JsonArray)))
+        put("charges", JsonArray(charges.map { JsonPrimitive(it) }))
+        put("names", JsonObject(names.entries.associate { (id, n) -> id.toString() to JsonPrimitive(n) }))
     }
 }
 
