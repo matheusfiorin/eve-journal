@@ -39,6 +39,7 @@ import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.format.IskKeyboard
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.format
@@ -127,7 +128,7 @@ fun TradeScreen(ui: TradeUi, actions: TradeActions, modifier: Modifier = Modifie
             val colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text)
             OutlinedTextField(s.cargo, { actions.settings(s.copy(cargo = it)) }, Modifier.weight(1f), singleLine = true, label = { Text("Cargo (m³)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = colors)
             OutlinedTextField(s.budget, { actions.settings(s.copy(budget = it)) }, Modifier.weight(1f), singleLine = true, label = { Text("Budget (ISK)") },
-                supportingText = parseIsk(s.budget)?.let { { Text(format(it.toDouble(), Kind.Isk)) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), colors = colors)
+                supportingText = parseIsk(s.budget)?.let { { Text(format(it.toDouble(), Kind.Isk)) } }, keyboardOptions = IskKeyboard, colors = colors)
         }
     }
     val r = ui.result

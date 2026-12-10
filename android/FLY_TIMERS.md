@@ -82,3 +82,7 @@ a mining hull offers the mining timer (repeating, from the fit). Never started a
 class (the gate map is known space), so the card says "J-space" with the system name. Quick Settings tiles: Mining cycle, Gas timer
 (start, or show and stop). Static shortcuts: Gas timer, Mining cycle, Cockpit. On Android 16 the ongoing notification uses
 `Notification.ProgressStyle` with a segment per stretch and a point at each warning (guarded by `SDK_INT >= 36`).
+
+A Sleeper timer still counting (or paused) is shared with the wingmate and its clock can't be got back, so the Cockpit's Sleeper
+gas button restarts it only on a second tap within 3 s (`QuickTimer.restartAllowed`, `RESTART_ARM_MS`): the first tap arms the
+button ("Tap again"). `CockpitControl.cycleFromOutside` (the widget, the Mining cycle tile and shortcut) never resets one.

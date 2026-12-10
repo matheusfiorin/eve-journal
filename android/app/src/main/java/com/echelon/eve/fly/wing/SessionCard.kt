@@ -309,7 +309,7 @@ fun AddIskForm(onAdd: (Long, String) -> Unit, modifier: Modifier = Modifier, ini
                 else -> "Takes ${iskShort(-parsed.toDouble())} ISK off the session."
             }) },
             isError = amount.isNotBlank() && parsed == null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), colors = fieldColors,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             QUICK_ADDS.forEach { q -> ChoiceChip("+${iskShort(q.toDouble())}", selected = false, onClick = { amount = quickAddAmount(amount, q) }) }

@@ -124,6 +124,17 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/isk_widget_info" />
         </receiver>
+        <receiver
+            android:name=".fly.widgets.SummaryWidget"
+            android:exported="false"
+            android:label="@string/summary_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/summary_widget_info" />
+        </receiver>
         <!-- Quick Settings tile "Mining cycle": restart (or start) the flying pilot's mining timer from the shade. -->
         <service
             android:name=".fly.cockpit.CockpitTile"
