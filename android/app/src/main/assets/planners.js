@@ -479,7 +479,39 @@
     const needle = query.trim().toLocaleLowerCase();
     return entries3.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
   }
+  function queueState(queue, now = Date.now()) {
+    if (!Array.isArray(queue)) return null;
+    const pending = queue.filter((q) => !q.finish_date || Date.parse(q.finish_date) > now);
+    if (!pending.length) return { kind: "empty", pending };
+    const active = pending.find((q) => Date.parse(q.start_date) <= now && Date.parse(q.finish_date) > now);
+    const ends = pending.map((q) => Date.parse(q.finish_date)).filter(Number.isFinite);
+    const end = ends.length ? Math.max(...ends) : null;
+    if (!active) return { kind: "paused", pending, end };
+    return { kind: end - now < 864e5 ? "ending" : "ok", pending, active, end };
+  }
   var levelOf = (skills, id) => skills?.skills?.find((s) => s.skill_id === id)?.active_skill_level || 0;
+  function compactNumber(value) {
+    if (!Number.isFinite(value)) return "—";
+    const abs = Math.abs(value);
+    for (const [n, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]]) if (abs >= n) return `${(value / n).toFixed(abs / n >= 100 ? 0 : 1)}${unit}`;
+    return Math.round(value).toLocaleString("en-US");
+  }
+  var duration = (sec) => {
+    const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    return d ? `${d}d ${h % 24}h` : h ? `${h}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m} min`;
+  };
+  var plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  var left = (date, now = Date.now()) => {
+    const ms = new Date(date).getTime() - now;
+    return !Number.isFinite(ms) ? "Not scheduled" : ms <= 0 ? "Finished" : duration(ms / 1e3);
+  };
+  function format(value, kind) {
+    if (!Number.isFinite(value)) return "—";
+    if (kind === "isk") return `${compactNumber(value)} ISK`;
+    if (kind === "pct") return `${Math.round(value)}%`;
+    if (kind === "h") return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
+    return Math.round(value).toLocaleString();
+  }
 
   // industry.js
   var SCC = { manufacturing: 0.04, research: 0.02 };
@@ -857,12 +889,12 @@
       walk(0);
       return best;
     }
-    const mid = [], left = new Set(middle);
+    const mid = [], left2 = new Set(middle);
     let at = 0;
-    while (left.size) {
-      const next = [...left].reduce((a, b) => cost[at][b] < cost[at][a] ? b : a);
+    while (left2.size) {
+      const next = [...left2].reduce((a, b) => cost[at][b] < cost[at][a] ? b : a);
       mid.push(next);
-      left.delete(next);
+      left2.delete(next);
       at = next;
     }
     let order2 = wrap(mid), improved = true;
@@ -1051,14 +1083,14 @@
     const bound = (loc, sys, reg) => {
       let v = 0;
       for (let t = 0; t < T; t++) {
-        let left = Q[t];
+        let left2 = Q[t];
         for (const i of byType[t]) {
-          if (left <= 0) break;
+          if (left2 <= 0) break;
           const r = ord[i];
           if (r.range === "station" ? r.loc !== loc : !fillsAt(r, loc, sys, reg)) continue;
-          const q = Math.min(left, r.volume);
+          const q = Math.min(left2, r.volume);
           v += q * r.net;
-          left -= q;
+          left2 -= q;
           buyer[t] = 1;
         }
       }
@@ -1108,17 +1140,17 @@
       else {
         const chunks = [];
         for (let t = 0; t < T; t++) {
-          let skip = own[s][t], left = hq[t];
+          let skip = own[s][t], left2 = hq[t];
           for (const i of live2[t]) {
-            if (left <= 0) break;
+            if (left2 <= 0) break;
             if (!(cmask[i] & union)) continue;
             let q = rem2[i];
             const u = Math.min(skip, q);
             skip -= u;
             q -= u;
             if (q <= 0) continue;
-            q = Math.min(q, left);
-            left -= q;
+            q = Math.min(q, left2);
+            left2 -= q;
             chunks.push({ t, q, d: m3[t] > 0 ? ord[i].net / m3[t] : Infinity });
           }
         }
@@ -1139,9 +1171,9 @@
         for (const i of live2[t]) {
           if (supply <= 0) break;
           if (!(cmask[i] & union)) continue;
-          const left = rem2[i];
-          if (left <= 0 || supply < Math.min(ord[i].min, left)) continue;
-          const q = Math.min(supply, left), held = Math.min(q, mine);
+          const left2 = rem2[i];
+          if (left2 <= 0 || supply < Math.min(ord[i].min, left2)) continue;
+          const q = Math.min(supply, left2), held = Math.min(q, mine);
           rem2[i] -= q;
           supply -= q;
           mine -= held;
@@ -1402,7 +1434,7 @@
     return { plans, unsold, notes };
     function build(r, key, label) {
       const res = run(r.seq, r.together, () => true), out4 = ships.map((sh, s) => ({ pilot: sh.pilot, name: sh.name, route: [home[s].sys], stops: [], jumps: 0, net: 0, expectedLoss: 0 }));
-      const left = stock.map((a) => a.slice()), used = new Float64Array(ships.length), visited = /* @__PURE__ */ new Set(), unsold2 = [];
+      const left2 = stock.map((a) => a.slice()), used = new Float64Array(ships.length), visited = /* @__PURE__ */ new Set(), unsold2 = [];
       let umask = 0;
       const sold = new Float64Array(T);
       for (const p of res.parts) {
@@ -1418,7 +1450,7 @@
           at.push(x.stops.at(-1));
         }
         for (const k of p.a.took) {
-          left[k.p][k.t] -= k.q;
+          left2[k.p][k.t] -= k.q;
           used[s] += k.q * m3[k.t];
           visited.add(k.p);
           const stop = x.stops.find((st) => st.station === picks[k.p].loc);
@@ -1443,7 +1475,7 @@
         for (let t = 0; t < T; t++) if (own[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own[s][t] - ownSold[t], reason: why(t), pilot: ships[s].pilot });
       }
       const full = (p, t) => res.parts.some((q) => q.e.from.includes(p) && free[q.e.s] - used[q.e.s] < m3[t]);
-      left.forEach((a, p) => a.forEach((q, t) => {
+      left2.forEach((a, p) => a.forEach((q, t) => {
         const calls = visited.has(p) || res.parts.some((x) => x.e.from.includes(p));
         if (q > 0) unsold2.push({ type: typeIds[t], qty: q, reason: why(t, !calls ? "not picked up" : full(p, t) ? "no room" : null), station: picks[p].loc });
       }));
@@ -1543,15 +1575,15 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       if (same2) same2.qty += qty;
       else list2.push({ name: n, qty });
     };
-    let block = -1, open = false, stackBlock = -1;
+    let block = -1, open2 = false, stackBlock = -1;
     lines.slice(start + 1).forEach((line, i) => {
       if (!line) {
-        open = false;
+        open2 = false;
         return;
       }
-      if (!open) {
+      if (!open2) {
         block++;
-        open = true;
+        open2 = true;
       }
       const problem = (reason) => out4.problems.push({ line: start + i + 2, text: line, reason });
       if (EMPTY.test(line)) return;
@@ -1986,10 +2018,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       turret: { used: f.modules.filter((m) => has(m, TURRET)).length, total: v(A2.turretSlots) },
       launcher: { used: f.modules.filter((m) => has(m, LAUNCHER)).length, total: v(A2.launcherSlots) }
     };
-    let left = f.value(f.char, A2.maxDrones), band = v(A2.bandwidth);
+    let left2 = f.value(f.char, A2.maxDrones), band = v(A2.bandwidth);
     const flying = f.drones.filter((d) => d.active).map((d) => {
-      const each = f.value(d, A2.bandwidthUsed), n = Math.max(0, Math.min(d.qty, left, each > 0 ? Math.floor(band / each + 1e-9) : d.qty));
-      left -= n;
+      const each = f.value(d, A2.bandwidthUsed), n = Math.max(0, Math.min(d.qty, left2, each > 0 ? Math.floor(band / each + 1e-9) : d.qty));
+      left2 -= n;
       band -= n * each;
       return { drone: d, n };
     }).filter((x) => x.n > 0);
@@ -3394,6 +3426,81 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     };
   };
 
+  // nextup.js
+  var MAX_STEPS = 5;
+  var DAY2 = 864e5;
+  function nextUp({ me, name, queue, jobs = [], opportunities = {}, caps = [], haulStops = [], goals = [], nameOf = (id) => `#${id}`, now = Date.now() }) {
+    const o = opportunities || {}, steps = [];
+    const q = queueState(queue, now);
+    if (q?.kind === "empty") steps.push({ kind: "alert", label: "Training", title: "Add a skill to your queue", why: "Nothing is training. Every idle hour is skill points lost.", go: "training", button: "Open training" });
+    if (q?.kind === "paused") steps.push({ kind: "alert", label: "Training", title: "Start your skill queue", why: "Skills are queued but paused. Start the queue in game.", go: "training", button: "Open training" });
+    if (q?.kind === "ending") steps.push({ kind: "alert", label: "Training", title: "Queue more skills", why: `Your queue runs out in ${left(q.end, now)}.`, go: "training", button: "Open training" });
+    const due = (jobs || []).filter((j) => j.status === "ready" || j.status === "active" && Date.parse(j.end_date) - now < DAY2);
+    if (due.length) {
+      const ready = due.filter((j) => j.status === "ready" || Date.parse(j.end_date) <= now), soon = due.find((j) => !ready.includes(j));
+      steps.push({
+        kind: "alert",
+        label: "Jobs",
+        title: ready.length ? `Deliver ${plural(ready.length, "finished job")}` : `${nameOf(soon.product_type_id)} job finishes soon`,
+        why: ready.length ? `${[...new Set(ready.map((j) => j.who))].join(" and ")} can collect the output and start the next run.` : `${soon.who}’s ${plural(soon.runs, "run")} ${soon.runs === 1 ? "is" : "are"} done in ${left(soon.end_date, now)}. Have the next job ready.`,
+        figure: ready.length ? `${ready.length}` : left(soon.end_date, now),
+        note: ready.length ? "ready" : "left",
+        go: "earn/jobs",
+        button: "Open jobs"
+      });
+    }
+    if (o.industry) steps.push({ kind: "passive", act: "industry", label: "Industry", title: `Start ${o.industry.plan}`, why: `${format(o.industry.invest, "isk")} to start, pays back in ${o.industry.payback < 1 ? "under a day" : `${o.industry.payback.toFixed(1)} days`}, and it builds while you fly.`, figure: `+${format(o.industry.profitDay, "isk").replace(" ISK", "")}`, note: "ISK/day", go: "industry", button: "Plan the build" });
+    if (o.mining) steps.push({ kind: "active", act: "mining", label: "Mining", title: `Mine ${o.mining.plan}`, why: `${o.mining.jumps ? plural(o.mining.jumps, "jump") : "Right here"} in ${o.mining.flyable ? `your ${o.mining.ship}` : `a ${o.mining.ship} (train its hull skill first)`}${o.mining.kills ? ` · ${plural(o.mining.kills, "ship")} killed there last hour` : " · quiet last hour"}.`, figure: format(o.mining.iskHour, "isk").replace(" ISK", ""), note: "ISK/hour", go: "mining", button: "Show the belts" });
+    if (o.exploration) steps.push({ kind: "active", act: "exploration", label: "Exploration", title: `Scan from ${o.exploration.best}`, why: `${o.exploration.best} is ${plural(o.exploration.jumps, "jump")} out, the start of a quiet loop from ${o.start}.`, figure: String(o.exploration.quiet), note: "quiet systems", go: "exploration", button: "Plan the loop" });
+    const train = (caps || []).find((c) => c.next?.kind === "skill" && c.next.pilot === me && c.score >= 25);
+    if (train) steps.push({ kind: "training", act: train.activity, label: "Training", title: train.next.label.replace(`${name}: train`, "Queue"), why: `${train.next.why} ${train.label} is one of the wing’s strengths tonight.`, figure: String(train.score), note: `${train.label} readiness`, go: "training", button: "Open training" });
+    const haul = (haulStops || []).filter(Boolean);
+    if (haul.length > 1) steps.push({ kind: "together", act: "hauling", label: "Hauling", title: `Finish your haul to ${haul.at(-1)}`, why: `${plural(haul.length, "stop")} saved in your haul plan.`, go: "hauling", button: "Resume" });
+    const goal = (goals || []).filter((g2) => !g2.done && g2.steps?.some((st) => !st.done)).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"))[0];
+    if (goal) steps.push({ kind: "together", label: "Goal", title: goal.steps.find((st) => !st.done).text, why: `Next step toward “${goal.title}”${goal.due ? `, due ${goal.due}` : ""}.`, figure: `${goal.steps.filter((st) => st.done).length}/${goal.steps.length}`, note: "steps done", go: "goals", button: "Open goals" });
+    return steps.slice(0, MAX_STEPS);
+  }
+
+  // android/js/plan/routes.js
+  var ROUTES = {
+    training: { destination: "Pilot", key: "skills" },
+    "earn/jobs": { destination: "Pilot", key: "jobs" },
+    industry: { destination: "Plan", key: "industry" },
+    mining: { destination: "Plan", key: "mining" },
+    exploration: { destination: "Plan", key: "explore" },
+    hauling: { destination: "Plan", key: "haul" },
+    goals: { destination: "Plan", key: "goals" }
+  };
+  var open = (go, arg = null) => ROUTES[go] ? { ...ROUTES[go], arg: arg == null ? null : String(arg) } : null;
+
+  // android/js/plan/nextup.js
+  var api8 = () => ({
+    /**
+     * {me, pilots:[{key, name, queue?, jobs?}], haulStops?:[names], goals?:[goal records], names?:{typeId:name},
+     *  opportunities?, caps?, now} → {steps:[{kind, act, label, title, why, figure, note, button, open}], pricing}
+     * `me` is the flying pilot's key; every pilot's jobs count (each tagged with its pilot's name), as on the Bridge.
+     */
+    "nextup.steps": ({ me, pilots = [], haulStops = [], goals = [], names = {}, opportunities = null, caps = [], now = Date.now() }) => {
+      const list2 = (pilots || []).filter(Boolean), pilot = list2.find((p) => p.key === me) || {};
+      const jobs = list2.flatMap((p) => (p.jobs || []).map((j) => ({ ...j, who: p.name })));
+      const steps = nextUp({ me, name: pilot.name, queue: pilot.queue, jobs, opportunities, caps, haulStops, goals, nameOf: (id) => names?.[id] ?? `#${id}`, now });
+      return {
+        steps: steps.map(({ go, ...row }) => ({
+          kind: row.kind,
+          act: row.act ?? null,
+          label: row.label,
+          title: row.title,
+          why: row.why,
+          figure: row.figure ?? null,
+          note: row.note ?? null,
+          button: row.button,
+          open: open(go)
+        })),
+        pricing: Boolean(opportunities && Object.keys(opportunities).length)
+      };
+    }
+  });
+
   // ui/syncplan.js
   var keyOf = (kind, id) => `${kind}:${id}`;
   var emptyMeta = () => ({ cursor: {}, known: {} });
@@ -3506,13 +3613,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     }
   });
   var idSource = (ids = []) => {
-    const left = [...ids];
+    const left2 = [...ids];
     return () => {
-      if (!left.length) throw new Error("journal.remote needs one id per record.");
-      return left.shift();
+      if (!left2.length) throw new Error("journal.remote needs one id per record.");
+      return left2.shift();
     };
   };
-  var api8 = () => ({
+  var api9 = () => ({
     /** {entry} → {entry}: the record as the website would store it (key order, extra fields kept), or {error}. */
     "journal.validateEntry": ({ entry }) => {
       try {
@@ -3593,7 +3700,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     if (!packed) throw new Error("Load the dogma pack first (fitting.load).");
     return packed;
   };
-  var api9 = {
+  var api10 = {
     "universe.load": ({ universe: u }) => {
       universe = u;
       g = graph(u);
@@ -3667,16 +3774,18 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     ...api5(ctx),
     ...api6(ctx),
     ...api7(ctx),
+    // Next up (the Bridge's list of what to do now), android/js/plan/nextup.js.
+    ...api8(ctx),
     // The Logbook (journal entries and their sync), android/js/journal.js.
-    ...api8()
+    ...api9()
   };
   var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports, dogma: dogma_exports, fitstats: fitstats_exports };
   globalThis.EchelonPlanners = {
     version: 1,
-    names: () => JSON.stringify(Object.keys(api9)),
+    names: () => JSON.stringify(Object.keys(api10)),
     modules: () => JSON.stringify(Object.fromEntries(Object.entries(modules).map(([k, m]) => [k, Object.keys(m).sort()]))),
     call(name, args) {
-      const fn = api9[name];
+      const fn = api10[name];
       if (!fn) throw new Error(`Unknown planner call ${name}`);
       return JSON.stringify(fn(args ?? {}) ?? null);
     }
