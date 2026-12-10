@@ -63,6 +63,16 @@ fun StarMapRoute(ctx: ScreenContext) {
     var frame by remember { mutableStateOf<OverlayFrame?>(null) }
     var frameRegion by remember { mutableStateOf<Long?>(null) }
     var range by remember { mutableStateOf<List<RangeHit>>(emptyList()) }
+    var view by rememberSaveable { mutableStateOf(MapView.MAP) }
+    var listSort by rememberSaveable { mutableStateOf(MapListSort.DEFAULT) }
+    var listDir by rememberSaveable { mutableIntStateOf(-1) }
+    // The open region's rows for the List view, and the region they are for; null until the first answer.
+    var listRows by remember { mutableStateOf<Pair<Long, List<MapListRow>>?>(null) }
+    var listFailed by remember { mutableStateOf<Long?>(null) }
+    // The open region's 3D positions, and the region they are for. Loaded once per region and kept as the same list,
+    // since a new list reframes the 3D camera.
+    var positions by remember { mutableStateOf<Pair<Long, List<Placed>>?>(null) }
+    var positionsFailed by remember { mutableStateOf<Long?>(null) }
 
     // Where to open: the argument, else the pilot's system, else Jita. Chosen once the systems are known.
     LaunchedEffect(systems.isNotEmpty()) {
@@ -132,6 +142,29 @@ fun StarMapRoute(ctx: ScreenContext) {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { frame = null }
     }
 
+    // The List view's rows, again when the sort, the region or the live feeds change. Only while the list is shown.
+    LaunchedEffect(view, region, listSort, listDir, live, data, tries) {
+        if (view != MapView.LIST || region == null || data == null) return@LaunchedEffect
+        listFailed = null
+        try {
+            val bridge = c.plan.ready() ?: return@LaunchedEffect
+            listRows = region to MapListRow.parseAll(EchelonJson.parseToJsonElement(bridge.callRaw("map.list", MapListSort.args(region, listSort, listDir))))
+            listFailed = null
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { listFailed = region }
+    }
+
+    // The 3D view's positions, once per region. Only while the 3D view is shown.
+    LaunchedEffect(view, region, data, tries) {
+        if (view != MapView.THREE_D || region == null || data == null) return@LaunchedEffect
+        if (positions?.first == region) return@LaunchedEffect
+        positionsFailed = null
+        try {
+            val bridge = c.plan.ready() ?: return@LaunchedEffect
+            positions = region to Placed.parseAll(bridge.call("map.positions", buildJsonObject { put("region", region) }))
+            positionsFailed = null
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { positionsFailed = region }
+    }
+
     val selected = place?.selected
     LaunchedEffect(jump, selected, data) {
         val ship = jump
@@ -161,7 +194,11 @@ fun StarMapRoute(ctx: ScreenContext) {
         ui = ui.copy(query = "", focus = ui.focus + if (sel != null) 1 else 0, map = if (region == ui.map?.region) ui.map else null)
     }
     val shown = ui.copy(systems = systems, regionNames = regionNames, selected = selected, here = here, hits = hits,
-        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live)
+        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live,
+        view = view, list = listRows?.takeIf { it.first == region }?.second, listSort = listSort, listDir = listDir,
+        listFailed = listFailed != null && listFailed == region,
+        positions = positions?.takeIf { it.first == region }?.second,
+        positionsFailed = positionsFailed != null && positionsFailed == region)
     StarMapScreen(shown, StarMapActions(
         select = { id -> place = place?.copy(selected = id) },
         openRegion = { r, s -> go(r, s) },
@@ -171,5 +208,8 @@ fun StarMapRoute(ctx: ScreenContext) {
         retry = { tries++ },
         overlay = { overlay = it },
         jump = { jump = it },
+        view = { view = it },
+        sort = { key -> val (s, d) = MapListSort.tap(listRows?.second.orEmpty(), listSort, listDir, key); listSort = s; listDir = d },
+        open = { id -> view = MapView.MAP; region?.let { go(it, id) } },
     ))
 }

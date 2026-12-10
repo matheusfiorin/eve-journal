@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetScaffold
@@ -112,6 +113,18 @@ data class StarMapUi(
     val names: Map<Long, String> = emptyMap(),
     /** The live feeds' last read, null until the first one; its `failed` names the feeds that didn't answer. */
     val live: MapLive.Status? = null,
+    /** Which view of the region is shown: [MapView.MAP], [MapView.LIST] or [MapView.THREE_D]. */
+    val view: String = MapView.MAP,
+    /** The List view's rows, sorted by [listSort] and [listDir]; null while they load. */
+    val list: List<MapListRow>? = null,
+    val listSort: String = MapListSort.DEFAULT,
+    val listDir: Int = -1,
+    /** The List view's rows didn't load for the open region. */
+    val listFailed: Boolean = false,
+    /** The 3D view's positions (map.positions) for the open region; null while they load. The same list until the region changes. */
+    val positions: List<Placed>? = null,
+    /** The 3D view's positions didn't load for the open region. */
+    val positionsFailed: Boolean = false,
 ) {
     val hereName: String? get() = here?.let { systems[it]?.name }
     val overlayInfo: OverlayInfo? get() = overlays.firstOrNull { it.key == overlay }
@@ -132,7 +145,21 @@ class StarMapActions(
     val overlay: (String) -> Unit = {},
     /** Turns jump range on for a ship key, or off (null). */
     val jump: (String?) -> Unit = {},
+    /** Switches between the region's views ([MapView]). */
+    val view: (String) -> Unit = {},
+    /** A tap on a List view header: sorts by that column, or flips the order of the sorted one. */
+    val sort: (String) -> Unit = {},
+    /** A tap on a List view row: shows that system on the map, selected. */
+    val open: (Long) -> Unit = {},
 )
+
+/** The views of the open region, in the order the switch shows them. */
+object MapView {
+    const val MAP = "map"
+    const val LIST = "list"
+    const val THREE_D = "3d"
+    val ALL = listOf(MAP to "Map", LIST to "List", THREE_D to "3D")
+}
 
 /** The most a pinch zooms in, in dp per map unit: a grid cell (28 units) about 84 dp wide. */
 private const val MAX_DP_PER_UNIT = 3f
@@ -141,8 +168,10 @@ private const val FOCUS_DP_PER_UNIT = 1.2f
 
 /**
  * The Star map's region view, full-bleed: the region drawn on a canvas (pan with one finger, pinch, double-tap to zoom
- * in, tap a system to open its sheet, tap a neighbour's name to go there), a search field on top and two buttons (Locate
- * me, Fit). Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
+ * in, tap a system to open its sheet, tap a neighbour's name to go there), a search field on top with the Map / List
+ * switch under it, and two buttons (Locate me, Fit). The List view is the region as a sortable table ([StarMapList]); a
+ * row opens its system on the map. The 3D view is the region in 3D ([Region3D]) under the same search field and buttons,
+ * with the same system sheet. Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
  */
 @Composable
 fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = Modifier) {
@@ -151,41 +180,81 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
     val open = ui.selected != null
     var fits by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(false) }
-    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty()) { if (ui.query.isNotEmpty()) actions.query("") else actions.select(null) }
-    LaunchedEffect(ui.selected) { if (ui.selected == null) sheet.bottomSheetState.partialExpand() }
+    val listing = ui.view == MapView.LIST
+    val threeD = ui.view == MapView.THREE_D
+    // The focus count when 3D was opened: Region3D flies to later picks, even one that loads another region first.
+    val focusFrom = remember(threeD) { ui.focus }
+    // Back clears the search, then leaves the List view for the map, then clears the selection, then leaves 3D for the map.
+    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty() || listing || threeD) {
+        when {
+            ui.query.isNotEmpty() -> actions.query("")
+            listing -> actions.view(MapView.MAP)
+            ui.selected != null -> actions.select(null)
+            else -> actions.view(MapView.MAP)
+        }
+    }
+    LaunchedEffect(ui.selected, listing) { if (ui.selected == null || listing) sheet.bottomSheetState.partialExpand() }
     BottomSheetScaffold(
         sheetContent = {
             when {
-                !open -> Spacer(Modifier.height(1.dp))
+                !open || listing -> Spacer(Modifier.height(1.dp))
                 ui.panel?.id == ui.selected -> SystemSheet(ui, actions)
                 else -> SkeletonRows(Modifier.padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl), rows = 2, label = null)
             }
         },
         modifier = modifier,
         scaffoldState = sheet,
-        sheetPeekHeight = if (open) 152.dp else 0.dp,
+        // The list marks its selected row itself; the sheet belongs to the map.
+        sheetPeekHeight = if (open && !listing) 152.dp else 0.dp,
         sheetContainerColor = c.surface1,
         sheetContentColor = c.text,
         sheetShape = RoundedCornerShape(topStart = Radii.pop, topEnd = Radii.pop),
         containerColor = c.bg,
     ) { inner: PaddingValues ->
-        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+        if (ui.view == MapView.LIST) Column(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+            MapSearchBar(ui, actions, Modifier)
+            val rows = ui.list
             when {
-                ui.map != null && ui.map.nodes.isNotEmpty() -> RegionCanvas(ui, actions, fits)
-                ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 72.dp)) {
+                ui.listFailed -> Box(Modifier.padding(Layout.gutter)) {
+                    ErrorState("The list can't open", "The region's systems didn't load.", action = { LinkButton("Try again", actions.retry) })
+                }
+                rows == null -> SkeletonRows(Modifier.padding(Layout.gutter), rows = 4, label = "Loading the list…")
+                else -> StarMapList(rows, ui.listSort, ui.listDir, actions.sort, actions.open, Modifier.weight(1f), selected = ui.selected)
+            }
+        } else Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+            val positions = ui.positions
+            when {
+                threeD && ui.positionsFailed -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    ErrorState("The 3D view can't open", "The region's positions didn't load.", action = { LinkButton("Try again", actions.retry) })
+                }
+                threeD && ui.problem != null && (positions.isNullOrEmpty() || ui.map == null) -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
                 }
-                ui.map != null -> Box(Modifier.padding(Layout.gutter).padding(top = 72.dp)) {
+                threeD && (positions == null || ui.map == null) -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 124.dp), rows = 3, label = "Loading the 3D view…")
+                threeD && positions.isNullOrEmpty() -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    EmptyState("${ui.map?.name?.takeIf { it.isNotEmpty() } ?: "This region"} has no systems to draw. Search for another region.", title = "Nothing to show in 3D", icon = EchelonIcons.Route)
+                }
+                threeD -> Region3D(
+                    systems = positions.orEmpty(), edges = ui.map?.edges.orEmpty(), known = ui.systems, selected = ui.selected, here = ui.here,
+                    onSelect = actions.select, fits = fits, focus = ui.focus, focusFrom = focusFrom, description = describe3D(ui, positions.orEmpty().size),
+                )
+                ui.map != null && ui.map.nodes.isNotEmpty() -> RegionCanvas(ui, actions, fits)
+                ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
+                }
+                ui.map != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     EmptyState("${ui.map.name.ifEmpty { "This region" }} has no stargates to draw. Search for another region.", title = "No gate map here", icon = EchelonIcons.Route)
                 }
-                else -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 72.dp), rows = 3, label = "Loading the map…")
+                else -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 124.dp), rows = 3, label = "Loading the map…")
             }
             MapSearchBar(ui, actions, Modifier.align(Alignment.TopCenter))
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = Layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 128.dp, end = Layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 actions.locate?.let { MapButton("Locate me", it) { Icon(EchelonIcons.Target, null, Modifier.size(Dimens.icon), tint = c.text) } }
-                if (ui.map != null && ui.map.nodes.isNotEmpty()) MapButton("Fit the region", { fits++ }) { Text("Fit", style = Echelon.type.chip, color = c.text) }
+                val drawn = if (threeD) !ui.positions.isNullOrEmpty() && ui.map != null else ui.map != null && ui.map.nodes.isNotEmpty()
+                if (drawn) MapButton("Fit the region", { fits++ }) { Text("Fit", style = Echelon.type.chip, color = c.text) }
             }
-            if (ui.map != null && ui.map.nodes.isNotEmpty()) LegendChip(ui, { options = true }, Modifier.align(Alignment.BottomStart).padding(Layout.gutter))
+            // Overlays are not drawn in 3D, so its legend is left out there.
+            if (!threeD && ui.map != null && ui.map.nodes.isNotEmpty()) LegendChip(ui, { options = true }, Modifier.align(Alignment.BottomStart).padding(Layout.gutter))
         }
     }
     if (options) {
@@ -317,6 +386,13 @@ private fun RegionCanvas(ui: StarMapUi, actions: StarMapActions, fits: Int) {
     }
 }
 
+/** What a screen reader hears for the 3D view: the region, its size, and the selected system. */
+private fun describe3D(ui: StarMapUi, count: Int): String {
+    val sel = ui.selected?.let { ui.systems[it] }
+    return "Region in 3D: ${ui.map?.name?.takeIf { it.isNotEmpty() } ?: "this region"}, ${plural(count, "system")}." +
+        (sel?.let { " Selected: ${it.name}, ${secLabel(it.sec)} ${secBand(it.sec).label}." } ?: " Search to find a system.")
+}
+
 @Composable
 private fun MapSearchBar(ui: StarMapUi, actions: StarMapActions, modifier: Modifier) {
     val c = Echelon.colors
@@ -330,6 +406,9 @@ private fun MapSearchBar(ui: StarMapUi, actions: StarMapActions, modifier: Modif
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text,
                 focusedContainerColor = c.surface1, unfocusedContainerColor = c.surface1, cursorColor = c.accent),
         )
+        if (ui.query.trim().length < 2) Row(Modifier.padding(top = Spacing.xs).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MapView.ALL.forEach { (key, label) -> ChoiceChip(label, ui.view == key, { actions.view(key) }) }
+        }
         if (ui.query.trim().length >= 2) {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.xs).clip(RoundedCornerShape(Radii.pop)).background(c.surface2).border(1.dp, c.line, RoundedCornerShape(Radii.pop))) {
                 if (ui.hits.isEmpty()) Text("No system or region by that name.", Modifier.padding(Layout.rowPaddingH), style = Echelon.type.bodyDense, color = c.textMuted)
