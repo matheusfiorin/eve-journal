@@ -44,3 +44,52 @@ export function fitCounts(items, catOf) {
   const g = fitGroups(items, catOf);
   return Object.fromEntries(SLOTS.map(([key]) => [key, FITTED.includes(key) ? g[key].length : g[key].reduce((t, m) => t + m.qty, 0)]));
 }
+// Reading EFT back. The text carries names only, so the parser cannot tell a drone from a fighter or a cargo stack, nor a
+// high slot from a low one: it records where each line sat and the caller settles the real slot from item data.
+const EMPTY = /^\[empty (high|med|low|rig|subsystem) slot\]$/i, STACK = /^(.+?) x(\d+)$/, OFFLINE = /\s*\/offline$/i;
+// Type names are letters, digits, spaces and a little punctuation; these characters never appear in one, so a line holding
+// them (markup, a pasted table, a comment) is reported rather than looked up.
+const isName = s => /\p{L}/u.test(s) && !/[[\]{}<>|=;#\t]/.test(s);
+/**
+ * Standard EFT, as the game, pyfa and EVE's "copy to clipboard" write it, or null without a [Ship, title] header.
+ * Modules keep slotGroup, the 0-based index of the blank-line-separated block they came from, as a hint only. Stacks
+ * (Name xN) in the first block that has any are taken as drones and those in later blocks as cargo; fighters come out as
+ * cargo by that guess, which the caller corrects once it knows each type's category. Lines it cannot read go to problems
+ * and parsing carries on.
+ */
+export function parseEft(text) {
+  const lines = String(text ?? '').replace(/^﻿/, '').split(/\r?\n/).map(l => l.trim());
+  const start = lines.findIndex(Boolean), head = /^\[(.+)\]$/.exec(lines[start] ?? '');
+  if (!head || EMPTY.test(lines[start])) return null;
+  // Split on the first comma only: fit titles may hold commas, ship names never do.
+  const comma = head[1].indexOf(','), ship = (comma < 0 ? head[1] : head[1].slice(0, comma)).trim();
+  if (!ship) return null;
+  const out = {ship, title: comma < 0 ? ship : head[1].slice(comma + 1).trim() || ship, modules: [], drones: [], cargo: [], problems: []};
+  // Bays repeat a type across stacks in the game's export; one line per type, as eft() writes it.
+  const add = (list, n, qty) => { const same = list.find(s => s.name === n); if (same) same.qty += qty; else list.push({name: n, qty}); };
+  let block = -1, open = false, stackBlock = -1;
+  lines.slice(start + 1).forEach((line, i) => {
+    if (!line) { open = false; return; }
+    if (!open) { block++; open = true; }
+    const problem = reason => out.problems.push({line: start + i + 2, text: line, reason});
+    if (EMPTY.test(line)) return;
+    if (line.startsWith('[')) return problem('Not a module, drone or cargo line');
+    const stack = STACK.exec(line);
+    if (stack) {
+      const qty = Number(stack[2]);
+      if (qty < 1) return problem('Quantity must be at least 1');
+      if (!isName(stack[1])) return problem('Not an item name');
+      if (stackBlock < 0) stackBlock = block;
+      return add(block === stackBlock ? out.drones : out.cargo, stack[1].trim(), qty);
+    }
+    const offline = OFFLINE.test(line), [mod, ...rest] = line.replace(OFFLINE, '').split(','), charge = rest.join(',').trim();
+    if (!isName(mod.trim()) || (rest.length && !isName(charge))) return problem(rest.length && isName(mod.trim()) ? 'Not a charge name' : 'Not an item name');
+    out.modules.push({name: mod.trim(), ...(rest.length ? {charge} : {}), ...(offline ? {offline: true} : {}), slotGroup: block});
+  });
+  return out;
+}
+/** Every type name a parsed fit refers to, once each, for a single name-to-id lookup. */
+export function eftNames(parsed) {
+  if (!parsed) return [];
+  return [...new Set([parsed.ship, ...parsed.modules.flatMap(m => m.charge ? [m.name, m.charge] : [m.name]), ...parsed.drones.map(s => s.name), ...parsed.cargo.map(s => s.name)])];
+}
