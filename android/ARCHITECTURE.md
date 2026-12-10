@@ -117,6 +117,8 @@ object FlyFeature : Feature {
   (core/esi/SkillGroups.kt): the published skill groups as `[{name, types}]` for the pilot title, kept 7 days in
   cacheDir like the web's ui/esi.js `loadSkillGroups`; a stale copy serves while ESI is down, a partial list is never
   kept.
+- Pilot titles: `container.pilotTitles.of(skills)` (core/data/PilotTitles.kt) gives `Known("Veteran Industrialist", roles)`,
+  `Loading` until the skill groups are known (never a provisional rank, as the website) or `None`; memoised per skills.
 - Market: `market.state` holds `MarketData` (snapshot + universe merged, `systems`, `regionName`, `metaData`) and the
   raw `universeJson` for the planner bridge.
 
