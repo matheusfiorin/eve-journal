@@ -47,12 +47,23 @@ class TimerWidgetFaceTest {
         assertEquals("s", f.timerId)
     }
 
-    @Test fun theWingmatesTimerIsNamedAndHasNoButton() {
+    @Test fun theWingmatesTimerIsNamedAndTheButtonStartsYourMiningCycle() {
         val theirs = WingTimer("g", "gas", "Ghost site", now - 12 * MIN, 20 * MIN, owner = mate.id)
         val f = timerWidgetFace(listOf(theirs), me, now)
+        assertEquals("Ghost site", f.title)
         assertEquals("Decxus · Running", f.state)
-        assertEquals(TimerWidgetAction.None, f.action)
+        // Only the owner may pause it: the one button is the pilot's own next mining cycle, as on the Cockpit widget.
+        assertEquals(TimerWidgetAction.StartCycle, f.action)
         assertEquals("", f.more)
+    }
+
+    @Test fun yourOwnRunningTimerWinsOverTheWingmatesSoonerOne() {
+        val theirs = WingTimer("g", "gas", "Ghost site", now - 19 * MIN, 20 * MIN, owner = mate.id)
+        val mine = WingTimer("s", "sleeper", "Sleeper gas", now - 5 * MIN, 15 * MIN, owner = me.id)
+        val f = timerWidgetFace(listOf(theirs, mine), me, now)
+        assertEquals("Sleeper gas", f.title)
+        assertEquals(TimerWidgetAction.Pause, f.action)
+        assertEquals("+1", f.more)
     }
 
     @Test fun aPausedTimerHoldsItsTimeAndOffersResume() {
@@ -67,12 +78,16 @@ class TimerWidgetFaceTest {
         assertEquals(TimerWidgetAction.Resume, f.action)
     }
 
-    @Test fun aRunningTimerComesBeforeAPausedOneAndFinishedOnesDoNotCount() {
+    @Test fun yourPausedTimerKeepsResumeInReachAndFinishedOnesDoNotCount() {
         val paused = WingTimer("p", "generic", "Paused one", now - 10 * MIN, 15 * MIN, pausedAt = now - 9 * MIN, owner = me.id)
         val running = WingTimer("r", "cyno", "Cyno", now - MIN, 10 * MIN, owner = mate.id)
         val done = WingTimer("x", "mining", "Mining cycle", now - 10 * MIN, MIN, owner = me.id)
         val f = timerWidgetFace(listOf(paused, running, done), me, now)
-        assertEquals("Cyno", f.title)
+        assertEquals("Paused one", f.title)
+        assertEquals(TimerWidgetAction.Resume, f.action)
         assertEquals("+1", f.more)
+        // With your own running too, that one is shown.
+        val mine = WingTimer("m", "mining", "Mining cycle", now - MIN, 3 * MIN, owner = me.id)
+        assertEquals("m", timerWidgetFace(listOf(paused, running, mine), me, now).timerId)
     }
 }

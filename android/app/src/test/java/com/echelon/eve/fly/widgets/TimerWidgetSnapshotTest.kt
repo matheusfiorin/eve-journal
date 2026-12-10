@@ -21,7 +21,8 @@ import org.junit.Test
 
 /**
  * The 2×2 timer widget at a home screen's cell size, in its four faces: your Sleeper timer running (with another timer
- * going), the wingmate's gas site, a paused timer, and nothing running. Drawn by [drawTimerFace], the widget's own code,
+ * going), the wingmate's gas site, a paused timer, and nothing running; then at its 110dp minimum with an hour-long
+ * timer, where the time shrinks to fit. Drawn by [drawTimerFace], the widget's own code,
  * into the inflated layout (a chronometer is set to its frozen text so the golden is stable).
  */
 class TimerWidgetSnapshotTest {
@@ -60,18 +61,19 @@ class TimerWidgetSnapshotTest {
         val ghost = WingTimer("g", "gas", "Ghost site", now - 12 * MIN, 20 * MIN, owner = Pilot.Decxus.id)
         val paused = WingTimer("p", "cyno", "Cyno", now - 4 * MIN, 10 * MIN, pausedAt = now - MIN, owner = me.id)
         val faces = listOf(
-            widget(listOf(sleeper, wreck), me),
-            widget(listOf(ghost), me),
-            widget(listOf(paused), me),
-            widget(listOf(WingTimer("m", "mining", "Mining cycle", now - 10 * MIN, 150 * SEC, owner = me.id)), me),
+            widget(listOf(sleeper, wreck), me) to 168,
+            widget(listOf(ghost), me) to 168,
+            widget(listOf(paused), me) to 168,
+            widget(listOf(WingTimer("m", "mining", "Mining cycle", now - 10 * MIN, 150 * SEC, owner = me.id)), me) to 168,
+            widget(listOf(wreck), me) to 110,
         )
-        // A dark wallpaper, two widgets a row, each at a 2×2 cell's size with the launcher's gap.
+        // A dark wallpaper, two widgets a row, at a 2×2 cell's size (168dp) or the minimum (110dp), with the launcher's gap.
         val grid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(0x10, 0x14, 0x18)); setPadding(px(16), px(16), px(16), px(16)) }
         faces.chunked(2).forEach { pair ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEachIndexed { i, f ->
-                row.addView(FrameLayout(ctx).apply { addView(f, FrameLayout.LayoutParams(px(168), px(168))) },
-                    LinearLayout.LayoutParams(px(168), px(168)).apply { if (i > 0) marginStart = px(16) })
+            pair.forEachIndexed { i, (f, size) ->
+                row.addView(FrameLayout(ctx).apply { addView(f, FrameLayout.LayoutParams(px(size), px(size))) },
+                    LinearLayout.LayoutParams(px(size), px(size)).apply { if (i > 0) marginStart = px(16) })
             }
             grid.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(16) })
         }

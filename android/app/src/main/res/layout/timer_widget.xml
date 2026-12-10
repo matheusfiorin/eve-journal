@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The 2×2 timer widget (fly.widgets.TimerWidget), "Hull instrument": a header (pilot colour bar, the timer's name, how
-     many others are going), whose it is and whether it runs, then the time big (a ticking chronometer while it runs)
-     with the one button (pause, resume, or start the next mining cycle), and a 2dp progress line under a running
-     timer. RemoteViews only: the colour bar is an empty ImageView (no plain View before API 31). No Glance. -->
+     many others there are), whose it is and whether it runs, then the time big (a ticking chronometer while it runs,
+     auto-sized to the width left) with the one button (pause, resume, or start the next mining cycle), and a 2dp
+     progress line under a running timer. The defaults are the idle face (the mining cycle, ready), which is also the
+     picker's preview. RemoteViews only: the colour bar is an empty ImageView (no plain View before API 31). No Glance. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@android:id/background"
@@ -36,7 +37,7 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif-condensed"
             android:maxLines="1"
-            android:text="@string/cockpit_widget_title"
+            android:text="@string/cockpit_widget_mining"
             android:textColor="@color/widget_ink"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -61,10 +62,10 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif-condensed"
-        android:maxLines="2"
+        android:maxLines="1"
+        android:text="@string/cockpit_widget_idle"
         android:textColor="@color/widget_ink_dim"
-        android:textSize="12sp"
-        android:visibility="gone" />
+        android:textSize="12sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -73,38 +74,46 @@
         android:gravity="bottom"
         android:orientation="horizontal">
 
-        <LinearLayout
+        <!-- The time takes what width is left and shrinks to fit it (a narrow widget, an hour-long timer). -->
+        <FrameLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_height="40dp"
+            android:layout_weight="1">
 
             <Chronometer
                 android:id="@+id/timer_widget_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:autoSizeMaxTextSize="34sp"
+                android:autoSizeMinTextSize="14sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-condensed"
                 android:fontFeatureSettings="tnum"
+                android:gravity="bottom|start"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/widget_ink"
-                android:textSize="30sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/timer_widget_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:autoSizeMaxTextSize="34sp"
+                android:autoSizeMinTextSize="14sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="sans-serif-condensed"
                 android:fontFeatureSettings="tnum"
+                android:gravity="bottom|start"
                 android:includeFontPadding="false"
                 android:maxLines="1"
+                android:text="@string/timer_widget_preview_time"
                 android:textColor="@color/widget_ink2"
-                android:textSize="30sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </LinearLayout>
+                android:textStyle="bold" />
+        </FrameLayout>
 
         <ImageView
             android:id="@+id/timer_widget_action"
@@ -115,8 +124,7 @@
             android:contentDescription="@string/cockpit_widget_start"
             android:padding="12dp"
             android:scaleType="fitCenter"
-            android:src="@drawable/ic_widget_start"
-            android:visibility="gone" />
+            android:src="@drawable/ic_widget_start" />
     </LinearLayout>
 
     <ProgressBar
@@ -124,7 +132,7 @@
         style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
         android:layout_height="2dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:importantForAccessibility="no"
         android:max="1000"
         android:maxHeight="2dp"

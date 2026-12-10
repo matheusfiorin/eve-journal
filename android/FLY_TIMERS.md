@@ -90,10 +90,11 @@ button ("Tap again"). `CockpitControl.cycleFromOutside` (the widget, the Mining 
 ## Home-screen widgets
 
 Two widgets show the timers. The Cockpit widget (4×2, `fly/cockpit/CockpitWidget.kt`) lists up to three, with where the pilot
-is. The Timer widget (2×2, `fly/widgets/TimerWidget.kt`) shows one timer big: the next to end, yours or the wingmate's, in the
-Timers screen's order (running first, soonest end first, then paused), with "+N" for the others still going. Its one button
-pauses or resumes the flying pilot's own timer (the PiP's path through `TimerService`; the wingmate's timers get no button,
-since only the owner may change a timer), or starts the next mining cycle when nothing runs (`CockpitControl.cycleFromOutside`).
-A tap elsewhere opens Timers. What it shows is `timerWidgetFace` (`TimerWidgetFaceTest`); `drawTimerFace` writes it into
+is. The Timer widget (2×2, `fly/widgets/TimerWidget.kt`) shows one timer big, picked as the picture-in-picture window picks it
+(`pipTarget`): your own soonest-ending running timer, else your own paused one (so Resume stays in reach), else the board's next
+(the wingmate's), with "+N" for the other timers on the board. Its one button pauses or resumes your own timer (only the owner
+may change one), else starts your next mining cycle (`CockpitControl.cycleFromOutside`, as the Cockpit widget). Pause and
+resume are broadcasts to the widget that wait for the flying pilot to be read back, since a tap can cold-start the process.
+The time auto-sizes to the width left (110dp minimum, hour-long timers). A tap elsewhere opens Timers. What it shows is `timerWidgetFace` (`TimerWidgetFaceTest`); `drawTimerFace` writes it into
 RemoteViews, and into real views in `TimerWidgetSnapshotTest`, so the golden is drawn by the widget's own code. Both widgets
 count down with a system chronometer and are redrawn by their `watch` (from `FlyFeature.start`) on every change and at each end.

@@ -11,9 +11,10 @@ import android.widget.RemoteViews
 import com.echelon.eve.R
 import com.echelon.eve.fly.cockpit.CockpitControl
 import com.echelon.eve.fly.cockpit.widgetRedrawStep
+import com.echelon.eve.fly.fly
 import com.echelon.eve.fly.timers.TimerBoard
 import com.echelon.eve.fly.timers.TimerKind
-import com.echelon.eve.fly.timers.TimerService
+import com.echelon.eve.fly.timers.ownedBy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -87,18 +88,33 @@ private class RemoteSink(private val views: RemoteViews) : TimerWidgetSink {
 
 /**
  * The 2×2 timer widget: the next timer to end, big (a system chronometer, so it ticks without waking the app), whose it
- * is, a thin line for how far it has come, how many others are going, and one button: pause or resume your own timer,
- * or start the next mining cycle when nothing runs. A tap elsewhere opens Timers. [watch] (from FlyFeature.start)
+ * is, a thin line for how far it has come, how many others there are, and one button: pause or resume your own timer,
+ * else start the next mining cycle. A tap elsewhere opens Timers. [watch] (from FlyFeature.start)
  * redraws it on every timer change, at each end, and every few seconds while a timer runs so the line moves.
  */
 class TimerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = render(context, manager, ids)
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_CYCLE) {
+        val action = intent.action
+        if (action == ACTION_CYCLE || action == ACTION_PAUSE || action == ACTION_RESUME) {
             val done = goAsync()
-            CockpitControl.container(context).scope.launch {
-                try { CockpitControl.cycleFromOutside(context, TimerKind.Mining); refresh(context) } finally { done.finish() }
+            val c = CockpitControl.container(context)
+            c.scope.launch {
+                try {
+                    if (action == ACTION_CYCLE) CockpitControl.cycleFromOutside(context, TimerKind.Mining)
+                    else {
+                        // The widget outlives the process: a tap may cold-start it, before the flying pilot is read back,
+                        // so wait for them (the cycle does the same) and change only their own timer.
+                        val id = intent.getStringExtra(EXTRA_TIMER)
+                        val pilot = CockpitControl.flying(c)
+                        val t = id?.let { c.fly.timers.timers.value[it] }
+                        if (t != null && t.ownedBy(pilot)) {
+                            if (action == ACTION_PAUSE) c.fly.timers.pause(t.id) else c.fly.timers.resume(t.id)
+                        }
+                    }
+                    refresh(context)
+                } finally { done.finish() }
             }
             return
         }
@@ -107,6 +123,9 @@ class TimerWidget : AppWidgetProvider() {
 
     companion object {
         const val ACTION_CYCLE = "com.echelon.eve.timerwidget.CYCLE"
+        const val ACTION_PAUSE = "com.echelon.eve.timerwidget.PAUSE"
+        const val ACTION_RESUME = "com.echelon.eve.timerwidget.RESUME"
+        private const val EXTRA_TIMER = "timer"
         /** The screen a tap opens. */
         internal const val OPEN = "Fly/timers"
         private const val OPEN_CODE = 73
@@ -148,14 +167,14 @@ class TimerWidget : AppWidgetProvider() {
             drawTimerFace(context, face, widgetPilotColor(context, pilot), now, RemoteSink(views))
             views.setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, OPEN, OPEN_CODE))
             val id = face.timerId
+            fun broadcast(action: String, code: Int, timer: String? = null) = PendingIntent.getBroadcast(context, code,
+                Intent(context, TimerWidget::class.java).setAction(action).apply { if (timer != null) putExtra(EXTRA_TIMER, timer) },
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             when (face.action) {
-                TimerWidgetAction.StartCycle -> views.setOnClickPendingIntent(R.id.timer_widget_action, PendingIntent.getBroadcast(context, CYCLE_CODE,
-                    Intent(context, TimerWidget::class.java).setAction(ACTION_CYCLE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                // The PiP's own path: the timer service pauses or resumes the owner's timer, and the store's change redraws.
-                TimerWidgetAction.Pause -> if (id != null) views.setOnClickPendingIntent(R.id.timer_widget_action, PendingIntent.getForegroundService(context, PAUSE_CODE,
-                    TimerService.actionIntent(context, TimerService.ACTION_PAUSE, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-                TimerWidgetAction.Resume -> if (id != null) views.setOnClickPendingIntent(R.id.timer_widget_action, PendingIntent.getForegroundService(context, RESUME_CODE,
-                    TimerService.actionIntent(context, TimerService.ACTION_RESUME, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                TimerWidgetAction.StartCycle -> views.setOnClickPendingIntent(R.id.timer_widget_action, broadcast(ACTION_CYCLE, CYCLE_CODE))
+                // The store's change restarts the timer service and redraws every widget, as a pause in the app does.
+                TimerWidgetAction.Pause -> if (id != null) views.setOnClickPendingIntent(R.id.timer_widget_action, broadcast(ACTION_PAUSE, PAUSE_CODE, id))
+                TimerWidgetAction.Resume -> if (id != null) views.setOnClickPendingIntent(R.id.timer_widget_action, broadcast(ACTION_RESUME, RESUME_CODE, id))
                 TimerWidgetAction.None -> Unit
             }
             runCatching { manager.updateAppWidget(ids, views) }
