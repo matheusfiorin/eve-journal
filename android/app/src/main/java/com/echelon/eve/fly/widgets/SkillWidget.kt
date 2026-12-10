@@ -8,8 +8,9 @@ import android.widget.RemoteViews
 import com.echelon.eve.R
 
 /**
- * The skill training widget (3×1): the skill the flying pilot is training, the time left (a chronometer in its last
- * day, so it ticks without waking the app) and how long the whole queue runs. A tap opens the skill queue.
+ * The skill training widget (3×1): the flying pilot's portrait with their colour strip, the skill in training and its
+ * level, the time left (a chronometer in its last day, so it ticks without waking the app), the rest of the queue, and
+ * a thin line for how far the skill has come. A tap opens the skill queue.
  */
 class SkillWidget : PilotWidgetProvider() {
     override fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) = render(context, manager, ids)
@@ -26,10 +27,20 @@ class SkillWidget : PilotWidgetProvider() {
         private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
             val c = PilotWidgets.container(context)
             val now = System.currentTimeMillis()
-            val t = skillWidgetText(PilotWidgets.read(c, c.selectedPilot.value), now)
+            val pilot = c.selectedPilot.value
+            val t = skillWidgetText(PilotWidgets.read(c, pilot), now)
             val views = RemoteViews(context.packageName, R.layout.skill_widget).apply {
-                setTextViewText(R.id.skill_widget_skill, t.skill)
-                setTextViewText(R.id.skill_widget_detail, t.detail)
+                val face = PilotWidgets.portrait(pilot)
+                if (face != null) setImageViewBitmap(R.id.skill_widget_portrait, face) else setImageViewResource(R.id.skill_widget_portrait, R.drawable.ic_emblem)
+                setInt(R.id.skill_widget_strip, "setBackgroundColor", widgetPilotColor(context, pilot))
+                setTextViewText(R.id.skill_widget_skill, t.name)
+                setTextViewText(R.id.skill_widget_level, t.level)
+                setViewVisibility(R.id.skill_widget_level, if (t.level.isNotEmpty()) View.VISIBLE else View.GONE)
+                // Training: the time row (time left, the rest of the queue). Otherwise one line on why nothing trains.
+                setViewVisibility(R.id.skill_widget_time_row, if (t.training) View.VISIBLE else View.GONE)
+                setViewVisibility(R.id.skill_widget_note, if (t.training) View.GONE else View.VISIBLE)
+                setTextViewText(R.id.skill_widget_note, if (t.training) "" else t.detail)
+                setTextViewText(R.id.skill_widget_detail, if (t.training) t.detail else "")
                 if (t.countdownTo != null) {
                     setViewVisibility(R.id.skill_widget_clock, View.VISIBLE)
                     setViewVisibility(R.id.skill_widget_left, View.GONE)
@@ -41,7 +52,10 @@ class SkillWidget : PilotWidgetProvider() {
                     setViewVisibility(R.id.skill_widget_left, if (t.left.isNotEmpty()) View.VISIBLE else View.GONE)
                     setTextViewText(R.id.skill_widget_left, t.left)
                 }
-                setOnClickPendingIntent(R.id.skill_widget_root, PilotWidgets.open(context, "Fly/skills", OPEN_CODE))
+                val progress = t.progress
+                setViewVisibility(R.id.skill_widget_progress, if (progress != null) View.VISIBLE else View.GONE)
+                if (progress != null) setProgressBar(R.id.skill_widget_progress, WIDGET_PROGRESS_MAX, (progress * WIDGET_PROGRESS_MAX).toInt(), false)
+                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/skills", OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
         }

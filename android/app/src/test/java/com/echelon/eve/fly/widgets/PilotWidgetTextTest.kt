@@ -25,8 +25,12 @@ class PilotWidgetTextTest {
         assertEquals("Gunnery IV", t.skill)
         assertEquals("5h 20m", t.left)
         assertEquals(gunnery.finishDate!!.let { Instant.parse(it).toEpochMilli() }, t.countdownTo)
-        assertEquals("Fiofka · queue ends in 3d 2h", t.detail)
+        // The portrait says whose queue it is: the detail is the rest of the queue.
+        assertEquals("1 queued · ends in 3d 2h", t.detail)
         assertTrue(t.training)
+        assertEquals("Gunnery", t.name); assertEquals("level IV", t.level)
+        // Two hours done of the skill's 7h 20m.
+        assertEquals(2f / (7f + 1f / 3), t.progress!!, 0.001f)
     }
 
     @Test fun trainingOverADayReadsAsDays() {
@@ -34,9 +38,10 @@ class PilotWidgetTextTest {
         val t = skillWidgetText(WidgetPilot(Pilot.Decxus, listOf(long), emptyMap()), now)
         // An unnamed skill never shows its type id.
         assertEquals("Training · level V", t.skill)
+        assertEquals("Training", t.name); assertEquals("level V", t.level)
         assertEquals("2d 4h", t.left)
         assertNull(t.countdownTo)
-        assertEquals("Decxus · last skill in the queue", t.detail)
+        assertEquals("last skill in the queue", t.detail)
     }
 
     @Test fun idlePausedAndUnknown() {
@@ -44,6 +49,7 @@ class PilotWidgetTextTest {
         assertEquals("Fiofka · open Echelon to sync", skillWidgetText(WidgetPilot(Pilot.Fiofka), now).detail)
         val empty = skillWidgetText(WidgetPilot(Pilot.Fiofka, emptyList()), now)
         assertEquals("Nothing training", empty.skill); assertEquals("Fiofka · add skills in EVE", empty.detail); assertFalse(empty.training)
+        assertEquals("Nothing training", empty.name); assertEquals("", empty.level); assertNull(empty.progress)
         val paused = skillWidgetText(WidgetPilot(Pilot.Fiofka, listOf(item(3300, 4, 0, null, null))), now)
         assertEquals("Fiofka · the queue is paused", paused.detail)
         // A queue whose last skill finished is idle too.
@@ -58,12 +64,12 @@ class PilotWidgetTextTest {
         assertNull(skillWidgetNextChange(WidgetPilot(Pilot.Fiofka, emptyList()), now))
     }
 
-    @Test fun iskShortWithWhoseItIs() {
-        assertEquals(IskWidgetText("1.3B", "ISK · Fiofka"), iskWidgetText(WidgetPilot(Pilot.Fiofka, wallet = 1_250_000_000.0)))
-        assertEquals(IskWidgetText("750k", "ISK · Decxus"), iskWidgetText(WidgetPilot(Pilot.Decxus, wallet = 750_000.0)))
-        assertEquals(IskWidgetText("—", "Fiofka · wallet not shared"), iskWidgetText(WidgetPilot(Pilot.Fiofka, walletDenied = true)))
-        assertEquals(IskWidgetText("—", "Fiofka · not synced yet"), iskWidgetText(WidgetPilot(Pilot.Fiofka)))
-        assertEquals("No pilot flying", iskWidgetText(null).detail)
+    @Test fun iskShortWithWhoseItIsAndWhenSynced() {
+        assertEquals(IskWidgetText("1.3B", "ISK", "Fiofka", "updated 7 min ago"), iskWidgetText(WidgetPilot(Pilot.Fiofka, wallet = 1_250_000_000.0, syncedAt = now - 7 * 60_000), now))
+        assertEquals(IskWidgetText("750k", "ISK", "Decxus", ""), iskWidgetText(WidgetPilot(Pilot.Decxus, wallet = 750_000.0), now))
+        assertEquals(IskWidgetText("—", "", "Fiofka", "wallet not shared"), iskWidgetText(WidgetPilot(Pilot.Fiofka, walletDenied = true), now))
+        assertEquals(IskWidgetText("—", "", "Fiofka", "not synced yet"), iskWidgetText(WidgetPilot(Pilot.Fiofka), now))
+        assertEquals("No pilot flying", iskWidgetText(null, now).who)
     }
 
     @Test fun summaryReadsShipPlaceAndSync() {
@@ -72,10 +78,11 @@ class PilotWidgetTextTest {
         val t = summaryWidgetText(p, now)
         assertEquals("Fiofka", t.name); assertEquals("synced 3 min ago", t.synced)
         assertEquals("Gunnery IV", t.skill.skill); assertEquals("1.3B ISK", t.isk)
-        assertEquals("Ship: Venture “Gas runner”", t.ship); assertEquals("Perimeter (1.0) · In space", t.place)
+        // Each row says what it is: the values carry no label, and the security stands apart as its coloured block.
+        assertEquals("Venture “Gas runner”", t.ship); assertEquals("Perimeter · In space", t.place); assertEquals(.95, t.sec!!, 0.0)
         // A ship named after its type reads once; docked says so.
         val docked = summaryWidgetText(p.copy(shipName = "Venture", docked = true, sec = null), now)
-        assertEquals("Ship: Venture", docked.ship); assertEquals("Perimeter · Docked", docked.place)
+        assertEquals("Venture", docked.ship); assertEquals("Perimeter · Docked", docked.place); assertNull(docked.sec)
     }
 
     @Test fun summaryNamesTheSkillOrSaysItIsTraining() {
@@ -93,22 +100,29 @@ class PilotWidgetTextTest {
         assertEquals("Training · level III", trainingLabel("  ", 3))
     }
 
-    @Test fun shipAndPlaceAreLabelled() {
-        assertEquals("Ship: Venture “gisso”", shipLabel("Venture", "gisso"))
-        // The type's name not known yet: the custom name still says it is a ship.
-        assertEquals("Ship: “gisso”", shipLabel(null, " gisso "))
-        assertEquals("Ship: Venture", shipLabel("Venture", ""))
-        assertEquals("Ship not shared", shipLabel(null, "  "))
-        assertEquals("Gicodel (0.9) · Docked", placeLabel("Gicodel", .9, true))
-        assertEquals("Tama (0.3) · In space", placeLabel("Tama", .3, false))
-        assertEquals("Gicodel (0.9)", placeLabel("Gicodel", .9, null))
-        assertEquals("Location not shared", placeLabel(null, .9, true))
+    @Test fun shipAndPlaceValues() {
+        assertEquals("Venture “gisso”", shipValue("Venture", "gisso"))
+        // The type's name not known yet: the custom name still shows, quoted.
+        assertEquals("“gisso”", shipValue(null, " gisso "))
+        assertEquals("Venture", shipValue("Venture", ""))
+        assertNull(shipValue(null, "  "))
+        assertEquals("Gicodel · Docked", placeValue("Gicodel", true))
+        assertEquals("Tama · In space", placeValue("Tama", false))
+        assertEquals("Gicodel", placeValue("Gicodel", null))
+        assertNull(placeValue(null, true))
+    }
+
+    @Test fun progressIsTheShareOfTheSpanDone() {
+        assertEquals(0.25f, progressOf(0, 400, 100)!!, 0f)
+        assertEquals(0f, progressOf(100, 400, 50)!!, 0f)
+        assertEquals(1f, progressOf(100, 400, 500)!!, 0f)
+        assertNull(progressOf(null, 400, 100)); assertNull(progressOf(100, null, 100)); assertNull(progressOf(400, 400, 400))
     }
 
     @Test fun summarySaysWhatIsNotShared() {
         val t = summaryWidgetText(WidgetPilot(Pilot.Decxus, walletDenied = true), now)
-        assertEquals("Wallet not shared", t.isk); assertEquals("Ship not shared", t.ship); assertEquals("Location not shared", t.place); assertEquals("", t.synced)
-        assertEquals("ISK not synced yet", summaryWidgetText(WidgetPilot(Pilot.Decxus), now).isk)
+        assertEquals("Not shared", t.isk); assertEquals("Not shared", t.ship); assertEquals("Not shared", t.place); assertNull(t.sec); assertEquals("", t.synced)
+        assertEquals("Not synced yet", summaryWidgetText(WidgetPilot(Pilot.Decxus), now).isk)
         assertEquals("No pilot flying", summaryWidgetText(null, now).name)
     }
 }

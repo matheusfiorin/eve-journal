@@ -12,16 +12,19 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.AppContainer
 import com.echelon.eve.EchelonApp
 import com.echelon.eve.MainActivity
+import com.echelon.eve.R
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Location
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.Ship
 import com.echelon.eve.ui.components.EveImages
+import com.echelon.eve.ui.theme.PilotColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,8 +45,8 @@ import java.time.Instant
  * The pilot widgets' shared side (Evanova port, spec 3.14): what they read and when they redraw. They show the flying
  * pilot, as the cockpit widget does. Their text comes from PilotWidgetText.kt; each provider only draws it.
  *
- * - Names (skill, ship type, system) come from ESI, and the summary widget's portrait from EVE's image server once per
- *   process (rounded here: RemoteViews cannot clip). Both are kept on disk ([WidgetStore]), since the launcher's update
+ * - Names (skill, ship type, system) come from ESI, and the skill and summary widgets' portrait from EVE's image server
+ *   once per process (rounded here: RemoteViews cannot clip). Both are kept on disk ([WidgetStore]), since the launcher's update
  *   starts a fresh process that knows neither: drawn from memory alone, it showed "Skill 3392 IV" and the app's logo.
  * - While the process lives, [watch] (from FlyFeature.start) redraws them whenever a snapshot, the flying pilot or a
  *   name changes, and again when their text changes by itself (a skill ends, a countdown starts).
@@ -140,7 +143,7 @@ object PilotWidgets {
      * cancelled meanwhile (a new snapshot restarts [watch]) doesn't lose it.
      */
     private suspend fun fetchPortrait(c: AppContainer, pilot: Pilot?): Boolean {
-        if (pilot == null || pilot.id in downloaded || ids(c.app, SummaryWidget::class.java).isEmpty()) return false
+        if (pilot == null || pilot.id in downloaded || PORTRAIT_WIDGETS.all { ids(c.app, it).isEmpty() }) return false
         return withContext(Dispatchers.IO) {
             val bytes = runCatching {
                 c.http.newCall(Request.Builder().url(EveImages.portrait(pilot.id, 64.dp)).build()).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null }
@@ -226,9 +229,19 @@ object PilotWidgets {
         }
     }
 
+    /** The widgets that show the pilot's portrait. */
+    private val PORTRAIT_WIDGETS = listOf(SummaryWidget::class.java, SkillWidget::class.java)
+
     private const val REDRAW_MS = 30 * 60_000L
     private const val LOAD_EVERY_MS = 10 * 60_000L
 }
+
+/**
+ * The flying pilot's identity colour (ui/theme/Tokens.kt PilotColors) for a widget's colour strip, as an ARGB int for
+ * RemoteViews' setBackgroundColor; the dim ink when no pilot is flying.
+ */
+fun widgetPilotColor(context: Context, pilot: Pilot?): Int =
+    pilot?.let { PilotColors.of(it.id).color.toArgb() } ?: context.getColor(R.color.widget_ink_dim)
 
 /** A pilot widget: draws what the app holds at once, then reads fresh snapshots in the background and draws again. */
 abstract class PilotWidgetProvider : AppWidgetProvider() {
