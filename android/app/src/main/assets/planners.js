@@ -2643,7 +2643,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
-    "planets.colonies": ({ planets: list = [], now = Date.now(), volumes = {} }) => colonies(list, now, (id) => volumes[id]),
+    "planets.colonies": ({ planets: list2 = [], now = Date.now(), volumes = {} }) => colonies(list2, now, (id) => volumes[id]),
     ...api(ctx),
     ...api2(ctx),
     ...api3(ctx),
