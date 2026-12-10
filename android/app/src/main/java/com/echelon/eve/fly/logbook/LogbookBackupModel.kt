@@ -15,6 +15,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
 
 // The "Logbook sync & backup" sheet's words and file handling, without Android or Compose, so they are tested on the JVM.
 // The wording is the website's (ui/screens/logbook.js backup card and restore drawer, ui/journalsync.js), said of
@@ -26,16 +28,19 @@ data class LogbookSyncLine(val on: Boolean, val status: String, val error: Boole
 object LogbookSyncWords {
     const val SWITCH = "Sync with the website"
     const val ON = "Entries sync to the wing backend, stored encrypted and readable only by the pilot they belong to: the pilot an entry is written for, or the pilot flying here."
-    const val OFF = "Turn on sync to keep entries on the wing backend and open them on the website and your other devices, or export a backup file."
+    const val OFF = "Turn on sync to keep entries on the wing backend and open them on your other devices, and on the website when sync is on there too, or export a backup file."
     const val LOCKED = "Sync is paused because the Logbook on this phone could not be read."
 
-    /** The time of the last sync, `14:32`, in the phone's zone. */
-    fun clock(zone: ZoneId): (Long) -> String = { DateTimeFormatter.ofPattern("HH:mm").withZone(zone).format(Instant.ofEpochMilli(it)) }
+    /** The time of the last sync in the phone's zone, written the [locale]'s way (`14:32`, `2:32 PM`). */
+    fun clock(zone: ZoneId, locale: Locale = Locale.getDefault()): (Long) -> String {
+        val format = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
+        return { format.format(Instant.ofEpochMilli(it)) }
+    }
 
     /** The sync part of the sheet and of Settings for [status]; while [locked] the switch and Sync now are disabled. */
-    fun line(status: SyncStatus, locked: Boolean, zone: ZoneId): LogbookSyncLine = LogbookSyncLine(
+    fun line(status: SyncStatus, locked: Boolean, zone: ZoneId, locale: Locale = Locale.getDefault()): LogbookSyncLine = LogbookSyncLine(
         on = status.on,
-        status = if (locked) LOCKED else status.text(clock(zone)),
+        status = if (locked) LOCKED else status.text(clock(zone, locale)),
         error = locked || (status.on && !status.busy && status.error != null),
         promise = if (status.on) ON else OFF,
         canSyncNow = status.on && !status.busy && !locked,
@@ -63,9 +68,10 @@ object LogbookBackupFiles {
 
     /**
      * The store's backup ([backup], `{version:1, goals:[], entries:[…]}`) with the wing's [goals] in its goals array, so the
-     * file is the website's full v1 backup. Goals the website's validateBackup would refuse (no id, a blank title, no
-     * pilot, done not a boolean) and repeated ids are left out, so one odd record can't make the whole file unusable.
-     * Returns the text unchanged, with no goals, when it isn't a backup document.
+     * file is the website's full v1 backup. Only a light check is made here: a goal with no id (or one over 100
+     * characters), a blank title, no pilot or a done that isn't a boolean is left out, and so is a repeated id. Every other
+     * field is passed on as the journal gave it; the website checks the file again when it is restored, and the Worker
+     * normalises goals anyway. Returns the text unchanged, with no goals, when it isn't a backup document.
      */
     fun withGoals(backup: String, goals: List<JsonObject>): BackupFile {
         val doc = runCatching { Json.parseToJsonElement(backup) }.getOrNull() as? JsonObject ?: return BackupFile(backup, 0)
@@ -86,6 +92,12 @@ object LogbookBackupFiles {
     }
 
     private fun JsonObject.text(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+
+    /**
+     * A picked file's text the way the website's Blob.text() reads it: UTF-8, with a leading byte order mark dropped, so a
+     * file saved by an editor that adds one still restores.
+     */
+    fun decode(bytes: ByteArray): String = String(bytes, Charsets.UTF_8).removePrefix("\uFEFF")
 }
 
 /**
@@ -97,9 +109,22 @@ object WingGoals {
     /** Pages pulled at most, so a runaway server can't keep the export waiting (the Goals screen's limit). */
     const val MAX_PAGES = 20
 
-    /** The rev to pull from next, or null when [page] was the last one. */
-    fun next(page: JsonObject): Long? =
-        if ((page["more"] as? JsonPrimitive)?.booleanOrNull == true) (page["rev"] as? JsonPrimitive)?.longOrNull else null
+    /**
+     * The wing's goals, pulling pages with [pull] (the rev to pull from, starting at 0) until the journal says there are
+     * no more. Null when the whole set couldn't be read: the journal still had more after [MAX_PAGES] pages, or said it
+     * had more without saying where to go on. A partial set would make a backup that deletes goals on a full restore.
+     */
+    suspend fun read(pull: suspend (since: Long) -> JsonObject): List<JsonObject>? {
+        val pages = mutableListOf<JsonObject>()
+        var since = 0L
+        while (pages.size < MAX_PAGES) {
+            val page = pull(since)
+            pages += page
+            if ((page["more"] as? JsonPrimitive)?.booleanOrNull != true) return from(pages)
+            since = (page["rev"] as? JsonPrimitive)?.longOrNull ?: return null
+        }
+        return null
+    }
 
     /** The goals in [pages], in the order they first appeared. */
     fun from(pages: List<JsonObject>): List<JsonObject> {
@@ -179,13 +204,23 @@ object LogbookBackupWords {
     const val TOO_BIG = "Import failed: Backup must be under 5 MB."
     const val NOT_SAVED = "The file could not be written. Nothing was saved."
     const val NOT_READ = "Import failed: the file could not be read."
+    const val NO_GOALS_TITLE = "Save the backup without the wing’s goals?"
+    const val NO_GOALS_TEXT = "The wing’s goals couldn’t be read (no pilot connected, no network, or the journal didn’t answer in time). " +
+        "A file without them still restores your entries, but restoring it with Replace everything on the website would delete the wing’s goals there."
+    const val TRY_AGAIN = "Try again"
+    const val SAVE_WITHOUT_GOALS = "Save without goals"
+
+    /** The note when a step failed on the phone (the file system, the journal's rules engine); [detail] is the error's own words. */
+    fun wentWrong(detail: String?): String =
+        "Something went wrong on this phone, so that didn’t finish" + (detail?.trim()?.takeIf { it.isNotEmpty() }?.let { " ($it)" } ?: "") + ". Try again."
 
     /**
      * The note after an export: [goals] is how many wing goals went in, or null when they couldn't be read (no pilot
      * connected, or no network), so the file has entries only.
      */
     fun exported(goals: Int?): String = when {
-        goals == null -> "Backup saved with entries only: the wing’s goals couldn’t be read. It contains private notes."
+        goals == null -> "Backup saved with entries only, because the wing’s goals couldn’t be read. Restoring this file with Replace everything " +
+            "on the website would delete the wing’s goals there; use Merge there, or export again when the goals can be read. It contains private notes."
         goals == 0 -> "Backup saved. It contains private notes."
         else -> "Backup saved, with ${plural(goals, "wing goal")}. It contains private notes."
     }

@@ -30,6 +30,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 /** The sync & backup sheet's words and files: the website's names, wording and backup format. */
 class LogbookBackupModelTest {
@@ -50,9 +51,12 @@ class LogbookBackupModelTest {
         assertEquals("eve-journal-recovery-2026-01-05.json", LogbookBackupFiles.recoveryName(LocalDate.of(2026, 1, 5)))
     }
 
-    @Test fun theStatusLineIsTheStoresWithTheTimeInThePhonesZone() {
-        assertEquals("14:32", LogbookSyncWords.clock(saoPaulo)(at))
-        val synced = LogbookSyncWords.line(SyncStatus(on = true, lastAt = at, waiting = 2), locked = false, zone = saoPaulo)
+    @Test fun theStatusLineIsTheStoresWithTheTimeInThePhonesZoneAndLocale() {
+        assertEquals("14:32", LogbookSyncWords.clock(saoPaulo, Locale.UK)(at))
+        // The phone's locale decides the clock: 12-hour in the US (the space before PM depends on the JDK's CLDR data).
+        val us = LogbookSyncWords.clock(saoPaulo, Locale.US)(at)
+        assertTrue(us, us.startsWith("2:32") && us.endsWith("PM"))
+        val synced = LogbookSyncWords.line(SyncStatus(on = true, lastAt = at, waiting = 2), locked = false, zone = saoPaulo, locale = Locale.UK)
         assertEquals("Synced at 14:32. 2 changes waiting.", synced.status)
         assertEquals(LogbookSyncWords.ON, synced.promise)
         assertTrue(synced.on); assertTrue(synced.canSyncNow); assertTrue(synced.canSwitch); assertFalse(synced.error)
@@ -62,6 +66,7 @@ class LogbookBackupModelTest {
         val off = LogbookSyncWords.line(SyncStatus(on = false), locked = false, zone = saoPaulo)
         assertEquals("Off: entries stay only on this phone.", off.status)
         assertEquals(LogbookSyncWords.OFF, off.promise)
+        assertTrue(off.promise.contains("on the website when sync is on there too"))
         assertFalse(off.canSyncNow); assertTrue(off.canSwitch); assertFalse(off.error)
     }
 
@@ -109,7 +114,27 @@ class LogbookBackupModelTest {
         assertEquals("Import failed: This file is not a Flight Journal v1 backup.", LogbookRestoreWords.failed("This file is not a Flight Journal v1 backup."))
         assertEquals("Backup saved. It contains private notes.", LogbookBackupWords.exported(0))
         assertEquals("Backup saved, with 1 wing goal. It contains private notes.", LogbookBackupWords.exported(1))
-        assertTrue(LogbookBackupWords.exported(null).startsWith("Backup saved with entries only"))
+        val noGoals = LogbookBackupWords.exported(null)
+        assertTrue(noGoals.startsWith("Backup saved with entries only"))
+        assertTrue(noGoals, noGoals.contains("Replace everything on the website would delete the wing’s goals there"))
+        assertTrue(LogbookBackupWords.NO_GOALS_TEXT.contains("Replace everything on the website would delete the wing’s goals there"))
+    }
+
+    @Test fun aFailedStepIsANoteNotACrash() {
+        assertEquals("Something went wrong on this phone, so that didn’t finish (No space left on device). Try again.", LogbookBackupWords.wentWrong("No space left on device"))
+        assertEquals("Something went wrong on this phone, so that didn’t finish. Try again.", LogbookBackupWords.wentWrong(null))
+        assertEquals("Something went wrong on this phone, so that didn’t finish. Try again.", LogbookBackupWords.wentWrong("  "))
+    }
+
+    @Test fun aPickedFileIsReadLikeTheWebsitesBlobText() = runTest {
+        val backup = """{"version":1,"goals":[],"entries":[${entryJson("e-1", "Trip")}]}"""
+        val withBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + backup.toByteArray()
+        assertEquals(backup, LogbookBackupFiles.decode(withBom))
+        assertEquals(backup, LogbookBackupFiles.decode(backup.toByteArray()))
+        assertEquals("é", LogbookBackupFiles.decode("é".toByteArray()))
+        // A file with a byte order mark restores.
+        val s = LogbookStore(File(tmp.root, "bom"), TestBridge.calls, Ticks()::now, Ids()::next)
+        assertTrue(s.importPreview(LogbookBackupFiles.decode(withBom)) is JournalCalls.Checked.Ok)
     }
 
     @Test fun goalsGoIntoTheExportAndOddOnesAreLeftOut() {
@@ -149,11 +174,26 @@ class LogbookBackupModelTest {
             put("rev", 9); put("more", false)
             put("records", buildJsonArray { add(rec("goal", "g-1", goal("g-1", title = "Buy two Herons"))); add(rec("goal", "g-2", null)); add(rec("pref", "explored:1", buildJsonObject { })) })
         }
-        assertEquals(7L, WingGoals.next(first))
-        assertNull(WingGoals.next(last))
-        assertNull(WingGoals.next(buildJsonObject { put("more", true) }))
         val goals = WingGoals.from(listOf(first, last))
         assertEquals(listOf("Buy two Herons"), goals.map { it.getValue("title").jsonPrimitive.content })
         assertEquals(emptyList<JsonObject>(), WingGoals.from(listOf(buildJsonObject { })))
+        runTest {
+            val asked = mutableListOf<Long>()
+            val read = WingGoals.read { since -> asked += since; if (since == 0L) first else last }
+            assertEquals(listOf(0L, 7L), asked)
+            assertEquals(listOf("Buy two Herons"), read!!.map { it.getValue("title").jsonPrimitive.content })
+        }
+    }
+
+    @Test fun aPartialGoalSetCountsAsUnread() = runTest {
+        fun page(rev: Long, more: Boolean) = buildJsonObject { put("rev", rev); put("more", more); put("records", buildJsonArray { }) }
+        // Still more after the last page allowed: the goals read so far are only part of the set.
+        var pulls = 0
+        assertNull(WingGoals.read { since -> pulls++; page(since + 1, more = true) })
+        assertEquals(WingGoals.MAX_PAGES, pulls)
+        // More, but no rev to go on from.
+        assertNull(WingGoals.read { buildJsonObject { put("more", true) } })
+        // Exactly the last page allowed says there's no more: the set is whole.
+        assertEquals(emptyList<JsonObject>(), WingGoals.read { since -> page(since + 1, more = since + 1 < WingGoals.MAX_PAGES) })
     }
 }

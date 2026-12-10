@@ -46,7 +46,7 @@ data class Draft(val fields: EntryFields, val editingId: String? = null)
  * - `logbook-sync.json`: `{on, cursor, known}`, the sync bookkeeping ([LogbookSync]);
  * - `logbook-draft.json`: the writing form, until it is saved or discarded.
  *
- * A journal that can't be read is never written over: the store locks, says why, and [rawText] gives the file as it is
+ * A journal that can't be read is never written over: the store locks, says why, and [rawBytes] gives the file as it is
  * for a recovery copy (the website's "Download raw recovery file"). One mutex covers every change, and [fold] lets the
  * sync merge the server's answer into the latest saved journal in one step, so an edit saved while a request was out is
  * never lost.
@@ -179,6 +179,13 @@ class LogbookStore(
 
     /** The saved journal file exactly as it is on disk, for a recovery copy when it can't be read. */
     suspend fun rawText(): String? = mutex.withLock { withContext(Dispatchers.IO) { journalFile.takeIf { it.exists() }?.readText() } }
+
+    /**
+     * The saved journal file's bytes exactly as they are on disk, for a byte-for-byte recovery copy: bytes that aren't
+     * valid UTF-8 (a likely reason the journal can't be read) are kept as they are, where [rawText] would replace them.
+     * Null when there is no saved file.
+     */
+    suspend fun rawBytes(): ByteArray? = mutex.withLock { withContext(Dispatchers.IO) { journalFile.takeIf { it.exists() }?.readBytes() } }
 
     /**
      * Runs [step] on the latest saved entries and bookkeeping and saves what it returns, all under the store's lock. The

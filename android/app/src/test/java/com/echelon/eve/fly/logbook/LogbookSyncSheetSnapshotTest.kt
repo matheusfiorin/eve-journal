@@ -11,6 +11,7 @@ import com.echelon.eve.ui.theme.Spacing
 import org.junit.Rule
 import org.junit.Test
 import java.time.ZoneId
+import java.util.Locale
 
 /** The "Logbook sync & backup" sheet's content, without the app: on, off, a failed sync, a locked journal, a restore. */
 class LogbookSyncSheetSnapshotTest {
@@ -19,7 +20,8 @@ class LogbookSyncSheetSnapshotTest {
     private val zone = ZoneId.of("America/Sao_Paulo")
     // 2026-12-10 14:32 in São Paulo.
     private val at = 1_796_923_920_000L
-    private fun line(status: SyncStatus, locked: Boolean = false) = LogbookSyncWords.line(status, locked, zone)
+    // A fixed locale, so the clock reads the same on every machine that records the goldens.
+    private fun line(status: SyncStatus, locked: Boolean = false) = LogbookSyncWords.line(status, locked, zone, Locale.UK)
     private fun sheet(ui: LogbookSyncUi) = paparazzi.echelon { LogbookSyncContent(ui, LogbookSyncActions(), Modifier.padding(Spacing.gutter)) }
 
     @Test fun on() = sheet(LogbookSyncUi(line(SyncStatus(on = true, lastAt = at, waiting = 2)), note = "Backup saved, with 3 wing goals. It contains private notes."))

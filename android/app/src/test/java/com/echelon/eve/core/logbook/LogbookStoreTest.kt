@@ -93,6 +93,19 @@ class LogbookStoreTest {
         assertEquals(file.readText(), s.rawText())
     }
 
+    @Test fun theRawRecoveryBytesAreTheFileByteForByte() = runTest {
+        assertNull(store().rawBytes())
+        // Not valid UTF-8 (a lone 0xFF and a cut-off two-byte sequence): decoding would turn these into U+FFFD.
+        val bytes = "{\"version\":1,\"entries\":[".toByteArray() + byteArrayOf(0xFF.toByte(), 0x41, 0xC3.toByte())
+        File(tmp.root, LogbookStore.JOURNAL).writeBytes(bytes)
+        val s = store()
+        s.load()
+        assertTrue(s.state.value.locked)
+        assertTrue(bytes.contentEquals(s.rawBytes()))
+        assertFalse(bytes.contentEquals(s.rawText()!!.toByteArray()))
+        assertTrue(bytes.contentEquals(File(tmp.root, LogbookStore.JOURNAL).readBytes()))
+    }
+
     @Test fun aJournalWithAnEntryTheWebsiteWouldRefuseLocksToo() = runTest {
         File(tmp.root, LogbookStore.JOURNAL).writeText("""{"version":1,"goals":[],"entries":[{"id":"e","title":"","pilot":"Fiofka","date":"x","body":"","updatedAt":1}]}""")
         val s = store()

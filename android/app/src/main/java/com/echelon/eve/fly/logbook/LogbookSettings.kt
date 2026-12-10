@@ -14,14 +14,15 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /**
- * Settings, "Logbook": the sync switch and its status line, the same as on the Logbook's sync sheet. The Settings
- * screen calls this one line. Without the app (previews, screenshots) it shows the default: on, waiting for the first sync.
+ * Settings, "Logbook sync" (the section the first-open notice points to): the sync switch and its status line, the same
+ * as on the Logbook's sync sheet. The Settings screen calls this one line. Without the app (previews, screenshots) it
+ * shows the default: on, waiting for the first sync.
  */
 @Composable
 fun LogbookSettingsSection() {
     val app = LocalAppContainer.current
     val zone = remember { ZoneId.systemDefault() }
-    SectionHeader("Logbook")
+    SectionHeader("Logbook sync")
     if (app == null) {
         LogbookSyncSwitchCard(LogbookSyncWords.line(SyncStatus(), locked = false, zone = zone), onSet = {})
         return
