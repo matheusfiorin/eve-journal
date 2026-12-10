@@ -16,25 +16,25 @@ class PlanetsScreenTest {
     private val all = listOf(lava, barren, storm, gas)
 
     @Test fun searchMatchesPlanetSystemAndProduct() {
-        assertEquals(listOf(lava), filterColonies(all, "lava", false, names))
-        assertEquals(listOf(lava), filterColonies(all, " tama ", false, names))
-        assertEquals(listOf(barren), filterColonies(all, "MICRO", false, names))
-        assertEquals(listOf(storm, gas), filterColonies(all, "perimeter", false, names))
-        assertEquals(all, filterColonies(all, "", false, names))
-        assertEquals(emptyList<Colony>(), filterColonies(all, "plasma", false, names))
+        assertEquals(listOf(lava), filterColonies(all, "lava", false, names, NOW))
+        assertEquals(listOf(lava), filterColonies(all, " tama ", false, names, NOW))
+        assertEquals(listOf(barren), filterColonies(all, "MICRO", false, names, NOW))
+        assertEquals(listOf(storm, gas), filterColonies(all, "perimeter", false, names, NOW))
+        assertEquals(all, filterColonies(all, "", false, names, NOW))
+        assertEquals(emptyList<Colony>(), filterColonies(all, "plasma", false, names, NOW))
     }
 
     @Test fun attentionKeepsExpiredAndExpiring() {
-        assertEquals(listOf(lava, storm), filterColonies(all, "", true, names))
-        assertEquals(listOf(storm), filterColonies(all, "ionic", true, names))
+        assertEquals(listOf(lava, storm), filterColonies(all, "", true, names, NOW))
+        assertEquals(listOf(storm), filterColonies(all, "ionic", true, names, NOW))
     }
 
     @Test fun rowsThatNeedAttentionOrAreLinkedStartOpen() {
-        assertTrue(startsOpen(lava, null))
-        assertTrue(startsOpen(storm, null))
-        assertFalse(startsOpen(barren, null))
-        assertTrue(startsOpen(barren, barren.id))
-        assertFalse(startsOpen(gas, barren.id))
+        assertTrue(startsOpen(lava, null, NOW))
+        assertTrue(startsOpen(storm, null, NOW))
+        assertFalse(startsOpen(barren, null, NOW))
+        assertTrue(startsOpen(barren, barren.id, NOW))
+        assertFalse(startsOpen(gas, barren.id, NOW))
     }
 
     @Test fun extractorWordsFollowTheWeb() {
@@ -44,6 +44,20 @@ class PlanetsScreenTest {
         assertEquals("No expiry known" to Tone.Neutral, extractorWord(Extractor(2267), NOW))
         assertEquals("just now", planetsAgo(NOW - 60_000, NOW))
         assertEquals("3 min ago", planetsAgo(NOW - 180_000, NOW))
+    }
+
+    @Test fun theClockMovesExtractorsOnWithoutASync() {
+        // Seven hours later the lava colony's second extractor has stopped too, and the storm colony's is within a day.
+        val later = NOW + 8 * 3_600_000L
+        assertEquals(ExtractorState.Expired, lava.ext[1].stateAt(later))
+        assertEquals("Expired 1h ago" to Tone.Danger, extractorWord(lava.ext[1], later))
+        // Two days on, the barren colony's Microorganisms (40 h) ran out and its Base Metals (52 h) ends within a day.
+        val twoDays = NOW + 48 * 3_600_000L
+        assertEquals(ExtractorState.Expired, barren.worstAt(twoDays))
+        assertTrue(barren.needsAttention(twoDays))
+        assertEquals(PlanetsSummary(colonies = 4, expired = 3, soon = 0), PlanetsFixtures.data.summaryAt(twoDays))
+        assertEquals(PlanetsSummary(colonies = 4, expired = 1, soon = 1), PlanetsFixtures.data.summaryAt(NOW))
+        assertEquals(null, gas.worstAt(NOW))
     }
 
     @Test fun colonyFactsCountPinsFactoriesAndLinks() {

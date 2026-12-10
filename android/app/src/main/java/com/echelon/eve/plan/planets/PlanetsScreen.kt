@@ -3,6 +3,7 @@ package com.echelon.eve.plan.planets
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.echelon.eve.corp.deepLinkFocus
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
@@ -74,17 +76,34 @@ class PlanetsActions(
     val retry: () -> Unit = {},
 )
 
+/**
+ * An extractor's state at [now]: the bridge works it out when the screen loads, but the clock keeps going, so one that
+ * runs out (or comes within a day) while the screen is open moves on without waiting for the next sync.
+ */
+fun Extractor.stateAt(now: Long): ExtractorState = when {
+    end == null -> state
+    end <= now -> ExtractorState.Expired
+    end - now <= EXTRACTOR_SOON_MS -> ExtractorState.Soon
+    else -> ExtractorState.Ok
+}
+
+/** The colony's most urgent extractor state at [now], null without extractors (as colonies.js worst). */
+fun Colony.worstAt(now: Long): ExtractorState? = if (ext.isEmpty()) worst else ext.map { it.stateAt(now) }.minByOrNull { it.ordinal }
+
 /** An extractor stopped or stopping within a day: the colony needs a visit. */
-fun Colony.needsAttention() = worst == ExtractorState.Expired || worst == ExtractorState.Soon
+fun Colony.needsAttention(now: Long) = worstAt(now).let { it == ExtractorState.Expired || it == ExtractorState.Soon }
 
 /** A colony that needs attention, or the one a deep link names, starts open. */
-fun startsOpen(c: Colony, focus: Long?) = c.needsAttention() || c.id == focus
+fun startsOpen(c: Colony, focus: Long?, now: Long) = c.needsAttention(now) || c.id == focus
+
+/** The summary at [now] (PlanetsData.summary, with the clock moved on). */
+fun PlanetsData.summaryAt(now: Long) = all.map { it.worstAt(now) }.let { w -> PlanetsSummary(w.size, w.count { it == ExtractorState.Expired }, w.count { it == ExtractorState.Soon }) }
 
 /** The web's search: planet type, system and extractor products, case-insensitive; [attentionOnly] keeps expired and expiring. */
-fun filterColonies(colonies: List<Colony>, query: String, attentionOnly: Boolean, names: PlanetsNames): List<Colony> {
+fun filterColonies(colonies: List<Colony>, query: String, attentionOnly: Boolean, names: PlanetsNames, now: Long): List<Colony> {
     val q = query.trim().lowercase()
     return colonies.filter { c ->
-        (!attentionOnly || c.needsAttention()) &&
+        (!attentionOnly || c.needsAttention(now)) &&
             (q.isEmpty() || "${c.name} ${names.system(c.system)} ${c.ext.joinToString(" ") { names.type(it.product) }}".lowercase().contains(q))
     }
 }
@@ -96,9 +115,9 @@ fun planetsAgo(at: Long, now: Long): String = ((now - at) / 1000.0).coerceAtLeas
 
 /** An extractor's state in words and its tone, as the web's tags read. */
 fun extractorWord(x: Extractor, now: Long): Pair<String, Tone> = when {
-    x.end == null || x.state == ExtractorState.Unknown -> "No expiry known" to Tone.Neutral
-    x.state == ExtractorState.Expired -> "Expired ${planetsAgo(x.end, now)}" to Tone.Danger
-    x.state == ExtractorState.Soon -> "Expires in ${duration((x.end - now) / 1000.0)}" to Tone.Warn
+    x.end == null -> "No expiry known" to Tone.Neutral
+    x.end <= now -> "Expired ${planetsAgo(x.end, now)}" to Tone.Danger
+    x.stateAt(now) == ExtractorState.Soon -> "Expires in ${duration((x.end - now) / 1000.0)}" to Tone.Warn
     else -> "Expires in ${duration((x.end - now) / 1000.0)}" to Tone.Neutral
 }
 
@@ -120,7 +139,8 @@ fun PlanetsScreen(state: PlanetsUi, names: PlanetsNames, actions: PlanetsActions
             }
             data == null -> PageSection { SkeletonRows(rows = 5, label = "Loading colonies…") }
             else -> {
-                Summary(data.summary)
+                state.problem?.let { p -> PageSection { ErrorState("Planets did not refresh", p, tone = Tone.Warn, action = { SecondaryButton("Retry", actions.retry) }) } }
+                Summary(data.summaryAt(t))
                 if (data.all.isNotEmpty()) Controls(state, actions)
                 data.pilots.forEach { p -> PilotSection(p, state, names, actions, t) }
             }
@@ -154,7 +174,7 @@ private fun Controls(state: PlanetsUi, actions: PlanetsActions) = PageSection {
 
 @Composable
 private fun PilotSection(p: PilotColonies, state: PlanetsUi, names: PlanetsNames, actions: PlanetsActions, now: Long) {
-    val shown = filterColonies(p.colonies, state.query, state.attentionOnly, names)
+    val shown = filterColonies(p.colonies, state.query, state.attentionOnly, names, now)
     PageSection("${p.pilot.displayName}’s colonies", count = p.colonies.size.takeIf { it > 0 }) {
         when {
             p.colonies.isEmpty() -> EchelonCard(Modifier.fillMaxWidth(), tone = if (p.note?.contains("Reconnect") == true) Tone.Warn else Tone.Neutral) {
@@ -164,7 +184,7 @@ private fun PilotSection(p: PilotColonies, state: PlanetsUi, names: PlanetsNames
             else -> EchelonCard(padding = false) {
                 shown.forEachIndexed { i, colony ->
                     if (i > 0) Hairline()
-                    val open = state.toggled[colony.id] ?: startsOpen(colony, state.focus)
+                    val open = state.toggled[colony.id] ?: startsOpen(colony, state.focus, now)
                     ColonyRow(colony, open, colony.id == state.focus, names, now) { actions.toggle(colony.id, !open) }
                 }
             }
@@ -175,20 +195,24 @@ private fun PilotSection(p: PilotColonies, state: PlanetsUi, names: PlanetsNames
 @Composable
 private fun ColonyRow(colony: Colony, open: Boolean, focused: Boolean, names: PlanetsNames, now: Long, onToggle: () -> Unit) {
     val c = Echelon.colors
-    val (badge, tone) = when (colony.worst) {
+    val (badge, tone) = when (colony.worstAt(now)) {
         ExtractorState.Expired -> "Extractor expired" to Tone.Danger
         ExtractorState.Soon -> "Expires within a day" to Tone.Warn
         ExtractorState.Ok -> "Running" to Tone.Ok
         else -> null to Tone.Neutral
     }
     val where = listOfNotNull(names.system(colony.system), colony.level?.let { "Level $it" }).joinToString(" · ")
+    val sec = names.sec(colony.system)
+    val leading: (@Composable () -> Unit)? = if (sec != null) { { SecurityBadge(sec) } } else null
+    val trailing: (@Composable RowScope.() -> Unit)? = if (badge != null) { { Tag(badge, tone = tone) } } else null
     Column(Modifier.deepLinkFocus(focused)) {
         ListRow(
             "${colony.name.ifBlank { "Unknown" }} planet",
+            Modifier.semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
             supporting = "$where\n${colonyFacts(colony)}",
             meta = if (colony.hasRates) "About ${count(colony.perHour.roundToLong())} units an hour now" else null,
-            leading = { names.sec(colony.system)?.let { SecurityBadge(it) } },
-            trailing = { badge?.let { Tag(it, tone = tone) } },
+            leading = leading,
+            trailing = trailing,
             onClick = onToggle,
             supportingLines = 2,
         )
