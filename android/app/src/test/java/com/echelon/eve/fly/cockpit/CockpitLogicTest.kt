@@ -147,6 +147,13 @@ class CockpitLogicTest {
         assertTrue(readLine(ui, now).endsWith("next in 0:40"))
         assertEquals("Not read yet", readLine(CockpitUi(Pilot.Fiofka), now))
     }
+
+    @Test fun whereLineNamesTheBandOnlyWhenItIsACaution() {
+        assertEquals("In space · The Forge", whereLine(at(1, "Perimeter", .95)))
+        assertEquals("Docked at Station · low-sec · The Forge", whereLine(at(2, "Tama", .3, docked = "Station")))
+        assertEquals("In space · null-sec · The Forge", whereLine(at(3, "EC-P8R", -.4)))
+        assertEquals("In space", whereLine(Whereabouts(Pilot.Fiofka, "Jita")))
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
