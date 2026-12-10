@@ -1601,6 +1601,60 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return null;
   }
 
+  // colonies.js
+  var colonies_exports = {};
+  __export(colonies_exports, {
+    SOON: () => SOON,
+    colonies: () => colonies,
+    colony: () => colony,
+    extractor: () => extractor,
+    planetName: () => planetName,
+    storage: () => storage
+  });
+  var SOON = 24 * 36e5;
+  var planetName = (t) => {
+    const s = String(t || "unknown").replace(/_/g, " ");
+    return s[0].toUpperCase() + s.slice(1);
+  };
+  function extractor([product, expiry, heads, qty, cycle], now = Date.now()) {
+    const end = Date.parse(expiry), known = Number.isFinite(end);
+    return { product, heads, end: known ? end : null, perHour: qty > 0 && cycle > 0 ? qty * 3600 / cycle : null, state: !known ? "unknown" : end <= now ? "expired" : end - now < SOON ? "soon" : "ok" };
+  }
+  function storage(pins, volumeOf) {
+    if (!pins?.cap) return null;
+    let m3 = 0;
+    for (const [type, amount] of pins.vault || []) {
+      const v = volumeOf(type);
+      if (!(v >= 0)) return { cap: pins.cap, held: null, fill: null };
+      m3 += v * amount;
+    }
+    return { cap: pins.cap, held: m3, fill: Math.min(1, m3 / pins.cap) };
+  }
+  function colony(p, now = Date.now(), volumeOf = () => void 0) {
+    const ext = (p.pins?.ext || []).map((x) => extractor(x, now)).sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity));
+    const worst = ext.some((x) => x.state === "expired") ? "expired" : ext.some((x) => x.state === "soon") ? "soon" : "ok";
+    const updated = Date.parse(p.updated);
+    return {
+      id: p.id,
+      type: p.type,
+      name: planetName(p.type),
+      system: p.system,
+      level: p.level,
+      pinCount: p.num,
+      ext,
+      worst: ext.length ? worst : null,
+      factories: (p.pins?.fac || []).length,
+      perHour: ext.reduce((t, x) => t + (x.perHour || 0), 0),
+      hasRates: ext.some((x) => x.perHour),
+      storage: storage(p.pins, volumeOf),
+      links: p.pins?.links,
+      updated: Number.isFinite(updated) ? updated : null,
+      pending: !p.pins
+    };
+  }
+  var RANK = { expired: 0, soon: 1, ok: 2, null: 3 };
+  var colonies = (planets, now, volumeOf) => (planets || []).map((p) => colony(p, now, volumeOf)).sort((a, b) => RANK[a.worst] - RANK[b.worst] || a.name.localeCompare(b.name));
+
   // android/js/plan/explore.js
   var out = (s) => s && { id: s.id, name: s.name, sec: s.sec, region: s.region };
   var LABEL = {
@@ -2587,6 +2641,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     },
     // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
+    // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
+    // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+    "planets.colonies": ({ planets: list = [], now = Date.now(), volumes = {} }) => colonies(list, now, (id) => volumes[id]),
     ...api(ctx),
     ...api2(ctx),
     ...api3(ctx),
@@ -2596,7 +2653,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     // The Logbook (journal entries and their sync), android/js/journal.js.
     ...api7()
   };
-  var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports };
+  var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports };
   globalThis.EchelonPlanners = {
     version: 1,
     names: () => JSON.stringify(Object.keys(api8)),

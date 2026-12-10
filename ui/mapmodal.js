@@ -1,6 +1,6 @@
 // The map modal (a route or one system in 3D), the system panel it shares with the Star map, live ESI overlays,
 // and the page-wide map hooks: [data-map-route], [data-system], [data-destination] and route hover previews.
-import {lightYears, secColor, secLight, frame} from '../map.js';
+import {lightYears, secColor, secLight, frame, liveFrom} from '../map.js';
 import {dotlanSystem} from '../route.js';
 import {S, reduced, mine} from './state.js';
 import {esi, name} from './esi.js';
@@ -23,9 +23,7 @@ async function loadLive() {
   const failed = [];
   const get = (path, feed) => esi(path).then(x => Array.isArray(x) ? x : Promise.reject(new Error('bad'))).catch(() => { failed.push(feed); return []; });
   const [kills, jumps, sov, fw, inc] = await Promise.all([['universe/system_kills/', 'kills'], ['universe/system_jumps/', 'jumps'], ['sovereignty/map/', 'sov'], ['fw/systems/', 'fw'], ['incursions/', 'incursions']].map(([p, f]) => get(p, f)));
-  liveData = {at:Date.now(), failed, kills:Object.fromEntries(kills.map(k => [k.system_id, k])), jumps:Object.fromEntries(jumps.map(j => [j.system_id, j.ship_jumps])),
-    sov:Object.fromEntries(sov.filter(x => x.alliance_id || x.faction_id).map(x => [x.system_id, x])), fw:Object.fromEntries(fw.map(x => [x.solar_system_id, x])),
-    incursions:new Map(inc.flatMap(i => i.infested_solar_systems.map(id => [id, i])))};
+  liveData = liveFrom({kills, jumps, sov, fw, incursions:inc, failed});
   return liveData;
 }
 export function systemPanel(id, {compact = false} = {}) {
