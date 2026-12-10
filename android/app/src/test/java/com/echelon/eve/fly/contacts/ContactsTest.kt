@@ -80,6 +80,11 @@ class ContactsTest {
         assertTrue(groupContacts(book, names, "decx", ContactFilter.Negative).isEmpty())
     }
 
+    @Test fun `a label id repeated in the snapshot makes one group, so the list's keys stay unique`() {
+        val book = parseContacts(obj("""{"contacts":[{"id":5,"type":"character","standing":1,"labels":[1]}],"labels":[{"id":1,"name":"Fleet"},{"id":1,"name":"Fleet"}]}"""))
+        assertEquals(listOf("label:1"), groupContacts(book, emptyMap()).map { it.key })
+    }
+
     @Test fun `without labels every contact sits in one group`() {
         val groups = groupContacts(parseContacts(obj("""{"contacts":[{"id":5,"type":"character","standing":-10}]}""")), emptyMap())
         assertEquals(listOf("Contacts"), groups.map { it.name })

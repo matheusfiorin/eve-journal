@@ -50,11 +50,12 @@ fun WalletScreen(pilot: Pilot?, ui: WalletUi, modifier: Modifier = Modifier, ref
         )
     }
     val balance = ui.balance
+    val summary: (@Composable () -> Unit)? = if (pilot != null && !ui.loading && balance != null) { { BalanceSection(balance) } } else null
     CollectionScreen(
         status = status,
         groups = groups,
         modifier = modifier,
-        summary = if (pilot != null && !ui.loading && balance != null) { { BalanceSection(balance) } } else null,
+        summary = summary,
         refreshing = refresh?.refreshing == true,
         onRefresh = refresh?.refresh,
     ) { line ->

@@ -90,11 +90,12 @@ fun ContactsScreen(
         CollectionFilter(f.label, selected = f == filter, onClick = { onFilter(f) }, count = counts[f] ?: 0)
     }
     val q = query.trim()
+    val summary: (@Composable () -> Unit)? = if (book != null && ui.note != null) { { SummaryLine(ui.note.orEmpty()) } } else null
     CollectionScreen(
         status = status,
         groups = groups,
         modifier = modifier,
-        summary = if (book != null && ui.note != null) { { SummaryLine(ui.note.orEmpty()) } } else null,
+        summary = summary,
         search = CollectionSearch(query, onQuery, "Search contacts or labels"),
         filters = filters,
         noMatch = if (q.isNotEmpty()) "No contact matches “$q”." else "No ${filter.label.lowercase()} contacts.",

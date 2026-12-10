@@ -106,7 +106,9 @@ fun filterCounts(book: ContactBook): Map<ContactFilter, Int> = ContactFilter.ent
  */
 fun groupContacts(book: ContactBook, names: Map<Long, String>, query: String = "", filter: ContactFilter = ContactFilter.All): List<ContactGroup> {
     val q = query.trim().lowercase(Locale.ROOT)
-    val labelNames = book.labels.associate { it.id to it.name }
+    // One group per label id: a repeated id would give two groups one key, which the lazy list refuses (it crashes).
+    val labels = book.labels.distinctBy { it.id }
+    val labelNames = labels.associate { it.id to it.name }
     val matches: (Contact) -> Boolean = { c ->
         filter.keeps(c) && (q.isEmpty() || contactName(c, names).lowercase(Locale.ROOT).contains(q) || c.kind.label.lowercase(Locale.ROOT).contains(q) ||
             c.labels.any { labelNames[it]?.lowercase(Locale.ROOT)?.contains(q) == true })
@@ -114,7 +116,7 @@ fun groupContacts(book: ContactBook, names: Map<Long, String>, query: String = "
     val order = compareByDescending<Contact> { it.standing }.thenBy { contactName(it, names).lowercase(Locale.ROOT) }
     val shown = book.contacts.filter(matches).sortedWith(order)
     val known = labelNames.keys
-    val groups = book.labels.map { l -> ContactGroup("label:${l.id}", l.name, shown.filter { l.id in it.labels }) } +
+    val groups = labels.map { l -> ContactGroup("label:${l.id}", l.name, shown.filter { l.id in it.labels }) } +
         ContactGroup("none", if (book.labels.isEmpty()) "Contacts" else "No label", shown.filter { c -> c.labels.none { it in known } })
     return groups.filter { it.contacts.isNotEmpty() }
 }

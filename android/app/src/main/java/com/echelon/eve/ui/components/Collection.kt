@@ -163,7 +163,8 @@ fun <T> CollectionScreen(
                         shown.forEachIndexed { g, group ->
                             if (headers) {
                                 if (g > 0) item(key = "gap:${group.key}", contentType = "gap") { Spacer(Modifier.height(Layout.itemGap)) }
-                                stickyHeader(key = "header:${group.key}", contentType = "header") {
+                                // `_ ->` names the overload that passes the header's index (foundation 1.8+), so it can't clash with the older one.
+                                stickyHeader(key = "header:${group.key}", contentType = "header") { _ ->
                                     SectionHeaderBar(group.title, Modifier.background(c.bg), count = group.items.size)
                                 }
                             }

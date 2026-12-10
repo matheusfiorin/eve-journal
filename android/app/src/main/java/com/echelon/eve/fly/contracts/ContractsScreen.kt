@@ -33,11 +33,12 @@ fun ContractsScreen(pilot: Pilot?, ui: ContractsUi, modifier: Modifier = Modifie
     val groups = remember(ui.outstanding, ui.completed) {
         listOf(CollectionGroup("outstanding", "Outstanding", ui.outstanding), CollectionGroup("completed", "Completed", ui.completed))
     }
+    val summary: (@Composable () -> Unit)? = if (status == CollectionStatus.Ready) { { SummaryLine("${ui.outstanding.size} active · ${ui.completed.size} completed") } } else null
     CollectionScreen(
         status = status,
         groups = groups,
         modifier = modifier,
-        summary = if (status == CollectionStatus.Ready) { { SummaryLine("${ui.outstanding.size} active · ${ui.completed.size} completed") } } else null,
+        summary = summary,
         refreshing = refresh?.refreshing == true,
         onRefresh = refresh?.refresh,
     ) { contract -> ContractRow(contract) }
