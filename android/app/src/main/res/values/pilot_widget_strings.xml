@@ -1,13 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="skill_widget_name">Skill training</string>
-    <string name="skill_widget_description">The skill the flying pilot is training and the time left.</string>
+    <string name="skill_widget_description">The skill the flying pilot is training, the time left and the rest of the queue.</string>
     <string name="skill_widget_idle">Skill training</string>
     <string name="isk_widget_name">ISK</string>
     <string name="isk_widget_description">The flying pilot\'s wallet balance.</string>
     <string name="isk_widget_idle">—</string>
-    <string name="isk_widget_unit">ISK</string>
+    <string name="isk_widget_label">Wallet</string>
     <string name="summary_widget_name">Pilot</string>
-    <string name="summary_widget_description">The flying pilot at a glance: skill in training, ISK, ship and location.</string>
-    <string name="summary_widget_portrait">Pilot portrait</string>
+    <string name="summary_widget_description">The flying pilot at a glance: location, ship, skill in training and wallet.</string>
+    <string name="summary_widget_location">Location</string>
+    <string name="summary_widget_ship">Ship</string>
+    <string name="summary_widget_training">Training</string>
+    <string name="summary_widget_wallet">Wallet</string>
+    <!-- The portrait on the skill and summary widgets. -->
+    <string name="widget_portrait">Portrait of the flying pilot</string>
 </resources>

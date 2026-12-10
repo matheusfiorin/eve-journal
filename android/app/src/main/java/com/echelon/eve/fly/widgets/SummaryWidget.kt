@@ -5,11 +5,15 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.toArgb
 import com.echelon.eve.R
+import com.echelon.eve.ui.format.secColor
+import com.echelon.eve.ui.format.secLabel
 
 /**
- * The pilot summary widget (4×2): the flying pilot's portrait and name, the skill in training with its time left, the
- * ISK, the ship and where they are, as Evanova's 4×3 character widget had them. A tap opens the pilot profile.
+ * The pilot summary widget (4×2): the flying pilot's portrait with their colour strip, name and when they were synced,
+ * then four rows (location with EVE's security block, ship, the skill in training with its time left, wallet), as
+ * Evanova's 4×3 character widget had them. A tap opens the pilot profile.
  */
 class SummaryWidget : PilotWidgetProvider() {
     override fun draw(context: Context, manager: AppWidgetManager, ids: IntArray) = render(context, manager, ids)
@@ -32,26 +36,36 @@ class SummaryWidget : PilotWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.summary_widget).apply {
                 val face = PilotWidgets.portrait(pilot)
                 if (face != null) setImageViewBitmap(R.id.summary_widget_portrait, face) else setImageViewResource(R.id.summary_widget_portrait, R.drawable.ic_emblem)
+                setInt(R.id.summary_widget_strip, "setBackgroundColor", widgetPilotColor(context, pilot))
                 setTextViewText(R.id.summary_widget_name, t.name)
                 setTextViewText(R.id.summary_widget_synced, t.synced)
+                val sec = t.sec
+                setViewVisibility(R.id.summary_widget_sec, if (sec != null) View.VISIBLE else View.GONE)
+                if (sec != null) {
+                    setTextViewText(R.id.summary_widget_sec, secLabel(sec))
+                    setInt(R.id.summary_widget_sec, "setBackgroundColor", secColor(sec).toArgb())
+                }
+                setTextViewText(R.id.summary_widget_place, t.place)
+                setTextViewText(R.id.summary_widget_ship, t.ship)
                 setTextViewText(R.id.summary_widget_skill, s.skill)
                 if (s.countdownTo != null) {
                     setViewVisibility(R.id.summary_widget_clock, View.VISIBLE)
                     setViewVisibility(R.id.summary_widget_left, View.GONE)
-                    setChronometer(R.id.summary_widget_clock, SystemClock.elapsedRealtime() + (s.countdownTo - now), null, true)
+                    setChronometer(R.id.summary_widget_clock, SystemClock.elapsedRealtime() + (s.countdownTo - now), TIME_FORMAT, true)
                     setChronometerCountDown(R.id.summary_widget_clock, true)
                 } else {
                     setViewVisibility(R.id.summary_widget_clock, View.GONE)
                     setChronometer(R.id.summary_widget_clock, SystemClock.elapsedRealtime(), null, false)
                     setViewVisibility(R.id.summary_widget_left, if (s.left.isNotEmpty()) View.VISIBLE else View.GONE)
-                    setTextViewText(R.id.summary_widget_left, s.left)
+                    setTextViewText(R.id.summary_widget_left, if (s.left.isNotEmpty()) TIME_FORMAT.format(s.left) else "")
                 }
                 setTextViewText(R.id.summary_widget_isk, t.isk)
-                setTextViewText(R.id.summary_widget_ship, t.ship)
-                setTextViewText(R.id.summary_widget_place, t.place)
-                setOnClickPendingIntent(R.id.summary_widget_root, PilotWidgets.open(context, "Fly/profile", OPEN_CODE))
+                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/profile", OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
         }
+
+        /** The time left after the skill on the Training row: "Mining Foreman IV · 4h 43m". */
+        private const val TIME_FORMAT = " · %s"
     }
 }
