@@ -480,6 +480,33 @@
     return entries3.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
   }
   var levelOf = (skills, id) => skills?.skills?.find((s) => s.skill_id === id)?.active_skill_level || 0;
+  var ROLES = {
+    combat: { noun: "Warrior", label: "Combat", groups: ["Gunnery", "Missiles", "Drones", "Targeting", "Shields", "Armor"] },
+    industry: { noun: "Industrialist", label: "Industry", groups: ["Production", "Resource Processing", "Science", "Planet Management", "Structure Management"] },
+    commerce: { noun: "Trader", label: "Commerce", groups: ["Trade", "Social", "Corporation Management"] },
+    exploration: { noun: "Explorer", label: "Exploration", groups: ["Scanning"] },
+    leadership: { noun: "Commander", label: "Leadership", groups: ["Leadership", "Fleet Support"] },
+    flight: { noun: "Pilot", label: "Flight", groups: ["Spaceship Command", "Navigation", "Engineering", "Rigging", "Subsystems", "Electronic Systems"] }
+  };
+  var RANKS = [[1e8, "Legendary"], [5e7, "Elite"], [2e7, "Veteran"], [5e6, "Seasoned"], [0, "Rookie"]];
+  function pilotRoles(skills, groupOf2) {
+    const totals = Object.fromEntries(Object.keys(ROLES).map((k) => [k, 0]));
+    let all = 0;
+    for (const s of skills?.skills || []) {
+      const sp = s.skillpoints_in_skill || 0, group = groupOf2(s.skill_id);
+      const role = Object.keys(ROLES).find((k) => ROLES[k].groups.includes(group));
+      all += sp;
+      if (role) totals[role] += sp;
+    }
+    return Object.entries(totals).map(([role, sp]) => ({ role, label: ROLES[role].label, sp, share: all ? sp / all : 0 })).sort((a, b) => b.sp - a.sp);
+  }
+  function pilotTitle(skills, groupOf2) {
+    if (!skills) return null;
+    const rank2 = RANKS.find(([min]) => (skills.total_sp || 0) >= min)[1];
+    const roles = pilotRoles(skills, groupOf2).filter((r) => r.sp > 0);
+    const lead = roles.find((r) => r.role !== "flight") || roles[0];
+    return `${rank2} ${lead ? ROLES[lead.role].noun : "Capsuleer"}`;
+  }
 
   // industry.js
   var SCC = { manufacturing: 0.04, research: 0.02 };
@@ -3659,6 +3686,15 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+    // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
+    // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
+    "pilot.title": ({ skills = null, groups = [] }) => {
+      const byType = /* @__PURE__ */ new Map();
+      for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
+      const groupOf2 = (id) => byType.get(id);
+      const ready = Boolean(skills?.skills && byType.size);
+      return { title: ready ? pilotTitle(skills, groupOf2) : null, roles: ready ? pilotRoles(skills, groupOf2) : [] };
+    },
     "planets.colonies": ({ planets: list2 = [], now = Date.now(), volumes = {} }) => colonies(list2, now, (id) => volumes[id]),
     ...api(ctx),
     ...api2(ctx),
