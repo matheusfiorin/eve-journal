@@ -1,6 +1,7 @@
 package com.echelon.eve.fly.cockpit
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,14 +30,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -82,10 +83,10 @@ import com.echelon.eve.ui.format.clock
 import com.echelon.eve.ui.format.secBand
 import com.echelon.eve.ui.format.secColor
 import com.echelon.eve.ui.format.secLabel
+import com.echelon.eve.ui.format.readable
 import com.echelon.eve.ui.format.secText
 import com.echelon.eve.ui.motion.cometTrail
 import com.echelon.eve.ui.motion.pingRipple
-import com.echelon.eve.ui.motion.dangerShimmer
 import com.echelon.eve.ui.motion.parallaxHeader
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.PilotColors
@@ -173,13 +174,14 @@ fun CockpitScreen(ui: CockpitUi, now: Long, actions: CockpitActions, modifier: M
             }
         } else Column(Modifier.fillMaxSize().windowInsetsPadding(side)) {
             val bgFade = Echelon.colors.bg.copy(alpha = .94f)
+            val rule = Echelon.colors.line
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Info(ui, now, actions, withMate = true)
             }
-            // Pinned under the thumb: the buttons never scroll away.
+            // Pinned under the thumb: the buttons never scroll away. A hairline rule marks where the scroll ends.
             Column(Modifier.drawBehind {
-                drawRect(Brush.verticalGradient(listOf(Color.Transparent, bgFade), startY = -24.dp.toPx(), endY = 0f), topLeft = Offset(0f, -24.dp.toPx()), size = Size(size.width, 24.dp.toPx()))
                 drawRect(bgFade)
+                drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
             }.padding(horizontal = Spacing.gutter, vertical = Spacing.md)) { Actions(ui, actions) }
         }
     }
@@ -202,7 +204,7 @@ private fun Banner(e: CockpitEvent) {
     val tone = when ((e as? CockpitEvent.Jumped)?.warning) { SecBand.Null -> Tone.Danger; SecBand.Low -> Tone.Warn; else -> Tone.Accent }
     val c = Echelon.colors
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.control)).background(tone.soft()).dangerShimmer(tone == Tone.Danger, tone.color()).padding(horizontal = Spacing.lg, vertical = Spacing.md)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.control)).background(tone.soft()).border(1.dp, tone.color().copy(alpha = .5f), RoundedCornerShape(Radii.control)).padding(horizontal = Spacing.lg, vertical = Spacing.md)
             .semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
@@ -275,13 +277,15 @@ internal fun readLine(ui: CockpitUi, now: Long): String {
     return parts.joinToString(" · ").replaceFirstChar { it.uppercase() }.ifEmpty { "Not read yet" }
 }
 
-/** EVE's security figure as a block of its own colour: readable from across the desk. */
+/** EVE's security figure as a block of its own colour: readable from across the desk (the figure lifted to 4.5:1 on its tint). */
 @Composable
 private fun SecBlock(sec: Double) {
     val hue = secColor(sec)
+    val ground = Echelon.colors.surface1 // the primary panel it sits on
+    val figure = remember(sec, ground) { readable(secText(sec), hue.copy(alpha = .18f).compositeOver(ground)) }
     Box(Modifier.sizeIn(minWidth = 64.dp, minHeight = 56.dp).background(hue.copy(alpha = .18f), RoundedCornerShape(Radii.control)).padding(horizontal = 10.dp)
         .semantics(mergeDescendants = true) { contentDescription = "Security ${secLabel(sec)}" }, contentAlignment = Alignment.Center) {
-        Text(secLabel(sec), style = Echelon.type.numLarge.copy(fontSize = 26.sp, lineHeight = 30.sp), color = secText(sec))
+        Text(secLabel(sec), style = Echelon.type.numLarge.copy(fontSize = 26.sp, lineHeight = 30.sp), color = figure)
     }
 }
 
