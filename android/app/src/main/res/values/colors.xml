@@ -2,9 +2,9 @@
 <resources>
     <!-- The Hull palette (ui/theme/Tokens.kt) for the window and the splash, before Compose draws. -->
     <color name="bg">#1D2125</color>
-    <color name="accent">#5FC4D9</color>
+    <color name="accent">#D7DEE3</color>
     <!-- No second brand hue on the hull: kept equal to the accent. -->
-    <color name="flare">#5FC4D9</color>
+    <color name="flare">#D7DEE3</color>
     <color name="fiofka">#F0BB5C</color>
     <color name="decxus">#5CD3DE</color>
     <color name="line_strong">#4A545C</color>

@@ -33,11 +33,12 @@ data class EchelonColors(
     val textMuted: Color = Color(0xFFC9D1D6),
     val textFaint: Color = Color(0xFF9AA5AC),
     val textOnAccent: Color = Color(0xFF10161A),
-    // selected: the one UI accent, cyan, for what is chosen or in focus (never a state)
-    val accent: Color = Color(0xFF5FC4D9),
-    val accentStrong: Color = Color(0xFF9BDDEB),
-    val accentSoft: Color = Color(0x265FC4D9),
-    val accentLine: Color = Color(0x805FC4D9),
+    // selected: the one UI accent, a light steel, for what is chosen or in focus (never a state). It has almost no hue,
+    // so it never reads as a pilot (Fiofka amber, Decxus cyan) or as a state colour.
+    val accent: Color = Color(0xFFD7DEE3),
+    val accentStrong: Color = Color(0xFFF2F5F7),
+    val accentSoft: Color = Color(0x1FD7DEE3),
+    val accentLine: Color = Color(0x66D7DEE3),
     // states: normal, caution, warning (lifted from #F2625F so it reads 4.5:1 on surface3), and advisory
     val ok: Color = Color(0xFF5DBB72),
     val okSoft: Color = Color(0x215DBB72),
@@ -45,13 +46,13 @@ data class EchelonColors(
     val warnSoft: Color = Color(0x21E8A33D),
     val danger: Color = Color(0xFFFF8F87),
     val dangerSoft: Color = Color(0x21FF8F87),
-    val info: Color = Color(0xFF5FC4D9),
+    val info: Color = Color(0xFF8DB2E6),
     /** No second brand hue any more: kept for callers, equal to [accent]. */
-    val flare: Color = Color(0xFF5FC4D9),
+    val flare: Color = Color(0xFFD7DEE3),
     /** No glows on the hull: transparent, kept for callers. */
     val glow: Color = Color(0x00000000),
 ) {
-    /** Kept for callers: a flat two-stop of the accent, so a "brand" fill draws as plain cyan. */
+    /** Kept for callers: a flat two-stop of the accent, so a "brand" fill draws as plain steel. */
     val brand: List<Color> get() = listOf(accent, accent)
 
     companion object {
@@ -68,7 +69,7 @@ data class PilotColors(val color: Color, val soft: Color) {
         val Fiofka = PilotColors(Color(0xFFF0BB5C), Color(0x24F0BB5C))
         val Decxus = PilotColors(Color(0xFF5CD3DE), Color(0x245CD3DE))
         /** No pilot chosen yet: the selected cyan stands in, as --pilot does on the web. */
-        val None = PilotColors(Color(0xFF5FC4D9), Color(0x265FC4D9))
+        val None = PilotColors(Color(0xFFD7DEE3), Color(0x1FD7DEE3))
         private val byId = mapOf(2124810474L to Fiofka, 2124815118L to Decxus)
         private val byName = mapOf("fiofka" to Fiofka, "decxus" to Decxus)
         fun of(id: Long?): PilotColors = byId[id] ?: None

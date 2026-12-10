@@ -270,8 +270,8 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   one piece. `FlyPage`, `PlanPage` and `CorpPage` are `EchelonPage`s with a 12 dp gap until their screens move to
   sections; meanwhile `SectionHeader` brings 12 dp above itself, so sections still read 24 dp apart.
 - Colours ("Hull instrument"): a gray hull ground (`bg` `#1D2125`, `surface1..3` `#262B30`/`#2C3237`/`#333A40`);
-  colour only for state, always beside a shape or a word (ISA-101 / FAA AC 25-11B). The `accent` cyan `#5FC4D9`
-  means "selected"; `ok`/`warn`/`danger` are normal, caution and warning, `info` is advisory (the cyan). `flare` is
+  colour only for state, always beside a shape or a word (ISA-101 / FAA AC 25-11B). The `accent` steel `#D7DEE3`
+  means "selected" (near-neutral, so it never reads as a pilot); `ok`/`warn`/`danger` are normal, caution and warning, `info` is advisory blue `#8DB2E6`. `flare` is
   kept equal to the accent, `brand` is a flat two-stop of it and `glow`/`bgGrid` are transparent, so old callers
   compile but draw nothing pink, no glow and no grid. Pilot colours are identity only (`PilotColors.Fiofka` `#F0BB5C`,
   `PilotColors.Decxus` `#5CD3DE`, `PilotColors.of(id)`); security uses EVE's palette (`secColor`, `secText`,

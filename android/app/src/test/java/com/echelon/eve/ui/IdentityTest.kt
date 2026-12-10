@@ -53,13 +53,16 @@ class ColorContrastTest {
     }
 
     @Test fun pilotsAreFarApartInHue() {
-        val hue = { c: Color -> hsv(c) }
-        val fio = hue(PilotColors.Fiofka.color); val dec = hue(PilotColors.Decxus.color); val selected = hue(EchelonColors.Space.accent)
+        val fio = hsv(PilotColors.Fiofka.color); val dec = hsv(PilotColors.Decxus.color)
         fun gap(a: Float, b: Float) = abs(a - b).let { if (it > 180) 360 - it else it }
         assertTrue(gap(fio, dec) > 90)
-        // The Hull's selected cyan sits beside Decxus's cyan by design (the owner's palette), so only Fiofka is held far
-        // from it; selection always comes with a fill or border shape, never as a hue alone.
-        assertTrue(gap(fio, selected) > 90)
+    }
+
+    /** The selected accent is a near-neutral steel, so it can never be read as a pilot's colour or as a state. */
+    @Test fun selectedAccentHasNoPilotHue() {
+        val c = EchelonColors.Space.accent
+        val max = maxOf(c.red, c.green, c.blue); val min = minOf(c.red, c.green, c.blue)
+        assertTrue("accent saturation ${(max - min) / max}", (max - min) / max < .1f)
     }
 
     private fun hsv(c: Color): Float {
