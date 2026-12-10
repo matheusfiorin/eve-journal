@@ -10,6 +10,9 @@ import {changesFor, markApplied, applyRemote, handOver, pendingCount, emptyMeta,
 
 // A journal with entries only, checked like a backup file; anything invalid throws with the web's message.
 const journal = (entries = []) => validateBackup({version:1, goals:[], entries});
+// A backup file checked whole, as the website checks it (goals included), with only its entries kept: goals are restored
+// on the website.
+const entriesOf = incoming => ({...validateBackup(incoming), goals:[]});
 // The sync bookkeeping minus anything that isn't an entry (a meta written by an older build, or a hand-edited file).
 function entryMeta(meta) {
   const base = {...emptyMeta(), ...(meta || {})};
@@ -57,7 +60,7 @@ export const api = () => ({
   /** {meta, denied, owner} → meta: entries the server says belong to the other pilot are left for their session. */
   'journal.handOver': ({meta, denied = [], owner}) => handOver(entryMeta(meta), denied.filter(d => d.kind === 'entry'), owner),
   /** {entries, incoming} → {entries}: a backup merged in (newer copy wins, nothing deleted), or {error}. */
-  'journal.merge': ({entries = [], incoming}) => { try { return {entries:mergeBackups(journal(entries), {...incoming, goals:[]}).entries}; } catch (error) { return {error:error.message}; } },
+  'journal.merge': ({entries = [], incoming}) => { try { return {entries:mergeBackups(journal(entries), entriesOf(incoming)).entries}; } catch (error) { return {error:error.message}; } },
   /** {entries, incoming} → {added, newer, kept} for the entries of a backup, or {error}. */
-  'journal.mergeSummary': ({entries = [], incoming}) => { try { return mergeSummary(journal(entries), {...incoming, goals:[]}); } catch (error) { return {error:error.message}; } },
+  'journal.mergeSummary': ({entries = [], incoming}) => { try { return mergeSummary(journal(entries), entriesOf(incoming)); } catch (error) { return {error:error.message}; } },
 });

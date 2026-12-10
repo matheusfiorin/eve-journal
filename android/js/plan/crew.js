@@ -50,7 +50,8 @@ export const api = ({graph, meta, book}) => ({
    * Out: {ready, live, start, partial, activities:[{key, label, score, word, tier, confidence, parts:[{key, label, value,
    *   note}], why, brings:[{pilot, kind, text, typeId, finish}], stronger:{kind, pilot, label, why, typeId, button, plan},
    *   plan}], tonight:[{key, label, score, tier, reason, plan}], plan:{sentence, roles, assign, session}|null,
-   *   worth:wingWorth (rows with plan), pilots:[{key, name, id, title, roles}], milestones}
+   *   worth:wingWorth (rows with plan), pilots:[{key, name, id, title, roles}], milestones, nextUp:{opportunities, caps:[{activity,
+   *   label, score, next:{kind, pilot, label, why}}]}} (nextUp is what nextup.steps takes as its opportunities and caps)
    * A plan is {destination:'Plan'|'Fly', key, arg} or null. stronger.button is the drawer's second button ("Open
    * training", "Go there") or null when the next step is on the activity's own screen.
    */
@@ -110,6 +111,8 @@ export const api = ({graph, meta, book}) => ({
         groups:worth.groups.map(gr => ({cat:gr.cat, rows:gr.rows.map(r => ({...r, plan:{destination:'Fly', key:'items', arg:String(r.type)}}))}))},
       pilots:sums.map((x, i) => ({key:pilots[i].key, name:x.p.name, id:x.p.id ?? null, title:x.title, roles:x.roles})),
       milestones:milestones({pilots:sums.map(x => ({name:x.p.name, sp:x.sp, fives:fives(x)})), skillName:id => skillNames[id] || nameOf(id), worth:worth.total, goals}),
+      // What Next up (nextup.steps) reads, as the Bridge hands nextUp its crew: the live picks and each activity's next step.
+      nextUp:{opportunities:o, caps:caps.map(c => ({activity:c.activity, label:c.label, score:c.score, next:{kind:c.next.kind, pilot:c.next.pilot, label:c.next.label, why:c.next.why}}))},
     };
   },
 });
