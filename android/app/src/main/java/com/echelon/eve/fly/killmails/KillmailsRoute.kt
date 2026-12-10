@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.fly.logbook.LogbookPlace
 import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
@@ -62,6 +63,7 @@ fun KillmailsRoute(ctx: ScreenContext) {
         label = "killmail-page",
     ) { shown ->
         if (shown == null) KillmailsScreen(pilot, ui, filter, onFilter = { filterName = it.name }, onOpen = { openId = it.id })
-        else KillmailDetailScreen(shown, onRetry = { attempt++ }, onItem = { type -> ctx.open(Destination.Pilot, "items", type.toString()) })
+        else KillmailDetailScreen(shown, onRetry = { attempt++ }, onItem = { type -> ctx.open(Destination.Pilot, "items", type.toString()) },
+            onAddToJournal = { loss -> ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.New(loss.id))) })
     }
 }
