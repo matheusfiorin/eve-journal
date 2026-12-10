@@ -2,6 +2,7 @@ package com.echelon.eve.fly.wing
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import com.echelon.eve.core.model.Pilot
@@ -19,6 +20,7 @@ import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
 import com.echelon.eve.ui.theme.PilotColors
 import com.echelon.eve.ui.theme.Spacing
+import com.echelon.eve.wing.WingBadge
 import com.echelon.eve.wing.WingIndicator
 import com.echelon.eve.wing.WingIndicatorState
 import com.echelon.eve.wing.WingIndicatorState.Link
@@ -68,6 +70,17 @@ class WingSnapshotTest {
             WingIndicator(WingIndicatorState(Link.Retrying, Pilot.Decxus, queued = 2))
             WingIndicator(WingIndicatorState(Link.Refused, Pilot.Decxus))
             WingIndicator(WingIndicatorState(Link.Off, null))
+        }
+    }
+
+    /** The top bar's form: dart and initial with the dot on its corner, one 48 dp target each. */
+    @Test fun badge() = paparazzi.echelon {
+        Row(Modifier.padding(Spacing.lg)) {
+            WingBadge(WingIndicatorState(Link.Live, Pilot.Decxus, mateOnline = true, jumps = 3, session = true))
+            WingBadge(WingIndicatorState(Link.Live, Pilot.Fiofka, mateOnline = false))
+            WingBadge(WingIndicatorState(Link.Retrying, Pilot.Decxus, queued = 2))
+            WingBadge(WingIndicatorState(Link.Refused, Pilot.Decxus))
+            WingBadge(WingIndicatorState(Link.Off, null))
         }
     }
 }
