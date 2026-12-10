@@ -84,6 +84,21 @@ fun roleNotes(snap: CorpSnapshot): List<RoleNote> = SECTION_LABELS.mapNotNull { 
     })
 }
 
+/** What is under attack now, as "tower:<id>" and "structure:<id>"; an unread section adds nothing. */
+fun CorpSnapshot.underAttack(): Set<String> =
+    starbases.value.orEmpty().filter { it.isReinforced() }.map { "tower:${it.id}" }.toSet() + structures.value.orEmpty().filter { it.isReinforced() }.map { "structure:${it.id}" }
+
+/**
+ * The towers and structures the overview has already buzzed for. It lives as long as the app (screen state starts
+ * empty on every visit, which is what made the overview buzz each time it opened); [add] is true only when something
+ * not seen before is under attack.
+ */
+class UnderAttackMemory {
+    private val seen = mutableSetOf<String>()
+    @Synchronized fun add(keys: Set<String>): Boolean = seen.addAll(keys)
+}
+internal val SeenUnderAttack = UnderAttackMemory()
+
 /** Towers and structures counted by health; null when the section was never read (a missing role). */
 fun CorpSnapshot.towerHealth(): HealthCount? = starbases.value?.map { it.health() }?.tally()
 fun CorpSnapshot.structureHealth(): HealthCount? = structures.value?.map { it.health() }?.tally()
@@ -156,9 +171,10 @@ fun CorpOverviewScreen(
         val c = Echelon.colors
         val towers = snap.towerHealth(); val structures = snap.structureHealth()
         val haptics = rememberHaptics()
-        val alarm = (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0)
+        val attacked = remember(snap) { snap.underAttack() }
         val inspecting = LocalInspectionMode.current
-        LaunchedEffect(alarm) { if (alarm > 0 && !inspecting) haptics.reject() }
+        // Buzz for news only: a tower or structure newly under attack, not every visit while one stays reinforced.
+        LaunchedEffect(attacked) { if (!inspecting && SeenUnderAttack.add(attacked)) haptics.reject() }
 
         PrimaryPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -240,7 +256,7 @@ fun fuelBay(snap: CorpSnapshot, names: CorpNames): List<FuelRowData> {
     val structures = snap.structures.value.orEmpty().map { s ->
         val left = s.fuelDaysLeft
         FuelRowData(s.id, false, s.type, s.name ?: names.type(s.type), s.system, s.health(), left?.let { (it / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat() },
-            when { s.isReinforced() -> "Reinforced"; left == null -> "No fuel"; left <= 0 -> "Out of fuel"; else -> duration(left * 86400) }, (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
+            when { s.isVulnerable() -> stateWord(s.state); s.isReinforced() -> "Reinforced"; left == null -> "No fuel"; left <= 0 -> "Out of fuel"; else -> duration(left * 86400) }, (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
     }
     return (towers + structures).sortedWith(compareBy({ it.health != Health.Reinforced }, { it.health != Health.Low }, { it.fraction ?: Float.MAX_VALUE }))
 }
@@ -300,16 +316,18 @@ fun CorpOverviewCard(load: Load<CorpSnapshot>, info: CorpInfo?, now: Long, onOpe
                         HealthRing(structures ?: HealthCount(), "STRUCTURES", size = 60.dp, stroke = 6.dp, delayMillis = 160)
                     }
                 }
-                Text(attentionLine(snap, towers, structures, now), style = Echelon.type.label, color = if (attentionTone(towers, structures) == Tone.Ok) c.textMuted else if (attentionTone(towers, structures) == Tone.Danger) c.danger else c.warn)
+                val worst = attentionHealth(towers, structures)
+                Text(attentionLine(snap, towers, structures, now), style = Echelon.type.label, color = if (worst == Health.Ok) c.textMuted else worst.color())
             }
         }
     }
 }
 
-private fun attentionTone(towers: HealthCount?, structures: HealthCount?) = when {
-    (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0) > 0 -> Tone.Danger
-    (towers?.low ?: 0) + (structures?.low ?: 0) > 0 -> Tone.Warn
-    else -> Tone.Ok
+/** The worst health among the counts: its colour is the summary line's (the same as the rings and the screens). */
+fun attentionHealth(towers: HealthCount?, structures: HealthCount?) = when {
+    (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0) > 0 -> Health.Reinforced
+    (towers?.low ?: 0) + (structures?.low ?: 0) > 0 -> Health.Low
+    else -> Health.Ok
 }
 
 /** One sentence: what needs attention, or that all is well, and how old the reading is. */
