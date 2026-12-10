@@ -3,8 +3,10 @@ package com.echelon.eve.fly.widgets
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.SkillQueueItem
 import com.echelon.eve.fly.skills.QueueState
+import com.echelon.eve.ui.format.ago
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.iskShort
+import com.echelon.eve.ui.format.secLabel
 
 // What the pilot widgets on the home screen say (Evanova port, spec 3.14), worked out from plain data so
 // PilotWidgetTextTest pins it. PilotWidgets.read fills [WidgetPilot] from the app's state; the providers only draw.
@@ -20,6 +22,15 @@ data class WidgetPilot(
     val wallet: Double? = null,
     /** True when the pilot has not granted the wallet scope (they Reconnect to fix it). */
     val walletDenied: Boolean = false,
+    /** The ship's type name ("Venture") and the name the pilot gave it. */
+    val shipType: String? = null,
+    val shipName: String? = null,
+    /** Where the pilot was last synced: the system's name, its security, and whether docked. */
+    val system: String? = null,
+    val sec: Double? = null,
+    val docked: Boolean? = null,
+    /** When the Worker last synced this pilot (epoch ms). */
+    val syncedAt: Long? = null,
 )
 
 private val ROMAN = listOf("0", "I", "II", "III", "IV", "V")
@@ -69,4 +80,25 @@ fun iskWidgetText(p: WidgetPilot?): IskWidgetText {
         p.walletDenied -> IskWidgetText("—", "$who · wallet not shared")
         else -> IskWidgetText("—", "$who · not synced yet")
     }
+}
+
+/** The pilot summary widget: name, the skill line (as the skill widget), the ISK, the ship and where the pilot is. */
+data class SummaryWidgetText(val name: String, val synced: String, val skill: SkillWidgetText, val isk: String, val ship: String, val place: String)
+
+fun summaryWidgetText(p: WidgetPilot?, now: Long): SummaryWidgetText {
+    val skill = skillWidgetText(p, now)
+    if (p == null) return SummaryWidgetText("No pilot flying", "", skill, "", "Open Echelon and choose who is flying", "")
+    val isk = p.wallet?.let { "${iskShort(it)} ISK" } ?: if (p.walletDenied) "Wallet not shared" else "ISK not synced yet"
+    val type = p.shipType
+    val named = p.shipName?.trim()?.takeIf { it.isNotEmpty() && it != type }
+    val ship = when {
+        type != null && named != null -> "$type · $named"
+        type != null -> type
+        named != null -> named
+        else -> "Ship not shared"
+    }
+    val place = p.system?.let { name ->
+        listOfNotNull(p.sec?.let { "$name ${secLabel(it)}" } ?: name, p.docked?.let { if (it) "docked" else "in space" }).joinToString(" · ")
+    } ?: "Location not shared"
+    return SummaryWidgetText(p.pilot.displayName, p.syncedAt?.let { "synced ${ago(it, now)}" } ?: "", skill, isk, ship, place)
 }
