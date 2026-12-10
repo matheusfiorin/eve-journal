@@ -13,6 +13,7 @@ com.echelon.eve
 │   ├── auth       Pkce, SessionStore (Keystore AES-GCM + DataStore), AuthManager (the mobile sign-in)
 │   ├── cache      ConditionalCache (ETag + body on disk), UniverseCache (universe document per version)
 │   ├── data       PilotRepository, WingRepository, MarketRepository, SyncCoordinator, Prefs
+│   ├── esi        public ESI: EveNames (names, types, groups), SkillGroups (published skill groups, 7-day disk cache)
 │   ├── model      the Worker's JSON: PrivatePilot, PublicPilot, WingPilot, MarketSnapshot, UniverseDoc, LiveStatus …
 │   ├── js         PlannerBridge: the web's planners in QuickJS
 │   ├── wing       WingChannel (live wing room over WebSocket), protocol models
@@ -112,6 +113,10 @@ object FlyFeature : Feature {
   `Problem.of(e)` tells an expired sign-in from an outage. A 401 already drops that one token.
 - Pull-to-refresh on the hub calls `sync.refresh(force = true)`. To refresh your own data with it (and on resume),
   call `container.sync.addRefresher { … }` once.
+- Public ESI: `container.eveNames` (core/esi/EveNames.kt) for names and type lookups, and `container.skillGroups`
+  (core/esi/SkillGroups.kt): the published skill groups as `[{name, types}]` for the pilot title, kept 7 days in
+  cacheDir like the web's ui/esi.js `loadSkillGroups`; a stale copy serves while ESI is down, a partial list is never
+  kept.
 - Market: `market.state` holds `MarketData` (snapshot + universe merged, `systems`, `regionName`, `metaData`) and the
   raw `universeJson` for the planner bridge.
 
