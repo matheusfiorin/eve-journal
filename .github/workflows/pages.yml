@@ -13,7 +13,8 @@ concurrency:
 jobs:
   verify:
     name: Check application and data protection
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps asks apt for font packages that Ubuntu 26.04 runners don't have, so the browser install fails there.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -99,7 +100,8 @@ jobs:
     needs: [deploy, deploy-backend]
     env:
       EVE_BACKEND_URL: ${{ needs.deploy-backend.outputs.url }}
-    runs-on: ubuntu-latest
+    # Pinned for the same reason as the verify job (Playwright --with-deps on Ubuntu 26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
