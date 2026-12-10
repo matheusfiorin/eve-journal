@@ -122,9 +122,14 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     if (p === 'universe/system_jumps/') return json(e.systemJumps);
     if (p === 'incursions/') return json(e.incursions);
     if (/^markets\/\d+\/orders\/$/.test(p)) return json(e.buyOrders[`${p.split('/')[1]}:${q.get('type_id')}`] || [], 200, {'X-Pages':'1'});
-    if (/^universe\/types\/\d+\/$/.test(p)) return known(e.names[id] && id < 500000 ? id : undefined, () => ({type_id:id, name:e.names[id], group_id:(e.types[id] || [1])[0], capacity:e.capacity[id] || 0, volume:1, ...(e.packaged[id] ? {packaged_volume:e.packaged[id]} : {})}));
+    // typeDetails adds what the item database reads on a few types: description, market group, mass and dogma.
+    if (/^universe\/types\/\d+\/$/.test(p)) return known(e.names[id] && id < 500000 ? id : undefined, () => ({type_id:id, name:e.names[id], group_id:(e.types[id] || [1])[0], capacity:e.capacity[id] || 0, volume:1, ...(e.packaged[id] ? {packaged_volume:e.packaged[id]} : {}), ...e.typeDetails[id]}));
     if (/^universe\/groups\/\d+\/$/.test(p)) return known(e.groups[id], g => ({group_id:id, ...g}));
+    // The item database's root (fly/itembrowser): every category id, as ESI lists them.
+    if (p === 'universe/categories/') return json(Object.keys(e.categories).map(Number));
     if (/^universe\/categories\/\d+\/$/.test(p)) return known(e.categories[id], c => ({category_id:id, ...c}));
+    if (/^dogma\/attributes\/\d+\/$/.test(p)) return known(e.dogmaAttributes[id], a => ({attribute_id:id, ...a}));
+    if (/^markets\/groups\/\d+\/$/.test(p)) return known(e.marketGroups[id], g => ({market_group_id:id, ...g}));
     if (/^universe\/stargates\/\d+\/$/.test(p)) return known(e.stargates[id], to => ({stargate_id:id, destination:{system_id:to}}));
     if (/^universe\/stations\/\d+\/$/.test(p)) return known(e.stations[id], st => ({station_id:id, ...st}));
     if (/^corporations\/\d+\/$/.test(p)) return known(e.corporations[id]);
