@@ -180,7 +180,7 @@ fun CorpOverviewScreen(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 CorpMark(snap.corporationId, info?.ticker.orEmpty())
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("STATION · CORPORATION", style = Echelon.type.overline, color = c.accentStrong)
+                    Text("Station · Corporation", style = Echelon.type.overline, color = c.accentStrong)
                     Text(corpTitle(snap, info), style = Echelon.type.screenTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                         info?.ticker?.takeIf { it.isNotBlank() }?.let { Tag("[$it]", tone = Tone.Accent) }
@@ -189,7 +189,7 @@ fun CorpOverviewScreen(
                 }
             }
             Hairline()
-            Text("TREASURY · ALL DIVISIONS", style = Echelon.type.overline, color = c.textMuted)
+            Text("Treasury · All divisions", style = Echelon.type.overline, color = c.textMuted)
             snap.walletTotal()?.let { WalletOdometer(it) } ?: Text("Needs the Accountant role", style = MaterialTheme.typography.bodyMedium, color = c.textFaint)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 StatusDot(if (snap.partial) Tone.Warn else Tone.Ok, live = !snap.partial)
@@ -237,7 +237,7 @@ fun CorpOverviewScreen(
 private fun RingColumn(label: String, count: HealthCount?, none: String, delayMillis: Int, onClick: () -> Unit) {
     Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(Radii.control)).clickable(onClickLabel = "Open $label", role = Role.Button, onClick = onClick).padding(Spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        HealthRing(count ?: HealthCount(), label.uppercase(), delayMillis = delayMillis)
+        HealthRing(count ?: HealthCount(), label, delayMillis = delayMillis)
         Legend(count, none)
     }
 }
@@ -312,8 +312,8 @@ fun CorpOverviewCard(load: Load<CorpSnapshot>, info: CorpInfo?, now: Long, onOpe
                         snap.walletTotal()?.let { WalletOdometer(it, compact = true) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        HealthRing(towers ?: HealthCount(), "TOWERS", size = 60.dp, stroke = 6.dp)
-                        HealthRing(structures ?: HealthCount(), "STRUCTURES", size = 60.dp, stroke = 6.dp, delayMillis = 160)
+                        HealthRing(towers ?: HealthCount(), "Towers", size = 60.dp, stroke = 6.dp)
+                        HealthRing(structures ?: HealthCount(), "Structures", size = 60.dp, stroke = 6.dp, delayMillis = 160)
                     }
                 }
                 val worst = attentionHealth(towers, structures)

@@ -88,7 +88,7 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
 
             SectionHeader("About")
             EchelonCard {
-                Wordmark(size = 40.dp, tagline = "THE WING CONSOLE")
+                Wordmark(size = 40.dp, tagline = "The wing console")
                 Text("For Fiofka and Decxus, flying in formation.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                 KeyValueRow("Version", state.version.ifBlank { "—" })
                 KeyValueRow("Backend", state.backendHost.ifBlank { "—" })

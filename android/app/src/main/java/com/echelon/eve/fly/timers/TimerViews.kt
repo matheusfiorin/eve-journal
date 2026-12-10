@@ -84,6 +84,7 @@ import com.echelon.eve.ui.format.clock
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.secColor
 import com.echelon.eve.ui.format.secLabel
+import com.echelon.eve.ui.format.readable
 import com.echelon.eve.ui.format.secText
 import com.echelon.eve.ui.motion.Springs
 import com.echelon.eve.ui.motion.motionSpec
@@ -181,7 +182,6 @@ fun HorizonStrip(timers: Collection<WingTimer>, now: Long, systems: Map<Long, So
                 val laneY = axisY - 40.dp.toPx() - lanes[i] * 26.dp.toPx()
                 drawLine(col.copy(alpha = .5f), Offset(x, laneY + 24.dp.toPx()), Offset(x, axisY), 1.dp.toPx())
                 val r = (3.5f + 3f * urgency(t, now)).dp.toPx()
-                drawCircle(col.copy(alpha = .25f), r * 1.9f, Offset(x, axisY))
                 drawCircle(col, r, Offset(x, axisY))
                 val max = androidx.compose.ui.unit.Constraints(maxWidth = (w * .3f).toInt())
                 val text = measurer.measure(t.label, labelStyle.copy(color = col), maxLines = 1, overflow = TextOverflow.Ellipsis, constraints = max)
@@ -264,9 +264,9 @@ fun JumpRadar(here: SystemGroup?, nodes: List<RadarNode>, now: Long, wingmate: P
                     val u = next?.let { urgency(it, now) } ?: 0f
                     // Lit by the sweep: a contact resolving grows from a point as it fades in.
                     val dot = (5f + 5f * u).dp.toPx() * (.4f + .6f * v)
-                    if (n.wingmate) drawCircle(mateColor.copy(alpha = .22f * v), dot + 9.dp.toPx(), p)
                     drawCircle((n.sec?.let(::secColor) ?: c.textFaint).let { it.copy(alpha = it.alpha * v) }, dot, p)
                     val ringR = dot + 4.dp.toPx()
+                    if (n.wingmate) drawCircle(mateColor.copy(alpha = v), ringR + 3.dp.toPx(), p, style = Stroke(1.dp.toPx()))
                     drawCircle(c.surface3.copy(alpha = v), ringR, p, style = Stroke(2.5.dp.toPx()))
                     if (next != null) drawArc(ownerColor(next).copy(alpha = v), -90f, 360f * sweeps[i].value, false, Offset(p.x - ringR, p.y - ringR), Size(ringR * 2, ringR * 2), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
                     else if (n.timers.any { it.done(now) }) drawCircle(c.ok.copy(alpha = v), ringR, p, style = Stroke(2.5.dp.toPx()))
@@ -275,7 +275,7 @@ fun JumpRadar(here: SystemGroup?, nodes: List<RadarNode>, now: Long, wingmate: P
                     drawText(text, topLeft = Offset((p.x - text.size.width / 2f).coerceIn(0f, wPx - text.size.width), if (below + text.size.height > size.height) p.y - ringR - text.size.height - 2.dp.toPx() else below), alpha = v)
                 }
                 // you, at the centre
-                drawCircle(c.accent.copy(alpha = .18f), 16.dp.toPx(), centre)
+                drawCircle(c.accentLine, 16.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
                 drawCircle(c.accent, 6.dp.toPx(), centre)
                 val you = measurer.measure(here?.name ?: "You", nameStyle.copy(color = c.accentStrong), maxLines = 1)
                 drawText(you, topLeft = Offset(centre.x - you.size.width / 2f, centre.y + 18.dp.toPx()))
@@ -330,7 +330,10 @@ fun SystemCard(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(g.name ?: if (g.systemId == null) "No system" else "System ${g.systemId}", style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (sec != null) Text(secLabel(sec), style = Echelon.type.num, color = secText(sec))
+                    if (sec != null) {
+                        val ground = c.surface1
+                        Text(secLabel(sec), style = Echelon.type.num, color = remember(sec, ground) { readable(secText(sec), ground) })
+                    }
                 }
                 val sub = when {
                     g.systemId == null -> "Timers started before they had a system"
@@ -356,7 +359,7 @@ fun SystemCard(
     }
 }
 
-/** The security light at a card's left edge: a dot in EVE's hue with a soft halo, or a hollow ring when unknown. */
+/** The security light at a card's left edge: a flat dot in EVE's hue inside a hairline ring, or a hollow ring when unknown. */
 @Composable
 private fun SecLight(sec: Double?, edge: Color) {
     val c = Echelon.colors
@@ -364,7 +367,6 @@ private fun SecLight(sec: Double?, edge: Color) {
         val centre = Offset(size.width / 2, size.height / 2)
         if (sec == null) { drawCircle(c.lineStrong, 6.dp.toPx(), centre, style = Stroke(1.5.dp.toPx())); return@Canvas }
         val col = secColor(sec)
-        drawCircle(col.copy(alpha = .22f), 10.dp.toPx(), centre)
         drawCircle(col, 5.5.dp.toPx(), centre)
         drawCircle(edge, 10.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
     }
@@ -382,7 +384,7 @@ private fun MateHere(mate: Pilot) {
 /**
  * A timer as a ring: the arc is the time left, in its owner's colour, sweeping down to zero; the countdown sits inside,
  * the label under it. Paused rings are dashed and still; a finished ring turns ok-green with a burst at the moment it
- * ends. The ring's glow grows as the end gets close.
+ * ends. A hairline in the ring's colour breathes as the end gets close.
  */
 @Composable
 fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 76.dp) {
@@ -392,7 +394,6 @@ fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick:
     val paused = t.pausedAt != null
     val left = if (t.durationMs <= 0) 0f else (t.remaining(now).toFloat() / t.durationMs).coerceIn(0f, 1f)
     val sweep by animateFloatAsState(left, motionSpec(Springs.value()), label = "ring sweep")
-    val heat by animateFloatAsState(urgency(t, now), motionSpec(Springs.value()), label = "ring heat")
     val owner = ownerColor(t)
     // Towards amber as the closest warning nears and red in the last seconds; a Sleeper timer that ends is a red flare, not a green tick.
     val warnTimer = TimerKind.of(t.kind) == TimerKind.Sleeper
@@ -419,7 +420,7 @@ fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick:
         if (passed > lastPassed && !reduced) { pulse.snapTo(0f); pulse.animateTo(1f, tween(1100)) }
         lastPassed = passed
     }
-    // Breathing: while the ring heats towards a warning or the end, its glow breathes (twice as fast in the last
+    // Breathing: while the ring heats towards a warning or the end, a hairline round it breathes (twice as fast in the last
     // seconds). Colour and timing stay ringHeat's; this only adds the breath. Read in the draw phase.
     val nearing = !done && !paused && (heatNow.warn > 0f || heatNow.last > 0f)
     val breath = rememberBreath(nearing)
@@ -437,10 +438,9 @@ fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick:
                 val w = 5.dp.toPx(); val inset = w / 2 + 5.dp.toPx(); val arc = Size(this.size.width - inset * 2, this.size.height - inset * 2)
                 val centre = Offset(this.size.width / 2, this.size.height / 2)
                 val r = arc.width / 2
-                if (heat > 0f) drawCircle(owner.copy(alpha = .10f + .22f * heat), r + w / 2 + 4.dp.toPx() * heat, centre)
                 if (nearing) {
                     val b = breathAt(breath.value, breaths)
-                    drawCircle(col.copy(alpha = (.08f + .20f * b) * maxOf(warnMix, lastMix).coerceAtLeast(.4f)), r + w / 2 + (2f + 5f * b).dp.toPx(), centre)
+                    drawCircle(col.copy(alpha = (.25f + .65f * b) * maxOf(warnMix, lastMix).coerceAtLeast(.4f)), r + w / 2 + 1.5.dp.toPx(), centre, style = Stroke(1.dp.toPx()))
                 }
                 if (select > 0f) drawCircle(c.accent.copy(alpha = .9f * select), r + w + 1.5.dp.toPx(), centre, style = Stroke(1.5.dp.toPx()))
                 val track = if (paused) Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))) else Stroke(w)
@@ -452,7 +452,7 @@ fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick:
                 if (burst.value < 1f) drawBurst(centre, r, burst.value, if (warnTimer) c.danger else c.ok, rays = if (warnTimer) 18 else 10, reach = if (warnTimer) 1.6f else 1f)
                 if (pulse.value < 1f) drawCircle(c.warn.copy(alpha = (1f - pulse.value) * .85f), r * (1f + .45f * pulse.value), centre, style = Stroke((1f - pulse.value) * 5.dp.toPx() + 1f))
             }
-            if (done && warnTimer) Text("WARP OUT", style = Echelon.type.chip.copy(color = c.danger), maxLines = 1)
+            if (done && warnTimer) Text("Warp out", style = Echelon.type.chip.copy(color = c.danger), maxLines = 1)
             else if (done) Icon(EchelonIcons.Check, null, Modifier.size(26.dp), tint = c.ok)
             else RollingText(text, Echelon.type.num.copy(fontSize = if (text.length > 5) Echelon.type.numSmall.fontSize else Echelon.type.num.fontSize, color = if (paused) c.textMuted else if (t.remaining(now) <= MIN) c.warn else c.text))
         }
