@@ -11,6 +11,7 @@ import {book} from '../market.js';
 import {levelOf, assetHoldings, pilotTitle, pilotRoles, wingWorth, milestones} from '../model.js';
 import {opportunities} from '../opportunities.js';
 import {capabilities, groupPlan} from '../capabilities.js';
+import {nextUp} from '../nextup.js';
 
 const m = market(), g = graph(m.universe), b = book(m.regions);
 const missing = what => () => { throw new Error(`Load ${what} first`); };
@@ -72,6 +73,14 @@ for (const [[label, load, args], call] of CREW.map((c, i) => [c, calls[i]])) tes
   assert.deepEqual(got.pilots.map(p => p.title), w.titles);
   assert.deepEqual(json(got.pilots.map(p => p.roles)), json(w.roles));
   assert.equal(got.live, Object.values(w.o).some(v => v && typeof v === 'object'));
+  // Next up's inputs are the Bridge's: the same picks, and each activity's score and next step.
+  assert.deepEqual(got.nextUp.opportunities, json(w.o));
+  assert.deepEqual(got.nextUp.caps, json(w.caps.map(c => ({activity:c.activity, label:c.label, score:c.score, next:{kind:c.next.kind, pilot:c.next.pilot, label:c.next.label, why:c.next.why}}))));
+  // …and enough of each: Next up reads the same rows from the kept fields as from capabilities()' full rows.
+  for (const p of got.pilots) {
+    const at = {me:p.key, name:p.name, now:Date.parse('2026-12-10T12:00:00Z')};
+    assert.deepEqual(nextUp({...at, opportunities:got.nextUp.opportunities, caps:got.nextUp.caps}), json(nextUp({...at, opportunities:w.o, caps:w.caps})));
+  }
 });
 
 test('the cases show what each one is for', () => {
@@ -115,7 +124,7 @@ test('without a map, meta or order book the wing is still scored, with no live p
   assert.equal(got.activities.length, 6);
   assert.deepEqual(json(got), json(adapter('universe')({...COMMON, pilots:[FIOFKA]})));
   assert.deepEqual(json(none({pilots:[]})), {ready:false, live:false, start:null, partial:null, activities:[], tonight:[], plan:null,
-    worth:{total:0, sp:0, missing:[], groups:[], pilots:[]}, pilots:[], milestones:[]});
+    worth:{total:0, sp:0, missing:[], groups:[], pilots:[]}, pilots:[], milestones:[], nextUp:{opportunities:{}, caps:[]}});
 });
 
 test('no cost indices yet: no live picks, as the site waits for them before pricing', () => {

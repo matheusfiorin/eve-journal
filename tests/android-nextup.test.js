@@ -65,3 +65,30 @@ test('every website link in nextup.js opens a screen the app registers', async (
   assert.equal(open('nope'), null);
   assert.deepEqual(open('exploration', 30000142), {destination:'Plan', key:'explore', arg:'30000142'});
 });
+
+test('with crew.plan\'s picks and readiness, the app gets the Bridge\'s full list', async () => {
+  const {CREW, market} = await import('../scripts/android-plan-fixture.mjs');
+  const {api} = await import('../android/js/plan/crew.js');
+  const {graph} = await import('../route.js');
+  const {book} = await import('../market.js');
+  const {opportunities} = await import('../opportunities.js');
+  const mk = market(), g = graph(mk.universe), b = book(mk.regions);
+  const [, , args] = CREW.find(([, load]) => load === 'market');
+  const crew = api({graph:() => g, meta:() => mk.meta, book:() => b})['crew.plan'](structuredClone(args));
+  const flying = args.pilots.find(p => p.name === args.me) || args.pilots[0];
+  const call = await planners();
+  const pilots = args.pilots.map(p => ({key:p.name.toLowerCase(), name:p.name, queue:p.queue, jobs:p.jobs}));
+  const got = call('nextup.steps', {me:flying.name.toLowerCase(), pilots, names:args.names, ...JSON.parse(JSON.stringify(crew.nextUp)), now:NOW});
+  assert.equal(got.pricing, true, 'the fixture market gives live picks');
+  // The website's path: the Bridge's opportunities for the flying pilot, straight into nextUp; the caps are the Bridge's
+  // capabilities (tests/android-crew.test.js checks crew.plan's against capabilities()).
+  const name = id => args.names[id] || `#${id}`;
+  const o = opportunities({graph:g, meta:mk.meta, book:b, name, adjusted:new Map(Object.entries(args.adjusted).map(([k, v]) => [Number(k), v])),
+    costIndices:new Map(Object.entries(args.costIndices).map(([k, v]) => [Number(k), v])),
+    pilot:{skills:flying.skills, wallet:flying.wallet, location:flying.location, ship:flying.ship}});
+  assert.ok(o.mining || o.industry || o.exploration, 'the fixture prices at least one pick');
+  const web = nextUp({me:flying.name.toLowerCase(), name:flying.name, queue:flying.queue, opportunities:o, caps:crew.nextUp.caps,
+    jobs:pilots.flatMap(p => (p.jobs || []).map(j => ({...j, who:p.name}))), nameOf:name, now:NOW});
+  assert.deepEqual(got.steps.map(s => [s.label, s.title, s.why, s.figure, s.note]), web.map(s => [s.label, s.title, s.why, s.figure ?? null, s.note ?? null]));
+  assert.ok(got.steps.some(s => ['Mining', 'Industry', 'Exploration'].includes(s.label)), 'a market pick reaches the list');
+});
