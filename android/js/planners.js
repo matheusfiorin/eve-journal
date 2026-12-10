@@ -63,7 +63,7 @@ const api = {
   // The Fly feature. A fit's rows are [type_id, location_flag, quantity]; `charges` lists the type ids whose category is
   // Charge (the app looks them up), and `names` maps type id to name for the EFT text.
   'fit.groups': ({items, charges = []}) => { const c = new Set(charges), catOf = id => c.has(id) ? 'Charge' : null; return {groups:fit.fitGroups(items, catOf), counts:fit.fitCounts(items, catOf), slots:fit.SLOTS}; },
-  'fit.eft': ({ship, title, items, names = {}, charges = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
+  'fit.eft': ({ship, title, items, names = {}, charges = [], offline = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, offline, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
   // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
   // The fitting simulator. load merges {types, effects, attributes} (ESI objects); a fit is {ship, modules:[{type, slot,
   // state, charge}], drones:[{type, qty, active}], implants, skills}; stats answers fitstats.stats' JSON.
@@ -74,6 +74,8 @@ const api = {
   'fitting.fromEft': ({parsed, ids = {}}) => fitstats.fitFromEft(needPack(), parsed, ids),
   // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
   'fitting.place': ({types = []}) => Object.fromEntries(types.map(id => [id, dogma.slotOf(needPack(), id) && {slot:dogma.slotOf(needPack(), id), state:dogma.defaultState(needPack(), id), canOverload:dogma.canOverload(needPack(), id)}])),
+  // Whether a module takes a charge (dogma.canLoad), so a swap drops the loaded charge the new module cannot hold.
+  'fitting.canLoad': ({module, charge}) => dogma.canLoad(needPack(), module, charge),
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
   // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
   // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
