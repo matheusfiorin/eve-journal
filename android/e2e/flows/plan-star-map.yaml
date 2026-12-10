@@ -1,0 +1,42 @@
+appId: com.echelon.eve.e2e
+name: Open the Star map from the Plan hub, then its List view
+tags: [plan]
+# Plan › Star map draws the region of the pilot's system (Jita in the fixtures, so The Forge) from the gate map in the
+# market, and reads ESI's five live feeds and the cost indices as it opens (core/map/MapLive.kt; the fake backend serves
+# them all, so no unknown path). The map itself is a Canvas: "Fit the region" (a button only drawn over a loaded map)
+# tells it is there, and the List view's rows name the region's systems.
+# server-log: POST /api/mobile/redeem 200 pilot=2124810474
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+# The sign-in lands on Fly (the Cockpit); the map is on Plan, under Navigation.
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Plan"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Star map"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Star map"
+- extendedWaitUntil:
+    visible: "Fit the region"
+    timeout: 60000
+# The search field names the open region once its map is drawn; the switch under it offers Map and List.
+- assertVisible: ".*find a system or region"
+- assertVisible: "Map"
+- assertVisible: "List"
+- tapOn: "List"
+- extendedWaitUntil:
+    visible: "Tama, security .*"
+    timeout: 30000
+- tapOn: "Map"
+- extendedWaitUntil:
+    visible: "Fit the region"
+    timeout: 30000
+- takeScreenshot: plan-star-map
