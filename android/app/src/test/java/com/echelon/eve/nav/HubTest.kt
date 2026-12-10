@@ -75,10 +75,12 @@ class HubTest {
         assertEquals("a home still answers its key", "cockpit", r.find(Destination.Fly, "cockpit")?.key)
     }
 
-    @Test fun thePilotHubReadsCharacterMoneyCommunicationThenReference() {
+    /** The pilot's own card (portrait, name, title; it opens the profile) on top, then the sections. */
+    @Test fun thePilotHubReadsThePilotThenCharacterMoneyCommunicationThenReference() {
         val registry = FeatureRegistry()
         assertEquals(listOf(
-            "Character: profile, clones, skills, skillbrowser",
+            "card profile",
+            "Character: clones, skills, skillbrowser",
             "Money and industry: wallet, orders, contracts, jobs",
             "Communication: mail, calendar, contacts",
             "Combat and reference: logbook, killmails, items, server",
