@@ -78,6 +78,11 @@ The PR comment and the e2e job summary give each flow's result. The artifact `e2
 attempt of a failed or flaky flow: `last.png`, `maestro.txt` and Maestro's debug folder, `screen.mp4`, `logcat.txt` and
 the attempt's `server.log`. The artifact `e2e-output` (7 days) is the whole `out/` folder, `report.json` included.
 
+CI runs the flows in 3 shards, each on its own emulator (`run.mjs --shard k/3`: every third flow by name, so each flow
+runs in one shard), and the `e2e-merge` job joins their outputs with `merge.mjs` into that one `e2e-output`: flows and
+demos side by side, each shard's server logs under `shards/<k>/`, one `report.json`. The job summary of each shard
+lists only its flows; the merged table is in `e2e-merge`'s summary and in the PR comment.
+
 ## Run it on a local emulator
 
 Needs JDK 21 and the Android SDK (see [../README.md](../README.md)), an emulator (CI uses API 35, `google_apis`, x86_64,
@@ -94,6 +99,7 @@ node android/e2e/server.mjs
 # 3. In another terminal, with the emulator's animations off: every flow, or only some.
 node android/e2e/run.mjs
 node android/e2e/run.mjs --only sign-in --only navigation
+node android/e2e/run.mjs --shard 2/3   # the flows CI's second shard runs
 ```
 
 The emulator reaches the host's port 8787 as `10.0.2.2:8787`; do not use `adb reverse` (it lost the device in CI). On

@@ -5,7 +5,7 @@
 // (FR-003, FR-012, FR-004) and writes $GITHUB_STEP_SUMMARY. A flow may declare server-log lines it needs, in order:
 // `# server-log: POST /api/mobile/redeem 200`.
 //
-// node android/e2e/run.mjs [--only <flow>]... with the emulator on adb, the fake backend running (server.mjs, same
+// node android/e2e/run.mjs [--only <flow>]... [--shard <k>/<n>] with the emulator on adb, the fake backend running (server.mjs, same
 // E2E_OUT) and the e2e APK installed. Output in android/e2e/out/ (E2E_OUT): report.json, artifacts.json, demos/<flow>.mp4
 // and flows/<flow>/attempt-<n>/ (maestro.txt, maestro/, logcat.txt, server.log; screen.mp4 and last.png when it failed).
 import {spawn} from 'node:child_process';
@@ -22,6 +22,30 @@ const MAESTRO_TIMEOUT_MS = 6 * 60_000;
 export async function discoverFlows(dir = FLOWS) {
   const files = (await readdir(dir, {withFileTypes: true})).filter(e => e.isFile() && e.name.endsWith('.yaml')).map(e => e.name).sort();
   return Promise.all(files.map(async f => ({...flowInfo(f.slice(0, -'.yaml'.length), await readFile(join(dir, f), 'utf8')), file: join(dir, f)})));
+}
+
+// One of n parts of the flows for CI's parallel emulators (--shard k/n, k from 1): every n-th flow by name, from the
+// k-th, so each flow runs in exactly one shard. merge.mjs puts the shards' outputs back into one.
+export function parseShard(text) {
+  const m = String(text ?? '').match(/^(\d+)\/(\d+)$/), k = Number(m?.[1]), n = Number(m?.[2]);
+  if (!m || n < 1 || k < 1 || k > n) throw new Error(`--shard wants k/n with 1 <= k <= n, not "${text}"`);
+  return {k, n};
+}
+export const shardFlows = (flows, {k, n}) => flows.filter((_, i) => i % n === k - 1);
+
+// The shards' report.json files as one (merge.mjs): flows by name, each check failing when it failed in any shard (its
+// details joined), and the artifacts of all. A shard that left no report (null) fails the run with a "shards" check.
+export function mergeReports(reports) {
+  const flows = reports.flatMap(r => r?.flows || []).sort((a, b) => a.name.localeCompare(b.name));
+  const checks = [];
+  for (const c of reports.flatMap(r => r?.checks || [])) {
+    const seen = checks.find(x => x.name === c.name);
+    if (!seen) checks.push({...c});
+    else if (!c.ok) Object.assign(seen, {ok: false, detail: [seen.detail, c.detail].filter(Boolean).join('; ')});
+  }
+  const lost = reports.map((r, i) => r ? null : `shard ${i + 1} of ${reports.length}`).filter(Boolean);
+  if (lost.length) checks.push({name: 'shards', ok: false, detail: `No report from ${lost.join(', ')}: it stopped before its flows ended`});
+  return {flows, checks, artifacts: artifacts(flows)};
 }
 
 // The flow's config header (before `---`): its tags, inline (`tags: [demo]`) or as a list; and its server-log lines.
@@ -248,8 +272,11 @@ export async function deviceAttempt(f, n, {out = OUT} = {}) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.env.E2E_OUT || OUT, args = process.argv.slice(2);
   const only = args.flatMap((a, i) => a === '--only' ? [args[i + 1]] : []);
-  const flows = (await discoverFlows()).filter(f => !only.length || only.includes(f.name));
-  if (!flows.length) { console.error(`No flows to run${only.length ? ` named ${only.join(', ')}` : ''}.`); process.exit(1); }
+  const shardAt = args.indexOf('--shard'), shard = shardAt < 0 ? null : parseShard(args[shardAt + 1]);
+  const named = (await discoverFlows()).filter(f => !only.length || only.includes(f.name));
+  if (!named.length) { console.error(`No flows to run${only.length ? ` named ${only.join(', ')}` : ''}.`); process.exit(1); }
+  const flows = shard ? shardFlows(named, shard) : named;
+  if (shard) console.log(`Shard ${shard.k}/${shard.n}: ${flows.map(f => f.name).join(', ') || 'no flow (more shards than flows)'}.`);
   process.env.MAESTRO_CLI_NO_ANALYTICS = '1'; process.env.MAESTRO_CLI_ANALYTICS_NOTIFICATION_DISABLED = 'true'; process.env.MAESTRO_DISABLE_UPDATE_CHECK = 'true';
   await mkdir(out, {recursive: true});
   const forbidden = forbiddenHosts(await readFile(GRADLE, 'utf8'));
