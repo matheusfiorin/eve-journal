@@ -287,3 +287,15 @@ test('deviceAttempt closes system dialogs (a busy launcher\'s "isn\'t responding
   const close = calls.indexOf('adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'), maestro = calls.findIndex(c => c.startsWith('maestro test'));
   assert.ok(close >= 0 && close < maestro, calls.join('\n'));
 });
+
+test('maestroTail gives the last lines of a failed attempt without colour codes, and nothing for a missing file', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tail-'));
+  const file = join(dir, 'maestro.txt');
+  await writeFile(file, ['one', '\x1b[31mtwo\x1b[0m', '', 'three   ', ...Array.from({length: 30}, (_, i) => `line ${i}`)].join('\n'));
+  const tail = await (await import('../android/e2e/run.mjs')).maestroTail(file);
+  assert.equal(tail.length, 25);
+  assert.equal(tail.at(-1), 'line 29');
+  assert.deepEqual((await (await import('../android/e2e/run.mjs')).maestroTail(file, 40)).slice(0, 3), ['one', 'two', 'three']);
+  assert.deepEqual(await (await import('../android/e2e/run.mjs')).maestroTail(join(dir, 'none.txt')), []);
+  await rm(dir, {recursive: true, force: true});
+});
