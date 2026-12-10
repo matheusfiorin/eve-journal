@@ -26,6 +26,7 @@ import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
 import * as planMap from './plan/map.js';
 import * as journal from './journal.js';
+import {pilotTitle, pilotRoles} from '../../model.js';
 
 // The gate map is about 1 MB: it is loaded once with universe.load and kept, with its graph.
 let universe = null, g = null, meta = null, orders = null, rawRegions = [];
@@ -74,6 +75,13 @@ const api = {
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
   // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
   // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+  // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
+  // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
+  'pilot.title': ({skills = null, groups = []}) => {
+    const byType = new Map(); for (const gr of groups) for (const t of gr.types || []) byType.set(t, gr.name);
+    const groupOf = id => byType.get(id);
+    return {title:pilotTitle(skills, groupOf), roles:skills ? pilotRoles(skills, groupOf) : []};
+  },
   'planets.colonies': ({planets:list = [], now = Date.now(), volumes = {}}) => planets.colonies(list, now, id => volumes[id]),
   ...planExplore.api(ctx),
   ...planHaul.api(ctx),
