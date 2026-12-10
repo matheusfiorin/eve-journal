@@ -280,6 +280,11 @@ type ids are in `android/FLY_TIMERS.md`.
   with the site's tabs turned into `{destination, key, arg}`. It takes the skill groups as `pilot.title` does
   (`SkillGroups.json()`, `[{name, types}]`). Without the map, meta, book or cost indices, or when `me` names none of the
   pilots, it scores without live picks.
+- The Crew screen is `plan/crew/` (`CrewRoute`), not in the navigation yet. `CrewLoader` gathers both pilots (own
+  snapshot, else the wing summary, else the public sheet), values holdings at ESI's average prices, looks up
+  categories (`EveNames`) and skill groups (`SkillGroups.json()`), and calls `crew.plan`; missing prices, goals or
+  cost indices only thin the map. `crewTarget` turns its `{destination, key, arg}` into `ctx.open` (Fly's skills and
+  items live under Pilot). `plan/crew/CrewLogicTest.kt` covers the logic.
 - Tests: every adapter is pinned to what Node prints for the same call on `src/test/resources/plan-fixture.json`
   (the web's e2e market with times pinned; regenerate with `node scripts/android-plan-fixture.mjs`), plus a
   screenshot golden per screen in `PlanSnapshotTest`.
