@@ -479,6 +479,16 @@
     const needle = query.trim().toLocaleLowerCase();
     return entries3.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
   }
+  function queueState(queue, now = Date.now()) {
+    if (!Array.isArray(queue)) return null;
+    const pending = queue.filter((q) => !q.finish_date || Date.parse(q.finish_date) > now);
+    if (!pending.length) return { kind: "empty", pending };
+    const active = pending.find((q) => Date.parse(q.start_date) <= now && Date.parse(q.finish_date) > now);
+    const ends = pending.map((q) => Date.parse(q.finish_date)).filter(Number.isFinite);
+    const end = ends.length ? Math.max(...ends) : null;
+    if (!active) return { kind: "paused", pending, end };
+    return { kind: end - now < 864e5 ? "ending" : "ok", pending, active, end };
+  }
   var levelOf = (skills, id) => skills?.skills?.find((s) => s.skill_id === id)?.active_skill_level || 0;
   var ROLES = {
     combat: { noun: "Warrior", label: "Combat", groups: ["Gunnery", "Missiles", "Drones", "Targeting", "Shields", "Armor"] },
@@ -513,7 +523,15 @@
     for (const [n, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]]) if (abs >= n) return `${(value / n).toFixed(abs / n >= 100 ? 0 : 1)}${unit}`;
     return Math.round(value).toLocaleString("en-US");
   }
+  var duration = (sec) => {
+    const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+    return d ? `${d}d ${h % 24}h` : h ? `${h}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m} min`;
+  };
   var plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  var left = (date, now = Date.now()) => {
+    const ms = new Date(date).getTime() - now;
+    return !Number.isFinite(ms) ? "Not scheduled" : ms <= 0 ? "Finished" : duration(ms / 1e3);
+  };
   function format(value, kind) {
     if (!Number.isFinite(value)) return "—";
     if (kind === "isk") return `${compactNumber(value)} ISK`;
@@ -929,12 +947,12 @@
       walk(0);
       return best;
     }
-    const mid = [], left = new Set(middle);
+    const mid = [], left2 = new Set(middle);
     let at = 0;
-    while (left.size) {
-      const next = [...left].reduce((a, b) => cost[at][b] < cost[at][a] ? b : a);
+    while (left2.size) {
+      const next = [...left2].reduce((a, b) => cost[at][b] < cost[at][a] ? b : a);
       mid.push(next);
-      left.delete(next);
+      left2.delete(next);
       at = next;
     }
     let order2 = wrap(mid), improved = true;
@@ -1123,14 +1141,14 @@
     const bound = (loc, sys, reg) => {
       let v = 0;
       for (let t = 0; t < T; t++) {
-        let left = Q[t];
+        let left2 = Q[t];
         for (const i of byType[t]) {
-          if (left <= 0) break;
+          if (left2 <= 0) break;
           const r = ord[i];
           if (r.range === "station" ? r.loc !== loc : !fillsAt(r, loc, sys, reg)) continue;
-          const q = Math.min(left, r.volume);
+          const q = Math.min(left2, r.volume);
           v += q * r.net;
-          left -= q;
+          left2 -= q;
           buyer[t] = 1;
         }
       }
@@ -1180,17 +1198,17 @@
       else {
         const chunks = [];
         for (let t = 0; t < T; t++) {
-          let skip = own[s][t], left = hq[t];
+          let skip = own[s][t], left2 = hq[t];
           for (const i of live2[t]) {
-            if (left <= 0) break;
+            if (left2 <= 0) break;
             if (!(cmask[i] & union)) continue;
             let q = rem2[i];
             const u = Math.min(skip, q);
             skip -= u;
             q -= u;
             if (q <= 0) continue;
-            q = Math.min(q, left);
-            left -= q;
+            q = Math.min(q, left2);
+            left2 -= q;
             chunks.push({ t, q, d: m3[t] > 0 ? ord[i].net / m3[t] : Infinity });
           }
         }
@@ -1211,9 +1229,9 @@
         for (const i of live2[t]) {
           if (supply <= 0) break;
           if (!(cmask[i] & union)) continue;
-          const left = rem2[i];
-          if (left <= 0 || supply < Math.min(ord[i].min, left)) continue;
-          const q = Math.min(supply, left), held = Math.min(q, mine);
+          const left2 = rem2[i];
+          if (left2 <= 0 || supply < Math.min(ord[i].min, left2)) continue;
+          const q = Math.min(supply, left2), held = Math.min(q, mine);
           rem2[i] -= q;
           supply -= q;
           mine -= held;
@@ -1474,7 +1492,7 @@
     return { plans, unsold, notes };
     function build(r, key, label) {
       const res = run(r.seq, r.together, () => true), out4 = ships.map((sh, s) => ({ pilot: sh.pilot, name: sh.name, route: [home[s].sys], stops: [], jumps: 0, net: 0, expectedLoss: 0 }));
-      const left = stock.map((a) => a.slice()), used = new Float64Array(ships.length), visited = /* @__PURE__ */ new Set(), unsold2 = [];
+      const left2 = stock.map((a) => a.slice()), used = new Float64Array(ships.length), visited = /* @__PURE__ */ new Set(), unsold2 = [];
       let umask = 0;
       const sold = new Float64Array(T);
       for (const p of res.parts) {
@@ -1490,7 +1508,7 @@
           at.push(x.stops.at(-1));
         }
         for (const k of p.a.took) {
-          left[k.p][k.t] -= k.q;
+          left2[k.p][k.t] -= k.q;
           used[s] += k.q * m3[k.t];
           visited.add(k.p);
           const stop = x.stops.find((st) => st.station === picks[k.p].loc);
@@ -1515,7 +1533,7 @@
         for (let t = 0; t < T; t++) if (own[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own[s][t] - ownSold[t], reason: why2(t), pilot: ships[s].pilot });
       }
       const full = (p, t) => res.parts.some((q) => q.e.from.includes(p) && free[q.e.s] - used[q.e.s] < m3[t]);
-      left.forEach((a, p) => a.forEach((q, t) => {
+      left2.forEach((a, p) => a.forEach((q, t) => {
         const calls = visited.has(p) || res.parts.some((x) => x.e.from.includes(p));
         if (q > 0) unsold2.push({ type: typeIds[t], qty: q, reason: why2(t, !calls ? "not picked up" : full(p, t) ? "no room" : null), station: picks[p].loc });
       }));
@@ -1615,15 +1633,15 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       if (same2) same2.qty += qty;
       else list3.push({ name: n, qty });
     };
-    let block = -1, open = false, stackBlock = -1;
+    let block = -1, open2 = false, stackBlock = -1;
     lines.slice(start + 1).forEach((line, i) => {
       if (!line) {
-        open = false;
+        open2 = false;
         return;
       }
-      if (!open) {
+      if (!open2) {
         block++;
-        open = true;
+        open2 = true;
       }
       const problem = (reason) => out4.problems.push({ line: start + i + 2, text: line, reason });
       if (EMPTY.test(line)) return;
@@ -1678,6 +1696,11 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var TOP_LEVEL = [["mass", 4], ["capacity", 38], ["volume", 161], ["radius", 162]];
   var PROP = { afterburner: "moduleBonusAfterburner", mwd: "moduleBonusMicrowarpdrive" };
   var A = { mass: 4, maxVelocity: 37, speedFactor: 20, speedBoostFactor: 567, massAddition: 796 };
+  var FLAT_HULL = [/^shipBonusNavyDestroyer/i, /^eliteBonusHeavyInterdictors3$/i, /^shipBonusSiegeSpeedMultiplier$/i, /^shipBonusAT/];
+  var PER_LEVEL_HULL = /^(shipBonus|elite|miningBargeBonus|exhumersBonus|expeditionFrigateBonus|freighterBonus|industrialCommandBonus|capitalIndustrialShipBonus)/i;
+  var FAMILY = /^(miningBarge|exhumers|expeditionFrigate|freighter|industrialCommand|capitalIndustrialShip)Bonus/;
+  var RACE = { A: "amarr", C: "caldari", G: "gallente", M: "minmatar", P: "precursor" };
+  var HULL_CLASS = { F: "frigate", D: "destroyer", C: "cruiser", BC: "battlecruiser", B: "battleship", I: "industrial" };
   var penalty = (i) => Math.exp(-((i / 2.67) ** 2));
   var entries2 = (o) => o instanceof Map ? [...o.entries()] : Object.entries(o || {});
   function pack(raw = {}) {
@@ -1734,7 +1757,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     for (const [effect, slot] of SLOT_EFFECTS) if (t.effects.includes(effect)) return slot;
     return null;
   }
-  var canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 1);
+  var canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => [1, 2].includes(p.effects.get(id)?.category));
   var canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 5);
   var defaultState = (p, typeId) => canActivate(p, typeId) ? "active" : "online";
   var requiredSkills = (p, typeId) => REQUIRED_SKILLS.map((a) => p.types.get(Number(typeId))?.attrs.get(a)).filter((v) => v > 0).map(Number);
@@ -1858,7 +1881,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         }
         if (prop && ship) {
           push(ship, A.mass, { op: OP.modAdd, src, from: A.massAddition });
-          push(ship, A.maxVelocity, { op: OP.postPercent, src, fn: () => value(src, A.speedFactor) * value(src, A.speedBoostFactor) / (value(ship, A.mass) || 1) });
+          push(ship, A.maxVelocity, { op: OP.postMul, stack: "prop", src, fn: () => 1 + value(src, A.speedFactor) * value(src, A.speedBoostFactor) / (value(ship, A.mass) || 1) / 100 });
         }
       }
     }
@@ -1868,21 +1891,32 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return it.type.attrs.has(attr) ? it.type.attrs.get(attr) : p.attributes.get(attr)?.default ?? 0;
     };
     const levelOf2 = (skillId) => skills.find((s) => s.type.id === skillId)?.level ?? 0;
-    const dataScalesHull = new Set(skills.flatMap((s) => s.type.effects.flatMap((id) => (p.effects.get(id)?.modifiers || []).filter((m) => m.domain === "shipID" && m.func === "ItemModifier").map((m) => m.attr))));
-    const hullLevel = (attr) => {
+    const dataScalesHull = new Set(skills.flatMap((s) => s.type.effects.flatMap((id) => (p.effects.get(id)?.modifiers || []).filter((m) => m.domain === "shipID").map((m) => m.attr))));
+    const hullSkill = (name) => {
+      const reqs = requiredSkills(p, ship.type.id);
+      if (/^elite/i.test(name)) return reqs[1];
+      const code = /^shipBonus([ACGMP])(BC|B|C|D|F|I)\d*$/.exec(name), family = FAMILY.exec(name);
+      const wanted = code ? [RACE[code[1]], HULL_CLASS[code[2]]] : family ? family[1].split(/(?=[A-Z])/).map((w) => w.toLowerCase()) : null;
+      if (!wanted || reqs.length < 2) return reqs[0];
+      const match = reqs.filter((id) => {
+        const w = (p.types.get(id)?.name || "").toLowerCase().split(/\s+/);
+        return wanted.every((x) => w.some((y) => y.startsWith(x)));
+      });
+      return match.length === 1 ? match[0] : reqs[0];
+    };
+    const hullLevel = (src, attr) => {
       if (dataScalesHull.has(attr)) return 1;
       const name = p.attributes.get(attr)?.name || "";
-      if (/role/i.test(name)) return 1;
-      if (/^shipBonus/i.test(name)) return levelOf2(requiredSkills(p, ship.type.id)[0]);
-      if (/^eliteBonus/i.test(name)) return levelOf2(requiredSkills(p, ship.type.id)[1]);
-      return 1;
+      if (src.type.category === CATEGORY.subsystem) return /^subsystemBonus/i.test(name) ? levelOf2(requiredSkills(p, src.type.id)[0]) : 1;
+      if (/role/i.test(name) || FLAT_HULL.some((r) => r.test(name)) || !PER_LEVEL_HULL.test(name)) return 1;
+      return levelOf2(hullSkill(name));
     };
     const amount = (mod) => {
       if (mod.fn) return mod.fn();
       const v = value(mod.src, mod.from);
       if (mod.from === SKILL_LEVEL) return v;
       if (mod.src.kind === "skill") return scaledBySelf(mod.src.type, mod.from) ? v : v * mod.src.level;
-      if (mod.src.kind === "ship" && fit2.hullLevels !== false) return v * hullLevel(mod.from);
+      if ((mod.src.kind === "ship" || mod.src.type.category === CATEGORY.subsystem) && fit2.hullLevels !== false) return v * hullLevel(mod.src, mod.from);
       return v;
     };
     function value(it, attr) {
@@ -1897,13 +1931,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       for (const op of ORDER) {
         const here = mods.filter((m) => m.op === op);
         if (!here.length) continue;
-        const amounts = here.map((m) => ({ v: amount(m), exempt: stackable || EXEMPT.has(m.src.type.category) }));
+        const amounts = here.map((m) => ({ v: amount(m), exempt: stackable || EXEMPT.has(m.src.type.category), stack: m.stack ?? null }));
         if (op === OP.preAssign || op === OP.postAssign) v = amounts[amounts.length - 1].v;
         else if (op === OP.modAdd) v += amounts.reduce((s, a) => s + a.v, 0);
         else if (op === OP.modSub) v -= amounts.reduce((s, a) => s + a.v, 0);
         else {
           const factor = (a) => op === OP.postPercent ? 1 + a.v / 100 : op === OP.preDiv || op === OP.postDiv ? a.v ? 1 / a.v : 1 : a.v;
-          v *= multiply(amounts.map((a) => ({ f: factor(a), exempt: a.exempt })));
+          for (const stack of new Set(amounts.map((a) => a.stack))) v *= multiply(amounts.filter((a) => a.stack === stack).map((a) => ({ f: factor(a), exempt: a.exempt })));
         }
       }
       busy.delete(key);
@@ -1998,13 +2032,26 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     em: 114,
     exp: 116,
     kin: 117,
-    therm: 118
+    therm: 118,
+    capacitorBonus: 67,
+    chargeCapacity: 38,
+    reactivationDelay: 669,
+    rangeCap: 797,
+    pasteMultiplier: 1886,
+    spoolMax: 2734
   };
   var DAMAGE = ["em", "therm", "kin", "exp"];
   var RES = { shield: { em: 271, therm: 274, kin: 273, exp: 272 }, armor: { em: 267, therm: 270, kin: 269, exp: 268 }, hull: { em: 113, therm: 110, kin: 109, exp: 111 } };
   var SENSORS = [["radar", 208], ["ladar", 209], ["magnetometric", 210], ["gravimetric", 211]];
   var TURRET = 42;
   var LAUNCHER = 40;
+  var LOCAL_REPAIR = /* @__PURE__ */ new Map([[4, ["shield", A2.shieldBonus]], [4936, ["shield", A2.shieldBonus]], [27, ["armor", A2.armorRepair]], [5275, ["armor", A2.armorRepair]], [26, ["hull", A2.hullRepair]]]);
+  var FUELED_SHIELD = 4936;
+  var FUELED_ARMOR = 5275;
+  var POWER_BOOSTER = 48;
+  var PASTE = 3;
+  var BOOSTER_RELOAD = 1e4;
+  var RANGE_CAP = 25e4;
   var UNIFORM = { em: 0.25, therm: 0.25, kin: 0.25, exp: 0.25 };
   var RANK = { offline: 0, online: 1, active: 2, overload: 3 };
   var round = (v, d = 2) => Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null;
@@ -2013,18 +2060,20 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     const taken = DAMAGE.reduce((s, d) => s + (profile[d] || 0) / total2 * res[d], 0);
     return taken > 0 ? hp / taken : Infinity;
   };
-  function capacitor({ capacity, recharge, drains = [] }) {
+  function capacitor({ capacity, recharge, drains = [], injectors = [] }) {
     const tau = recharge / 1e3, use = drains.reduce((s, d) => s + (d.duration > 0 ? d.need / (d.duration / 1e3) : 0), 0);
-    const peak = capacity > 0 && tau > 0 ? 2.5 * capacity / tau : 0;
-    const out4 = { capacity, recharge: tau, peak, use, delta: peak - use };
-    if (!(capacity > 0) || !(tau > 0)) return { ...out4, stable: use <= 0, stableAt: use <= 0 ? 1 : 0, lasts: use <= 0 ? null : 0 };
-    if (use <= 0) return { ...out4, stable: true, stableAt: 1, lasts: null };
-    const k = use * tau / (10 * capacity);
+    const inject = injectors.reduce((s, j) => s + (j.clip > 0 && j.duration > 0 ? j.amount * j.clip / ((j.clip * j.duration + (j.reload || 0)) / 1e3) : 0), 0);
+    const peak = capacity > 0 && tau > 0 ? 2.5 * capacity / tau : 0, net = use - inject;
+    const out4 = { capacity, recharge: tau, peak, use, inject, delta: peak - net };
+    if (!(capacity > 0) || !(tau > 0)) return { ...out4, stable: net <= 0, stableAt: net <= 0 ? 1 : 0, lasts: net <= 0 ? null : 0 };
+    if (net <= 0) return { ...out4, stable: true, stableAt: 1, lasts: null };
+    const k = net * tau / (10 * capacity);
     if (k <= 0.25) {
       const s = (1 + Math.sqrt(1 - 4 * k)) / 2;
       return { ...out4, stable: true, stableAt: s * s, lasts: null };
     }
     const live2 = drains.filter((d) => d.duration > 0 && d.need > 0).map((d) => ({ ...d, next: 0 }));
+    const jets = injectors.filter((j) => j.clip > 0 && j.duration > 0 && j.amount > 0).map((j) => ({ ...j, left: j.clip, ready: 0 }));
     let t = 0, c = capacity;
     for (let i = 0; i < 1e6 && t < 86400; i++) {
       const d = live2.reduce((a, b) => b.next < a.next ? b : a);
@@ -2032,6 +2081,16 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const s0 = Math.sqrt(Math.max(0, c) / capacity), s = 1 - (1 - s0) * Math.exp(-5 * (d.next - t) / tau);
         c = s * s * capacity;
         t = d.next;
+      }
+      for (const j of jets) {
+        if (c >= d.need) break;
+        if (j.ready > t) continue;
+        c = Math.min(capacity, c + j.amount);
+        j.ready = t + j.duration / 1e3;
+        if (--j.left === 0) {
+          j.left = j.clip;
+          j.ready += (j.reload || 0) / 1e3;
+        }
       }
       if (c < d.need) return { ...out4, stable: false, stableAt: 0, lasts: t };
       c -= d.need;
@@ -2043,7 +2102,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var damageOf = (f, it) => Object.fromEntries(DAMAGE.map((d) => [d, f.value(it, A2[d])]));
   var addDamage = (a, b, k = 1) => Object.fromEntries(DAMAGE.map((d) => [d, (a[d] || 0) + (b[d] || 0) * k]));
   var total = (dmg) => sum(DAMAGE, (d) => dmg[d] || 0);
-  var cycleEffect = (p, it) => p.effects.get(it.type.defaultEffect) || it.type.effects.map((id) => p.effects.get(id)).find((e) => e?.category === 1) || null;
+  var cycleEffect = (p, it) => p.effects.get(it.type.defaultEffect) || it.type.effects.map((id) => p.effects.get(id)).find((e) => e?.category === 1 || e?.category === 2) || null;
+  var isBooster = (m) => m.type.effects.includes(POWER_BOOSTER);
+  var fueled = (f, m) => !!m.charge && !isBooster(m) && (m.type.effects.includes(FUELED_SHIELD) || f.value(m.charge, A2.capacitorBonus) > 0);
+  var capCycle = (f, m) => {
+    const e = cycleEffect(f.pack, m), ms = e?.duration ? f.value(m, e.duration) : 0;
+    return { need: e?.discharge && !fueled(f, m) ? f.value(m, e.discharge) : 0, ms: ms > 0 ? ms + f.value(m, A2.reactivationDelay) : 0 };
+  };
   function stats(f, { profile = UNIFORM } = {}) {
     const p = f.pack, ship = f.ship, v = (attr) => f.value(ship, attr);
     const on = f.modules.filter((m) => RANK[m.state] >= 1), running = f.modules.filter((m) => RANK[m.state] >= 2);
@@ -2058,10 +2123,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       turret: { used: f.modules.filter((m) => has(m, TURRET)).length, total: v(A2.turretSlots) },
       launcher: { used: f.modules.filter((m) => has(m, LAUNCHER)).length, total: v(A2.launcherSlots) }
     };
-    let left = f.value(f.char, A2.maxDrones), band = v(A2.bandwidth);
+    let left2 = f.value(f.char, A2.maxDrones), band = v(A2.bandwidth);
     const flying = f.drones.filter((d) => d.active).map((d) => {
-      const each = f.value(d, A2.bandwidthUsed), n = Math.max(0, Math.min(d.qty, left, each > 0 ? Math.floor(band / each + 1e-9) : d.qty));
-      left -= n;
+      const each = f.value(d, A2.bandwidthUsed), n = Math.max(0, Math.min(d.qty, left2, each > 0 ? Math.floor(band / each + 1e-9) : d.qty));
+      left2 -= n;
       band -= n * each;
       return { drone: d, n };
     }).filter((x) => x.n > 0);
@@ -2077,12 +2142,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return [layer, { hp, resonance: res, resist: Object.fromEntries(DAMAGE.map((d) => [d, 1 - res[d]])), ehp: effective(hp, res, profile) }];
     }));
     const repairs = { shield: 0, armor: 0, hull: 0 };
-    for (const m of running) {
-      const e = cycleEffect(p, m), seconds = e?.duration ? f.value(m, e.duration) / 1e3 : 0;
+    for (const m of running) for (const id of m.type.effects) {
+      if (!LOCAL_REPAIR.has(id)) continue;
+      const [layer, attr] = LOCAL_REPAIR.get(id), own = p.effects.get(id), e = own?.duration ? own : cycleEffect(p, m);
+      const seconds = e?.duration ? f.value(m, e.duration) / 1e3 : 0;
       if (!(seconds > 0)) continue;
-      repairs.shield += f.value(m, A2.shieldBonus) / seconds;
-      repairs.armor += f.value(m, A2.armorRepair) / seconds;
-      repairs.hull += f.value(m, A2.hullRepair) / seconds;
+      const paste = id === FUELED_ARMOR && m.charge ? m.type.attrs.has(A2.pasteMultiplier) ? f.value(m, A2.pasteMultiplier) : PASTE : 1;
+      repairs[layer] += f.value(m, attr) * paste / seconds;
     }
     const rechargeSeconds = v(A2.shieldRecharge) / 1e3;
     const passive = rechargeSeconds > 0 ? 2.5 * layers.shield.hp / rechargeSeconds : 0;
@@ -2099,42 +2165,49 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     for (const m of running) {
       const turret = has(m, TURRET), launcher = has(m, LAUNCHER), source = m.charge || (turret ? m : null);
       if (!(turret || launcher) || !source) continue;
-      const mult = turret ? f.value(m, A2.damageMultiplier) : f.value(f.char, A2.missileMult);
-      const volley = Object.fromEntries(DAMAGE.map((d) => [d, f.value(source, A2[d]) * mult]));
+      const spool = 1 + Math.max(0, f.value(m, A2.spoolMax)), mult = (turret ? f.value(m, A2.damageMultiplier) : f.value(f.char, A2.missileMult)) * spool;
+      const volley2 = Object.fromEntries(DAMAGE.map((d) => [d, f.value(source, A2[d]) * mult]));
       const cycle = f.value(m, A2.rof) / 1e3;
-      weapons.push({ kind: turret ? "turret" : "launcher", module: m, volley, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley[d] / cycle])) : null });
+      weapons.push({ kind: turret ? "turret" : "launcher", module: m, spool, volley: volley2, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley2[d] / cycle])) : null });
     }
     for (const { drone, n } of flying) {
-      const volley = Object.fromEntries(Object.entries(damageOf(f, drone)).map(([d, x]) => [d, x * f.value(drone, A2.damageMultiplier) * n]));
+      const volley2 = Object.fromEntries(Object.entries(damageOf(f, drone)).map(([d, x]) => [d, x * f.value(drone, A2.damageMultiplier) * n]));
       const cycle = f.value(drone, A2.rof) / 1e3;
-      weapons.push({ kind: "drone", drone, n, volley, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley[d] / cycle])) : null });
+      weapons.push({ kind: "drone", drone, n, volley: volley2, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley2[d] / cycle])) : null });
     }
     const byKind = (kind) => {
       const list3 = weapons.filter((w) => w.kind === kind);
-      const dps = list3.reduce((a, w) => addDamage(a, w.dps || {}), {}), volley = list3.reduce((a, w) => addDamage(a, w.volley), {});
-      return { count: kind === "drone" ? sum(list3, (w) => w.n) : list3.length, dps: total(dps), volley: total(volley), split: dps };
+      const dps2 = list3.reduce((a, w) => addDamage(a, w.dps || {}), {}), volley2 = list3.reduce((a, w) => addDamage(a, w.volley), {});
+      return { count: kind === "drone" ? sum(list3, (w) => w.n) : list3.length, dps: total(dps2), volley: total(volley2), split: dps2 };
     };
     const turrets = byKind("turret"), missiles = byKind("launcher"), drones = byKind("drone");
+    const dps = turrets.dps + missiles.dps + drones.dps, volley = turrets.volley + missiles.volley + drones.volley;
+    const unspooled = (key) => sum(weapons, (w) => total(w[key] || {}) * (1 - 1 / (w.spool ?? 1)));
     const damage = {
       turrets,
       missiles,
       drones,
-      dps: turrets.dps + missiles.dps + drones.dps,
-      volley: turrets.volley + missiles.volley + drones.volley,
-      split: addDamage(addDamage(turrets.split, missiles.split), drones.split)
+      dps,
+      volley,
+      split: addDamage(addDamage(turrets.split, missiles.split), drones.split),
+      spool: { min: { dps: dps - unspooled("dps"), volley: volley - unspooled("volley") }, max: { dps, volley } }
     };
     const drains = running.map((m) => {
-      const e = cycleEffect(p, m);
-      return { need: e?.discharge ? f.value(m, e.discharge) : 0, duration: e?.duration ? f.value(m, e.duration) : 0, module: m.key };
+      const { need: need2, ms } = capCycle(f, m);
+      return { need: need2, duration: ms, module: m.key };
     }).filter((d) => d.need > 0 && d.duration > 0);
-    const cap = capacitor({ capacity: v(A2.capacity), recharge: v(A2.rechargeRate), drains });
+    const injectors = running.filter((m) => m.charge && isBooster(m) && f.value(m.charge, A2.capacitorBonus) > 0).map((m) => {
+      const each = f.value(m.charge, A2.volume);
+      return { amount: f.value(m.charge, A2.capacitorBonus), duration: capCycle(f, m).ms, clip: each > 0 ? Math.floor(f.value(m, A2.chargeCapacity) / each + 1e-9) : 0, reload: BOOSTER_RELOAD, module: m.key };
+    }).filter((j) => j.clip > 0 && j.duration > 0);
+    const cap = capacitor({ capacity: v(A2.capacity), recharge: v(A2.rechargeRate), drains, injectors });
     const mass = v(A2.mass), agility = v(A2.agility);
     const navigation = { speed: v(A2.maxVelocity), mass, agility, align: Math.log(4) * agility * mass / 1e6, sig: v(A2.sig), warp: v(A2.baseWarp) * v(A2.warpMultiplier) };
     const sensor = SENSORS.map(([kind, attr]) => ({ kind, strength: v(attr) })).reduce((a, b) => b.strength > a.strength ? b : a, { kind: null, strength: 0 });
     const charTargets = f.value(f.char, A2.maxLocked);
-    const targeting = { range: v(A2.maxTargetRange), scanRes: v(A2.scanRes), maxTargets: charTargets > 0 ? Math.min(v(A2.maxLocked), charTargets) : v(A2.maxLocked), sensor };
+    const targeting = { range: Math.min(v(A2.maxTargetRange), v(A2.rangeCap) > 0 ? v(A2.rangeCap) : RANGE_CAP), scanRes: v(A2.scanRes), maxTargets: charTargets > 0 ? Math.min(v(A2.maxLocked), charTargets) : v(A2.maxLocked), sensor };
     const modules2 = f.modules.map((m) => {
-      const e = cycleEffect(p, m), need2 = e?.discharge ? f.value(m, e.discharge) : 0, dur = e?.duration ? f.value(m, e.duration) : 0;
+      const { need: need2, ms: dur } = capCycle(f, m);
       return {
         index: m.index,
         type: m.type.id,
@@ -3929,6 +4002,81 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     }
   });
 
+  // nextup.js
+  var MAX_STEPS = 5;
+  var DAY2 = 864e5;
+  function nextUp({ me, name, queue, jobs = [], opportunities: opportunities2 = {}, caps = [], haulStops = [], goals = [], nameOf = (id) => `#${id}`, now = Date.now() }) {
+    const o = opportunities2 || {}, steps = [];
+    const q = queueState(queue, now);
+    if (q?.kind === "empty") steps.push({ kind: "alert", label: "Training", title: "Add a skill to your queue", why: "Nothing is training. Every idle hour is skill points lost.", go: "training", button: "Open training" });
+    if (q?.kind === "paused") steps.push({ kind: "alert", label: "Training", title: "Start your skill queue", why: "Skills are queued but paused. Start the queue in game.", go: "training", button: "Open training" });
+    if (q?.kind === "ending") steps.push({ kind: "alert", label: "Training", title: "Queue more skills", why: `Your queue runs out in ${left(q.end, now)}.`, go: "training", button: "Open training" });
+    const due = (jobs || []).filter((j) => j.status === "ready" || j.status === "active" && Date.parse(j.end_date) - now < DAY2);
+    if (due.length) {
+      const ready = due.filter((j) => j.status === "ready" || Date.parse(j.end_date) <= now), soon = due.find((j) => !ready.includes(j));
+      steps.push({
+        kind: "alert",
+        label: "Jobs",
+        title: ready.length ? `Deliver ${plural(ready.length, "finished job")}` : `${nameOf(soon.product_type_id)} job finishes soon`,
+        why: ready.length ? `${[...new Set(ready.map((j) => j.who))].join(" and ")} can collect the output and start the next run.` : `${soon.who}’s ${plural(soon.runs, "run")} ${soon.runs === 1 ? "is" : "are"} done in ${left(soon.end_date, now)}. Have the next job ready.`,
+        figure: ready.length ? `${ready.length}` : left(soon.end_date, now),
+        note: ready.length ? "ready" : "left",
+        go: "earn/jobs",
+        button: "Open jobs"
+      });
+    }
+    if (o.industry) steps.push({ kind: "passive", act: "industry", label: "Industry", title: `Start ${o.industry.plan}`, why: `${format(o.industry.invest, "isk")} to start, pays back in ${o.industry.payback < 1 ? "under a day" : `${o.industry.payback.toFixed(1)} days`}, and it builds while you fly.`, figure: `+${format(o.industry.profitDay, "isk").replace(" ISK", "")}`, note: "ISK/day", go: "industry", button: "Plan the build" });
+    if (o.mining) steps.push({ kind: "active", act: "mining", label: "Mining", title: `Mine ${o.mining.plan}`, why: `${o.mining.jumps ? plural(o.mining.jumps, "jump") : "Right here"} in ${o.mining.flyable ? `your ${o.mining.ship}` : `a ${o.mining.ship} (train its hull skill first)`}${o.mining.kills ? ` · ${plural(o.mining.kills, "ship")} killed there last hour` : " · quiet last hour"}.`, figure: format(o.mining.iskHour, "isk").replace(" ISK", ""), note: "ISK/hour", go: "mining", button: "Show the belts" });
+    if (o.exploration) steps.push({ kind: "active", act: "exploration", label: "Exploration", title: `Scan from ${o.exploration.best}`, why: `${o.exploration.best} is ${plural(o.exploration.jumps, "jump")} out, the start of a quiet loop from ${o.start}.`, figure: String(o.exploration.quiet), note: "quiet systems", go: "exploration", button: "Plan the loop" });
+    const train = (caps || []).find((c) => c.next?.kind === "skill" && c.next.pilot === me && c.score >= 25);
+    if (train) steps.push({ kind: "training", act: train.activity, label: "Training", title: train.next.label.replace(`${name}: train`, "Queue"), why: `${train.next.why} ${train.label} is one of the wing’s strengths tonight.`, figure: String(train.score), note: `${train.label} readiness`, go: "training", button: "Open training" });
+    const haul = (haulStops || []).filter(Boolean);
+    if (haul.length > 1) steps.push({ kind: "together", act: "hauling", label: "Hauling", title: `Finish your haul to ${haul.at(-1)}`, why: `${plural(haul.length, "stop")} saved in your haul plan.`, go: "hauling", button: "Resume" });
+    const goal = (goals || []).filter((g2) => !g2.done && g2.steps?.some((st) => !st.done)).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"))[0];
+    if (goal) steps.push({ kind: "together", label: "Goal", title: goal.steps.find((st) => !st.done).text, why: `Next step toward “${goal.title}”${goal.due ? `, due ${goal.due}` : ""}.`, figure: `${goal.steps.filter((st) => st.done).length}/${goal.steps.length}`, note: "steps done", go: "goals", button: "Open goals" });
+    return steps.slice(0, MAX_STEPS);
+  }
+
+  // android/js/plan/routes.js
+  var ROUTES = {
+    training: { destination: "Pilot", key: "skills" },
+    "earn/jobs": { destination: "Pilot", key: "jobs" },
+    industry: { destination: "Plan", key: "industry" },
+    mining: { destination: "Plan", key: "mining" },
+    exploration: { destination: "Plan", key: "explore" },
+    hauling: { destination: "Plan", key: "haul" },
+    goals: { destination: "Plan", key: "goals" }
+  };
+  var open = (go, arg = null) => ROUTES[go] ? { ...ROUTES[go], arg: arg == null ? null : String(arg) } : null;
+
+  // android/js/plan/nextup.js
+  var api9 = () => ({
+    /**
+     * {me, pilots:[{key, name, queue?, jobs?}], haulStops?:[names], goals?:[goal records], names?:{typeId:name},
+     *  opportunities?, caps?, now} → {steps:[{kind, act, label, title, why, figure, note, button, open}], pricing}
+     * `me` is the flying pilot's key; every pilot's jobs count (each tagged with its pilot's name), as on the Bridge.
+     */
+    "nextup.steps": ({ me, pilots = [], haulStops = [], goals = [], names = {}, opportunities: opportunities2 = null, caps = [], now = Date.now() }) => {
+      const list3 = (pilots || []).filter(Boolean), pilot = list3.find((p) => p.key === me) || {};
+      const jobs = list3.flatMap((p) => (p.jobs || []).map((j) => ({ ...j, who: p.name })));
+      const steps = nextUp({ me, name: pilot.name, queue: pilot.queue, jobs, opportunities: opportunities2, caps, haulStops, goals, nameOf: (id) => names?.[id] ?? `#${id}`, now });
+      return {
+        steps: steps.map(({ go, ...row }) => ({
+          kind: row.kind,
+          act: row.act ?? null,
+          label: row.label,
+          title: row.title,
+          why: row.why,
+          figure: row.figure ?? null,
+          note: row.note ?? null,
+          button: row.button,
+          open: open(go)
+        })),
+        pricing: Boolean(opportunities2 && Object.keys(opportunities2).length)
+      };
+    }
+  });
+
   // ui/syncplan.js
   var keyOf = (kind, id) => `${kind}:${id}`;
   var emptyMeta = () => ({ cursor: {}, known: {} });
@@ -4041,13 +4189,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     }
   });
   var idSource = (ids = []) => {
-    const left = [...ids];
+    const left2 = [...ids];
     return () => {
-      if (!left.length) throw new Error("journal.remote needs one id per record.");
-      return left.shift();
+      if (!left2.length) throw new Error("journal.remote needs one id per record.");
+      return left2.shift();
     };
   };
-  var api9 = () => ({
+  var api10 = () => ({
     /** {entry} → {entry}: the record as the website would store it (key order, extra fields kept), or {error}. */
     "journal.validateEntry": ({ entry }) => {
       try {
@@ -4128,7 +4276,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     if (!packed) throw new Error("Load the dogma pack first (fitting.load).");
     return packed;
   };
-  var api10 = {
+  var api11 = {
     "universe.load": ({ universe: u }) => {
       universe = u;
       g = graph(u);
@@ -4212,16 +4360,18 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     ...api6(ctx),
     ...api7(ctx),
     ...api8(ctx),
+    // Next up (the Bridge's list of what to do now), android/js/plan/nextup.js.
+    ...api9(ctx),
     // The Logbook (journal entries and their sync), android/js/journal.js.
-    ...api9()
+    ...api10()
   };
   var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports, dogma: dogma_exports, fitstats: fitstats_exports };
   globalThis.EchelonPlanners = {
     version: 1,
-    names: () => JSON.stringify(Object.keys(api10)),
+    names: () => JSON.stringify(Object.keys(api11)),
     modules: () => JSON.stringify(Object.fromEntries(Object.entries(modules).map(([k, m]) => [k, Object.keys(m).sort()]))),
     call(name, args) {
-      const fn = api10[name];
+      const fn = api11[name];
       if (!fn) throw new Error(`Unknown planner call ${name}`);
       return JSON.stringify(fn(args ?? {}) ?? null);
     }
