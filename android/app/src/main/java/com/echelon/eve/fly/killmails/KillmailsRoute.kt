@@ -24,7 +24,8 @@ import com.echelon.eve.nav.ScreenContext
 
 /**
  * The Fly › Killmails route: the list of kills and losses, and one killmail's detail over it. System back closes the
- * detail before it leaves. An item in the detail opens in the item database.
+ * detail before it leaves. An item in the detail opens in the item database. With a killmail id as its argument
+ * (`Pilot/killmails/<id>`, from a loss in the Logbook) it opens on that killmail's detail, and Back leaves from there.
  */
 @Composable
 fun KillmailsRoute(ctx: ScreenContext) {
@@ -33,7 +34,9 @@ fun KillmailsRoute(ctx: ScreenContext) {
     val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
     var ui by remember(pilot) { mutableStateOf(KillmailsUi(pilot = pilot, loading = container != null)) }
     var filterName by rememberSaveable { mutableStateOf(KillFilter.All.name) }
-    var openId by rememberSaveable(pilot) { mutableStateOf<Long?>(null) }
+    // The killmail the route was opened on, if any.
+    val argId = remember(ctx.arg) { ctx.arg?.toLongOrNull() }
+    var openId by rememberSaveable(pilot) { mutableStateOf(argId) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(pilot, pilots) {
         if (pilot == null || container == null) return@LaunchedEffect
@@ -50,7 +53,7 @@ fun KillmailsRoute(ctx: ScreenContext) {
             KillmailDetailUi(ref, note = "The killmail could not be read: ${it.message}")
         }
     }
-    BackHandler(enabled = openId != null) { openId = null }
+    BackHandler(enabled = openId != null && openId != argId) { openId = null }
     val filter = KillFilter.valueOf(filterName)
     AnimatedContent(
         targetState = detail?.takeIf { ref != null },
