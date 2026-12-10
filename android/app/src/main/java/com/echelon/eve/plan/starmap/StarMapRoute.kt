@@ -63,6 +63,11 @@ fun StarMapRoute(ctx: ScreenContext) {
     var frame by remember { mutableStateOf<OverlayFrame?>(null) }
     var frameRegion by remember { mutableStateOf<Long?>(null) }
     var range by remember { mutableStateOf<List<RangeHit>>(emptyList()) }
+    var view by rememberSaveable { mutableStateOf(MapView.MAP) }
+    var listSort by rememberSaveable { mutableStateOf(MapListSort.DEFAULT) }
+    var listDir by rememberSaveable { mutableIntStateOf(-1) }
+    // The open region's rows for the List view, and the region they are for; null until the first answer.
+    var listRows by remember { mutableStateOf<Pair<Long, List<MapListRow>>?>(null) }
 
     // Where to open: the argument, else the pilot's system, else Jita. Chosen once the systems are known.
     LaunchedEffect(systems.isNotEmpty()) {
@@ -132,6 +137,15 @@ fun StarMapRoute(ctx: ScreenContext) {
         } catch (e: CancellationException) { throw e } catch (_: Exception) { frame = null }
     }
 
+    // The List view's rows, again when the sort, the region or the live feeds change. Only while the list is shown.
+    LaunchedEffect(view, region, listSort, listDir, live, data) {
+        if (view != MapView.LIST || region == null || data == null) return@LaunchedEffect
+        try {
+            val bridge = c.plan.ready() ?: return@LaunchedEffect
+            listRows = region to MapListRow.parseAll(EchelonJson.parseToJsonElement(bridge.callRaw("map.list", MapListSort.args(region, listSort, listDir))))
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { listRows = region to emptyList() }
+    }
+
     val selected = place?.selected
     LaunchedEffect(jump, selected, data) {
         val ship = jump
@@ -161,7 +175,8 @@ fun StarMapRoute(ctx: ScreenContext) {
         ui = ui.copy(query = "", focus = ui.focus + if (sel != null) 1 else 0, map = if (region == ui.map?.region) ui.map else null)
     }
     val shown = ui.copy(systems = systems, regionNames = regionNames, selected = selected, here = here, hits = hits,
-        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live)
+        overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live,
+        view = view, list = listRows?.takeIf { it.first == region }?.second, listSort = listSort, listDir = listDir)
     StarMapScreen(shown, StarMapActions(
         select = { id -> place = place?.copy(selected = id) },
         openRegion = { r, s -> go(r, s) },
@@ -171,5 +186,8 @@ fun StarMapRoute(ctx: ScreenContext) {
         retry = { tries++ },
         overlay = { overlay = it },
         jump = { jump = it },
+        view = { view = it },
+        sort = { key -> val (s, d) = MapListSort.tap(listRows?.second.orEmpty(), listSort, listDir, key); listSort = s; listDir = d },
+        open = { id -> view = MapView.MAP; region?.let { go(it, id) } },
     ))
 }

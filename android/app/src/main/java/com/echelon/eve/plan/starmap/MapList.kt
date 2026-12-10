@@ -25,12 +25,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.EmptyState
@@ -150,13 +153,15 @@ object MapListSort {
     fun args(region: Long, sort: String, dir: Int): String = """{"region":$region,"sort":${JsonPrimitive(sort)},"dir":$dir}"""
 }
 
-/** The width of each figure column on the phone: past the 48 dp touch target, room for "Kills ↓". */
-private val FIGURE_COLUMN = 52.dp
-/** The station column's label is the widest ("stations"). */
-private val STATION_COLUMN = 60.dp
+/**
+ * The figure columns' widths, in sp so they grow with the font size: room for "12,345" in the figure face, and never
+ * under the 48 dp touch target. The station column's label is the widest ("stations").
+ */
+private val FIGURE_COLUMN = 44.sp
+private val STATION_COLUMN = 52.sp
 
 /** A figure column of the phone table: its sort key, its two-line header and its width. */
-private data class FigureColumn(val key: String, val top: String, val bottom: String, val width: Dp)
+private data class FigureColumn(val key: String, val top: String, val bottom: String, val width: TextUnit)
 
 private val FIGURES = listOf(
     FigureColumn(MapListSort.SHIP_KILLS, "Kills", "1 h", FIGURE_COLUMN),
@@ -164,6 +169,10 @@ private val FIGURES = listOf(
     FigureColumn(MapListSort.JUMPS, "Jumps", "1 h", FIGURE_COLUMN),
     FigureColumn(MapListSort.STATIONS, "NPC", "stations", STATION_COLUMN),
 )
+
+/** A column width given in sp, as dp, at least the touch target. */
+@Composable
+private fun columnWidth(width: TextUnit): Dp = with(LocalDensity.current) { width.toDp() }.coerceAtLeast(Dimens.touch)
 
 private fun countText(value: Double?): String = format(value, Kind.Count)
 
@@ -192,14 +201,14 @@ fun StarMapList(
     val order = MapListSort.effectiveDir(rows, sort, dir)
     Column(modifier.fillMaxSize().background(c.bg)) {
         Row(
-            Modifier.fillMaxWidth().background(c.surface1).padding(horizontal = Layout.gutter),
+            Modifier.fillMaxWidth().background(c.surface1).padding(horizontal = Layout.gutterNarrow),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 SortHeader(MapListSort.NAME, "System", null, sort, order, onSort, Modifier.weight(1f, fill = false), TextAlign.Start)
                 SortHeader(MapListSort.SEC, "Sec", null, sort, order, onSort, Modifier, TextAlign.Start)
             }
-            for (col in FIGURES) SortHeader(col.key, col.top, col.bottom, sort, order, onSort, Modifier.width(col.width), TextAlign.End)
+            for (col in FIGURES) SortHeader(col.key, col.top, col.bottom, sort, order, onSort, Modifier.width(columnWidth(col.width)), TextAlign.End)
         }
         Hairline(color = c.lineStrong)
         if (rows.isEmpty()) {
@@ -222,7 +231,7 @@ fun StarMapList(
 private fun SortHeader(key: String, top: String, bottom: String?, sort: String, order: Int, onSort: (String) -> Unit, modifier: Modifier, align: TextAlign) {
     val c = Echelon.colors
     val active = key == sort
-    val arrow = if (!active) "" else if (order < 0) " ↓" else " ↑"
+    val arrow = if (!active) null else if (order < 0) "↓" else "↑"
     val name = MapListSort.label(key)
     Column(
         modifier.widthIn(min = Dimens.touch).heightIn(min = Dimens.touch)
@@ -237,7 +246,11 @@ private fun SortHeader(key: String, top: String, bottom: String?, sort: String, 
     ) {
         val style = Echelon.type.label
         val color = if (active) c.text else c.textFaint
-        Text(top + arrow, Modifier.clearAndSetSemantics {}, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
+        // The arrow is its own text, so a tight column cuts the label, never the sign of the sort.
+        Row(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+            Text(top, Modifier.weight(1f, fill = false), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
+            if (arrow != null) Text(arrow, style = style, color = color, maxLines = 1)
+        }
         if (bottom != null) Text(bottom, Modifier.clearAndSetSemantics {}, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = align)
     }
 }
@@ -251,26 +264,26 @@ private fun ListLine(row: MapListRow, open: Boolean, onOpen: (Long) -> Unit) {
         append("${plural(row.shipKills, "ship kill")} in the last hour, ")
         append(if (row.kills24 == null) "kills over 24 hours unknown, " else "${countText(row.kills24)} kills over about 24 hours, ")
         append("${plural(row.jumps, "jump")} in the last hour, ${plural(row.stations, "NPC station")}")
-        if (open) append(", selected")
     }
     Column(
         Modifier.fillMaxWidth().background(if (open) c.accentSoft else c.bg)
             .clickable(onClickLabel = "Show ${row.name} on the map", role = Role.Button) { onOpen(row.id) }
-            .semantics { contentDescription = describe },
+            .semantics { contentDescription = describe; selected = open },
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clearAndSetSemantics {}
-                .padding(horizontal = Layout.gutter, vertical = Layout.rowPaddingV),
+                .padding(horizontal = Layout.gutterNarrow, vertical = Layout.rowPaddingV),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 Text(row.name, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 SecurityBadge(row.sec)
             }
-            Figure(row.shipKills.toDouble(), FIGURE_COLUMN)
-            Figure(row.kills24, FIGURE_COLUMN)
-            Figure(row.jumps.toDouble(), FIGURE_COLUMN)
-            Figure(row.stations.toDouble(), STATION_COLUMN)
+            val figure = columnWidth(FIGURE_COLUMN)
+            Figure(row.shipKills.toDouble(), figure)
+            Figure(row.kills24, figure)
+            Figure(row.jumps.toDouble(), figure)
+            Figure(row.stations.toDouble(), columnWidth(STATION_COLUMN))
         }
         if (open) Details(row)
     }
@@ -297,7 +310,7 @@ private fun Details(row: MapListRow) {
             row.industry?.let { append(", build index ${industryText(it)}") }
             if (row.special.isNotEmpty()) append(", ${row.special}")
         }
-    }.padding(start = Layout.gutter, end = Layout.gutter, bottom = Layout.rowPaddingV)) {
+    }.padding(start = Layout.gutterNarrow, end = Layout.gutterNarrow, bottom = Layout.rowPaddingV)) {
         KeyValueRow(MapListSort.label(MapListSort.KILLS7), countText(row.kills7), numeric = true)
         KeyValueRow(MapListSort.label(MapListSort.BELTS), countText(row.belts.toDouble()), numeric = true)
         KeyValueRow("Services", row.services.ifEmpty { "None" })

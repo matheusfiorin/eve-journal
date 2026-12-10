@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetScaffold
@@ -112,6 +113,12 @@ data class StarMapUi(
     val names: Map<Long, String> = emptyMap(),
     /** The live feeds' last read, null until the first one; its `failed` names the feeds that didn't answer. */
     val live: MapLive.Status? = null,
+    /** Which view of the region is shown: [MapView.MAP] or [MapView.LIST]. */
+    val view: String = MapView.MAP,
+    /** The List view's rows, sorted by [listSort] and [listDir]; null while they load. */
+    val list: List<MapListRow>? = null,
+    val listSort: String = MapListSort.DEFAULT,
+    val listDir: Int = -1,
 ) {
     val hereName: String? get() = here?.let { systems[it]?.name }
     val overlayInfo: OverlayInfo? get() = overlays.firstOrNull { it.key == overlay }
@@ -132,7 +139,20 @@ class StarMapActions(
     val overlay: (String) -> Unit = {},
     /** Turns jump range on for a ship key, or off (null). */
     val jump: (String?) -> Unit = {},
+    /** Switches between the region's views ([MapView]). */
+    val view: (String) -> Unit = {},
+    /** A tap on a List view header: sorts by that column, or flips the order of the sorted one. */
+    val sort: (String) -> Unit = {},
+    /** A tap on a List view row: shows that system on the map, selected. */
+    val open: (Long) -> Unit = {},
 )
+
+/** The views of the open region, in the order the switch shows them. */
+object MapView {
+    const val MAP = "map"
+    const val LIST = "list"
+    val ALL = listOf(MAP to "Map", LIST to "List")
+}
 
 /** The most a pinch zooms in, in dp per map unit: a grid cell (28 units) about 84 dp wide. */
 private const val MAX_DP_PER_UNIT = 3f
@@ -141,8 +161,9 @@ private const val FOCUS_DP_PER_UNIT = 1.2f
 
 /**
  * The Star map's region view, full-bleed: the region drawn on a canvas (pan with one finger, pinch, double-tap to zoom
- * in, tap a system to open its sheet, tap a neighbour's name to go there), a search field on top and two buttons (Locate
- * me, Fit). Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
+ * in, tap a system to open its sheet, tap a neighbour's name to go there), a search field on top with the Map / List
+ * switch under it, and two buttons (Locate me, Fit). The List view is the region as a sortable table ([StarMapList]); a
+ * row opens its system on the map. Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
  */
 @Composable
 fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = Modifier) {
@@ -169,19 +190,29 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
         sheetShape = RoundedCornerShape(topStart = Radii.pop, topEnd = Radii.pop),
         containerColor = c.bg,
     ) { inner: PaddingValues ->
-        Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+        if (ui.view == MapView.LIST) Column(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+            MapSearchBar(ui, actions, Modifier)
+            val rows = ui.list
+            when {
+                ui.problem != null -> Box(Modifier.padding(Layout.gutter)) {
+                    ErrorState("The list can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
+                }
+                rows == null -> SkeletonRows(Modifier.padding(Layout.gutter), rows = 4, label = "Loading the list…")
+                else -> StarMapList(rows, ui.listSort, ui.listDir, actions.sort, actions.open, Modifier.weight(1f), selected = ui.selected)
+            }
+        } else Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
             when {
                 ui.map != null && ui.map.nodes.isNotEmpty() -> RegionCanvas(ui, actions, fits)
-                ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 72.dp)) {
+                ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
                 }
-                ui.map != null -> Box(Modifier.padding(Layout.gutter).padding(top = 72.dp)) {
+                ui.map != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     EmptyState("${ui.map.name.ifEmpty { "This region" }} has no stargates to draw. Search for another region.", title = "No gate map here", icon = EchelonIcons.Route)
                 }
-                else -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 72.dp), rows = 3, label = "Loading the map…")
+                else -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 124.dp), rows = 3, label = "Loading the map…")
             }
             MapSearchBar(ui, actions, Modifier.align(Alignment.TopCenter))
-            Column(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = Layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.align(Alignment.TopEnd).padding(top = 128.dp, end = Layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 actions.locate?.let { MapButton("Locate me", it) { Icon(EchelonIcons.Target, null, Modifier.size(Dimens.icon), tint = c.text) } }
                 if (ui.map != null && ui.map.nodes.isNotEmpty()) MapButton("Fit the region", { fits++ }) { Text("Fit", style = Echelon.type.chip, color = c.text) }
             }
@@ -330,6 +361,9 @@ private fun MapSearchBar(ui: StarMapUi, actions: StarMapActions, modifier: Modif
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text,
                 focusedContainerColor = c.surface1, unfocusedContainerColor = c.surface1, cursorColor = c.accent),
         )
+        if (ui.query.trim().length < 2) Row(Modifier.padding(top = Spacing.xs).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            MapView.ALL.forEach { (key, label) -> ChoiceChip(label, ui.view == key, { actions.view(key) }) }
+        }
         if (ui.query.trim().length >= 2) {
             Column(Modifier.fillMaxWidth().padding(top = Spacing.xs).clip(RoundedCornerShape(Radii.pop)).background(c.surface2).border(1.dp, c.line, RoundedCornerShape(Radii.pop))) {
                 if (ui.hits.isEmpty()) Text("No system or region by that name.", Modifier.padding(Layout.rowPaddingH), style = Echelon.type.bodyDense, color = c.textMuted)
