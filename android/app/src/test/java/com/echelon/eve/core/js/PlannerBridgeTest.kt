@@ -1,6 +1,11 @@
 package com.echelon.eve.core.js
 
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -38,6 +43,25 @@ class PlannerBridgeTest {
         assertEquals(listOf(30002187L, 30003504L, 30000144L, 30002813L), bridge.path(30002187, 30002813, safe = false))
         assertEquals(mapOf(30000142L to 0, 30000144L to 1, 30003504L to 2, 30002813L to 2), bridge.within(30000142, 2))
         assertNull(bridge.path(30000142, 31000005)) // not on the map
+    }
+
+    // The cases of tests/model.test.js ("pilot titles combine an SP rank with the strongest non-flight role"), plus no title
+    // without skills or before the skill groups are known, as ui/state.js summary() shows it.
+    @Test fun pilotTitleMatchesTheWebsite() = runTest {
+        val groups = """[{"name":"Gunnery","types":[3300]},{"name":"Spaceship Command","types":[3327]},{"name":"Production","types":[3380]},{"name":"Science","types":[3402]}]"""
+        suspend fun title(skills: String) = Json.parseToJsonElement(bridge.callRaw("pilot.title", """{"skills":$skills,"groups":$groups}""")).jsonObject
+        assertEquals("Rookie Warrior", title("""{"total_sp":125000,"skills":[{"skill_id":3300,"skillpoints_in_skill":90000},{"skill_id":3327,"skillpoints_in_skill":200000}]}""")["title"]!!.jsonPrimitive.content)
+        val veteran = title("""{"total_sp":30000000,"skills":[{"skill_id":3380,"skillpoints_in_skill":5000000},{"skill_id":3402,"skillpoints_in_skill":4000000},{"skill_id":3300,"skillpoints_in_skill":6000000}]}""")
+        assertEquals("Veteran Industrialist", veteran["title"]!!.jsonPrimitive.content)
+        val lead = veteran["roles"]!!.jsonArray.first().jsonObject // model.js pilotRoles under Node: industry, 9M SP, 0.6 of all
+        assertEquals("industry", lead["role"]!!.jsonPrimitive.content)
+        assertEquals(9_000_000.0, lead["sp"]!!.jsonPrimitive.content.toDouble(), 0.0)
+        assertEquals(0.6, lead["share"]!!.jsonPrimitive.content.toDouble(), 1e-9)
+        assertEquals("Seasoned Pilot", title("""{"total_sp":6000000,"skills":[{"skill_id":3327,"skillpoints_in_skill":6000000}]}""")["title"]!!.jsonPrimitive.content)
+        assertEquals("Rookie Capsuleer", title("""{"total_sp":0,"skills":[]}""")["title"]!!.jsonPrimitive.content)
+        assertEquals(JsonNull, title("null")["title"])
+        val noGroups = Json.parseToJsonElement(bridge.callRaw("pilot.title", """{"skills":{"total_sp":30000000,"skills":[{"skill_id":3300,"skillpoints_in_skill":6000000}]},"groups":[]}""")).jsonObject
+        assertEquals(JsonNull, noGroups["title"])
     }
 
     @Test fun aNewEdenSizedMapLoadsAndRoutesQuickly() = runTest {
