@@ -69,7 +69,7 @@ fun RefuelScreen(
         val plan = refuelPlan(snap, days, names::typeOrNull, structureBlock)
 
         PrimaryPanel {
-            Text("REFUEL PLANNER", style = Echelon.type.overline, color = c.accentStrong)
+            Text("Refuel planner", style = Echelon.type.overline, color = c.accentStrong)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Run for", style = MaterialTheme.typography.bodyMedium, color = c.textMuted, modifier = Modifier.padding(bottom = 3.dp))
                 AnimatedNumber(days.toDouble(), from = days.toDouble(), style = Echelon.type.numLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(34f, androidx.compose.ui.unit.TextUnitType.Sp)), color = c.text)
@@ -85,11 +85,11 @@ fun RefuelScreen(
             Hairline()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 Column {
-                    Text("FUEL BLOCKS TO ADD", style = Echelon.type.overline, color = c.textMuted)
+                    Text("Fuel blocks to add", style = Echelon.type.overline, color = c.textMuted)
                     AnimatedNumber(plan.totalBlocks.toDouble(), from = plan.totalBlocks.toDouble() * .8, style = Echelon.type.numLarge, color = c.text, text = { blocks(Math.round(it)) })
                 }
                 Column {
-                    Text("CARGO", style = Echelon.type.overline, color = c.textMuted)
+                    Text("Cargo", style = Echelon.type.overline, color = c.textMuted)
                     AnimatedNumber(plan.totalVolume, from = plan.totalVolume * .8, style = Echelon.type.numLarge, color = c.text, text = { volume(it) })
                 }
             }
