@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
 
-/** The Formation palette's promises: WCAG AA text on every surface, and pilots that never look alike. */
+/** The Hull palette's promises: WCAG AA text on every surface, AA labels on every filled state, and pilots that never look alike. */
 class ColorContrastTest {
     private fun contrast(a: Color, b: Color): Double {
         val (hi, lo) = listOf(a.luminance().toDouble(), b.luminance().toDouble()).sortedDescending()
@@ -32,6 +32,12 @@ class ColorContrastTest {
 
     @Test fun primaryButtonLabelIsAa() = assertTrue(contrast(EchelonColors.Space.textOnAccent, EchelonColors.Space.accent) >= 4.5)
 
+    @Test fun labelsOnFilledStatesAreAa() {
+        val c = EchelonColors.Space
+        for ((name, fill) in mapOf("accent" to c.accent, "ok" to c.ok, "warn" to c.warn, "danger" to c.danger))
+            assertTrue("textOnAccent on $name is ${contrast(c.textOnAccent, fill)}", contrast(c.textOnAccent, fill) >= 4.5)
+    }
+
     @Test fun standingBadgesAreAaOnEveryCardSurface() {
         for (palette in listOf(EchelonColors.Space, EchelonColors.Oled)) {
             // Excellent: dark text on a solid fill
@@ -47,10 +53,16 @@ class ColorContrastTest {
     }
 
     @Test fun pilotsAreFarApartInHue() {
-        val hue = { c: Color -> hsv(c) }
-        val fio = hue(PilotColors.Fiofka.color); val dec = hue(PilotColors.Decxus.color); val ion = hue(EchelonColors.Space.accent)
+        val fio = hsv(PilotColors.Fiofka.color); val dec = hsv(PilotColors.Decxus.color)
         fun gap(a: Float, b: Float) = abs(a - b).let { if (it > 180) 360 - it else it }
-        assertTrue(gap(fio, dec) > 90); assertTrue(gap(fio, ion) > 90); assertTrue(gap(dec, ion) > 60)
+        assertTrue(gap(fio, dec) > 90)
+    }
+
+    /** The selected accent is a near-neutral steel, so it can never be read as a pilot's colour or as a state. */
+    @Test fun selectedAccentHasNoPilotHue() {
+        val c = EchelonColors.Space.accent
+        val max = maxOf(c.red, c.green, c.blue); val min = minOf(c.red, c.green, c.blue)
+        assertTrue("accent saturation ${(max - min) / max}", (max - min) / max < .1f)
     }
 
     private fun hsv(c: Color): Float {

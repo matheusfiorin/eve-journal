@@ -52,8 +52,8 @@ import com.echelon.eve.ui.theme.Radii
 internal object StandingPalette {
     /** Excellent's fill; textOnAccent on it is 6.8:1 (the old #3D6EF2 text was 3.4:1 on its own wash). */
     val Excellent = Color(0xFF6B9BFF)
-    /** The wash behind an outlined badge's text. */
-    const val TINT_ALPHA = .16f
+    /** The wash behind an outlined badge's text: light enough that the band's colour stays AA on the hull's lightest surface. */
+    const val TINT_ALPHA = .08f
 }
 
 /** The band's colour: red below zero, blue from zero, a brighter, filled blue from +5. */

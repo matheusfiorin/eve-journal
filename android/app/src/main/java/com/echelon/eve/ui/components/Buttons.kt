@@ -15,9 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.motion.pressScale
 import com.echelon.eve.ui.theme.Echelon
@@ -25,16 +23,16 @@ import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.theme.formationShape
 
-// Buttons. Primary wears the Formation silhouette (top-end corner cut) and an Ion fill that warms a little toward
-// Flare; secondary is surface-2 with a strong line; links are text. All are at least 48 dp tall, and all sink under
-// the finger (pressScale).
+// Buttons. Primary keeps the chamfered silhouette (top-end corner cut) on a flat accent fill; secondary is surface-2
+// with a strong line; links are text. No gradients, no glow. All are at least 48 dp tall, and all sink under the
+// finger (pressScale).
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, leading: (@Composable RowScope.() -> Unit)? = null) {
     val c = Echelon.colors
     val interaction = remember { MutableInteractionSource() }
     val shape = formationShape(cut = 9.dp, radius = Radii.control)
-    val fill = if (enabled) Brush.horizontalGradient(listOf(c.accent, lerp(c.accent, c.flare, .28f))) else Brush.linearGradient(listOf(c.accent.copy(alpha = .35f), c.accent.copy(alpha = .35f)))
+    val fill = if (enabled) c.accent else c.accent.copy(alpha = .35f)
     Button(onClick, modifier.pressScale(interaction).defaultMinSize(minHeight = Spacing.touch).background(fill, shape), enabled = enabled, shape = shape,
         colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = c.textOnAccent, disabledContainerColor = Color.Transparent, disabledContentColor = c.textOnAccent.copy(alpha = .7f)),
         contentPadding = PaddingValues(horizontal = 20.dp), interactionSource = interaction) {

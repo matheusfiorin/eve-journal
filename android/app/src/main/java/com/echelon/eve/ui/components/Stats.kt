@@ -46,7 +46,7 @@ fun StatTile(
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.control)
     val color = if (tone == Tone.Neutral) c.text else tone.color()
-    val mark = if (tone == Tone.Neutral) c.accent else tone.color()
+    val mark = if (tone == Tone.Neutral) c.tick else tone.color()
     Column(modifier.entrance().clip(shape).background(c.surface1).border(1.dp, c.line, shape)
         // The readout's mark: a short stepped bar on the top edge in the tile's tone.
         .drawBehind { val h = 2.dp.toPx(); drawRect(mark, Offset(Spacing.md.toPx(), 0f), Size(14.dp.toPx(), h)); drawRect(mark.copy(alpha = .45f), Offset(Spacing.md.toPx() + 17.dp.toPx(), 0f), Size(5.dp.toPx(), h)) }

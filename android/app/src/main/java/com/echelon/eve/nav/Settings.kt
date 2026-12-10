@@ -70,7 +70,7 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
             EchelonCard {
                 Text("Background", style = Echelon.type.label, color = c.textMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf(Backdrop.Space to "Starfield", Backdrop.Plain to "Grid", Backdrop.Oled to "Black").forEach { (b, label) ->
+                    listOf(Backdrop.Plain to "Hull", Backdrop.Space to "Starfield", Backdrop.Oled to "Black").forEach { (b, label) ->
                         ChoiceChip(label, state.theme.backdrop == b, { actions.setTheme(state.theme.copy(backdrop = b)) })
                     }
                 }
@@ -93,7 +93,7 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
                 KeyValueRow("Version", state.version.ifBlank { "—" })
                 KeyValueRow("Backend", state.backendHost.ifBlank { "—" })
                 Hairline()
-                Text("Fonts: Oxanium, Saira and JetBrains Mono, under the SIL Open Font License.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                Text("Font: Archivo, under the SIL Open Font License.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                 Text("Data from EVE ESI. Not affiliated with CCP Games. © 2014 CCP hf. All rights reserved. “EVE”, “EVE Online”, “CCP”, and all related logos and images are trademarks or registered trademarks of CCP hf.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
             }
         }
