@@ -93,6 +93,29 @@ test('EFT read back gives the same modules, charges and stacks eft() wrote', () 
   assert.deepEqual(sub.drones, [{name: 'Hobgoblin I', qty: 5}]);
   assert.deepEqual(sub.cargo, [{name: 'Scourge Rage Rocket', qty: 3}, {name: 'Nanite Repair Paste', qty: 150}]);
 });
+test('eft() marks offline modules /OFFLINE, with or without a charge, and parseEft reads them back', () => {
+  const cat = id => id === 10 ? 'Charge' : 'Module';
+  const items = [[1, 'LoSlot0', 1], [2, 'MedSlot0', 1], [3, 'MedSlot1', 1], [6, 'HiSlot0', 1], [10, 'HiSlot0', 40], [7, 'RigSlot0', 1], [9, 'DroneBay', 2]];
+  const text = eft({ship: 32880, title: 'Cold', items, nameOf, catOf: cat, offline: ['MedSlot0', 'HiSlot0']});
+  assert.equal(text, `[Venture, Cold]
+Overdrive Injector System II
+
+5MN Quad LiF Restrained Microwarpdrive /OFFLINE
+Medium Shield Extender I
+
+Core Probe Launcher I, Nanite Repair Paste /OFFLINE
+
+Small Polycarbon Engine Housing II
+
+Hobgoblin I x2`);
+  const back = parseEft(text);
+  assert.deepEqual(back.modules.map(m => [m.name, m.charge ?? null, !!m.offline]), [['Overdrive Injector System II', null, false],
+    ['5MN Quad LiF Restrained Microwarpdrive', null, true], ['Medium Shield Extender I', null, false], ['Core Probe Launcher I', 'Nanite Repair Paste', true],
+    ['Small Polycarbon Engine Housing II', null, false]]);
+  assert.deepEqual(back.problems, []);
+  // Without the list nothing is marked, as the web's ship card writes it.
+  assert.ok(!eft({ship: 32880, items, nameOf, catOf: cat}).includes('/OFFLINE'));
+});
 test('a game export with loaded charges and an offline module', () => {
   const p = parseEft(`[Rifter, Small gang]
 Damage Control II
