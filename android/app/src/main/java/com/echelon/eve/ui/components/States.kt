@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,7 +65,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * The skeleton shimmer: a band of light sweeping diagonally across surface-2, faintly tinted with the accent. Reduced
+ * The skeleton shimmer: a neutral band of light sweeping diagonally across surface-2 (no hue). Reduced
  * motion (and screenshots) hold it still.
  */
 fun Modifier.shimmer(): Modifier = composed {
@@ -73,7 +74,7 @@ fun Modifier.shimmer(): Modifier = composed {
     // Read in the draw phase only: reading .value here would recompose every skeleton on every frame.
     val sweep: State<Float> = if (still) remember { mutableFloatStateOf(-1f) } else rememberInfiniteTransition(label = "shimmer").animateFloat(-1f, 2f, infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
     val band = c.surface3.copy(alpha = 1f)
-    val tint = c.accent.copy(alpha = .06f)
+    val tint = c.text.copy(alpha = .04f)
     drawBehind {
         val w = size.width
         val x = sweep.value
@@ -147,8 +148,8 @@ fun EmptyState(message: String, modifier: Modifier = Modifier, title: String? = 
             val still = Echelon.reduceMotion || LocalInspectionMode.current
             val t: State<Float> = if (still) remember { mutableFloatStateOf(0f) } else rememberInfiniteTransition(label = "float").animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "bob")
             val shape = formationShape(cut = 8.dp, radius = Radii.control)
-            Box(Modifier.graphicsLayer { translationY = sin(t.value * 2 * PI.toFloat()) * 3.dp.toPx() }.size(44.dp).clip(shape).background(c.accentSoft).border(1.dp, c.accentLine, shape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, Modifier.size(22.dp), tint = c.accentStrong)
+            Box(Modifier.graphicsLayer { translationY = sin(t.value * 2 * PI.toFloat()) * 3.dp.toPx() }.size(44.dp).clip(shape).background(c.surface2).border(1.dp, c.lineStrong, shape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(22.dp), tint = c.textMuted)
             }
         }
         if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, textAlign = TextAlign.Center)
@@ -166,7 +167,7 @@ fun ErrorState(title: String, message: String, modifier: Modifier = Modifier, to
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.panel)
     val bar = tone.color()
-    Column(modifier.entrance().fillMaxWidth().clip(shape).background(tone.soft()).border(1.dp, tone.color().copy(alpha = .4f), shape)
+    Column(modifier.entrance().fillMaxWidth().clip(shape).background(tone.soft().compositeOver(Echelon.colors.bg)).border(1.dp, tone.color().copy(alpha = .4f), shape)
         .drawBehind { drawRect(bar, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
         .padding(Spacing.xl).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -29,7 +29,7 @@ fun echelonPaparazzi(tall: Boolean = false) = Paparazzi(
 )
 
 /** Renders [content] in EchelonTheme on the app ground. The starfield is still (inspection mode), so goldens are stable. */
-fun Paparazzi.echelon(name: String? = null, pilot: PilotColors = PilotColors.Fiofka, backdrop: Backdrop = Backdrop.Space, content: @Composable () -> Unit) =
+fun Paparazzi.echelon(name: String? = null, pilot: PilotColors = PilotColors.Fiofka, backdrop: Backdrop = Backdrop.Plain, content: @Composable () -> Unit) =
     snapshot(name) {
         // NavHost keeps its back stack's state in a ViewModelStore, which an activity normally provides.
         val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
