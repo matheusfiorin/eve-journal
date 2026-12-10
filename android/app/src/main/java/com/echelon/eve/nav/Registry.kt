@@ -13,25 +13,33 @@ import com.echelon.eve.ui.format.duration
 import kotlinx.serialization.Serializable
 
 // The shell's extension points. A feature package (plan, fly, corp) owns a Feature object that registers its
-// sub-screens with the registry; the shell lists them on the destination's hub and routes to them. Adding a screen
-// never touches the shell: write the composable, register it in your Feature, done. See ARCHITECTURE.md.
+// sub-screens with the registry, in its own destination or another (Fly registers the Pilot tab's screens); the shell
+// lists them on the destination's hub and routes to them. Adding a screen never touches the shell: write the
+// composable, register it in your Feature, done. See ARCHITECTURE.md.
 
-/** The three bottom-bar destinations; [selectedIcon] is the filled twin the tab bar shows when selected. */
+/**
+ * The four bottom-bar destinations, in the bar's order; [selectedIcon] is the filled twin the tab bar shows when
+ * selected. Fly is what you use while playing, Pilot the pilot's own reference (skills, wallet, mail, killmails).
+ */
 enum class Destination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector = icon) {
     Plan("Plan", EchelonIcons.Plan, EchelonIcons.PlanSelected),
     Fly("Fly", EchelonIcons.Fly, EchelonIcons.FlySelected),
+    Pilot("Pilot", EchelonIcons.Pilot, EchelonIcons.PilotSelected),
     Corp("Corp", EchelonIcons.Corp, EchelonIcons.CorpSelected),
 }
 
 // Type-safe routes (Navigation Compose with kotlinx.serialization).
 @Serializable data object PlanRoute
 @Serializable data object FlyRoute
+@Serializable data object PilotRoute
 @Serializable data object CorpRoute
 @Serializable data object SettingsRoute
 /** Any registered sub-screen: [destination] and [key] pick it, [arg] is its own optional argument (an id, a filter). */
 @Serializable data class SubRoute(val destination: String, val key: String, val arg: String? = null)
 
-fun Destination.route(): Any = when (this) { Destination.Plan -> PlanRoute; Destination.Fly -> FlyRoute; Destination.Corp -> CorpRoute }
+fun Destination.route(): Any = when (this) {
+    Destination.Plan -> PlanRoute; Destination.Fly -> FlyRoute; Destination.Pilot -> PilotRoute; Destination.Corp -> CorpRoute
+}
 
 /** What a sub-screen gets: who is flying, the argument it was opened with, and how to move on. */
 @Immutable

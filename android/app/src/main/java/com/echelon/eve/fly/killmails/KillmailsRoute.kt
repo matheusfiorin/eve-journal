@@ -62,6 +62,6 @@ fun KillmailsRoute(ctx: ScreenContext) {
         label = "killmail-page",
     ) { shown ->
         if (shown == null) KillmailsScreen(pilot, ui, filter, onFilter = { filterName = it.name }, onOpen = { openId = it.id })
-        else KillmailDetailScreen(shown, onRetry = { attempt++ }, onItem = { type -> ctx.open(Destination.Fly, "items", type.toString()) })
+        else KillmailDetailScreen(shown, onRetry = { attempt++ }, onItem = { type -> ctx.open(Destination.Pilot, "items", type.toString()) })
     }
 }

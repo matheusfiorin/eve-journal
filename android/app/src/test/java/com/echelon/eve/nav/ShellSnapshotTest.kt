@@ -27,6 +27,7 @@ class ShellSnapshotTest {
 
     @Test fun plan() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = PlanRoute, zone = ShellFixtures.zone) }
     @Test fun fly() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = FlyRoute, zone = ShellFixtures.zone) }
+    @Test fun pilot() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = PilotRoute, zone = ShellFixtures.zone) }
     @Test fun corp() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = CorpRoute, zone = ShellFixtures.zone) }
 
     @Test fun decxusWithAnExpiredSignIn() = paparazzi.echelon(pilot = com.echelon.eve.ui.theme.PilotColors.Decxus) {
