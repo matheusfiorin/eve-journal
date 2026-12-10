@@ -71,7 +71,8 @@ object FlyFeature : Feature {
   destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
   one flush card of `NavRow`s (56 dp, hairlines between them), and sections follow their lowest `order`. `live` feeds a
   row while it is on screen: `RowLive(supporting, value, tone, spoken)`, e.g. `RowLive.countdown(endsAt, now)` for the
-  next timer. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
+  next timer. The Pilot tab's rows read only what the app already holds for the flying pilot (snapshot, public
+  snapshot, wing summary; `fly/PilotHubLive.kt`) and keep their summary when it is missing. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
   miniature (no tab uses it today). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
   title flies into the back bar.
 - Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
