@@ -74,6 +74,8 @@ const api = {
   'fitting.fromEft': ({parsed, ids = {}}) => fitstats.fitFromEft(needPack(), parsed, ids),
   // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
   'fitting.place': ({types = []}) => Object.fromEntries(types.map(id => [id, dogma.slotOf(needPack(), id) && {slot:dogma.slotOf(needPack(), id), state:dogma.defaultState(needPack(), id), canOverload:dogma.canOverload(needPack(), id)}])),
+  // Whether a module takes a charge (dogma.canLoad), so a swap drops the loaded charge the new module cannot hold.
+  'fitting.canLoad': ({module, charge}) => dogma.canLoad(needPack(), module, charge),
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
   // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
   // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
