@@ -193,6 +193,9 @@ type ids are in `android/FLY_TIMERS.md`.
   strengths 0–1, words, legend, failed feed), `map.range`, `map.list`, `map.panel`, `map.frame`, `map.layers.add`
   and `map.layers.remove` (at most four), `map.overlays`, `map.jumpShips`. Tests: `tests/android-map.test.js` pins
   them to the web modules, `core/js/MapBridgeTest.kt` to the Node output.
+- `core/map/MapLive` reads the live feeds and cost indices from ESI and loads them into the bridge with the web's
+  cache rules: 10 minutes, 1 minute when a feed failed (named in `failed`), cost indices hourly. Not wired into
+  `AppContainer` until the screen exists.
 
 ## The Plan feature (plan)
 
