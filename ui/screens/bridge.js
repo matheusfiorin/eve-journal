@@ -1,10 +1,7 @@
 // Bridge (home): what to do now. Alerts and the pilot line, "Next up" ranked from the planning modules, and the wing together.
 // Also owns the live inputs the Crew map scores (crewInput), so both screens read one cached computation.
 import {levelOf, queueState} from '../../model.js';
-import {fees, hauls, stationTrades} from '../../market.js';
-import {skillLevels, isAlpha, evaluate, rank} from '../../industry.js';
-import {SHIPS, yieldRate, holdOf, canFly, oreValue, sites} from '../../mining.js';
-import {rankSystems} from '../../exploration.js';
+import {opportunities as pick} from '../../opportunities.js';
 import {capabilities, groupPlan, ACT} from '../../capabilities.js';
 import {SLOTS, fitGroups, fitCounts, eft} from '../../fit.js';
 import {S, mine, wingmate, ordered, summary, assetCats, opsOf, viaWing} from '../state.js';
@@ -20,52 +17,14 @@ const keyOf = p => p.name.toLowerCase();
 // A figure, or the reason it is missing, so an empty value never reads as zero or as a broken page.
 const money = (key, value, none) => Number.isFinite(value) ? count(key, value, 'isk') : `<span class="hint">${none}</span>`;
 
-// ── Live opportunities near the chosen pilot (market snapshot + pure modules), cached per data state. ──
+// ── Live opportunities near the chosen pilot (market snapshot + opportunities.js), cached per data state. ──
 let opps = {key:null, value:{}}, loading = null, failed = -1;
 const waiting = new Set();
 const oppKey = () => { const p = mine(), x = summary(p); return [S.marketData ? 1 : 0, S.costIndices ? 1 : 0, S.me, p?.private, x.wallet, p?.ops?.location?.value?.solar_system_id, p?.ops?.ship?.value?.ship_type_id, x.skills?.total_sp].join('|'); };
-const safely = fn => { try { return fn() || null; } catch { return null; } };
 function compute() {
-  const g = mapGraph(), meta = S.marketData?.meta?.data, book = S.marketBook, p = mine();
-  if (!g || !meta || !book || !p) return {};
-  const x = summary(p), level = id => levelOf(x.skills, id), f = fees(x.skills, meta.skills);
-  const here = p.ops?.location?.value?.solar_system_id || S.wing.get(p.id)?.location?.solar_system_id;
-  const from = g.systems.has(here) ? here : 30000142, start = g.systems.get(from)?.name || 'Jita';
-  const budget = x.wallet ?? Infinity, sysOf = loc => book.stations.get(loc)?.system, item = id => meta.types?.[id]?.n || name(id);
-  return {from, start,
-    mining:safely(() => {
-      const now = p.ops?.ship?.value?.ship_type_id;
-      const ship = SHIPS[now] ? now : Object.keys(SHIPS).map(Number).filter(id => canFly(id, level)).sort((a, b) => yieldRate(b, level) - yieldRate(a, level))[0] || 32880;
-      const values = new Map((meta.ores || []).map(o => [o.n, oreValue(o, book, {salesTax:f.salesTax, level})]));
-      const best = sites(g, from, {values, rate:yieldRate(ship, level), hold:holdOf(ship, level), activity:meta.activity || {}, limit:1})[0];
-      return best && {iskHour:best.iskHour, ship:SHIPS[ship].name, flyable:canFly(ship, level), system:best.system.name, jumps:best.jumps, kills:best.kills, ore:best.ores[0].n,
-        label:`${format(best.iskHour, 'isk')}/h at ${best.system.name}${best.jumps ? `, ${plural(best.jumps, 'jump')}` : ''}`, plan:`${best.ores[0].n} at ${best.system.name}`};
-    }),
-    industry:safely(() => {
-      const levels = skillLevels(x.skills, meta.skills || {}), idx = S.costIndices?.get(from) || {}, skillOf = x.skills?.skills ? level : undefined;
-      const list = (meta.starters || []).map(s => evaluate(s, {book, adjusted:S.adjusted, fees:f, index:idx.manufacturing || 0, researchIndex:idx.researching_material_efficiency || 0, levels, alpha:isAlpha(x.skills), skillOf, budget:x.wallet}));
-      const best = rank(list, x.wallet).find(r => r.affordable && !r.flags.includes('skills'));
-      return best && {profitDay:best.profitDay, payback:best.payback, invest:best.invest, name:best.n, label:`+${format(best.profitDay, 'isk')}/day from ${best.n}`, plan:`a ${best.n} run`};
-    }),
-    exploration:safely(() => {
-      const risk = meta.risk?.s || {}, act = meta.activity || {};
-      const list = rankSystems(g, from, {traffic:meta.traffic?.s || {}, kills:Object.fromEntries(Object.entries(risk).map(([id, v]) => [id, v[0]])),
-        hour:{jumps:Object.fromEntries(Object.entries(act).map(([id, a]) => [id, a[2]])), kills:Object.fromEntries(Object.entries(act).map(([id, a]) => [id, a[0]]))}, limit:10}).filter(r => r.system.id !== from);
-      const quiet = list.filter(r => !r.kills).length, best = list[0];
-      return best && {quiet, best:best.system.name, jumps:best.jumps, label:`${plural(quiet, 'quiet system')} within 10 jumps of ${start}`, plan:`a quiet loop from ${start}`};
-    }),
-    hauling:safely(() => {
-      const list = hauls(book, {salesTax:f.salesTax, cargo:5000, volumeOf:id => meta.types?.[id]?.v, budget, limit:20}).map(h => {
-        const a = route(from, sysOf(h.from.loc)), b = route(sysOf(h.from.loc), sysOf(h.to.loc));
-        return a && b ? {...h, jumps:a.jumps + b.jumps, perJump:h.profit / Math.max(1, a.jumps + b.jumps), to:g.systems.get(sysOf(h.to.loc))?.name} : null;
-      }).filter(Boolean).sort((a, b) => b.perJump - a.perJump);
-      const best = list[0];
-      return best && {perJump:best.perJump, profit:best.profit, label:`${format(best.profit, 'isk')} hauling ${item(best.type)} to ${best.to}`, plan:`${item(best.type)} to ${best.to}`};
-    }),
-    trade:safely(() => {
-      const best = stationTrades(book, {...f, budget, limit:10}).filter(t => route(from, sysOf(t.loc))?.jumps <= 10).sort((a, b) => b.daily - a.daily)[0];
-      return best && {daily:best.daily, label:`${(best.margin * 100).toFixed(1)}% spread on ${item(best.type)}, ~${format(best.daily, 'isk')}/day`, plan:`${item(best.type)} spreads`};
-    })};
+  const p = mine(), x = summary(p);
+  return p ? pick({graph:mapGraph(), meta:S.marketData?.meta?.data, book:S.marketBook, adjusted:S.adjusted, costIndices:S.costIndices, name, route,
+    pilot:{skills:x.skills, wallet:x.wallet, location:p.ops?.location?.value?.solar_system_id || S.wing.get(p.id)?.location?.solar_system_id, ship:p.ops?.ship?.value?.ship_type_id}}) : {};
 }
 /** Opportunities now (or {} while the market loads); onReady re-renders when the snapshot arrives. */
 export function opportunities(onReady) {

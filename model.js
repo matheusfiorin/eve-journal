@@ -190,3 +190,28 @@ export function format(value, kind) {
   if (kind === 'h') return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
   return Math.round(value).toLocaleString();
 }
+// Wing → Goals totals, shared with the Android app. pilots: [{name, title, worth, sp, holdings:[{type, quantity, value}]}],
+// worth unset when neither wallet nor assets are known; catOf(type) names an asset category. The top 10 holdings come
+// from each pilot's top 10, grouped by category in the order the categories first appear.
+export function wingWorth(pilots = [], catOf = () => null) {
+  const sum = values => values.filter(Number.isFinite).reduce((a, b) => a + b, 0);
+  const top = pilots.flatMap(p => [...(p.holdings || [])].sort((a, b) => b.value - a.value).slice(0, 10).map(r => ({...r, owner:p.name}))).sort((a, b) => b.value - a.value).slice(0, 10);
+  const groups = [];
+  for (const r of top) { const cat = catOf(r.type) || 'Other'; let g = groups.find(x => x.cat === cat); if (!g) groups.push(g = {cat, rows:[]}); g.rows.push(r); }
+  return {total:sum(pilots.map(p => p.worth)), sp:sum(pilots.map(p => p.sp)), missing:pilots.filter(p => !Number.isFinite(p.worth)).map(p => p.name), groups,
+    pilots:pilots.map(({name, title, worth, sp}) => ({name, title, worth, sp}))};
+}
+const SP_MARKS = [100e6, 50e6, 20e6, 10e6, 5e6, 2e6, 1e6, 5e5], WORTH_MARKS = [1e9, 500e6, 250e6, 100e6, 75e6, 50e6, 25e6, 10e6];
+// The highest mark passed, not every mark, so the list stays short. pilots: [{name, sp, fives:[ids of skills trained to
+// V]}]; skillName(id); worth: combined net worth; goals: the journal's goals, of which the last four done show, newest first.
+export function milestones({pilots = [], skillName = String, worth, goals = []} = {}) {
+  const out = [], wingMark = WORTH_MARKS.find(m => worth >= m);
+  if (wingMark) out.push({who:'wing', text:`The wing passed ${compactNumber(wingMark)} ISK.`});
+  for (const p of pilots) {
+    const mark = SP_MARKS.find(m => p.sp >= m), who = String(p.name ?? '').toLowerCase();
+    if (mark) out.push({who, pilot:p.name, text:`${p.name} reached ${compactNumber(mark)} skill points.`});
+    for (const id of (p.fives || []).slice(0, 3)) out.push({who, pilot:p.name, text:`${p.name} trained ${skillName(id)} V.`});
+  }
+  for (const g of goals.filter(g => g.done).slice(-4).reverse()) out.push({who:'wing', text:`Goal done: ${g.title}.`});
+  return out;
+}
