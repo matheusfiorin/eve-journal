@@ -88,6 +88,8 @@ data class LogbookEditorUi(
     val saving: Boolean = false,
     val focusNotes: Boolean = false,
     val question: EditorQuestion? = null,
+    /** The entry being edited is gone (deleted on another device): offer "Save as new entry". */
+    val saveAsNew: Boolean = false,
 ) {
     val errorField: EditorField? get() = LogbookEditorRules.fieldOf(error)
 }
@@ -95,7 +97,7 @@ data class LogbookEditorUi(
 /**
  * The editor's actions. [cancel] is Cancel and system back (it asks when there is unsaved text), [close] leaves at once
  * (the way back when there is nothing to edit); [keepDraft], [discard], [replace] and [dismissQuestion] answer the
- * questions.
+ * questions. [saveAsNew] saves the form as a new entry when the entry being edited is gone.
  */
 class LogbookEditorActions(
     val fields: (EntryFields) -> Unit = {},
@@ -106,6 +108,7 @@ class LogbookEditorActions(
     val discard: () -> Unit = {},
     val replace: () -> Unit = {},
     val dismissQuestion: () -> Unit = {},
+    val saveAsNew: () -> Unit = {},
 )
 
 /** Pilot › Logbook › New entry or Edit entry: a full-screen form that keeps clear of the keyboard. */
@@ -182,6 +185,10 @@ private fun EditorForm(ui: LogbookEditorUi, actions: LogbookEditorActions) {
         }
         FieldError(ui.error.takeIf { errorAt == EditorField.Focus })
         if (ui.error != null && errorAt == null) Text(ui.error, style = MaterialTheme.typography.bodyMedium, color = c.danger, modifier = Modifier.padding(top = Spacing.sm))
+        if (ui.saveAsNew) {
+            if (ui.error == null) Text(LogbookEditorRules.ENTRY_MISSING, style = MaterialTheme.typography.bodyMedium, color = c.warn, modifier = Modifier.padding(top = Spacing.sm))
+            SecondaryButton("Save as new entry", actions.saveAsNew, Modifier.fillMaxWidth(), enabled = !ui.saving)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Spacing.sm)) {
             PrimaryButton(if (ui.saving) "Saving…" else if (ui.editing) "Save changes" else "Save entry", actions.save, Modifier.weight(1f), enabled = !ui.saving)
             SecondaryButton("Cancel", actions.cancel, enabled = !ui.saving)

@@ -142,4 +142,28 @@ class LogbookEditorLogicTest {
         assertTrue(R.unsaved(ok.copy(body = "more"), ok))
         assertFalse(R.unsaved(ok.copy(title = "", body = ""), ok))
     }
+
+    @Test fun aLossEditorShownAgainRecoversItsDraftInsteadOfAskingToReplaceIt() {
+        val edited = loss.copy(body = loss.body + " We should have aligned out sooner.")
+        assertEquals(EditorMode.New, EditorMode.FromLoss(7).resumed(started = true))
+        assertEquals(EditorMode.FromLoss(7), EditorMode.FromLoss(7).resumed(started = false))
+        val again = R.start(EditorMode.FromLoss(7).resumed(started = true), Draft(edited), emptySet(), null, loss, blank)
+        assertEquals(EditorStart.Fill(edited, recovered = true), again)
+        // Before the form was filled (the question was still open), it asks again.
+        assertEquals(EditorStart.AskReplace(R.REPLACE_WITH_LOSS, loss, focusNotes = true),
+            R.start(EditorMode.FromLoss(7).resumed(started = false), Draft(ok), emptySet(), null, loss, blank))
+    }
+
+    @Test fun newAndEditAreTheSameWhenShownAgain() {
+        assertEquals(EditorMode.New, EditorMode.New.resumed(true))
+        assertEquals(EditorMode.Edit("a"), EditorMode.Edit("a").resumed(true))
+    }
+
+    @Test fun saveAsNewIsOfferedOnlyForAnEditWhoseEntryIsGone() {
+        assertTrue(R.offerSaveAsNew(EditorMode.Edit("a"), loaded = true, entryIds = setOf("b")))
+        assertFalse(R.offerSaveAsNew(EditorMode.Edit("a"), loaded = true, entryIds = setOf("a", "b")))
+        assertFalse("not before the journal is read", R.offerSaveAsNew(EditorMode.Edit("a"), loaded = false, entryIds = emptySet()))
+        assertFalse(R.offerSaveAsNew(EditorMode.New, loaded = true, entryIds = emptySet()))
+        assertFalse(R.offerSaveAsNew(EditorMode.FromLoss(7), loaded = true, entryIds = emptySet()))
+    }
 }

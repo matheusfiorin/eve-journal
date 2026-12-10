@@ -25,6 +25,13 @@ sealed interface EditorMode {
     /** The id the draft is kept under: the entry being edited, or null for a new one. */
     val editingId: String? get() = (this as? Edit)?.id
 
+    /**
+     * The mode the editor starts in when it comes back ([started]: its form was already filled once, and it is shown
+     * again after a tab switch, process death or a configuration change). A loss's text was kept as the draft, so the
+     * editor then starts like a new entry and recovers it, instead of offering to replace the user's edits with the loss.
+     */
+    fun resumed(started: Boolean): EditorMode = if (started && this is FromLoss) New else this
+
     companion object {
         fun of(editingId: String?, lossId: Long?): EditorMode = when {
             editingId != null -> Edit(editingId)
@@ -144,4 +151,10 @@ object LogbookEditorRules {
      * one). Leaving then asks "Keep draft" or "Discard", and the draft is written; otherwise there's nothing to keep.
      */
     fun unsaved(current: EntryFields, saved: EntryFields?): Boolean = hasText(current) && current != saved
+
+    /**
+     * Whether to offer "Save as new entry": an edit whose entry is no longer in the journal ([entryIds], once [loaded]),
+     * deleted meanwhile on another device. The store refuses to save it over an entry that isn't there.
+     */
+    fun offerSaveAsNew(mode: EditorMode, loaded: Boolean, entryIds: Set<String>): Boolean = loaded && mode is EditorMode.Edit && mode.id !in entryIds
 }
