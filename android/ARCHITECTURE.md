@@ -165,7 +165,10 @@ it needs WebView, is async-only with string messages, and cannot run in JVM test
   `logbook-draft.json`, each written whole by `atomicWrite`, and locks without writing when the journal can't be read
   (`rawText` for a recovery copy); `LogbookSync` is ui/journalsync.js (pull per connected pilot, send in batches of 40,
   conflict copies, hand-over, one run at a time); `LossEntry` is the website's "Add to journal" text for a loss. Tests
-  run them against a Worker-shaped fake (`LogbookSyncTest`).
+  run them against a Worker-shaped fake (`LogbookSyncTest`). A backup file restores by merging (`import`) or by
+  replacing everything (`replace`), with `importPreview` giving the counts the site's restore drawer shows.
+  `AppContainer.logbook` (Logbooks.kt) makes both once, on first use, and starts them: each saved change syncs 1.5 s
+  later, and the app's refresh (`sync.addRefresher`) syncs the Logbook too.
 
 ### Wing sharing (core.wing, core.push)
 

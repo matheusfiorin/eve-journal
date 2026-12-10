@@ -4188,6 +4188,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
 
   // android/js/journal.js
   var journal = (entries3 = []) => validateBackup({ version: 1, goals: [], entries: entries3 });
+  var entriesOf = (incoming) => ({ ...validateBackup(incoming), goals: [] });
   function entryMeta(meta2) {
     const base = { ...emptyMeta(), ...meta2 || {} };
     return { cursor: { ...base.cursor }, known: Object.fromEntries(Object.entries(base.known || {}).filter(([k]) => k.startsWith("entry:"))) };
@@ -4249,7 +4250,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     /** {entries, incoming} → {entries}: a backup merged in (newer copy wins, nothing deleted), or {error}. */
     "journal.merge": ({ entries: entries3 = [], incoming }) => {
       try {
-        return { entries: mergeBackups(journal(entries3), { ...incoming, goals: [] }).entries };
+        return { entries: mergeBackups(journal(entries3), entriesOf(incoming)).entries };
       } catch (error) {
         return { error: error.message };
       }
@@ -4257,7 +4258,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     /** {entries, incoming} → {added, newer, kept} for the entries of a backup, or {error}. */
     "journal.mergeSummary": ({ entries: entries3 = [], incoming }) => {
       try {
-        return mergeSummary(journal(entries3), { ...incoming, goals: [] });
+        return mergeSummary(journal(entries3), entriesOf(incoming));
       } catch (error) {
         return { error: error.message };
       }

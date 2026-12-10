@@ -75,6 +75,7 @@ export function calls() {
   run('merge keeps newer copies and adds new entries', 'journal.merge', {entries:[a, b], incoming:backup});
   run('merge summary counts the entries', 'journal.mergeSummary', {entries:[a, b], incoming:backup});
   run('a file that is not a backup is refused', 'journal.merge', {entries:[a], incoming:{version:2, goals:[], entries:[]}});
+  run('a file the website would refuse for its goals is refused here too', 'journal.mergeSummary', {entries:[a], incoming:{version:1, goals:[{id:'g1', title:'Goal', pilot:'Both pilots'}], entries:[c]}});
   return out;
 }
 
