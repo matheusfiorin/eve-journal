@@ -42,6 +42,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -338,7 +339,7 @@ fun AddIskForm(onAdd: (Long, String) -> Unit, modifier: Modifier = Modifier, ini
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), colors = fieldColors,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            QUICK_ADDS.forEach { q -> ChoiceChip("+${iskShort(q.toDouble())}", selected = false, onClick = { amount = quickAddAmount(amount, q) }) }
+            QUICK_ADDS.forEach { q -> ChoiceChip("+${iskShort(q.toDouble())}", selected = false, onClick = { amount = quickAddAmount(amount, q) }, role = Role.Button) }
         }
         OutlinedTextField(
             note, { note = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Note (optional)") },

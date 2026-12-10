@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -82,7 +83,7 @@ fun MailScreen(
             }
             if (ui.note != null) Text(ui.note, style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                ui.groups.forEach { g -> ChoiceChip(if (g.unread > 0) "${g.name} · ${g.unread}" else g.name, selected = g.key == group?.key, onClick = { onGroup(g) }) }
+                ui.groups.forEach { g -> ChoiceChip(if (g.unread > 0) "${g.name} · ${g.unread}" else g.name, selected = g.key == group?.key, onClick = { onGroup(g) }, role = Role.Tab) }
             }
             if (group != null) {
                 SectionHeader(group.name, subtitle = if (group.isList) "Mailing list · ${group.mails.size} kept" else "${group.mails.size} kept")

@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.ui.EchelonIcons
@@ -319,8 +320,8 @@ fun AssetsScreen(
     val c = Echelon.colors
     var tab by rememberSaveable { mutableStateOf("mine") }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Pilot.entries.forEach { p -> ChoiceChip(p.displayName, selected = tab == "mine" && whose == p, onClick = { tab = "mine"; onWhose(p) }) }
-        ChoiceChip("Corporation", selected = tab == "corp", onClick = { tab = "corp" })
+        Pilot.entries.forEach { p -> ChoiceChip(p.displayName, selected = tab == "mine" && whose == p, onClick = { tab = "mine"; onWhose(p) }, role = Role.Tab) }
+        ChoiceChip("Corporation", selected = tab == "corp", onClick = { tab = "corp" }, role = Role.Tab)
     }
     if (tab == "corp") CorpSection(corp, now, { it.assets }, onRetry, "The corporation holds no assets.") { _, a ->
         val list = valuePlaces(a.places.map { it.id to ((placeNames[it.id] ?: names.systems[it.id]?.first ?: "Location ${it.id}") to "place") },

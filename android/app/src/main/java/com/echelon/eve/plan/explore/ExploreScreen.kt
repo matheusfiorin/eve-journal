@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.plan.PlanPage
@@ -124,7 +125,7 @@ fun ExploreScreen(ui: ExploreUi, now: Long, actions: ExploreActions, canSend: Bo
         Text("Space", style = Echelon.type.label, color = c.textMuted, modifier = Modifier.padding(top = Spacing.sm))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             listOf("hi" to "High-sec", "low" to "Low-sec", "null" to "Null-sec").forEach { (k, label) ->
-                ChoiceChip(label, selected = k in s.bands, onClick = { actions.settings(s.copy(bands = if (k in s.bands) s.bands - k else s.bands + k)) })
+                ChoiceChip(label, selected = k in s.bands, onClick = { actions.settings(s.copy(bands = if (k in s.bands) s.bands - k else s.bands + k)) }, role = Role.Checkbox)
             }
         }
         Text("Risk", style = Echelon.type.label, color = c.textMuted, modifier = Modifier.padding(top = Spacing.sm))
