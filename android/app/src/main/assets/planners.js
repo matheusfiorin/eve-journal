@@ -122,10 +122,10 @@
       path(t) {
         let i = index.get(t);
         if (i === void 0 || dist[i] === Infinity) return null;
-        const list2 = [];
-        for (; i !== src; i = prev[i]) list2.push(ids[i]);
-        list2.push(from);
-        return list2.reverse();
+        const list3 = [];
+        for (; i !== src; i = prev[i]) list3.push(ids[i]);
+        list3.push(from);
+        return list3.reverse();
       }
     };
   }
@@ -150,22 +150,22 @@
   function leg(g2, from, to, cache = /* @__PURE__ */ new Map(), { safe = true } = {}) {
     const key = safe ? from : `${from}:unsafe`;
     if (!cache.has(key)) cache.set(key, paths(g2, from, { safe }));
-    const list2 = cache.get(key).path(to);
-    if (!list2) return null;
-    const systems = list2.map((id) => g2.systems.get(id));
-    return { from, to, systems, jumps: list2.length - 1, risky: systems.slice(1).filter((s) => secClass(s.sec) !== "hi").length };
+    const list3 = cache.get(key).path(to);
+    if (!list3) return null;
+    const systems = list3.map((id) => g2.systems.get(id));
+    return { from, to, systems, jumps: list3.length - 1, risky: systems.slice(1).filter((s) => secClass(s.sec) !== "hi").length };
   }
   function facilities(g2, from, flag, indexOf, { maxJumps = 10, limit = 3 } = {}) {
     const route = paths(g2, from), seen = /* @__PURE__ */ new Set(), out4 = [];
     for (const station of g2.stations.values()) {
       const system = g2.systems.get(station.system);
       if (!(station.flags & flag) || seen.has(system.id) || secClass(system.sec) !== "hi") continue;
-      const list2 = route.path(system.id);
-      if (!list2 || list2.length - 1 > maxJumps || list2.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const list3 = route.path(system.id);
+      if (!list3 || list3.length - 1 > maxJumps || list3.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
       const index = indexOf(system.id);
       if (!Number.isFinite(index)) continue;
       seen.add(system.id);
-      out4.push({ station, system, jumps: list2.length - 1, index });
+      out4.push({ station, system, jumps: list3.length - 1, index });
     }
     return out4.sort((a, b) => a.index - b.index || a.jumps - b.jumps).slice(0, limit);
   }
@@ -270,39 +270,39 @@
     const fill = hold / rate, efficiency = fill / (fill + DOCK_SECONDS);
     for (const system of g2.systems.values()) {
       if (!system.belts || !lowsec && secClass(system.sec) !== "hi" || secClass(system.sec) === "null") continue;
-      const list2 = route.path(system.id);
-      if (!list2 || list2.length - 1 > maxJumps) continue;
-      if (!lowsec && list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const list3 = route.path(system.id);
+      if (!list3 || list3.length - 1 > maxJumps) continue;
+      if (!lowsec && list3.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
       const ores = oresAt(system.sec, system.region).map((n) => values.get(n)).filter((v) => v?.perM3 > 0).sort((a, b) => b.perM3 - a.perM3);
       if (!ores.length) continue;
       const iskHour = rate * 3600 * efficiency * ores[0].perM3;
       const [kills = 0, , jumps = 0] = activity[system.id] || [];
-      const travel = (list2.length - 1) * 60;
+      const travel = (list3.length - 1) * 60;
       const risk = 1 / (1 + kills) * (secClass(system.sec) === "hi" ? 1 : 0.6);
       const crowd = jumps > 1e3 ? 0.7 : jumps > 300 ? 0.85 : 1;
       const score = iskHour * risk * crowd * Math.max(0, session - travel) / session;
-      out4.push({ system, jumps: list2.length - 1, ores, iskHour, kills, traffic: jumps, risk, crowd, score, lowsec: list2.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi") });
+      out4.push({ system, jumps: list3.length - 1, ores, iskHour, kills, traffic: jumps, risk, crowd, score, lowsec: list3.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi") });
     }
     return out4.sort((a, b) => b.score - a.score).slice(0, limit);
   }
   function ledger(rows, ores, values, names = (id) => `System ${id}`) {
     const grade = new Map(ores.flatMap((o) => Object.entries(o.grades).map(([id, bonus]) => [Number(id), { ore: o, bonus }])));
     const bySystem = /* @__PURE__ */ new Map();
-    let units = 0, m3 = 0, isk = 0;
+    let units = 0, m3 = 0, isk2 = 0;
     for (const row of rows || []) {
       const g2 = grade.get(row.type_id);
       if (!g2) continue;
       const value = row.quantity * (values.get(g2.ore.n)?.perUnit || 0) * (1 + g2.bonus), vol = row.quantity * g2.ore.vol;
       units += row.quantity;
       m3 += vol;
-      isk += value;
+      isk2 += value;
       const s = bySystem.get(row.solar_system_id) || { id: row.solar_system_id, name: names(row.solar_system_id), m3: 0, isk: 0, days: /* @__PURE__ */ new Set() };
       s.m3 += vol;
       s.isk += value;
       s.days.add(row.date);
       bySystem.set(row.solar_system_id, s);
     }
-    return { units, m3, isk, days: new Set((rows || []).map((r) => r.date)).size, systems: [...bySystem.values()].map((s) => ({ ...s, days: s.days.size })).sort((a, b) => b.isk - a.isk) };
+    return { units, m3, isk: isk2, days: new Set((rows || []).map((r) => r.date)).size, systems: [...bySystem.values()].map((s) => ({ ...s, days: s.days.size })).sort((a, b) => b.isk - a.isk) };
   }
 
   // exploration.js
@@ -315,10 +315,10 @@
     for (const system of g2.systems.values()) {
       const band = secClass(system.sec);
       if (!bands.has(band)) continue;
-      const list2 = route.path(system.id);
-      if (!list2 || list2.length - 1 > maxJumps) continue;
-      if (!bands.has("low") && !bands.has("null") && list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
-      const jumps = list2.length - 1;
+      const list3 = route.path(system.id);
+      if (!list3 || list3.length - 1 > maxJumps) continue;
+      if (!bands.has("low") && !bands.has("null") && list3.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const jumps = list3.length - 1;
       const day = traffic[system.id] ?? (hour.jumps?.[system.id] || 0) * 24;
       const dead = kills[system.id] ?? (hour.kills?.[system.id] || 0) * 6;
       const quiet = 1 / (1 + day / 150);
@@ -333,7 +333,7 @@
   }
   function visitedMap(...sources) {
     const out4 = /* @__PURE__ */ new Map();
-    for (const list2 of sources) for (const [id, at] of list2 || []) if (!(out4.get(id) >= at)) out4.set(id, at);
+    for (const list3 of sources) for (const [id, at] of list3 || []) if (!(out4.get(id) >= at)) out4.set(id, at);
     return out4;
   }
   var PLAN = [
@@ -351,7 +351,7 @@
     ["covertOps", 1, "Astero or covert-ops frigates for low-sec, null-sec and wormholes"]
   ];
   function nextSkills(level, count2 = 4) {
-    return PLAN.filter(([key, lvl]) => level(key) < lvl).slice(0, count2).map(([key, lvl, why]) => ({ key, from: level(key), level: lvl, why }));
+    return PLAN.filter(([key, lvl]) => level(key) < lvl).slice(0, count2).map(([key, lvl, why2]) => ({ key, from: level(key), level: lvl, why: why2 }));
   }
   var EXPLORERS = { caldariFrigate: { race: "Caldari", ship: "Heron", id: 605 }, gallenteFrigate: { race: "Gallente", ship: "Imicus", id: 607 }, amarrFrigate: { race: "Amarr", ship: "Magnate", id: 29248 }, minmatarFrigate: { race: "Minmatar", ship: "Probe", id: 586 } };
   function explorerFor(level) {
@@ -361,17 +361,17 @@
     const route = paths(g2, from, { safe: false }), out4 = [];
     for (const s of signatures || []) {
       if (s.signature_type !== "wormhole" || !g2.systems.has(s.in_system_id)) continue;
-      const list2 = route.path(s.in_system_id);
-      if (!list2 || list2.length - 1 > maxJumps) continue;
+      const list3 = route.path(s.in_system_id);
+      if (!list3 || list3.length - 1 > maxJumps) continue;
       out4.push({
         hub: s.out_system_name,
         system: g2.systems.get(s.in_system_id),
-        jumps: list2.length - 1,
+        jumps: list3.length - 1,
         size: s.max_ship_size,
         hours: s.remaining_hours,
         type: s.wh_type,
         signature: s.in_signature,
-        lowsec: list2.some((id) => secClass(g2.systems.get(id).sec) !== "hi")
+        lowsec: list3.some((id) => secClass(g2.systems.get(id).sec) !== "hi")
       });
     }
     return out4.sort((a, b) => a.jumps - b.jumps).slice(0, limit);
@@ -444,10 +444,10 @@
     }
     for (const g2 of value.goals) if (typeof g2.done !== "boolean") throw new Error("Invalid goal.");
     for (const g2 of value.goals) if (g2.due !== void 0 && g2.due !== "" && !validDate(g2.due) || g2.category !== void 0 && !text(g2.category, 40)) throw new Error("Invalid goal details.");
-    const isk = (v) => v === void 0 || v === "" || typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e15;
-    for (const g2 of value.goals) if (g2.notes !== void 0 && !text(g2.notes, 4e3) || !isk(g2.target) || !isk(g2.result) || g2.steps !== void 0 && (!Array.isArray(g2.steps) || g2.steps.length > 30 || g2.steps.some((st) => !st || typeof st !== "object" || !text(st.text, 160) || !st.text.trim() || typeof st.done !== "boolean"))) throw new Error("Invalid goal details.");
+    const isk2 = (v) => v === void 0 || v === "" || typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e15;
+    for (const g2 of value.goals) if (g2.notes !== void 0 && !text(g2.notes, 4e3) || !isk2(g2.target) || !isk2(g2.result) || g2.steps !== void 0 && (!Array.isArray(g2.steps) || g2.steps.length > 30 || g2.steps.some((st) => !st || typeof st !== "object" || !text(st.text, 160) || !st.text.trim() || typeof st.done !== "boolean"))) throw new Error("Invalid goal details.");
     for (const e of value.entries) if (!text(e.body, 2e4) || !e.body.trim() || !validDate(e.date) || e.category !== void 0 && !text(e.category, 40)) throw new Error("Invalid journal entry.");
-    for (const list2 of [value.goals, value.entries]) if (new Set(list2.map((x) => x.id)).size !== list2.length) throw new Error("Duplicate record IDs in backup.");
+    for (const list3 of [value.goals, value.entries]) if (new Set(list3.map((x) => x.id)).size !== list3.length) throw new Error("Duplicate record IDs in backup.");
     const at = ({ updatedAt }) => updatedAt ? { updatedAt } : {};
     return { version: 1, goals: value.goals.map((g2) => {
       const { id, title, pilot, done, due, category, notes, target, result, steps } = g2, [more, stepMore] = fit(extras(g2, GOAL_KEYS), (steps || []).map((st) => extras(st, STEP_KEYS)));
@@ -475,11 +475,83 @@
     }
     return out4;
   }
-  function filterEntries(entries2, { query = "", pilot = "", category = "" } = {}) {
+  function filterEntries(entries3, { query = "", pilot = "", category = "" } = {}) {
     const needle = query.trim().toLocaleLowerCase();
-    return entries2.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
+    return entries3.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
   }
   var levelOf = (skills, id) => skills?.skills?.find((s) => s.skill_id === id)?.active_skill_level || 0;
+  var ROLES = {
+    combat: { noun: "Warrior", label: "Combat", groups: ["Gunnery", "Missiles", "Drones", "Targeting", "Shields", "Armor"] },
+    industry: { noun: "Industrialist", label: "Industry", groups: ["Production", "Resource Processing", "Science", "Planet Management", "Structure Management"] },
+    commerce: { noun: "Trader", label: "Commerce", groups: ["Trade", "Social", "Corporation Management"] },
+    exploration: { noun: "Explorer", label: "Exploration", groups: ["Scanning"] },
+    leadership: { noun: "Commander", label: "Leadership", groups: ["Leadership", "Fleet Support"] },
+    flight: { noun: "Pilot", label: "Flight", groups: ["Spaceship Command", "Navigation", "Engineering", "Rigging", "Subsystems", "Electronic Systems"] }
+  };
+  var RANKS = [[1e8, "Legendary"], [5e7, "Elite"], [2e7, "Veteran"], [5e6, "Seasoned"], [0, "Rookie"]];
+  function pilotRoles(skills, groupOf2) {
+    const totals = Object.fromEntries(Object.keys(ROLES).map((k) => [k, 0]));
+    let all = 0;
+    for (const s of skills?.skills || []) {
+      const sp = s.skillpoints_in_skill || 0, group = groupOf2(s.skill_id);
+      const role = Object.keys(ROLES).find((k) => ROLES[k].groups.includes(group));
+      all += sp;
+      if (role) totals[role] += sp;
+    }
+    return Object.entries(totals).map(([role, sp]) => ({ role, label: ROLES[role].label, sp, share: all ? sp / all : 0 })).sort((a, b) => b.sp - a.sp);
+  }
+  function pilotTitle(skills, groupOf2) {
+    if (!skills) return null;
+    const rank2 = RANKS.find(([min]) => (skills.total_sp || 0) >= min)[1];
+    const roles = pilotRoles(skills, groupOf2).filter((r) => r.sp > 0);
+    const lead = roles.find((r) => r.role !== "flight") || roles[0];
+    return `${rank2} ${lead ? ROLES[lead.role].noun : "Capsuleer"}`;
+  }
+  function compactNumber(value) {
+    if (!Number.isFinite(value)) return "—";
+    const abs = Math.abs(value);
+    for (const [n, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]]) if (abs >= n) return `${(value / n).toFixed(abs / n >= 100 ? 0 : 1)}${unit}`;
+    return Math.round(value).toLocaleString("en-US");
+  }
+  var plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  function format(value, kind) {
+    if (!Number.isFinite(value)) return "—";
+    if (kind === "isk") return `${compactNumber(value)} ISK`;
+    if (kind === "pct") return `${Math.round(value)}%`;
+    if (kind === "h") return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
+    return Math.round(value).toLocaleString();
+  }
+  function wingWorth(pilots = [], catOf = () => null) {
+    const sum2 = (values) => values.filter(Number.isFinite).reduce((a, b) => a + b, 0);
+    const top = pilots.flatMap((p) => [...p.holdings || []].sort((a, b) => b.value - a.value).slice(0, 10).map((r) => ({ ...r, owner: p.name }))).sort((a, b) => b.value - a.value).slice(0, 10);
+    const groups = [];
+    for (const r of top) {
+      const cat = catOf(r.type) || "Other";
+      let g2 = groups.find((x) => x.cat === cat);
+      if (!g2) groups.push(g2 = { cat, rows: [] });
+      g2.rows.push(r);
+    }
+    return {
+      total: sum2(pilots.map((p) => p.worth)),
+      sp: sum2(pilots.map((p) => p.sp)),
+      missing: pilots.filter((p) => !Number.isFinite(p.worth)).map((p) => p.name),
+      groups,
+      pilots: pilots.map(({ name, title, worth, sp }) => ({ name, title, worth, sp }))
+    };
+  }
+  var SP_MARKS = [1e8, 5e7, 2e7, 1e7, 5e6, 2e6, 1e6, 5e5];
+  var WORTH_MARKS = [1e9, 5e8, 25e7, 1e8, 75e6, 5e7, 25e6, 1e7];
+  function milestones({ pilots = [], skillName = String, worth, goals = [] } = {}) {
+    const out4 = [], wingMark = WORTH_MARKS.find((m) => worth >= m);
+    if (wingMark) out4.push({ who: "wing", text: `The wing passed ${compactNumber(wingMark)} ISK.` });
+    for (const p of pilots) {
+      const mark = SP_MARKS.find((m) => p.sp >= m), who = String(p.name ?? "").toLowerCase();
+      if (mark) out4.push({ who, pilot: p.name, text: `${p.name} reached ${compactNumber(mark)} skill points.` });
+      for (const id of (p.fives || []).slice(0, 3)) out4.push({ who, pilot: p.name, text: `${p.name} trained ${skillName(id)} V.` });
+    }
+    for (const g2 of goals.filter((g3) => g3.done).slice(-4).reverse()) out4.push({ who: "wing", text: `Goal done: ${g2.title}.` });
+    return out4;
+  }
 
   // industry.js
   var SCC = { manufacturing: 0.04, research: 0.02 };
@@ -585,8 +657,8 @@
   }
   var RISK = { thin: 0.5, spike: 0.6, crowded: 0.8, slow: 0.7, margin: 0.7 };
   var confidence = (pick2) => pick2.flags.reduce((c, f) => c * (RISK[f] || 1), 1);
-  function rank(list2, budget) {
-    return list2.filter((x) => x && x.profit > 0 && x.payback < 60).map((x) => ({ ...x, flags: x.flags || [], affordable: !(budget >= 0) || x.invest <= budget })).map((x) => ({ ...x, score: x.profitDay / Math.max(1, x.payback) * confidence(x) })).sort((a, b) => b.affordable - a.affordable || a.flags.includes("skills") - b.flags.includes("skills") || b.score - a.score);
+  function rank(list3, budget) {
+    return list3.filter((x) => x && x.profit > 0 && x.payback < 60).map((x) => ({ ...x, flags: x.flags || [], affordable: !(budget >= 0) || x.invest <= budget })).map((x) => ({ ...x, score: x.profitDay / Math.max(1, x.payback) * confidence(x) })).sort((a, b) => b.affordable - a.affordable || a.flags.includes("skills") - b.flags.includes("skills") || b.score - a.score);
   }
   function portfolio(picks, { slots: free = 1, budget = Infinity } = {}) {
     const chosen = [];
@@ -622,7 +694,7 @@
     ["labOperation", 5, true, "6 research slots"]
   ];
   function nextSkills2(l, alpha, count2 = 4) {
-    return SKILL_PLAN.filter(([key, level, omega]) => (l[key] || 0) < level && !(omega && alpha)).slice(0, count2).map(([key, level, omega, why]) => ({ key, from: l[key] || 0, level, omega, why }));
+    return SKILL_PLAN.filter(([key, level, omega]) => (l[key] || 0) < level && !(omega && alpha)).slice(0, count2).map(([key, level, omega, why2]) => ({ key, from: l[key] || 0, level, omega, why: why2 }));
   }
   function wingAssign(crew) {
     const taken = /* @__PURE__ */ new Set(), plans = crew.map(() => ({ chosen: [], spent: 0, profitDay: 0 }));
@@ -825,7 +897,7 @@
     const n = cost.length;
     if (n <= 2) return [...Array(n).keys()];
     const last = end === "fixed" ? n - 1 : null, middle = [...Array(n).keys()].slice(1).filter((i) => i !== last);
-    const total = (order3) => {
+    const total2 = (order3) => {
       let t = 0;
       for (let i = 1; i < order3.length; i++) t += cost[order3[i - 1]][order3[i]];
       return t + (end === "return" ? cost[order3[order3.length - 1]][0] : 0);
@@ -870,7 +942,7 @@
       improved = false;
       for (let i = 1; i < order2.length - 2; i++) for (let j = i + 1; j < order2.length - (last === null ? 0 : 1); j++) {
         const candidate = [...order2.slice(0, i), ...order2.slice(i, j + 1).reverse(), ...order2.slice(j + 1)];
-        if (total(candidate) < total(order2) - 1e-9) {
+        if (total2(candidate) < total2(order2) - 1e-9) {
           order2 = candidate;
           improved = true;
         }
@@ -893,10 +965,10 @@
     if (end === "return") stops.push(waypoints[0]);
     const route = [stops[0]], legs = [];
     for (let i = 1; i < stops.length; i++) {
-      const list2 = search(stops[i - 1]).path(stops[i]);
-      if (!list2) return { stops, legs, unreachable: [stops[i - 1], stops[i]] };
-      legs.push({ from: stops[i - 1], to: stops[i], jumps: list2.length - 1 });
-      route.push(...list2.slice(1));
+      const list3 = search(stops[i - 1]).path(stops[i]);
+      if (!list3) return { stops, legs, unreachable: [stops[i - 1], stops[i]] };
+      legs.push({ from: stops[i - 1], to: stops[i], jumps: list3.length - 1 });
+      route.push(...list3.slice(1));
     }
     const steps = route.map((id, i) => {
       const system = g2.systems.get(id), via = [route[i - 1], route[i + 1]].filter((x) => x !== void 0 && x !== id);
@@ -937,7 +1009,7 @@
     return typeof range === "number" && (sameSystem || jumps <= range);
   }
   var rangeOf = (r) => typeof r === "string" && /^\d+$/.test(r) ? Number(r) : r;
-  var perms = (list2) => list2.length <= 1 ? [list2] : list2.flatMap((x, i) => perms([...list2.slice(0, i), ...list2.slice(i + 1)]).map((p) => [x, ...p]));
+  var perms = (list3) => list3.length <= 1 ? [list3] : list3.flatMap((x, i) => perms([...list3.slice(0, i), ...list3.slice(i + 1)]).map((p) => [x, ...p]));
   var orders = (items, firsts) => {
     const head = items.filter((c) => firsts.includes(c)), tail = items.filter((c) => !firsts.includes(c));
     return perms(head).flatMap((a) => perms(tail).map((b) => [...a, ...b]));
@@ -1081,8 +1153,8 @@
     const byRaw = [...pool].sort((a, b) => b.v - a.v || a.d - b.d || a.loc - b.loc);
     const cands = [...fixed].slice(0, MASK_BITS).map(([loc, sys]) => ({ loc, sys })), taken = new Set(cands.map((c) => c.loc));
     const room = Math.max(0, Math.min(o.candidates, MASK_BITS - cands.length));
-    for (let i = 0, k = 0; k < room && i < pool.length; i++) for (const list2 of [byNet, byRaw]) {
-      const c = list2[i];
+    for (let i = 0, k = 0; k < room && i < pool.length; i++) for (const list3 of [byNet, byRaw]) {
+      const c = list3[i];
       if (k < room && !taken.has(c.loc)) {
         taken.add(c.loc);
         cands.push({ loc: c.loc, sys: c.sys });
@@ -1094,7 +1166,7 @@
       c.reg = regionOf(c.sys, c.loc);
       for (let i = 0; i < ord.length; i++) if (fillsAt(ord[i], c.loc, c.sys, c.reg)) cmask[i] |= 1 << k;
     });
-    const live2 = byType.map((list2) => list2.filter((i) => cmask[i]));
+    const live2 = byType.map((list3) => list3.filter((i) => cmask[i]));
     const candAt = new Map(cands.map((c, k) => [c.loc, k]));
     for (let t = 0; t < T; t++) if (quoted[t] && !floored[t] && !buyer[t]) notes.push({ kind: "no-buyer", type: typeIds[t], maxJumps: o.maxJumps });
     for (const p of picks) if (p.sys === void 0 || !home.some((h) => jumps(h.sys, p.sys) <= o.maxJumps)) notes.push({ kind: "unreachable", station: p.loc });
@@ -1206,9 +1278,9 @@
       let picked2 = false;
       for (let i = 1; i < tr.w.length; i++) {
         const w = tr.w[i], next = w.kind === "stop" ? w.k : w.kind === "home" ? n : 0, v = kept + ownAt[next] + (picked2 ? hangAt[next] : 0);
-        const list2 = path(tr.w[i - 1].sys, w.sys) || [];
-        for (let j = 1; j < list2.length; j++) {
-          route.push(list2[j]);
+        const list3 = path(tr.w[i - 1].sys, w.sys) || [];
+        for (let j = 1; j < list3.length; j++) {
+          route.push(list3[j]);
           value.push(v);
         }
         if (pickLocs.includes(w.loc)) picked2 = true;
@@ -1262,9 +1334,9 @@
       visit(0);
       return out4;
     }
-    const shortlist = (list2) => {
-      const out4 = new Set([...list2].sort((a, b) => b.score - a.score).slice(0, o.keep)), byJumps = /* @__PURE__ */ new Map();
-      for (const e of list2) if (!byJumps.has(e.jumps) || e.net > byJumps.get(e.jumps).net) byJumps.set(e.jumps, e);
+    const shortlist = (list3) => {
+      const out4 = new Set([...list3].sort((a, b) => b.score - a.score).slice(0, o.keep)), byJumps = /* @__PURE__ */ new Map();
+      for (const e of list3) if (!byJumps.has(e.jumps) || e.net > byJumps.get(e.jumps).net) byJumps.set(e.jumps, e);
       let most2 = -Infinity;
       for (const [, e] of [...byJumps].sort((a, b) => a[0] - b[0])) if (e.net > most2) {
         most2 = e.net;
@@ -1289,18 +1361,18 @@
         p.e = { ...p.e, stops: p.e.stops.filter((_, k) => used[k]) };
       }
       seq = parts.map((p) => p.e);
-      let net = 0, sum = 0, most2 = 0, ok = true;
+      let net = 0, sum2 = 0, most2 = 0, ok = true;
       for (const p of parts) {
         if (fleet) p.pickLocs = fleet;
         p.tr = trip(p.e.s, p.pickLocs, p.e.stops);
         p.net = p.a.fills.reduce((v, f) => v + f.q * ord[f.i].net, 0);
         net += p.net;
-        sum += p.tr.jumps;
+        sum2 += p.tr.jumps;
         most2 = Math.max(most2, p.tr.jumps);
         if (p.tr.out > o.maxJumps) ok = false;
       }
       if (!ok) return null;
-      const jumps2 = together ? most2 : sum, r = { seq, together, net, jumps: jumps2, parts };
+      const jumps2 = together ? most2 : sum2, r = { seq, together, net, jumps: jumps2, parts };
       if (wantLoss(net, jumps2)) {
         r.loss = 0;
         for (const p of parts) {
@@ -1323,7 +1395,7 @@
     };
     const shipValue = own.map((a) => a.reduce((v, q, t) => v + q * worth[t], 0));
     const byValue = [...ships.keys()].sort((a, b) => shipValue[b] - shipValue[a] || a - b);
-    const bestOf = (list2) => list2.reduce((b, e) => !b || e.score > b.score ? e : b, null);
+    const bestOf = (list3) => list3.reduce((b, e) => !b || e.score > b.score ? e : b, null);
     const reply = (before, s) => {
       const parts = before.map((e2) => allocate(e2.s, e2.from, maskOf(e2.stops), rem, hang));
       const e = bestOf(solo(s, rem, hang));
@@ -1348,12 +1420,12 @@
     } else if (ships.length === 1) {
       for (const e of shortlist(solo(0, rem, hang))) record([strip(e)]);
     } else if (ships.length === 2) {
-      const [A, B] = [0, 1].map((s) => shortlist(solo(s, rem, hang)).map(strip));
-      for (const a of A) for (const b of B) {
+      const [A3, B] = [0, 1].map((s) => shortlist(solo(s, rem, hang)).map(strip));
+      for (const a of A3) for (const b of B) {
         record([a, b]);
         record([b, a]);
       }
-      for (let round2 = 0; round2 < 3; round2++) {
+      for (let round3 = 0; round3 < 3; round3++) {
         const best2 = bestOf(records.filter((r) => r.score !== void 0 && !r.together));
         let better = false;
         for (const k of [0, 1]) {
@@ -1398,7 +1470,7 @@
     plans.sort((a, b) => (a.key === "here" ? -1 : 0) - (b.key === "here" ? -1 : 0) || a.jumps - b.jumps);
     for (const [, n] of thin) notes.push(n);
     const unsold = [...stray];
-    for (let t = 0; t < T; t++) if (Q[t] > 0 && (!quoted[t] || floored[t] || !buyer[t])) unsold.push({ type: typeIds[t], qty: Q[t], reason: why(t) });
+    for (let t = 0; t < T; t++) if (Q[t] > 0 && (!quoted[t] || floored[t] || !buyer[t])) unsold.push({ type: typeIds[t], qty: Q[t], reason: why2(t) });
     return { plans, unsold, notes };
     function build(r, key, label) {
       const res = run(r.seq, r.together, () => true), out4 = ships.map((sh, s) => ({ pilot: sh.pilot, name: sh.name, route: [home[s].sys], stops: [], jumps: 0, net: 0, expectedLoss: 0 }));
@@ -1440,12 +1512,12 @@
           ownSold[f.t] += f.own;
           sold[f.t] += f.q;
         }
-        for (let t = 0; t < T; t++) if (own[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own[s][t] - ownSold[t], reason: why(t), pilot: ships[s].pilot });
+        for (let t = 0; t < T; t++) if (own[s][t] - ownSold[t] > 0) unsold2.push({ type: typeIds[t], qty: own[s][t] - ownSold[t], reason: why2(t), pilot: ships[s].pilot });
       }
       const full = (p, t) => res.parts.some((q) => q.e.from.includes(p) && free[q.e.s] - used[q.e.s] < m3[t]);
       left.forEach((a, p) => a.forEach((q, t) => {
         const calls = visited.has(p) || res.parts.some((x) => x.e.from.includes(p));
-        if (q > 0) unsold2.push({ type: typeIds[t], qty: q, reason: why(t, !calls ? "not picked up" : full(p, t) ? "no room" : null), station: picks[p].loc });
+        if (q > 0) unsold2.push({ type: typeIds[t], qty: q, reason: why2(t, !calls ? "not picked up" : full(p, t) ? "no room" : null), station: picks[p].loc });
       }));
       unsold2.push(...stray);
       for (let t = 0; t < T; t++) {
@@ -1456,7 +1528,7 @@
       const kept = unsold2.reduce((v, u) => v + u.qty * (tNo.has(u.type) ? worth[tNo.get(u.type)] : 0), 0);
       return { key, label, also: [], jumps: res.jumps, net: res.net, expectedLoss: res.loss, score: res.score, soldShare: res.net + kept > 0 ? res.net / (res.net + kept) : 0, together: !!r.together, ships: out4, unsold: unsold2 };
     }
-    function why(t, hangar) {
+    function why2(t, hangar) {
       if (!quoted[t]) return "no quotes";
       if (floored[t]) return "below floor";
       if (!buyer[t]) return "no buyer in range";
@@ -1538,10 +1610,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     const comma = head[1].indexOf(","), ship = (comma < 0 ? head[1] : head[1].slice(0, comma)).trim();
     if (!ship) return null;
     const out4 = { ship, title: comma < 0 ? ship : head[1].slice(comma + 1).trim() || ship, modules: [], drones: [], cargo: [], problems: [] };
-    const add = (list, n, qty) => {
-      const same = list.find((s) => s.name === n);
-      if (same) same.qty += qty;
-      else list.push({ name: n, qty });
+    const add = (list3, n, qty) => {
+      const same2 = list3.find((s) => s.name === n);
+      if (same2) same2.qty += qty;
+      else list3.push({ name: n, qty });
     };
     let block = -1, open = false, stackBlock = -1;
     lines.slice(start + 1).forEach((line, i) => {
@@ -1575,6 +1647,562 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return [.../* @__PURE__ */ new Set([parsed.ship, ...parsed.modules.flatMap((m) => m.charge ? [m.name, m.charge] : [m.name]), ...parsed.drones.map((s) => s.name), ...parsed.cargo.map((s) => s.name)])];
   }
 
+  // dogma.js
+  var dogma_exports = {};
+  __export(dogma_exports, {
+    CATEGORY: () => CATEGORY,
+    CHARACTER: () => CHARACTER,
+    OP: () => OP,
+    REQUIRED_SKILLS: () => REQUIRED_SKILLS,
+    SKILL_LEVEL: () => SKILL_LEVEL,
+    canActivate: () => canActivate,
+    canOverload: () => canOverload,
+    defaultState: () => defaultState,
+    multiply: () => multiply,
+    pack: () => pack,
+    penalty: () => penalty,
+    requiredSkills: () => requiredSkills,
+    simulate: () => simulate,
+    slotOf: () => slotOf
+  });
+  var OP = { preAssign: -1, preMul: 0, preDiv: 1, modAdd: 2, modSub: 3, postMul: 4, postDiv: 5, postPercent: 6, postAssign: 7 };
+  var ORDER = [-1, 0, 1, 2, 3, 4, 5, 6, 7];
+  var CATEGORY = { ship: 6, module: 7, charge: 8, skill: 16, drone: 18, implant: 20, subsystem: 32 };
+  var EXEMPT = /* @__PURE__ */ new Set([6, 8, 16, 20, 32]);
+  var STATE = { offline: 0, online: 1, active: 2, overload: 3 };
+  var MODULE_CATEGORIES = [[1, [0, 4]], [2, [1]], [3, [5]]];
+  var CHARACTER = 1373;
+  var SKILL_LEVEL = 280;
+  var REQUIRED_SKILLS = [182, 183, 184, 1285, 1289, 1290];
+  var SLOT_EFFECTS = [[12, "high"], [13, "mid"], [11, "low"], [2663, "rig"], [3772, "sub"]];
+  var TOP_LEVEL = [["mass", 4], ["capacity", 38], ["volume", 161], ["radius", 162]];
+  var PROP = { afterburner: "moduleBonusAfterburner", mwd: "moduleBonusMicrowarpdrive" };
+  var A = { mass: 4, maxVelocity: 37, speedFactor: 20, speedBoostFactor: 567, massAddition: 796 };
+  var penalty = (i) => Math.exp(-((i / 2.67) ** 2));
+  var entries2 = (o) => o instanceof Map ? [...o.entries()] : Object.entries(o || {});
+  function pack(raw = {}) {
+    const types = /* @__PURE__ */ new Map(), effects = /* @__PURE__ */ new Map(), attributes = /* @__PURE__ */ new Map();
+    for (const [, t] of entries2(raw.types)) {
+      const id = Number(t.type_id), attrs = new Map((t.dogma_attributes || []).map((a) => [Number(a.attribute_id), Number(a.value)]));
+      for (const [field, attr] of TOP_LEVEL) if (!attrs.has(attr) && typeof t[field] === "number") attrs.set(attr, t[field]);
+      const fx = (t.dogma_effects || []).map((e) => Number(e.effect_id));
+      types.set(id, {
+        id,
+        name: t.name ?? `#${id}`,
+        group: Number(t.group_id),
+        category: Number(t.category_id),
+        attrs,
+        effects: fx,
+        defaultEffect: Number((t.dogma_effects || []).find((e) => e.is_default)?.effect_id ?? 0) || null,
+        published: t.published !== false
+      });
+    }
+    for (const [, e] of entries2(raw.effects)) {
+      const id = Number(e.effect_id);
+      effects.set(id, {
+        id,
+        name: e.name || "",
+        category: Number(e.effect_category ?? 0),
+        duration: e.duration_attribute_id ?? null,
+        discharge: e.discharge_attribute_id ?? null,
+        range: e.range_attribute_id ?? null,
+        falloff: e.falloff_attribute_id ?? null,
+        tracking: e.tracking_speed_attribute_id ?? null,
+        modifiers: (e.modifiers || []).map((m) => ({
+          func: m.func,
+          domain: m.domain ?? null,
+          attr: m.modified_attribute_id,
+          from: m.modifying_attribute_id,
+          op: m.operator,
+          group: m.group_id ?? null,
+          skill: m.skill_id ?? null
+        }))
+      });
+    }
+    for (const [, a] of entries2(raw.attributes)) attributes.set(Number(a.attribute_id), {
+      id: Number(a.attribute_id),
+      name: a.name || "",
+      default: Number(a.default_value ?? 0),
+      stackable: a.stackable !== false,
+      highIsGood: a.high_is_good !== false
+    });
+    return { types, effects, attributes };
+  }
+  function slotOf(p, typeId) {
+    const t = p.types.get(Number(typeId));
+    if (!t) return null;
+    for (const [effect, slot] of SLOT_EFFECTS) if (t.effects.includes(effect)) return slot;
+    return null;
+  }
+  var canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 1);
+  var canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 5);
+  var defaultState = (p, typeId) => canActivate(p, typeId) ? "active" : "online";
+  var requiredSkills = (p, typeId) => REQUIRED_SKILLS.map((a) => p.types.get(Number(typeId))?.attrs.get(a)).filter((v) => v > 0).map(Number);
+  function simulate(p, fit2 = {}) {
+    const missing = /* @__PURE__ */ new Set(), items = [];
+    const typeOf = (id) => {
+      const t = p.types.get(Number(id));
+      if (!t && id) missing.add(Number(id));
+      return t;
+    };
+    const add = (kind, typeId, extra = {}) => {
+      const type = typeOf(typeId);
+      if (!type) return null;
+      const it = { key: items.length, kind, type, ...extra };
+      items.push(it);
+      return it;
+    };
+    const char = add("char", CHARACTER) || (() => {
+      const it = { key: items.length, kind: "char", type: { id: CHARACTER, name: "Character", group: 1, category: 3, attrs: /* @__PURE__ */ new Map(), effects: [] } };
+      items.push(it);
+      return it;
+    })();
+    const ship = fit2.ship ? add("ship", fit2.ship) : null;
+    const modules2 = [], charges = [], drones = [], implants = [], skills = [];
+    (fit2.modules || []).forEach((m, index) => {
+      const slot = m.slot || slotOf(p, m.type);
+      const state2 = slot === "rig" || slot === "sub" ? "online" : m.state in STATE ? m.state : defaultState(p, m.type);
+      const mod = add("module", m.type, { slot, state: state2, index });
+      if (!mod) return;
+      modules2.push(mod);
+      if (m.charge) {
+        const c = add("charge", m.charge, { parent: mod });
+        if (c) {
+          mod.charge = c;
+          charges.push(c);
+        }
+      }
+    });
+    for (const d of fit2.drones || []) {
+      const it = add("drone", d.type, { qty: Math.max(0, d.qty ?? 1), active: d.active !== false });
+      if (it) drones.push(it);
+    }
+    for (const i of fit2.implants || []) {
+      const it = add("implant", i);
+      if (it) implants.push(it);
+    }
+    const levels = fit2.skills ? new Map(entries2(fit2.skills).map(([k, v]) => [Number(k), Number(v)])) : null;
+    for (const t of p.types.values()) {
+      if (t.category !== CATEGORY.skill || !t.published) continue;
+      const level = levels ? levels.get(t.id) ?? 0 : fit2.allSkills ?? 5;
+      if (level > 0) skills.push(add("skill", t.id, { level }));
+    }
+    const fitted = [...modules2, ...charges];
+    const owned2 = [...modules2, ...charges, ...drones];
+    const requires = (it, skill) => REQUIRED_SKILLS.some((a) => it.type.attrs.get(a) === skill);
+    const domainOf = (src, domain) => {
+      switch (domain) {
+        case "shipID":
+          return ship;
+        case "charID":
+          return char;
+        case "itemID":
+          return src;
+        case "otherID":
+          return src.kind === "module" ? src.charge || null : src.kind === "charge" ? src.parent : null;
+        default:
+          return null;
+      }
+    };
+    const located = (it) => it === ship ? fitted : it === char ? [ship, ...fitted, ...implants].filter(Boolean) : [];
+    const targetsOf = (src, m) => {
+      const dom = domainOf(src, m.domain);
+      if (!dom) return [];
+      const skill = m.skill === -1 ? src.type.id : m.skill;
+      switch (m.func) {
+        case "ItemModifier":
+          return [dom];
+        case "LocationModifier":
+          return located(dom);
+        case "LocationGroupModifier":
+          return located(dom).filter((t) => t.type.group === m.group);
+        case "LocationRequiredSkillModifier":
+          return located(dom).filter((t) => requires(t, skill));
+        case "OwnerRequiredSkillModifier":
+          return dom === char ? owned2.filter((t) => requires(t, skill)) : [];
+        default:
+          return [];
+      }
+    };
+    const live2 = (it) => {
+      if (it.kind === "module") {
+        const rank2 = STATE[it.state] ?? 1;
+        return new Set(MODULE_CATEGORIES.filter(([r]) => rank2 >= r).flatMap(([, c]) => c));
+      }
+      if (it.kind === "charge") return (STATE[it.parent.state] ?? 0) >= 1 ? /* @__PURE__ */ new Set([0]) : /* @__PURE__ */ new Set();
+      return /* @__PURE__ */ new Set([0, 4]);
+    };
+    const selfScaled = /* @__PURE__ */ new Map();
+    const scaledBySelf = (type, attr) => {
+      const key = `${type.id}:${attr}`;
+      if (!selfScaled.has(key)) selfScaled.set(key, type.effects.some((id) => (p.effects.get(id)?.modifiers || []).some((m) => m.func === "ItemModifier" && m.domain === "itemID" && m.attr === attr && m.from === SKILL_LEVEL)));
+      return selfScaled.get(key);
+    };
+    const incoming = /* @__PURE__ */ new Map();
+    const push = (target, attr, mod) => {
+      let byAttr = incoming.get(target.key);
+      if (!byAttr) incoming.set(target.key, byAttr = /* @__PURE__ */ new Map());
+      if (!byAttr.has(attr)) byAttr.set(attr, []);
+      byAttr.get(attr).push(mod);
+    };
+    for (const src of items) {
+      const cats = live2(src);
+      for (const effectId of src.type.effects) {
+        const e = p.effects.get(effectId);
+        if (!e || !cats.has(e.category)) continue;
+        const prop = src.kind === "module" && (e.name === PROP.afterburner || e.name === PROP.mwd);
+        for (const m of e.modifiers) {
+          if (m.attr == null || m.op == null || !ORDER.includes(m.op)) continue;
+          if (prop && ship && domainOf(src, m.domain) === ship && (m.attr === A.mass || m.attr === A.maxVelocity)) continue;
+          for (const t of targetsOf(src, m)) push(t, m.attr, { op: m.op, src, from: m.from });
+        }
+        if (prop && ship) {
+          push(ship, A.mass, { op: OP.modAdd, src, from: A.massAddition });
+          push(ship, A.maxVelocity, { op: OP.postPercent, src, fn: () => value(src, A.speedFactor) * value(src, A.speedBoostFactor) / (value(ship, A.mass) || 1) });
+        }
+      }
+    }
+    const memo = /* @__PURE__ */ new Map(), busy = /* @__PURE__ */ new Set();
+    const base = (it, attr) => {
+      if (it.kind === "skill" && attr === SKILL_LEVEL) return it.level;
+      return it.type.attrs.has(attr) ? it.type.attrs.get(attr) : p.attributes.get(attr)?.default ?? 0;
+    };
+    const levelOf2 = (skillId) => skills.find((s) => s.type.id === skillId)?.level ?? 0;
+    const dataScalesHull = new Set(skills.flatMap((s) => s.type.effects.flatMap((id) => (p.effects.get(id)?.modifiers || []).filter((m) => m.domain === "shipID" && m.func === "ItemModifier").map((m) => m.attr))));
+    const hullLevel = (attr) => {
+      if (dataScalesHull.has(attr)) return 1;
+      const name = p.attributes.get(attr)?.name || "";
+      if (/role/i.test(name)) return 1;
+      if (/^shipBonus/i.test(name)) return levelOf2(requiredSkills(p, ship.type.id)[0]);
+      if (/^eliteBonus/i.test(name)) return levelOf2(requiredSkills(p, ship.type.id)[1]);
+      return 1;
+    };
+    const amount = (mod) => {
+      if (mod.fn) return mod.fn();
+      const v = value(mod.src, mod.from);
+      if (mod.from === SKILL_LEVEL) return v;
+      if (mod.src.kind === "skill") return scaledBySelf(mod.src.type, mod.from) ? v : v * mod.src.level;
+      if (mod.src.kind === "ship" && fit2.hullLevels !== false) return v * hullLevel(mod.from);
+      return v;
+    };
+    function value(it, attr) {
+      if (!it) return 0;
+      const key = `${it.key}:${attr}`;
+      if (memo.has(key)) return memo.get(key);
+      if (busy.has(key)) return base(it, attr);
+      busy.add(key);
+      let v = base(it, attr);
+      const mods = incoming.get(it.key)?.get(attr) || [];
+      const stackable = p.attributes.get(attr)?.stackable ?? true;
+      for (const op of ORDER) {
+        const here = mods.filter((m) => m.op === op);
+        if (!here.length) continue;
+        const amounts = here.map((m) => ({ v: amount(m), exempt: stackable || EXEMPT.has(m.src.type.category) }));
+        if (op === OP.preAssign || op === OP.postAssign) v = amounts[amounts.length - 1].v;
+        else if (op === OP.modAdd) v += amounts.reduce((s, a) => s + a.v, 0);
+        else if (op === OP.modSub) v -= amounts.reduce((s, a) => s + a.v, 0);
+        else {
+          const factor = (a) => op === OP.postPercent ? 1 + a.v / 100 : op === OP.preDiv || op === OP.postDiv ? a.v ? 1 / a.v : 1 : a.v;
+          v *= multiply(amounts.map((a) => ({ f: factor(a), exempt: a.exempt })));
+        }
+      }
+      busy.delete(key);
+      memo.set(key, v);
+      return v;
+    }
+    return {
+      pack: p,
+      items,
+      char,
+      ship,
+      modules: modules2,
+      charges,
+      drones,
+      implants,
+      skills,
+      missing: [...missing],
+      value,
+      /** The modifiers that reach an attribute, strongest first, for an "why is it this number" view. */
+      sources: (it, attr) => (incoming.get(it?.key)?.get(attr) || []).map((m) => ({ op: m.op, from: m.src.type.id, name: m.src.type.name, kind: m.src.kind, amount: amount(m) }))
+    };
+  }
+  function multiply(factors) {
+    let out4 = 1;
+    const up = [], down = [];
+    for (const { f, exempt } of factors) {
+      if (exempt) out4 *= f;
+      else if (f > 1) up.push(f);
+      else if (f < 1) down.push(f);
+    }
+    up.sort((a, b) => b - a).forEach((f, i) => {
+      out4 *= 1 + (f - 1) * penalty(i);
+    });
+    down.sort((a, b) => a - b).forEach((f, i) => {
+      out4 *= 1 + (f - 1) * penalty(i);
+    });
+    return out4;
+  }
+
+  // fitstats.js
+  var fitstats_exports = {};
+  __export(fitstats_exports, {
+    A: () => A2,
+    DAMAGE: () => DAMAGE,
+    UNIFORM: () => UNIFORM,
+    capacitor: () => capacitor,
+    effective: () => effective,
+    fitFromEft: () => fitFromEft,
+    fitStats: () => fitStats,
+    stats: () => stats
+  });
+  var A2 = {
+    mass: 4,
+    hp: 9,
+    power: 30,
+    powerOutput: 11,
+    cpu: 50,
+    cpuOutput: 48,
+    maxVelocity: 37,
+    rof: 51,
+    rechargeRate: 55,
+    damageMultiplier: 64,
+    shieldBonus: 68,
+    agility: 70,
+    maxTargetRange: 76,
+    hullRepair: 83,
+    armorRepair: 84,
+    hiSlots: 14,
+    medSlots: 13,
+    lowSlots: 12,
+    rigSlots: 1137,
+    subSlots: 1367,
+    turretSlots: 102,
+    launcherSlots: 101,
+    maxLocked: 192,
+    missileMult: 212,
+    shield: 263,
+    armor: 265,
+    capacity: 482,
+    shieldRecharge: 479,
+    sig: 552,
+    scanRes: 564,
+    droneCapacity: 283,
+    maxDrones: 352,
+    bandwidth: 1271,
+    bandwidthUsed: 1272,
+    volume: 161,
+    calibration: 1132,
+    calibrationCost: 1153,
+    warpMultiplier: 600,
+    baseWarp: 1281,
+    em: 114,
+    exp: 116,
+    kin: 117,
+    therm: 118
+  };
+  var DAMAGE = ["em", "therm", "kin", "exp"];
+  var RES = { shield: { em: 271, therm: 274, kin: 273, exp: 272 }, armor: { em: 267, therm: 270, kin: 269, exp: 268 }, hull: { em: 113, therm: 110, kin: 109, exp: 111 } };
+  var SENSORS = [["radar", 208], ["ladar", 209], ["magnetometric", 210], ["gravimetric", 211]];
+  var TURRET = 42;
+  var LAUNCHER = 40;
+  var UNIFORM = { em: 0.25, therm: 0.25, kin: 0.25, exp: 0.25 };
+  var RANK = { offline: 0, online: 1, active: 2, overload: 3 };
+  var round = (v, d = 2) => Number.isFinite(v) ? Math.round(v * 10 ** d) / 10 ** d : null;
+  var effective = (hp, res, profile = UNIFORM) => {
+    const total2 = DAMAGE.reduce((s, d) => s + (profile[d] || 0), 0) || 1;
+    const taken = DAMAGE.reduce((s, d) => s + (profile[d] || 0) / total2 * res[d], 0);
+    return taken > 0 ? hp / taken : Infinity;
+  };
+  function capacitor({ capacity, recharge, drains = [] }) {
+    const tau = recharge / 1e3, use = drains.reduce((s, d) => s + (d.duration > 0 ? d.need / (d.duration / 1e3) : 0), 0);
+    const peak = capacity > 0 && tau > 0 ? 2.5 * capacity / tau : 0;
+    const out4 = { capacity, recharge: tau, peak, use, delta: peak - use };
+    if (!(capacity > 0) || !(tau > 0)) return { ...out4, stable: use <= 0, stableAt: use <= 0 ? 1 : 0, lasts: use <= 0 ? null : 0 };
+    if (use <= 0) return { ...out4, stable: true, stableAt: 1, lasts: null };
+    const k = use * tau / (10 * capacity);
+    if (k <= 0.25) {
+      const s = (1 + Math.sqrt(1 - 4 * k)) / 2;
+      return { ...out4, stable: true, stableAt: s * s, lasts: null };
+    }
+    const live2 = drains.filter((d) => d.duration > 0 && d.need > 0).map((d) => ({ ...d, next: 0 }));
+    let t = 0, c = capacity;
+    for (let i = 0; i < 1e6 && t < 86400; i++) {
+      const d = live2.reduce((a, b) => b.next < a.next ? b : a);
+      if (d.next > t) {
+        const s0 = Math.sqrt(Math.max(0, c) / capacity), s = 1 - (1 - s0) * Math.exp(-5 * (d.next - t) / tau);
+        c = s * s * capacity;
+        t = d.next;
+      }
+      if (c < d.need) return { ...out4, stable: false, stableAt: 0, lasts: t };
+      c -= d.need;
+      d.next = t + d.duration / 1e3;
+    }
+    return { ...out4, stable: false, stableAt: 0, lasts: t };
+  }
+  var sum = (list3, f) => list3.reduce((s, x) => s + f(x), 0);
+  var damageOf = (f, it) => Object.fromEntries(DAMAGE.map((d) => [d, f.value(it, A2[d])]));
+  var addDamage = (a, b, k = 1) => Object.fromEntries(DAMAGE.map((d) => [d, (a[d] || 0) + (b[d] || 0) * k]));
+  var total = (dmg) => sum(DAMAGE, (d) => dmg[d] || 0);
+  var cycleEffect = (p, it) => p.effects.get(it.type.defaultEffect) || it.type.effects.map((id) => p.effects.get(id)).find((e) => e?.category === 1) || null;
+  function stats(f, { profile = UNIFORM } = {}) {
+    const p = f.pack, ship = f.ship, v = (attr) => f.value(ship, attr);
+    const on = f.modules.filter((m) => RANK[m.state] >= 1), running = f.modules.filter((m) => RANK[m.state] >= 2);
+    const count2 = (slot) => f.modules.filter((m) => m.slot === slot).length;
+    const has = (m, effect) => m.type.effects.includes(effect);
+    const slots2 = {
+      high: { used: count2("high"), total: v(A2.hiSlots) },
+      mid: { used: count2("mid"), total: v(A2.medSlots) },
+      low: { used: count2("low"), total: v(A2.lowSlots) },
+      rig: { used: count2("rig"), total: v(A2.rigSlots) },
+      sub: { used: count2("sub"), total: v(A2.subSlots) },
+      turret: { used: f.modules.filter((m) => has(m, TURRET)).length, total: v(A2.turretSlots) },
+      launcher: { used: f.modules.filter((m) => has(m, LAUNCHER)).length, total: v(A2.launcherSlots) }
+    };
+    let left = f.value(f.char, A2.maxDrones), band = v(A2.bandwidth);
+    const flying = f.drones.filter((d) => d.active).map((d) => {
+      const each = f.value(d, A2.bandwidthUsed), n = Math.max(0, Math.min(d.qty, left, each > 0 ? Math.floor(band / each + 1e-9) : d.qty));
+      left -= n;
+      band -= n * each;
+      return { drone: d, n };
+    }).filter((x) => x.n > 0);
+    const resources = {
+      cpu: { used: sum(on, (m) => f.value(m, A2.cpu)), total: v(A2.cpuOutput) },
+      power: { used: sum(on, (m) => f.value(m, A2.power)), total: v(A2.powerOutput) },
+      calibration: { used: sum(f.modules.filter((m) => m.slot === "rig"), (m) => f.value(m, A2.calibrationCost)), total: v(A2.calibration) },
+      bandwidth: { used: sum(flying, (x) => x.n * f.value(x.drone, A2.bandwidthUsed)), total: v(A2.bandwidth) },
+      droneBay: { used: sum(f.drones, (d) => d.qty * f.value(d, A2.volume)), total: v(A2.droneCapacity) }
+    };
+    const layers = Object.fromEntries(Object.entries({ shield: A2.shield, armor: A2.armor, hull: A2.hp }).map(([layer, attr]) => {
+      const hp = v(attr), res = Object.fromEntries(DAMAGE.map((d) => [d, v(RES[layer][d])]));
+      return [layer, { hp, resonance: res, resist: Object.fromEntries(DAMAGE.map((d) => [d, 1 - res[d]])), ehp: effective(hp, res, profile) }];
+    }));
+    const repairs = { shield: 0, armor: 0, hull: 0 };
+    for (const m of running) {
+      const e = cycleEffect(p, m), seconds = e?.duration ? f.value(m, e.duration) / 1e3 : 0;
+      if (!(seconds > 0)) continue;
+      repairs.shield += f.value(m, A2.shieldBonus) / seconds;
+      repairs.armor += f.value(m, A2.armorRepair) / seconds;
+      repairs.hull += f.value(m, A2.hullRepair) / seconds;
+    }
+    const rechargeSeconds = v(A2.shieldRecharge) / 1e3;
+    const passive = rechargeSeconds > 0 ? 2.5 * layers.shield.hp / rechargeSeconds : 0;
+    const perHp = (layer) => layers[layer].hp > 0 ? layers[layer].ehp / layers[layer].hp : 0;
+    const tank = {
+      ...layers,
+      ehp: sum(Object.values(layers), (l) => l.ehp),
+      hp: sum(Object.values(layers), (l) => l.hp),
+      profile,
+      repair: Object.fromEntries(Object.entries(repairs).map(([k, hps]) => [k, { hp: hps, ehp: hps * perHp(k) }])),
+      passiveShield: { hp: passive, ehp: passive * perHp("shield") }
+    };
+    const weapons = [];
+    for (const m of running) {
+      const turret = has(m, TURRET), launcher = has(m, LAUNCHER), source = m.charge || (turret ? m : null);
+      if (!(turret || launcher) || !source) continue;
+      const mult = turret ? f.value(m, A2.damageMultiplier) : f.value(f.char, A2.missileMult);
+      const volley = Object.fromEntries(DAMAGE.map((d) => [d, f.value(source, A2[d]) * mult]));
+      const cycle = f.value(m, A2.rof) / 1e3;
+      weapons.push({ kind: turret ? "turret" : "launcher", module: m, volley, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley[d] / cycle])) : null });
+    }
+    for (const { drone, n } of flying) {
+      const volley = Object.fromEntries(Object.entries(damageOf(f, drone)).map(([d, x]) => [d, x * f.value(drone, A2.damageMultiplier) * n]));
+      const cycle = f.value(drone, A2.rof) / 1e3;
+      weapons.push({ kind: "drone", drone, n, volley, dps: cycle > 0 ? Object.fromEntries(DAMAGE.map((d) => [d, volley[d] / cycle])) : null });
+    }
+    const byKind = (kind) => {
+      const list3 = weapons.filter((w) => w.kind === kind);
+      const dps = list3.reduce((a, w) => addDamage(a, w.dps || {}), {}), volley = list3.reduce((a, w) => addDamage(a, w.volley), {});
+      return { count: kind === "drone" ? sum(list3, (w) => w.n) : list3.length, dps: total(dps), volley: total(volley), split: dps };
+    };
+    const turrets = byKind("turret"), missiles = byKind("launcher"), drones = byKind("drone");
+    const damage = {
+      turrets,
+      missiles,
+      drones,
+      dps: turrets.dps + missiles.dps + drones.dps,
+      volley: turrets.volley + missiles.volley + drones.volley,
+      split: addDamage(addDamage(turrets.split, missiles.split), drones.split)
+    };
+    const drains = running.map((m) => {
+      const e = cycleEffect(p, m);
+      return { need: e?.discharge ? f.value(m, e.discharge) : 0, duration: e?.duration ? f.value(m, e.duration) : 0, module: m.key };
+    }).filter((d) => d.need > 0 && d.duration > 0);
+    const cap = capacitor({ capacity: v(A2.capacity), recharge: v(A2.rechargeRate), drains });
+    const mass = v(A2.mass), agility = v(A2.agility);
+    const navigation = { speed: v(A2.maxVelocity), mass, agility, align: Math.log(4) * agility * mass / 1e6, sig: v(A2.sig), warp: v(A2.baseWarp) * v(A2.warpMultiplier) };
+    const sensor = SENSORS.map(([kind, attr]) => ({ kind, strength: v(attr) })).reduce((a, b) => b.strength > a.strength ? b : a, { kind: null, strength: 0 });
+    const charTargets = f.value(f.char, A2.maxLocked);
+    const targeting = { range: v(A2.maxTargetRange), scanRes: v(A2.scanRes), maxTargets: charTargets > 0 ? Math.min(v(A2.maxLocked), charTargets) : v(A2.maxLocked), sensor };
+    const modules2 = f.modules.map((m) => {
+      const e = cycleEffect(p, m), need2 = e?.discharge ? f.value(m, e.discharge) : 0, dur = e?.duration ? f.value(m, e.duration) : 0;
+      return {
+        index: m.index,
+        type: m.type.id,
+        name: m.type.name,
+        slot: m.slot,
+        state: m.state,
+        charge: m.charge ? { type: m.charge.type.id, name: m.charge.type.name } : null,
+        cpu: f.value(m, A2.cpu),
+        power: f.value(m, A2.power),
+        capPerSecond: RANK[m.state] >= 2 && dur > 0 ? need2 / (dur / 1e3) : 0,
+        canActivate: canActivate(p, m.type.id),
+        canOverload: canOverload(p, m.type.id)
+      };
+    });
+    const problems = [];
+    for (const [key, label] of [["cpu", "CPU"], ["power", "Powergrid"], ["calibration", "Calibration"]]) if (resources[key].used > resources[key].total + 1e-9) problems.push(`${label} over by ${round(resources[key].used - resources[key].total)}`);
+    for (const key of ["high", "mid", "low", "rig", "sub", "turret", "launcher"]) if (slots2[key].used > slots2[key].total) problems.push(`Too many ${key === "sub" ? "subsystem" : key} ${["turret", "launcher"].includes(key) ? "hardpoints" : "slots"} used`);
+    if (resources.droneBay.used > resources.droneBay.total + 1e-9) problems.push("Drone bay over capacity");
+    return {
+      ship: ship ? { type: ship.type.id, name: ship.type.name } : null,
+      slots: slots2,
+      resources,
+      tank,
+      damage,
+      capacitor: cap,
+      navigation,
+      targeting,
+      modules: modules2,
+      drones: f.drones.map((d) => ({ type: d.type.id, name: d.type.name, qty: d.qty, active: d.active, flying: flying.find((x) => x.drone === d)?.n ?? 0 })),
+      problems,
+      missing: f.missing
+    };
+  }
+  var fitStats = (p, fit2, options2) => stats(simulate(p, fit2), options2);
+  function fitFromEft(p, parsed, ids) {
+    const id = (name) => ids[name] ?? ids[name?.toLowerCase?.()] ?? null, unknown = [];
+    const known = (name) => {
+      const t = id(name);
+      if (t == null || !p.types.has(Number(t))) {
+        unknown.push(name);
+        return null;
+      }
+      return Number(t);
+    };
+    const ship = known(parsed.ship), modules2 = [], drones = [], cargo = [];
+    for (const m of parsed.modules) {
+      const type = known(m.name);
+      if (type == null) continue;
+      const t = p.types.get(type);
+      if (t.category === 18) {
+        drones.push({ type, qty: 1 });
+        continue;
+      }
+      const slot = slotOf(p, type);
+      if (!slot) {
+        cargo.push({ type, qty: 1 });
+        continue;
+      }
+      modules2.push({ type, slot, ...m.offline ? { state: "offline" } : {}, ...m.charge && known(m.charge) != null ? { charge: Number(id(m.charge)) } : {} });
+    }
+    for (const s of [...parsed.drones, ...parsed.cargo]) {
+      const type = known(s.name);
+      if (type == null) continue;
+      (p.types.get(type).category === 18 ? drones : cargo).push({ type, qty: s.qty });
+    }
+    return { fit: { ship, modules: modules2, drones }, cargo, unknown: [...new Set(unknown)] };
+  }
+
   // jobs.js
   var jobs_exports = {};
   __export(jobs_exports, {
@@ -1593,14 +2221,14 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return { progress, remaining: Math.max(0, end - now), ready, paused: job.status === "paused", active: job.status === "active" && !ready };
   }
   function wingJobs(pilots, now = Date.now()) {
-    const list2 = pilots.flatMap((p) => (p.jobs || []).filter((j) => ["active", "ready", "paused"].includes(j.status)).map((job) => ({ pilot: p.name, job, activity: ACTIVITIES[job.activity_id] || "Industry", kind: slotKind(job.activity_id), ...jobState(job, now) })));
-    list2.sort((a, b) => b.ready - a.ready || a.paused - b.paused || a.remaining - b.remaining);
-    const running = list2.filter((x) => x.active);
+    const list3 = pilots.flatMap((p) => (p.jobs || []).filter((j) => ["active", "ready", "paused"].includes(j.status)).map((job) => ({ pilot: p.name, job, activity: ACTIVITIES[job.activity_id] || "Industry", kind: slotKind(job.activity_id), ...jobState(job, now) })));
+    list3.sort((a, b) => b.ready - a.ready || a.paused - b.paused || a.remaining - b.remaining);
+    const running = list3.filter((x) => x.active);
     const usage = pilots.map((p) => {
-      const mine = list2.filter((x) => x.pilot === p.name && !x.ready), total = p.levels ? slots(p.levels) : null;
-      return { pilot: p.name, build: mine.filter((x) => x.kind === "build").length, science: mine.filter((x) => x.kind === "science").length, total };
+      const mine = list3.filter((x) => x.pilot === p.name && !x.ready), total2 = p.levels ? slots(p.levels) : null;
+      return { pilot: p.name, build: mine.filter((x) => x.kind === "build").length, science: mine.filter((x) => x.kind === "science").length, total: total2 };
     });
-    return { list: list2, ready: list2.filter((x) => x.ready).length, running: running.length, next: running[0] || null, usage };
+    return { list: list3, ready: list3.filter((x) => x.ready).length, running: running.length, next: running[0] || null, usage };
   }
 
   // orders.js
@@ -1616,20 +2244,20 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   function checkOrder(order2, regions) {
     const t = regions?.find((r) => r.region === order2.region_id)?.data?.types?.[order2.type_id];
     if (!t) return { state: "unchecked" };
-    const list2 = order2.is_buy_order ? t.b : t.s;
-    if (!Array.isArray(list2)) return { state: "unchecked" };
+    const list3 = order2.is_buy_order ? t.b : t.s;
+    if (!Array.isArray(list3)) return { state: "unchecked" };
     const gap = (price) => order2.is_buy_order ? price - order2.price : order2.price - price;
-    const here = list2.find((row) => row[0] === order2.location_id);
+    const here = list3.find((row) => row[0] === order2.location_id);
     if (here) return gap(here[1]) > EPS ? { state: "outbid", by: gap(here[1]), scope: "station" } : { state: "best" };
-    const top = list2.reduce((best, row) => best === null || gap(row[1]) > gap(best) ? row[1] : best, null);
+    const top = list3.reduce((best, row) => best === null || gap(row[1]) > gap(best) ? row[1] : best, null);
     return top !== null && gap(top) > EPS ? { state: "outbid", by: gap(top), scope: "region" } : { state: "best" };
   }
   var DAY = 864e5;
   var daysLeft = (order2, now = Date.now()) => Math.max(0, Math.ceil((Date.parse(order2.issued) + order2.duration * DAY - now) / DAY));
   var outcome = (order2) => order2.state === "cancelled" ? "cancelled" : order2.volume_remain === 0 ? "filled" : "expired";
-  function historySummary(list2, now = Date.now(), days = 30) {
+  function historySummary(list3, now = Date.now(), days = 30) {
     const since = now - days * DAY, out4 = { filled: 0, expired: 0, cancelled: 0, sold: 0, bought: 0 };
-    for (const o of list2 || []) {
+    for (const o of list3 || []) {
       const issued = Date.parse(o.issued), end = issued + o.duration * DAY;
       if (!(issued >= since || end >= since && end <= now)) continue;
       out4[outcome(o)]++;
@@ -1701,8 +2329,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       pending: !p.pins
     };
   }
-  var RANK = { expired: 0, soon: 1, ok: 2, null: 3 };
-  var colonies = (planets, now, volumeOf) => (planets || []).map((p) => colony(p, now, volumeOf)).sort((a, b) => RANK[a.worst] - RANK[b.worst] || a.name.localeCompare(b.name));
+  var RANK2 = { expired: 0, soon: 1, ok: 2, null: 3 };
+  var colonies = (planets, now, volumeOf) => (planets || []).map((p) => colony(p, now, volumeOf)).sort((a, b) => RANK2[a.worst] - RANK2[b.worst] || a.name.localeCompare(b.name));
 
   // android/js/plan/explore.js
   var out = (s) => s && { id: s.id, name: s.name, sec: s.sec, region: s.region };
@@ -1889,8 +2517,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const activity = m.activity || {};
       const plan2 = (x, start, shipChoice, limit) => {
         const ship = shipFor(x, shipChoice), values = valuesFor(x), rate = yieldRate(ship, x.level), hold = holdOf(ship, x.level);
-        const list2 = start && g2.systems.has(start) ? sites(g2, start, { values, rate, hold, activity, maxJumps, lowsec, limit }) : [];
-        return { x, ship, values, rate, hold, start, list: list2 };
+        const list3 = start && g2.systems.has(start) ? sites(g2, start, { values, rate, hold, activity, maxJumps, lowsec, limit }) : [];
+        return { x, ship, values, rate, hold, start, list: list3 };
       };
       const shipOut = (pl) => ({ id: pl.ship, name: SHIPS[pl.ship].name, current: pl.x.ship === pl.ship, flyable: canFly(pl.ship, pl.x.level), rate: pl.rate * 60, hold: pl.hold });
       const siteOut = (s) => ({
@@ -1920,7 +2548,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           iskHour: perM3 ? rate * 3600 * fill / (fill + DOCK) * perM3 : null
         };
       });
-      const train = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why]) => ({ name: SKILL_NAME[id], level, from: me.level(id), why })) : [];
+      const train = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why2]) => ({ name: SKILL_NAME[id], level, from: me.level(id), why: why2 })) : [];
       const ores = [...mine1.values.values()].sort((a, b2) => b2.perM3 - a.perM3).map((v) => ({ name: v.n, perM3: v.perM3, how: v.how, raw: v.raw, compressed: v.compressed, refined: v.refined }));
       const sysName = (id) => g2.systems.get(id)?.name || `System ${id}`;
       const ledgerOf = (x) => {
@@ -2052,7 +2680,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         near: (a, c) => (a.owned ? -1 : a.seller?.route.jumps ?? 999) - (c.owned ? -1 : c.seller?.route.jumps ?? 999)
       };
       const overBudget = ranked.filter((pick2) => !pick2.affordable).length;
-      const list2 = (SORTS[sort] ? [...ranked].sort((a, c) => c.affordable - a.affordable || SORTS[sort](a, c)) : ranked).filter((pick2) => showAll || pick2.affordable).slice(0, 20);
+      const list3 = (SORTS[sort] ? [...ranked].sort((a, c) => c.affordable - a.affordable || SORTS[sort](a, c)) : ranked).filter((pick2) => showAll || pick2.affordable).slice(0, 20);
       const jobTax = buildIndex + NPC_FACILITY_TAX + SCC.manufacturing + (alpha ? ALPHA_TAX : 0);
       const ox = mateIn, oLevels = ox ? skillLevels(ox.skills, m.skills || {}) : null;
       const themRanked = ox ? priceFor({ fees: fees(ox.skills, m.skills), levels: oLevels, alpha: isAlpha(ox.skills), skillOf: ox.skills?.skills ? (id) => levelOf(ox.skills, id) : void 0, budget: ox.wallet ?? void 0, owned: (bp) => theirBps.get(bp) }) : [];
@@ -2123,7 +2751,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const plan2 = stage(x.wallet), next = nextSkills2(levels, alpha);
       const lib = (who) => who && who.blueprints !== void 0 ? library(who.blueprints, () => null).map((o) => ({ type: o.type, kind: o.kind, label: o.label, me: o.me, te: o.te, copies: o.copies, loc: o.loc ?? null })) : null;
       const hubLocs = HUB_SYSTEMS.map((id) => [...b.stations].find(([, st]) => st.system === id)?.[0]).filter(Boolean);
-      const needOwners = Array.isArray(x.standings) ? [.../* @__PURE__ */ new Set([...hubLocs, ...list2.map((p) => p.sell.loc)])].filter((loc) => isNpcStation(loc) && !owners[loc]) : [];
+      const needOwners = Array.isArray(x.standings) ? [.../* @__PURE__ */ new Set([...hubLocs, ...list3.map((p) => p.sell.loc)])].filter((loc) => isNpcStation(loc) && !owners[loc]) : [];
       return {
         ready: true,
         categories,
@@ -2144,7 +2772,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           overBudget
         },
         wing: crew,
-        picks: list2.map(pickOut),
+        picks: list3.map(pickOut),
         facilities: { build: factories.map((fx) => facility(fx, "build")), research: labs.map((fx) => facility(fx, "ME")) },
         guide: {
           stage: plan2.name,
@@ -2230,7 +2858,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const allBuilds = manufacturing(b, m.recipes, { ...f, adjusted: adjusted2, costIndex: index, alpha: isAlpha(skills) });
       const buildRows = allBuilds.filter((x) => x.capital <= cap).slice(0, 12).map((x) => ({ ...x, j: jumps(from, sys(x.loc)) }));
       const hubLocs = HUBS.map(([id, hub]) => ({ hub, loc: [...b.stations].find(([, st]) => st.system === id)?.[0] })).filter((h) => h.loc !== void 0);
-      const shown = [...haulRows.map((h) => h.to.loc), ...tradeRows.map((t) => t.loc), ...buildRows.map((x) => x.loc)];
+      const shown2 = [...haulRows.map((h) => h.to.loc), ...tradeRows.map((t) => t.loc), ...buildRows.map((x) => x.loc)];
       return {
         ready: true,
         hauls: haulRows.map((h) => ({
@@ -2257,7 +2885,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           const x = broker.explain(h.loc);
           return { hub: h.hub, fee: x.fee, applied: x.applied, faction: x.faction ?? null, corp: x.corp ?? null };
         }),
-        needOwners: standings ? [.../* @__PURE__ */ new Set([...hubLocs.map((h) => h.loc), ...shown])].filter((loc) => isNpcStation2(loc) && !owners[loc]) : [],
+        needOwners: standings ? [.../* @__PURE__ */ new Set([...hubLocs.map((h) => h.loc), ...shown2])].filter((loc) => isNpcStation2(loc) && !owners[loc]) : [],
         regions: b.regions ?? null,
         items: Object.keys(types).length
       };
@@ -2404,9 +3032,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const stations = /* @__PURE__ */ new Map();
         for (const [loc, s] of b.stations) if (g2.systems.has(s.system)) stations.set(loc, { system: s.system, name: s.name, region: g2.systems.get(s.system).region });
         for (const s of ships) if (s.station && s.system && !g2.stations.has(s.station) && !stations.has(s.station)) stations.set(s.station, { system: s.system, name: "", region: g2.systems.get(s.system)?.region });
-        const quoteMap = new Map(Object.entries(quotes).map(([t, list2]) => [Number(t), list2]));
+        const quoteMap = new Map(Object.entries(quotes).map(([t, list3]) => [Number(t), list3]));
         const byOrder = /* @__PURE__ */ new Map();
-        for (const list2 of quoteMap.values()) for (const q of list2) byOrder.set(q.order, q);
+        for (const list3 of quoteMap.values()) for (const q of list3) byOrder.set(q.order, q);
         const traffic = Object.fromEntries(Object.entries(m.activity || {}).map(([id, a]) => [id, a[2]]));
         const r = planSell({ g: g2, lots, ships, quotes: quoteMap, stations, salesTax: fees(skills, m.skills).salesTax, risk: { history: m.risk?.s || {}, traffic, now }, options: { ...SELL_DEFAULTS, ...options2 } });
         const shipOut = (s) => ({
@@ -2468,6 +3096,19 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return "#ffffff";
   }
   var SEC_TEXT = SEC.map((c) => readable(c));
+  function ownerColor(id) {
+    const h = Math.round(Number(id) * 0.618033988749895 % 1 * 360);
+    return hsl(h, 70, 62);
+  }
+  function hsl(h, s, l) {
+    s /= 100;
+    l /= 100;
+    const f = (n) => {
+      const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
   var GRID = 2.05;
   function regionLayout(g2, region, { cell = 28, pad = 70 } = {}) {
     const inside = [...g2.systems.values()].filter((s) => s.region === region && s.p2);
@@ -2492,9 +3133,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     }
     const byTarget = /* @__PURE__ */ new Map();
     for (const e of exits) byTarget.set(e.to.id, [...byTarget.get(e.to.id) || [], e]);
-    for (const list2 of byTarget.values()) if (list2.length > 1) {
-      const xy = [0, 1].map((i) => list2.reduce((t, e) => t + e.xy[i], 0) / list2.length);
-      list2.forEach((e, i) => {
+    for (const list3 of byTarget.values()) if (list3.length > 1) {
+      const xy = [0, 1].map((i) => list3.reduce((t, e) => t + e.xy[i], 0) / list3.length);
+      list3.forEach((e, i) => {
         e.xy = xy;
         e.label = i === 0;
       });
@@ -2689,7 +3330,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   };
   var VIEW_OPTIONS = [["region", "Region map"], ["region3d", "Region in 3D"], ["universe", "New Eden in 3D"], ["list", "List"]];
   var JUMP_OPTIONS = [["", "Off"], ...Object.entries({ blops: "Black Ops · 8 ly", jf: "Jump freighter · 10 ly", capital: "Carrier, Dread, FAX · 7 ly", super: "Super, Titan · 6 ly" })];
-  var options = (list2) => list2.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  var options = (list3) => list3.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
   var icon = (n) => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
   var markup = { map: `<div id="map-controls-home" class="map-controls-home"><div id="map-controls" class="map-toolbar">
    <nav id="map-crumbs" class="map-crumbs" aria-label="Map location"></nav>
@@ -2716,7 +3357,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
 
   // android/js/plan/map.js
   var ALL_SERVICES = [[1, "Factory"], [2, "Lab"], [4, "Market"], [8, "Refinery"], [16, "Clone bay"]];
-  var round = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
+  var round2 = (v, d = 1) => Math.round(v * 10 ** d) / 10 ** d;
   var asMap = (o) => new Map(Object.entries(o || {}).map(([k, v]) => [Number(k), v]));
   var live = liveFrom({ at: 0 });
   var costIndices2 = null;
@@ -2763,20 +3404,23 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           height: l.height,
           nodes: l.nodes.map((n) => [n.system.id, n.xy[0], n.xy[1]]),
           edges: l.edges.map(([a, b]) => [a.system.id, b.system.id, a.system.constellation !== b.system.constellation]),
-          exits: l.exits.map((e) => ({ from: e.from.system.id, to: e.to.id, x: round(e.xy[0]), y: round(e.xy[1]), label: e.label, region: e.to.region })),
+          exits: l.exits.map((e) => ({ from: e.from.system.id, to: e.to.id, x: round2(e.xy[0]), y: round2(e.xy[1]), label: e.label, region: e.to.region })),
           runs: layers.map((layer) => routeInRegion((layer.ids || []).map(Number), (id) => inside.has(id)))
         };
       },
       /**
        * {overlay, region (null: all of New Eden), camps:{id: campIntel}, names:{id: name}, now} → values, halo strengths and
        * words per system in scope (only systems with something to say), the legend's facts and which feed is down.
+       * For sov and fw, `owner` names each system's alliance or faction (to look its name up) and `color` gives sov's
+       * per-owner halo colour, as the web colours it (ownerColor); the legend's `ownerColors` colour its top owners.
        */
       "map.overlay": ({ overlay, region = null, camps = {}, names = {}, now }) => {
         const g2 = graph2(), m = asMap(camps), opts = { ...state(), meta: ctxMeta(), camps: m, now };
         const values = overlayValues(g2, overlay, opts);
         const scope = region == null ? [...g2.systems.keys()] : [...g2.systems.values()].filter((s) => s.region === region).map((s) => s.id);
         const k = overlay === "security" ? () => 0 : strengths(Object.fromEntries(scope.map((id) => [id, values[id]])));
-        const out4 = { value: {}, strength: {}, text: {} };
+        const out4 = { value: {}, strength: {}, text: {}, owner: {}, color: {} };
+        const ownerOf2 = overlay === "sov" ? (id) => sovOwner(live, id) : overlay === "fw" ? (id) => live.fw[id]?.occupier_faction_id : () => null;
         const name = (id) => names[id] ?? String(id);
         for (const id of scope) {
           const v = values[id];
@@ -2785,17 +3429,22 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           if (s) out4.strength[id] = s;
           const t = overlay === "security" ? "" : valueText(overlay, id, v, { live, name, camps: m });
           if (t) out4.text[id] = t;
+          const o = ownerOf2(id);
+          if (o) {
+            out4.owner[id] = o;
+            if (overlay === "sov") out4.color[id] = ownerColor(o);
+          }
         }
         const facts = legendFacts(overlay, scope, values, { live, camps: m });
         return {
           overlay,
           ...out4,
-          legend: { ...facts, maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
+          legend: { ...facts, ownerColors: Object.fromEntries(facts.owners.map(([o]) => [o, ownerColor(o)])), maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
           down: feedDown(OVERLAYS[overlay]?.feed, { live, meta: ctxMeta(), costIndices: costIndices2 })
         };
       },
       /** {from, ship} → low/null-sec systems within the ship's jump range, nearest first: [{id, ly}]. */
-      "map.range": ({ from, ship }) => JUMP_SHIPS[ship] && graph2().systems.get(from)?.pos ? inRange2(graph2(), from, JUMP_SHIPS[ship].ly).map((r) => ({ id: r.system.id, ly: round(r.ly, 2) })) : [],
+      "map.range": ({ from, ship }) => JUMP_SHIPS[ship] && graph2().systems.get(from)?.pos ? inRange2(graph2(), from, JUMP_SHIPS[ship].ly).map((r) => ({ id: r.system.id, ly: round2(r.ly, 2) })) : [],
       /** {region, sort, dir} → the List view's rows, sorted as the web sorts them. */
       "map.list": ({ region, sort = "shipKills", dir = 0 }) => sortRows(listRows(graph2(), region, { ...state(), meta: ctxMeta() }), sort, dir),
       /** {system, here} → the system panel's facts: constellation, gates, NPC stations and their services, the safe route from `here`. */
@@ -2828,15 +3477,457 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       },
       /** {ids} → where the 3D camera points and how far it sits (map.js frame), plus each pair's light-years for a route. */
       "map.frame": ({ ids = [] }) => {
-        const g2 = graph2(), list2 = ids.map((id) => g2.systems.get(id)).filter(Boolean);
-        const f = frame(list2);
-        return { center: f.center, radius: f.radius, ly: list2.slice(1).map((s, i) => round(lightYears(list2[i], s), 2)) };
+        const g2 = graph2(), list3 = ids.map((id) => g2.systems.get(id)).filter(Boolean);
+        const f = frame(list3);
+        return { center: f.center, radius: f.radius, ly: list3.slice(1).map((s, i) => round2(lightYears(list3[i], s), 2)) };
       },
       // Layers keep the web's colours and limit (MAX_LAYERS), so a route sent from Plan looks the same on both.
       "map.layers.add": ({ layers = [], layer = {} }) => addLayer(layers, layer),
       "map.layers.remove": ({ layers = [], id }) => removeLayer(layers, id)
     };
   };
+
+  // capabilities.js
+  var ACTIVITIES2 = ["mining", "industry", "hauling", "trade", "combat", "exploration"];
+  var ACT = {
+    mining: { label: "Mining", noun: "Miner", tab: "mining", does: "mines the nearest quiet belt" },
+    industry: { label: "Industry", noun: "Builder", tab: "industry", does: "keeps the build slots busy" },
+    hauling: { label: "Hauling", noun: "Hauler", tab: "hauling", does: "hauls for the wing" },
+    trade: { label: "Trade", noun: "Trader", tab: "market", does: "works the market" },
+    combat: { label: "Combat", noun: "Escort", tab: "training", does: "flies escort" },
+    exploration: { label: "Exploration", noun: "Explorer", tab: "exploration", does: "scans for relic and data sites" }
+  };
+  var WORDS = [[75, "Strong"], [50, "Ready"], [25, "Getting there"], [0, "Open"]];
+  var word = (score) => WORDS.find(([min]) => score >= min)[1];
+  var ROMAN = ["0", "I", "II", "III", "IV", "V"];
+  var W = { skills: 0.35, ships: 0.25, materials: 0.1, wallet: 0.1, opportunity: 0.2 };
+  var FRIGATE = [3330, 3328, 3331, 3329];
+  var INDUSTRIAL = [3342, 3340, 3343, 3341];
+  var SMALL_WEAPON = [3301, 3302, 3303, 3321, 3436];
+  var SKILL_NAMES = {
+    [SKILL.mining]: "Mining",
+    [SKILL.astrogeology]: "Astrogeology",
+    [SKILL.miningFrigate]: "Mining Frigate",
+    [SKILL.miningBarge]: "Mining Barge",
+    [SKILL.reprocessing]: "Reprocessing",
+    3380: "Industry",
+    3387: "Mass Production",
+    3402: "Science",
+    3388: "Advanced Industry",
+    3453: "Evasive Maneuvering",
+    3455: "Warp Drive Operation",
+    16622: "Accounting",
+    3446: "Broker Relations",
+    3443: "Trade",
+    3300: "Gunnery",
+    3327: "Spaceship Command",
+    3301: "Small Hybrid Turret",
+    3302: "Small Projectile Turret",
+    3303: "Small Energy Turret",
+    3321: "Light Missiles",
+    3436: "Drones",
+    3412: "Astrometrics",
+    13278: "Archaeology",
+    21718: "Hacking",
+    3330: "Caldari Frigate",
+    3328: "Gallente Frigate",
+    3331: "Amarr Frigate",
+    3329: "Minmatar Frigate",
+    3342: "Caldari Industrial",
+    3340: "Gallente Industrial",
+    3343: "Amarr Industrial",
+    3341: "Minmatar Industrial"
+  };
+  var KEY_SKILLS = {
+    mining: [[[SKILL.mining], 4, "Miner II and +5% yield a level"], [[SKILL.astrogeology], 3, "+5% yield a level"], [[SKILL.miningFrigate], 1, "flies the Venture"], [[SKILL.miningBarge], 1, "flies a mining barge, about 3× a Venture"], [[SKILL.reprocessing], 3, "more minerals from every ore"]],
+    industry: [[[3380], 4, "faster builds"], [[3387], 3, "one more build slot a level"], [[3402], 3, "opens research"], [[3388], 3, "faster builds and research"]],
+    hauling: [[INDUSTRIAL, 1, "flies a T1 industrial"], [[3453], 3, "aligns faster at gates"], [[3455], 3, "shorter trips"]],
+    trade: [[[16622], 3, "lower sales tax"], [[3446], 3, "lower broker fees"], [[3443], 3, "more orders at once"]],
+    combat: [[[3300], 4, "better turret handling"], [SMALL_WEAPON, 3, "a frigate weapon that hits"], [FRIGATE, 3, "a combat frigate with its hull bonuses"], [[3327], 3, "faster ships"]],
+    exploration: [[[3412], 3, "finds sites at all"], [[13278], 3, "opens relic cans"], [[21718], 3, "opens data cans"], [FRIGATE, 3, "an exploration frigate with its bonuses"]]
+  };
+  var INDUSTRIALS = { 648: "Badger", 649: "Tayra", 650: "Nereus", 651: "Hoarder", 652: "Mammoth", 653: "Wreathe", 654: "Kryos", 655: "Epithal", 656: "Miasmos", 657: "Iteron Mark V", 1944: "Bestower", 19744: "Sigil" };
+  var EXPLORER = Object.fromEntries(Object.entries(EXPLORERS).map(([key, e]) => [e.id, { ...e, skill: { caldariFrigate: 3330, gallenteFrigate: 3328, amarrFrigate: 3331, minmatarFrigate: 3329 }[key] }]));
+  var MATERIALS = { mining: { cats: ["Material", "Asteroid"], cap: 2e7 }, industry: { cats: ["Material", "Blueprint"], cap: 3e7 }, combat: { cats: ["Charge"], cap: 5e6 }, trade: { not: ["Ship", "Implant", "Skill", "Blueprint"], cap: 5e7 } };
+  var WALLET = { industry: stage(0).goal, trade: 1e8, hauling: 5e7, mining: 1e7, exploration: 1e7, combat: 2e7 };
+  var article = (name) => /^[AEIOU]/.test(name) ? `an ${name}` : `a ${name}`;
+  var clamp2 = (v) => Math.max(0, Math.min(1, v));
+  function wingPart(perPilot) {
+    const values = perPilot.map((x) => x.value), best = Math.max(0, ...values);
+    return clamp2(best + (values.filter((v) => v > 0).length > 1 ? 0.1 : 0));
+  }
+  function skillsOf(act, p) {
+    const list3 = KEY_SKILLS[act], facts = [];
+    let total2 = 0;
+    for (const [ids, target] of list3) {
+      const id = ids.reduce((a, b) => p.level(b) > p.level(a) ? b : a), level = p.level(id), v = Math.min(level / target, 1);
+      total2 += v / list3.length;
+      if (level) facts.push({ pilot: p.key, kind: "skill", label: `${p.name}: ${SKILL_NAMES[id]} ${ROMAN[level]}`, amount: v / list3.length, typeId: id });
+      const q = (p.queue || []).find((item) => ids.includes(item.skill_id) && item.finished_level > level);
+      if (q) {
+        const gain = (Math.min(q.finished_level / target, 1) - v) / list3.length;
+        if (gain > 0) facts.push({ pilot: p.key, kind: "training", label: `${p.name} is training ${SKILL_NAMES[q.skill_id]} ${ROMAN[q.finished_level]}`, amount: gain, typeId: q.skill_id, finish: q.finish_date });
+      }
+    }
+    return { value: p.known ? total2 : 0, facts };
+  }
+  function shipsOf(act, p) {
+    const owned2 = (id) => p.ships.includes(id), fact = (label, typeId, amount) => ({ pilot: p.key, kind: "ship", label, typeId, amount });
+    const options2 = [];
+    if (act === "mining") for (const id of Object.keys(SHIPS).map(Number)) {
+      const name = SHIPS[id].name, fly = canFly(id, p.level);
+      if (owned2(id)) options2.push(fact(fly ? `${p.name} owns ${article(name)}` : `${p.name} owns ${article(name)}, not trained yet`, id, fly ? 1 : 0.6));
+      else if (fly) options2.push(fact(`${p.name} can fly ${article(name)}`, id, SHIPS[id].frigate ? 0.3 : 0.6));
+    }
+    if (act === "exploration") for (const [id, e] of Object.entries(EXPLORER)) {
+      const fly = p.level(e.skill) >= 1;
+      if (owned2(Number(id))) options2.push(fact(`${p.name} owns ${article(e.ship)}`, Number(id), fly ? 1 : 0.6));
+      else if (fly) options2.push(fact(`${p.name} can fly ${article(e.ship)}`, Number(id), 0.5));
+    }
+    const hauler = p.ships.find((id) => INDUSTRIALS[id]), canHaul = INDUSTRIAL.some((id) => p.level(id) >= 1);
+    if (act === "hauling") {
+      if (hauler) options2.push(fact(`${p.name} owns ${article(INDUSTRIALS[hauler])}`, hauler, canHaul ? 1 : 0.6));
+      else if (canHaul) options2.push(fact(`${p.name} can fly a T1 industrial`, void 0, 0.6));
+    }
+    if (act === "combat") {
+      const hull = p.ships.find((id) => !SHIPS[id] && !INDUSTRIALS[id] && !EXPLORER[id]), armed = SMALL_WEAPON.some((id) => p.level(id) >= 1) || p.level(3300) >= 1;
+      if (hull) options2.push(fact(`${p.name} has ${article(p.shipName(hull))} to fight in`, hull, armed ? 1 : 0.3));
+      else if (armed) options2.push(fact(`${p.name} can fit frigate guns`, void 0, 0.3));
+    }
+    if (act === "industry" || act === "trade") return { value: hauler ? 1 : 0.5, facts: hauler ? [fact(`${p.name} owns ${article(INDUSTRIALS[hauler])} to move goods`, hauler, 1)] : [] };
+    const best = options2.sort((a, b) => b.amount - a.amount)[0];
+    return { value: best?.amount || (act === "hauling" ? 0.3 : 0), facts: best ? [best] : [] };
+  }
+  function materialsOf(act, pilots) {
+    const rule = MATERIALS[act];
+    if (!rule || pilots.every((p) => !p.holdings)) return null;
+    const fits = (h) => rule.cats ? rule.cats.includes(h.cat) : !rule.not.includes(h.cat);
+    const facts = [];
+    let total2 = 0;
+    for (const p of pilots) {
+      const rows = (p.holdings || []).filter(fits), sum2 = rows.reduce((t, h) => t + h.value, 0), top = [...rows].sort((a, b) => b.value - a.value)[0];
+      total2 += sum2;
+      if (top?.value > 0) facts.push({ pilot: p.key, kind: "material", label: `${p.name} has ${compactNumber(top.qty)} ${top.name}`, amount: sum2, typeId: top.type });
+    }
+    const value = clamp2(total2 / rule.cap);
+    facts.forEach((f) => f.amount = total2 ? value * f.amount / total2 : 0);
+    return { value, facts, total: total2 };
+  }
+  function walletOf(act, pilots) {
+    const known = pilots.filter((p) => Number.isFinite(p.wallet));
+    if (!known.length) return null;
+    const sum2 = known.reduce((t, p) => t + p.wallet, 0), value = clamp2(sum2 / WALLET[act]);
+    return { value, total: sum2, facts: [{ pilot: "wing", kind: "wallet", label: value >= 1 ? `Wing wallet covers ${act === "industry" ? "a starter run" : act === "trade" ? "a full order book" : act === "hauling" ? "courier collateral" : "a lost ship"}` : `Wing wallet ${compactNumber(sum2)} of ${compactNumber(WALLET[act])} ISK useful`, amount: value }] };
+  }
+  function opportunityOf(act, o) {
+    if (!o) return null;
+    const value = clamp2({
+      mining: () => o.iskHour / 5e6,
+      industry: () => o.profitDay / 1e6,
+      exploration: () => o.quiet / 5 + (o.shortcutJumps <= 5 ? 0.2 : 0),
+      hauling: () => o.perJump / 2e6 * (o.risk > 0.01 ? 0.5 : 1),
+      trade: () => o.daily / 2e6
+    }[act]?.() || 0);
+    return { value, facts: o.label ? [{ pilot: "wing", kind: "opportunity", label: o.label, amount: value }] : [] };
+  }
+  function nextStep(act, pilots, parts) {
+    const best = [];
+    for (const [ids, target, why2] of KEY_SKILLS[act]) for (const p of pilots.filter((x) => x.known)) {
+      const id = ids.reduce((a, b) => p.level(b) > p.level(a) ? b : a), level = p.level(id);
+      if (level < target && !pilots.some((x) => x.known && ids.some((i) => x.level(i) >= target))) best.push({ p, id, level, target, why: why2, has: skillsOf(act, p).value });
+    }
+    best.sort((a, b) => a.level - b.level || a.target - b.target || b.has - a.has);
+    const s = best[0];
+    if (s) return { kind: "skill", pilot: s.p.key, label: `${s.p.name}: train ${SKILL_NAMES[s.id]} ${ROMAN[s.level + 1]}`, why: `It ${s.why}.`, typeId: s.id, go: { tab: "training" } };
+    const lead = pilots[0];
+    if (parts.ships < 1 && lead && (act === "mining" || act === "exploration" || act === "hauling")) {
+      const hull = act === "mining" ? canFly(17480, lead.level) ? 17480 : 32880 : null;
+      const name = act === "mining" ? SHIPS[hull].name : act === "hauling" ? "T1 industrial" : "exploration frigate";
+      return { kind: "ship", pilot: lead.key, label: `${lead.name}: buy ${article(name)}`, why: "The skills are there; a hull of your own puts them to work.", go: { tab: ACT[act].tab, ...hull ? { set: { "#mining-ship": String(hull) } } : {} } };
+    }
+    return { kind: "route", pilot: "wing", label: `Plan a ${ACT[act].label.toLowerCase()} session`, why: "The wing is set up for this; the live picks show where it pays tonight.", go: { tab: ACT[act].tab } };
+  }
+  function capabilities({ pilots, opportunities: opportunities2 = {} }) {
+    pilots = pilots.map((p) => ({ ships: [], holdings: null, wallet: null, queue: [], shipName: (id) => `ship #${id}`, ...p }));
+    return ACTIVITIES2.map((act) => {
+      const skills = pilots.map((p) => skillsOf(act, p)), ships = pilots.map((p) => shipsOf(act, p));
+      const materials = materialsOf(act, pilots), wallet = walletOf(act, pilots), opportunity = act === "combat" ? null : opportunityOf(act, opportunities2[act]);
+      const parts = { skills: wingPart(skills), ships: wingPart(ships), materials: materials?.value ?? null, wallet: wallet?.value ?? null, opportunity: opportunity?.value ?? null };
+      const weightSum = Object.entries(parts).reduce((t, [k, v]) => t + (v === null ? 0 : W[k]), 0);
+      const score = Math.round(100 * Object.entries(parts).reduce((t, [k, v]) => t + (v === null ? 0 : W[k] * v), 0) / weightSum);
+      const spread = (key, facts2) => {
+        const sum2 = facts2.reduce((t, f) => t + f.amount, 0);
+        return facts2.map((f) => ({ ...f, points: sum2 ? W[key] * parts[key] * f.amount / sum2 / weightSum : 0 }));
+      };
+      const facts = [
+        ...spread("skills", skills.flatMap((x) => x.facts)),
+        ...spread("ships", ships.flatMap((x) => x.facts)),
+        ...materials ? spread("materials", materials.facts) : [],
+        ...wallet ? spread("wallet", wallet.facts) : [],
+        ...opportunity ? spread("opportunity", opportunity.facts) : []
+      ].filter((f) => f.points > 0 || f.kind === "training");
+      const total2 = facts.reduce((t, f) => t + f.points, 0) || 1;
+      const contributors = facts.map(({ amount, points, ...f }) => ({ ...f, weight: Math.max(points / total2, f.kind === "training" ? 0.02 : 0) })).sort((a, b) => b.weight - a.weight);
+      const partial = pilots.some((p) => !p.known || !p.holdings) || act !== "combat" && !opportunities2[act];
+      return {
+        activity: act,
+        label: ACT[act].label,
+        score,
+        word: word(score),
+        confidence: partial ? "partial" : "full",
+        parts,
+        contributors,
+        next: nextStep(act, pilots, parts),
+        detail: { materials: materials?.total ?? null, wallet: wallet?.total ?? null, opportunity: opportunities2[act] || null }
+      };
+    }).sort((a, b) => b.score - a.score || (b.parts.opportunity ?? 0) - (a.parts.opportunity ?? 0));
+  }
+  var shown = (cap) => {
+    const own = cap.contributors.filter((c) => c.kind !== "wallet");
+    return own.length ? own : cap.contributors;
+  };
+  var brings = (cap, key) => cap.contributors.filter((c) => c.pilot === key).reduce((t, c) => t + c.weight, 0) * cap.score;
+  var TOGETHER = /* @__PURE__ */ new Set(["mining", "exploration"]);
+  var COMPLEMENT = /* @__PURE__ */ new Set(["mining>hauling", "industry>hauling", "mining>industry"]);
+  var paired = (x, y) => COMPLEMENT.has(`${x}>${y}`) || COMPLEMENT.has(`${y}>${x}`);
+  var phrase = (act, o, partner) => {
+    if (act === "hauling" && partner === "mining") return "hauls the ore to market";
+    if (act === "hauling" && partner === "industry") return "hauls materials in and builds out";
+    if (act === "industry" && partner === "mining") return o?.plan ? `builds from the ore and starts ${o.plan}` : "builds from the ore";
+    if (!o?.plan) return ACT[act].does;
+    return { mining: `mines ${o.plan}`, industry: `starts ${o.plan}`, hauling: `hauls ${o.plan}`, trade: `trades ${o.plan}`, exploration: `scans ${o.plan}`, combat: ACT.combat.does }[act];
+  };
+  function groupPlan(caps, pilots, opportunities2 = {}) {
+    const top = caps.slice(0, 3), [a, b] = pilots;
+    if (!a || !top.length) return null;
+    if (!b) return { sentence: `${a.name} ${phrase(top[0].activity, opportunities2[top[0].activity])}.`, roles: { [a.key]: [ACT[top[0].activity].noun] }, assign: { [a.key]: top[0].activity } };
+    let pick2 = null;
+    for (const x2 of top) for (const y2 of top) {
+      if (x2 === y2 && !TOGETHER.has(x2.activity)) continue;
+      const value = brings(x2, a.key) + brings(y2, b.key) + (paired(x2.activity, y2.activity) ? 15 : 0) + (x2 === y2 ? 5 : 0);
+      if (!pick2 || value > pick2.value) pick2 = { x: x2, y: y2, value };
+    }
+    const { x, y } = pick2;
+    const [first, second, fx, sx] = x.score >= y.score ? [a, b, x, y] : [b, a, y, x];
+    const o = (act) => opportunities2[act];
+    let sentence;
+    if (x === y && x.activity === "mining") sentence = `${a.name} and ${b.name} ${o("mining")?.plan ? `mine ${o("mining").plan}` : "mine one belt"} together and share one hauler trip.`;
+    else if (x === y) sentence = `${first.name} scouts the gates while ${second.name} ${phrase("exploration", o("exploration"))}.`;
+    else sentence = `${first.name} ${phrase(fx.activity, o(fx.activity), sx.activity)}, while ${second.name} ${phrase(sx.activity, o(sx.activity), fx.activity)}.`;
+    return { sentence, roles: { [a.key]: [ACT[x.activity].noun], [b.key]: [ACT[y.activity].noun] }, assign: { [a.key]: x.activity, [b.key]: y.activity } };
+  }
+
+  // opportunities.js
+  var isk = (v) => format(v, "isk");
+  var safely = (fn) => {
+    try {
+      return fn() || null;
+    } catch {
+      return null;
+    }
+  };
+  function opportunities({ graph: g2, meta: meta2, book: book2, adjusted: adjusted2, costIndices: costIndices3, pilot, name = String, route } = {}) {
+    if (!g2 || !meta2 || !book2 || !pilot) return {};
+    const cache = /* @__PURE__ */ new Map(), path = route || ((a, b) => leg(g2, a, b, cache));
+    const skills = pilot.skills, wallet = Number.isFinite(pilot.wallet) ? pilot.wallet : void 0;
+    const level = (id) => levelOf(skills, id), f = fees(skills, meta2.skills);
+    const from = g2.systems.has(pilot.location) ? pilot.location : 30000142, start = g2.systems.get(from)?.name || "Jita";
+    const budget = wallet ?? Infinity, sysOf = (loc) => book2.stations.get(loc)?.system, item = (id) => meta2.types?.[id]?.n || name(id);
+    return {
+      from,
+      start,
+      mining: safely(() => {
+        const now = pilot.ship;
+        const ship = SHIPS[now] ? now : Object.keys(SHIPS).map(Number).filter((id) => canFly(id, level)).sort((a, b) => yieldRate(b, level) - yieldRate(a, level))[0] || 32880;
+        const values = new Map((meta2.ores || []).map((o) => [o.n, oreValue(o, book2, { salesTax: f.salesTax, level })]));
+        const best = sites(g2, from, { values, rate: yieldRate(ship, level), hold: holdOf(ship, level), activity: meta2.activity || {}, limit: 1 })[0];
+        return best && {
+          iskHour: best.iskHour,
+          ship: SHIPS[ship].name,
+          flyable: canFly(ship, level),
+          system: best.system.name,
+          jumps: best.jumps,
+          kills: best.kills,
+          ore: best.ores[0].n,
+          label: `${isk(best.iskHour)}/h at ${best.system.name}${best.jumps ? `, ${plural(best.jumps, "jump")}` : ""}`,
+          plan: `${best.ores[0].n} at ${best.system.name}`
+        };
+      }),
+      industry: safely(() => {
+        const levels = skillLevels(skills, meta2.skills || {}), idx = costIndices3?.get(from) || {}, skillOf = skills?.skills ? level : void 0;
+        const list3 = (meta2.starters || []).map((s) => evaluate(s, { book: book2, adjusted: adjusted2, fees: f, index: idx.manufacturing || 0, researchIndex: idx.researching_material_efficiency || 0, levels, alpha: isAlpha(skills), skillOf, budget: wallet }));
+        const best = rank(list3, wallet).find((r) => r.affordable && !r.flags.includes("skills"));
+        return best && { profitDay: best.profitDay, payback: best.payback, invest: best.invest, name: best.n, label: `+${isk(best.profitDay)}/day from ${best.n}`, plan: `a ${best.n} run` };
+      }),
+      exploration: safely(() => {
+        const risk = meta2.risk?.s || {}, act = meta2.activity || {};
+        const list3 = rankSystems(g2, from, {
+          traffic: meta2.traffic?.s || {},
+          kills: Object.fromEntries(Object.entries(risk).map(([id, v]) => [id, v[0]])),
+          hour: { jumps: Object.fromEntries(Object.entries(act).map(([id, a]) => [id, a[2]])), kills: Object.fromEntries(Object.entries(act).map(([id, a]) => [id, a[0]])) },
+          limit: 10
+        }).filter((r) => r.system.id !== from);
+        const quiet = list3.filter((r) => !r.kills).length, best = list3[0];
+        return best && { quiet, best: best.system.name, jumps: best.jumps, label: `${plural(quiet, "quiet system")} within 10 jumps of ${start}`, plan: `a quiet loop from ${start}` };
+      }),
+      hauling: safely(() => {
+        const list3 = hauls(book2, { salesTax: f.salesTax, cargo: 5e3, volumeOf: (id) => meta2.types?.[id]?.v, budget, limit: 20 }).map((h) => {
+          const a = path(from, sysOf(h.from.loc)), b = path(sysOf(h.from.loc), sysOf(h.to.loc));
+          return a && b ? { ...h, jumps: a.jumps + b.jumps, perJump: h.profit / Math.max(1, a.jumps + b.jumps), to: g2.systems.get(sysOf(h.to.loc))?.name } : null;
+        }).filter(Boolean).sort((a, b) => b.perJump - a.perJump);
+        const best = list3[0];
+        return best && { perJump: best.perJump, profit: best.profit, label: `${isk(best.profit)} hauling ${item(best.type)} to ${best.to}`, plan: `${item(best.type)} to ${best.to}` };
+      }),
+      trade: safely(() => {
+        const best = stationTrades(book2, { ...f, budget, limit: 10 }).filter((t) => path(from, sysOf(t.loc))?.jumps <= 10).sort((a, b) => b.daily - a.daily)[0];
+        return best && { daily: best.daily, label: `${(best.margin * 100).toFixed(1)}% spread on ${item(best.type)}, ~${isk(best.daily)}/day`, plan: `${item(best.type)} spreads` };
+      })
+    };
+  }
+
+  // android/js/plan/crew.js
+  var TABS = { mining: ["Plan", "mining"], industry: ["Plan", "industry"], hauling: ["Plan", "haul"], market: ["Plan", "trade"], exploration: ["Plan", "explore"], training: ["Fly", "skills"] };
+  var dest = (go) => {
+    const t = go && TABS[go.tab], ship = go?.set?.["#mining-ship"];
+    return t ? { destination: t[0], key: t[1], arg: ship ? `ship=${ship}` : null } : null;
+  };
+  var planOf = (cap) => dest({ tab: ACT[cap.activity].tab, ...cap.next.go.tab === ACT[cap.activity].tab ? { set: cap.next.go.set } : {} });
+  var list = (items) => items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  var why = (cap) => cap.score < 25 ? `Nobody’s set up for ${cap.label.toLowerCase()} yet. The quickest start: ${cap.next.label.replace(": train", " trains")}.` : `${cap.score >= 50 ? "You’re ready here" : "This is coming together"} because ${list(shown(cap).slice(0, 3).map((c) => c.label.replace(/^(\w+): /, "$1 has ")))}.`;
+  var PARTS = [["skills", "Skills"], ["ships", "Ships"], ["materials", "Materials"], ["wallet", "Wallet"], ["opportunity", "Right now"]];
+  var partNote = (cap, k) => {
+    const of = (kind) => cap.contributors.filter((c) => c.kind === kind).map((c) => c.label);
+    if (k === "skills") return of("skill").slice(0, 2).join(", ") || "No key skills trained yet";
+    if (k === "ships") return of("ship")[0] || "No fitting hull on hand";
+    if (k === "materials") return cap.detail.materials ? `${compactNumber(cap.detail.materials)} ISK on hand` : "Nothing useful on hand";
+    if (k === "wallet") return of("wallet")[0] || "";
+    return cap.detail.opportunity?.label || "Nothing live found nearby";
+  };
+  var partialNote = (pilots) => {
+    const hidden = pilots.filter((p) => !p.known || !p.holdings).map((p) => p.name), rest = pilots.filter((p) => !hidden.includes(p.name)).map((p) => p.name);
+    return hidden.length ? `${rest.length ? `Based on ${list(rest)}’s sheet only. ` : ""}${list(hidden)}’s ${hidden.length > 1 ? "sheets aren’t" : "ships and assets aren’t"} shared yet.` : null;
+  };
+  var fin = (v) => Number.isFinite(v) ? v : null;
+  var api8 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
+    /**
+     * In: {me?, pilots:[{name, id?, sharing = true, skills (ESI skills), queue (ESI queue), wallet, location (system id),
+     *   ship (type id), shipName?, holdings:[{type, quantity, value}] | null, worth?, sp?, fives?}], names:{typeId: name},
+     *   categories:{typeId: category}, groups:[{name, types:[skillId]}] (the skill groups as pilot.title takes them, the
+     *   app's SkillGroups.json()), skillNames:{skillId: name}, adjusted:{typeId: price}, costIndices:{systemId: {activity:
+     *   index}}, goals:[journal goals]}
+     * Any input may be null, which counts as missing. The flying pilot comes first (`me` names them; else the list's order). A wingmate with sharing false counts with
+     * skills and queue only, as the site's opsOf leaves out wallet, assets, ship and location. holdings are the asset
+     * summary valued at ESI average prices (model.js assetHoldings rows); worth defaults to wallet + their total and sp
+     * to skills.total_sp, but the app may send both when holdings are cut short. shipName names the pilot's current hull
+     * when `names` lacks it. Live picks are the flying pilot's, as on the site; without the map, meta, book or cost
+     * indices, or when `me` names none of the pilots (the site's mine() is null), there are none and the scores rest on
+     * skills, ships, materials and wallets.
+     *
+     * Out: {ready, live, start, partial, activities:[{key, label, score, word, tier, confidence, parts:[{key, label, value,
+     *   note}], why, brings:[{pilot, kind, text, typeId, finish}], stronger:{kind, pilot, label, why, typeId, button, plan},
+     *   plan}], tonight:[{key, label, score, tier, reason, plan}], plan:{sentence, roles, assign, session}|null,
+     *   worth:wingWorth (rows with plan), pilots:[{key, name, id, title, roles}], milestones}
+     * A plan is {destination:'Plan'|'Fly', key, arg} or null. stronger.button is the drawer's second button ("Open
+     * training", "Go there") or null when the next step is on the activity's own screen.
+     */
+    "crew.plan": ({ me = null, pilots: raw, names, categories, groups, skillNames, adjusted: adjusted2, costIndices: costIndices3, goals } = {}) => {
+      raw ?? (raw = []);
+      names ?? (names = {});
+      categories ?? (categories = {});
+      groups ?? (groups = []);
+      skillNames ?? (skillNames = {});
+      adjusted2 ?? (adjusted2 = {});
+      costIndices3 ?? (costIndices3 = {});
+      goals ?? (goals = []);
+      const byType = /* @__PURE__ */ new Map();
+      for (const gr of groups) for (const t of gr?.types || []) byType.set(t, gr.name);
+      const groupOf2 = (id) => byType.get(id), hasGroups = byType.size > 0;
+      const flying = me ? raw.find((p) => p.name === me) || null : raw[0] || null;
+      const ordered = me ? [...raw].sort((a, b2) => (b2.name === me) - (a.name === me)) : raw;
+      const sums = ordered.map((p) => {
+        const shares = p.sharing !== false, skills = p.skills || null;
+        const wallet = shares && Number.isFinite(p.wallet) ? p.wallet : void 0;
+        const rows = shares && Array.isArray(p.holdings) ? [...p.holdings].sort((a, b2) => b2.value - a.value) : null;
+        const assets = rows ? rows.reduce((t, r) => t + r.value, 0) : void 0;
+        const worth2 = !(wallet !== void 0 || rows) ? void 0 : Number.isFinite(p.worth) ? p.worth : (wallet || 0) + (assets || 0);
+        return {
+          p,
+          shares,
+          skills,
+          wallet,
+          rows,
+          worth: worth2,
+          sp: Number.isFinite(p.sp) ? p.sp : skills?.total_sp,
+          title: skills?.skills && hasGroups ? pilotTitle(skills, groupOf2) : null,
+          roles: skills?.skills && hasGroups ? pilotRoles(skills, groupOf2) : null,
+          ship: shares ? p.ship ?? null : null,
+          location: shares ? p.location ?? null : null
+        };
+      });
+      const shipNames = Object.fromEntries(sums.filter((x) => x.ship && x.p.shipName).map((x) => [x.ship, x.p.shipName]));
+      const nameOf = (id) => names[id] || shipNames[id] || `#${id}`;
+      const pilots = sums.map(({ p, skills, wallet, rows, ship }) => {
+        const holdings = rows ? rows.map((r) => ({ type: r.type, name: nameOf(r.type), qty: r.quantity, value: r.value, cat: categories[r.type] || "Other" })) : null;
+        const ships = [.../* @__PURE__ */ new Set([...(holdings || []).filter((h) => h.cat === "Ship").map((h) => h.type), ...ship ? [ship] : []])];
+        return { key: p.name.toLowerCase(), name: p.name, id: p.id ?? null, known: Boolean(skills?.skills), level: (id) => levelOf(skills, id), ships, shipName: nameOf, holdings, wallet: wallet ?? null, queue: p.queue || [] };
+      });
+      const held = (fn) => {
+        try {
+          return fn();
+        } catch {
+          return null;
+        }
+      };
+      const g2 = held(graph2), m = held(meta2), b = held(book2), first = flying && sums[0], indexed = Object.keys(costIndices3).length > 0;
+      const o = g2 && m && b && first && indexed ? opportunities({
+        graph: g2,
+        meta: m,
+        book: b,
+        name: nameOf,
+        adjusted: new Map(Object.entries(adjusted2).map(([k, v]) => [Number(k), v])),
+        costIndices: new Map(Object.entries(costIndices3).map(([k, v]) => [Number(k), v])),
+        pilot: { skills: first.skills, wallet: first.wallet, location: first.location, ship: first.ship }
+      }) : {};
+      const caps = pilots.length ? capabilities({ pilots, opportunities: o }) : [], plan2 = caps.length ? groupPlan(caps, pilots, o) : null;
+      const sameTier = new Set(caps.map((c) => c.word)).size === 1, tier = (cap) => sameTier ? "" : cap.word;
+      const activities = caps.map((cap) => {
+        const next = cap.next, own = next.go.tab === ACT[cap.activity].tab;
+        return {
+          key: cap.activity,
+          label: cap.label,
+          score: cap.score,
+          word: cap.word,
+          tier: tier(cap),
+          confidence: cap.confidence,
+          parts: PARTS.filter(([k]) => cap.parts[k] !== null).map(([k, label]) => ({ key: k, label, value: cap.parts[k], note: partNote(cap, k) })),
+          why: why(cap),
+          brings: cap.contributors.map((c) => ({ pilot: c.pilot, kind: c.kind, text: c.label, typeId: c.typeId ?? null, finish: c.finish ?? null })),
+          stronger: { kind: next.kind, pilot: next.pilot, label: next.label, why: next.why, typeId: next.typeId ?? null, button: own ? null : next.kind === "skill" ? "Open training" : "Go there", plan: dest(next.go) },
+          plan: planOf(cap)
+        };
+      });
+      const session = plan2?.assign[pilots[0]?.key] || caps[0]?.activity;
+      const worth = wingWorth(sums.map((x) => ({ name: x.p.name, title: x.title, worth: x.worth, sp: x.sp, holdings: x.rows ?? void 0 })), (type) => categories[type]);
+      const fives = (x) => Array.isArray(x.p.fives) ? x.p.fives : (x.skills?.skills || []).filter((s) => s.trained_skill_level === 5).map((s) => s.skill_id);
+      return {
+        ready: pilots.some((p) => p.known),
+        live: Object.values(o).some((v) => v && typeof v === "object"),
+        start: o.start ?? null,
+        partial: partialNote(pilots),
+        activities,
+        tonight: caps.slice(0, 3).map((cap) => ({ key: cap.activity, label: cap.label, score: cap.score, tier: tier(cap), reason: shown(cap).slice(0, 2).map((c) => c.label).join(" · ") || cap.next.label, plan: planOf(cap) })),
+        plan: plan2 && { sentence: plan2.sentence, roles: plan2.roles, assign: plan2.assign, session: session ? planOf(caps.find((c) => c.activity === session)) : null },
+        worth: {
+          ...worth,
+          total: fin(worth.total),
+          sp: fin(worth.sp),
+          groups: worth.groups.map((gr) => ({ cat: gr.cat, rows: gr.rows.map((r) => ({ ...r, plan: { destination: "Fly", key: "items", arg: String(r.type) } })) }))
+        },
+        pilots: sums.map((x, i) => ({ key: pilots[i].key, name: x.p.name, id: x.p.id ?? null, title: x.title, roles: x.roles })),
+        milestones: milestones({ pilots: sums.map((x) => ({ name: x.p.name, sp: x.sp, fives: fives(x) })), skillName: (id) => skillNames[id] || nameOf(id), worth: worth.total, goals })
+      };
+    }
+  });
 
   // ui/syncplan.js
   var keyOf = (kind, id) => `${kind}:${id}`;
@@ -2851,12 +3942,12 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     }
     return h.toString(36);
   }
-  var list = (kind) => kind === "goal" ? "goals" : "entries";
-  var find = (data, kind, id) => data[list(kind)].find((r) => r.id === id) || null;
+  var list2 = (kind) => kind === "goal" ? "goals" : "entries";
+  var find = (data, kind, id) => data[list2(kind)].find((r) => r.id === id) || null;
   function put(data, kind, id, record) {
-    const items = data[list(kind)], at = items.findIndex((r) => r.id === id);
+    const items = data[list2(kind)], at = items.findIndex((r) => r.id === id);
     const next = record ? at < 0 ? [...items, record] : items.map((r, i) => i === at ? record : r) : items.filter((r) => r.id !== id);
-    return { ...data, [list(kind)]: next };
+    return { ...data, [list2(kind)]: next };
   }
   var same = (a, b) => fingerprint(a) === fingerprint(b);
   var isPref = (kind) => kind === "pref";
@@ -2934,7 +4025,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   }
 
   // android/js/journal.js
-  var journal = (entries2 = []) => validateBackup({ version: 1, goals: [], entries: entries2 });
+  var journal = (entries3 = []) => validateBackup({ version: 1, goals: [], entries: entries3 });
   function entryMeta(meta2) {
     const base = { ...emptyMeta(), ...meta2 || {} };
     return { cursor: { ...base.cursor }, known: Object.fromEntries(Object.entries(base.known || {}).filter(([k]) => k.startsWith("entry:"))) };
@@ -2956,7 +4047,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return left.shift();
     };
   };
-  var api8 = () => ({
+  var api9 = () => ({
     /** {entry} → {entry}: the record as the website would store it (key order, extra fields kept), or {error}. */
     "journal.validateEntry": ({ entry }) => {
       try {
@@ -2966,9 +4057,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       }
     },
     /** {entries} → {entries}, or {error} when the file is not a journal the website would accept. */
-    "journal.validate": ({ entries: entries2 = [] }) => {
+    "journal.validate": ({ entries: entries3 = [] }) => {
       try {
-        return { entries: journal(entries2).entries };
+        return { entries: journal(entries3).entries };
       } catch (error) {
         return { error: error.message };
       }
@@ -2976,35 +4067,35 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     /** model.js editedAt: the stamp for an edit, never before the record's last one. */
     "journal.editedAt": ({ prior = null, now }) => editedAt(prior, now),
     /** {entries, query, pilot, category} → the entries that match, newest first (filterEntries). */
-    "journal.filter": ({ entries: entries2 = [], query = "", pilot = "", category = "" }) => filterEntries(entries2, { query, pilot, category }),
+    "journal.filter": ({ entries: entries3 = [], query = "", pilot = "", category = "" }) => filterEntries(entries3, { query, pilot, category }),
     /** {entries, meta, pilotId, owners, flying} → the changes this pilot's session should send. */
-    "journal.changes": ({ entries: entries2 = [], meta: meta2, pilotId, owners = {}, flying = null }) => changesFor(journal(entries2), entryMeta(meta2), pilotId, { goals: false, ownerOf: ownerOf(owners, flying) }),
+    "journal.changes": ({ entries: entries3 = [], meta: meta2, pilotId, owners = {}, flying = null }) => changesFor(journal(entries3), entryMeta(meta2), pilotId, { goals: false, ownerOf: ownerOf(owners, flying) }),
     /** {entries, meta, pilotIds, owners, flying} → how many changes wait to go out, over every pilot on this phone. */
-    "journal.pending": ({ entries: entries2 = [], meta: meta2, pilotIds = [], owners = {}, flying = null }) => pendingCount(journal(entries2), entryMeta(meta2), pilotIds, ownerOf(owners, flying)),
+    "journal.pending": ({ entries: entries3 = [], meta: meta2, pilotIds = [], owners = {}, flying = null }) => pendingCount(journal(entries3), entryMeta(meta2), pilotIds, ownerOf(owners, flying)),
     /** {meta, applied, sent, pilotId} → meta: the server took these changes (`sent` is the list that was posted). */
     "journal.applied": ({ meta: meta2, applied = [], sent = [], pilotId }) => markApplied(entryMeta(meta2), applied.filter((a) => a.kind === "entry"), new Map(sent.map((c) => [keyOf(c.kind, c.id), c])), pilotId),
     /**
      * {entries, meta, records, pilotId, ids, now} → {entries, meta, copies}: the server's records folded in. A record
      * edited on both sides keeps the server's copy under its id and this phone's as a "(conflict copy)" with one of `ids`.
      */
-    "journal.remote": ({ entries: entries2 = [], meta: meta2, records = [], pilotId, ids = [], now }) => {
-      const r = applyRemote(journal(entries2), entryMeta(meta2), valid(records), pilotId, idSource(ids), now);
+    "journal.remote": ({ entries: entries3 = [], meta: meta2, records = [], pilotId, ids = [], now }) => {
+      const r = applyRemote(journal(entries3), entryMeta(meta2), valid(records), pilotId, idSource(ids), now);
       return { entries: r.data.entries, meta: r.meta, copies: r.copies };
     },
     /** {meta, denied, owner} → meta: entries the server says belong to the other pilot are left for their session. */
     "journal.handOver": ({ meta: meta2, denied = [], owner }) => handOver(entryMeta(meta2), denied.filter((d) => d.kind === "entry"), owner),
     /** {entries, incoming} → {entries}: a backup merged in (newer copy wins, nothing deleted), or {error}. */
-    "journal.merge": ({ entries: entries2 = [], incoming }) => {
+    "journal.merge": ({ entries: entries3 = [], incoming }) => {
       try {
-        return { entries: mergeBackups(journal(entries2), { ...incoming, goals: [] }).entries };
+        return { entries: mergeBackups(journal(entries3), { ...incoming, goals: [] }).entries };
       } catch (error) {
         return { error: error.message };
       }
     },
     /** {entries, incoming} → {added, newer, kept} for the entries of a backup, or {error}. */
-    "journal.mergeSummary": ({ entries: entries2 = [], incoming }) => {
+    "journal.mergeSummary": ({ entries: entries3 = [], incoming }) => {
       try {
-        return mergeSummary(journal(entries2), { ...incoming, goals: [] });
+        return mergeSummary(journal(entries3), { ...incoming, goals: [] });
       } catch (error) {
         return { error: error.message };
       }
@@ -3031,7 +4122,13 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return orders2;
   };
   var ctx = { graph: need, meta: needMeta, book: needBook, regions: () => rawRegions };
-  var api9 = {
+  var rawPack = { types: {}, effects: {}, attributes: {} };
+  var packed = null;
+  var needPack = () => {
+    if (!packed) throw new Error("Load the dogma pack first (fitting.load).");
+    return packed;
+  };
+  var api10 = {
     "universe.load": ({ universe: u }) => {
       universe = u;
       g = graph(u);
@@ -3078,10 +4175,35 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       return eft({ ship, title, items, nameOf: (id) => names[id] ?? `#${id}`, catOf: (id) => c.has(id) ? "Charge" : null });
     },
     // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
+    // The fitting simulator. load merges {types, effects, attributes} (ESI objects); a fit is {ship, modules:[{type, slot,
+    // state, charge}], drones:[{type, qty, active}], implants, skills}; stats answers fitstats.stats' JSON.
+    "fitting.load": ({ pack: pack2 = {} }) => {
+      for (const k of Object.keys(rawPack)) Object.assign(rawPack[k], pack2[k] || {});
+      packed = pack(rawPack);
+      return { types: packed.types.size, effects: packed.effects.size, attributes: packed.attributes.size };
+    },
+    "fitting.has": ({ types = [] }) => types.filter((id) => !rawPack.types[id]),
+    "fitting.stats": ({ fit: fit2, profile }) => fitStats(needPack(), fit2, profile ? { profile } : void 0),
+    "fitting.parseEft": ({ text }) => {
+      const parsed = parseEft(text);
+      return parsed && { ...parsed, names: eftNames(parsed) };
+    },
+    "fitting.fromEft": ({ parsed, ids = {} }) => fitFromEft(needPack(), parsed, ids),
+    // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
+    "fitting.place": ({ types = [] }) => Object.fromEntries(types.map((id) => [id, slotOf(needPack(), id) && { slot: slotOf(needPack(), id), state: defaultState(needPack(), id), canOverload: canOverload(needPack(), id) }])),
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
-    "planets.colonies": ({ planets: list2 = [], now = Date.now(), volumes = {} }) => colonies(list2, now, (id) => volumes[id]),
+    // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
+    // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
+    "pilot.title": ({ skills = null, groups = [] }) => {
+      const byType = /* @__PURE__ */ new Map();
+      for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
+      const groupOf2 = (id) => byType.get(id);
+      const ready = Boolean(skills?.skills && byType.size);
+      return { title: ready ? pilotTitle(skills, groupOf2) : null, roles: ready ? pilotRoles(skills, groupOf2) : [] };
+    },
+    "planets.colonies": ({ planets: list3 = [], now = Date.now(), volumes = {} }) => colonies(list3, now, (id) => volumes[id]),
     ...api(ctx),
     ...api2(ctx),
     ...api3(ctx),
@@ -3089,16 +4211,17 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     ...api5(ctx),
     ...api6(ctx),
     ...api7(ctx),
+    ...api8(ctx),
     // The Logbook (journal entries and their sync), android/js/journal.js.
-    ...api8()
+    ...api9()
   };
-  var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports };
+  var modules = { route: route_exports, exploration: exploration_exports, industry: industry_exports, mining: mining_exports, market: market_exports, hauling: hauling_exports, sell: sell_exports, fit: fit_exports, jobs: jobs_exports, orders: orders_exports, planets: colonies_exports, dogma: dogma_exports, fitstats: fitstats_exports };
   globalThis.EchelonPlanners = {
     version: 1,
-    names: () => JSON.stringify(Object.keys(api9)),
+    names: () => JSON.stringify(Object.keys(api10)),
     modules: () => JSON.stringify(Object.fromEntries(Object.entries(modules).map(([k, m]) => [k, Object.keys(m).sort()]))),
     call(name, args) {
-      const fn = api9[name];
+      const fn = api10[name];
       if (!fn) throw new Error(`Unknown planner call ${name}`);
       return JSON.stringify(fn(args ?? {}) ?? null);
     }

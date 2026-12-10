@@ -1,0 +1,58 @@
+appId: com.echelon.eve.e2e
+name: Pilot calendar lists the events to come and opens one
+tags: [pilot]
+# The calendar comes in Fiofka's own snapshot (GET /api/session, operations.calendar); Decxus has not granted it. Times
+# in the fixtures are relative to now, so only titles, durations, owners and texts are checked, never a countdown.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/calendar
+# The list: a row's supporting line is duration · owner (the Worker's name for it) · Important.
+- extendedWaitUntil:
+    visible: "Wing fleet: Jita roam"
+    timeout: 30000
+- assertVisible: "1h 30m · Decxus · Important"
+- scrollUntilVisible:
+    element: "1h · E2E Opponents"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Corp meeting"
+# A tap opens the event over the list: its duration, owner and text (EVE markup as plain text, the <br> a line break).
+- scrollUntilVisible:
+    element: "Wing fleet: Jita roam"
+    direction: UP
+    timeout: 20000
+- tapOn: "Wing fleet: Jita roam"
+- extendedWaitUntil:
+    visible: "Form up in Jita 4-4 undock\\.[\\s\\S]*wing channel"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: "Corp meeting"
+    timeout: 15000
+- assertVisible: "1h 30m"
+- assertVisible: "Decxus"
+- assertVisible: "Character"
+# System back closes the event, not the screen: the list is back, down to the last event (declined, no detail).
+- back
+- scrollUntilVisible:
+    element: "Structure timer"
+    direction: DOWN
+    timeout: 20000
+# "Pilot/calendar/<id>" (a calendar alert) opens that event straight away: CCP's downtime, with no duration.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/calendar/7004
+- extendedWaitUntil:
+    visible: "Server maintenance\\."
+    timeout: 30000
+- assertVisible: "Downtime extended"
+- assertVisible: "CCP"
+- assertVisible: "EVE event"
+- takeScreenshot: pilot-calendar

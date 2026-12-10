@@ -1,6 +1,9 @@
 package com.echelon.eve.nav
 
 import com.echelon.eve.core.push.PushText
+import com.echelon.eve.fly.widgets.IskWidget
+import com.echelon.eve.fly.widgets.SkillWidget
+import com.echelon.eve.fly.widgets.SummaryWidget
 import com.echelon.eve.fly.timers.TimerNotifications
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -54,12 +57,31 @@ class RouteCompatTest {
             assertNotNull("$kind opens no screen", open)
             assertNotNull("$kind opens $open, which no screen answers", registry.resolve(open!!))
             assertTrue("$kind opens $open: add it to routes-v1.txt", open in listed)
+            assertEquals("$kind should open the screen's own route, not an old one it answers as an alias", open, Routes.format(registry.resolve(open)!!.route))
         }
     }
 
-    @Test fun timerNotificationsOpenTheCockpit() {
+    @Test fun thePilotWidgetsOpenTheirScreenInThePilotTab() {
+        for (open in listOf(SkillWidget.OPEN, IskWidget.OPEN, SummaryWidget.OPEN)) {
+            assertTrue("$open: add it to routes-v1.txt", open in listed)
+            val target = registry.resolve(open)
+            assertEquals(open, Destination.Pilot, target?.destination)
+            assertEquals("$open is the screen's own route", open, Routes.format(target!!.route))
+        }
+    }
+
+    @Test fun timerNotificationsOpenTheCockpitAtFlysRoot() {
         assertTrue(TimerNotifications.OPEN in listed)
-        assertEquals(SubRoute(Destination.Fly.name, "cockpit"), registry.resolve(TimerNotifications.OPEN)?.route)
+        val target = registry.resolve(TimerNotifications.OPEN)
+        assertEquals(SubRoute(Destination.Fly.name, "cockpit"), target?.route)
+        assertTrue("the Cockpit is Fly's home: the notification opens the tab's root, not a copy pushed on it", target?.home == true)
+    }
+
+    @Test fun everyListedRouteOfAHomeOpensItsTabsRoot() {
+        // "Fly/cockpit" (pushes, picture-in-picture, timers), "Fly/live" (Where I am, now the Cockpit), "Corp/overview".
+        val homes = listed.filter { registry.resolve(it)?.home == true }.toSet()
+        assertEquals(setOf("Fly/cockpit", "Fly/live", "Corp/overview"), homes)
+        for (d in Destination.entries) registry.home(d)?.let { assertEquals(d.name, d, registry.resolve(d, it.key)?.destination) }
     }
 
     @Test fun parseReadsTheShapeOnly() {

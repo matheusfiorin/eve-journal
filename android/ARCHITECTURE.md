@@ -13,6 +13,7 @@ com.echelon.eve
 │   ├── auth       Pkce, SessionStore (Keystore AES-GCM + DataStore), AuthManager (the mobile sign-in)
 │   ├── cache      ConditionalCache (ETag + body on disk), UniverseCache (universe document per version)
 │   ├── data       PilotRepository, WingRepository, MarketRepository, SyncCoordinator, Prefs
+│   ├── esi        public ESI: EveNames (names, types, groups), SkillGroups (published skill groups, 7-day disk cache)
 │   ├── model      the Worker's JSON: PrivatePilot, PublicPilot, WingPilot, MarketSnapshot, UniverseDoc, LiveStatus …
 │   ├── js         PlannerBridge: the web's planners in QuickJS
 │   ├── wing       WingChannel (live wing room over WebSocket), protocol models
@@ -24,7 +25,8 @@ com.echelon.eve
 │   ├── format     ISK and number formatting (the web's format()), durations, security colours
 │   └── catalog    DesignCatalog: every component on one page (and its screenshot test)
 ├── nav            the shell: Destination, routes, FeatureRegistry, top/bottom bars, hubs, Settings, Welcome
-├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit, skills, jobs
+├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit; and the Pilot
+│                tab's screens (profile, skills, wallet, orders, contracts, jobs, mail, calendar, contacts, killmails, items)
 ├── plan         explore, build, mine, trade, sell, haul routes, wing goals (the web's planners via the bridge)
 ├── corp         starbases, structures, wallet, members, corp jobs, customs offices, assets (GET /api/corp, /api/assets)
 ```
@@ -37,8 +39,15 @@ Rules: `ui` depends on nothing in the app but itself. `core` never imports `ui` 
 
 ### Registering screens (no shell edits)
 
+Four tabs, in the bottom bar's order (the `Destination` enum's): **Fly** (what you use while playing: the Cockpit, with
+Timers, Wing and Current fit), **Plan** (the web's planners), **Pilot** (the pilot's own reference: Character, Money
+and industry, Communication, Combat and reference) and **Corp**. The app starts on Fly, the first tab, also right after
+a sign-in. A tab's root is its hub (Plan, Pilot) or its home (Fly's Cockpit, Corp's console; below).
+
 Each feature owns one `Feature` object (`plan/PlanFeature.kt`, `fly/FlyFeature.kt`, `corp/CorpFeature.kt`).
-`nav/Features.kt` lists them: that is the only "registration line", and it already names all three.
+`nav/Features.kt` lists them: that is the only "registration line", and it already names all three. A feature may
+register in another tab: `FlyFeature` registers the Pilot tab's screens in `Destination.Pilot` (their files stay in
+`fly/`), so the Pilot tab has no feature object of its own.
 
 ```kotlin
 object FlyFeature : Feature {
@@ -49,7 +58,8 @@ object FlyFeature : Feature {
             title = "Timers", summary = "Gas sites, mining cycles, despawn and cyno",
             icon = EchelonIcons.Timer, order = 10,
             visible = { pilot -> true },          // hide an entry, e.g. without a scope
-            card = { ctx, onOpen -> TimersCard(onOpen) },   // optional live card on the hub
+            section = "In flight",                // the hub section the row sits in
+            live = { timersLive() },              // optional: a live supporting line and value (RowLive)
         ) { ctx -> TimersScreen(ctx) })
     }
     // Optional: routes of your own (a detail screen with typed arguments).
@@ -57,16 +67,35 @@ object FlyFeature : Feature {
 }
 ```
 
-- The hub (`nav/Hub.kt`) lists a destination's entries sorted by `order`; a tap opens `SubRoute(destination, key, arg)`.
+- The hub (`nav/Hub.kt`) shows the tab's title on one line (no hero), any sign-in or outage banner, then the
+  destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
+  one flush card of `NavRow`s (56 dp, hairlines between them), and sections follow their lowest `order`. `live` feeds a
+  row while it is on screen: `RowLive(supporting, value, tone, spoken)`, e.g. `RowLive.countdown(endsAt, now)` for the
+  next timer. The Pilot tab's rows read only what the app already holds for the flying pilot (snapshot, public
+  snapshot, wing summary; `fly/PilotHubLive.kt`) and keep their summary when it is missing. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
+  miniature (no tab uses it today). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
+  title flies into the back bar.
+- Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
+  most one per destination; the registry fails to build on a second). The shell keeps the hub's banner on top and its
+  pull-to-refresh, and draws `homeBody(ctx, rest)`, where `rest` is the tab's other visible entries
+  (`registry.entries(d)`, which never lists the home) for the home to offer its own way: Fly's Cockpit puts them in a
+  48 dp strip of shortcuts (`CockpitHome`), Corp's console under itself as a "More" section of rows (`HomeRows`).
+  Without a `homeBody` the root shows `content`. The home's route and its aliases resolve as `ResolvedRoute.home`:
+  opening them goes to the tab's root (`toTabRoot`) instead of pushing the home on itself, and every other screen of the
+  tab opens on top of it, so Back leads home.
 - `ScreenContext` gives a screen the flying `pilot`, its `arg`, `open(destination, key, arg)` for any other registered
   screen (also across destinations: a screen of another tab opens in that tab), and `back()`.
 - Routes (`nav/Routes.kt`): a screen is also reached by a string, `"Destination/key[/arg]"` (`MainActivity.open(context,
-  "Fly/mail/<id>")` from notifications, widgets and picture-in-picture). `Routes.parse`/`Routes.format` are the one
+  "Pilot/mail/<id>")` from notifications, widgets and picture-in-picture). `Routes.parse`/`Routes.format` are the one
   reader and writer, and `registry.resolve(...)` the one lookup: the screen registered under that key, else the one that
   lists the route in `SubScreen(aliases = listOf("Fly/wallet"))`. An alias may not be a registered screen's route nor
   belong to two screens (the registry fails to build). A route from outside the app opens in its tab, so Back goes to
-  that tab's hub. Moving a screen: keep its old route as an alias; `RouteCompatTest` checks every route in
-  `src/test/resources/routes-v1.txt` (append-only) still opens a screen, and that every registered screen is listed.
+  that tab's hub or home; a home's own route ("Fly/cockpit") opens the tab at its root. Moving a screen: keep its old
+  route as an alias (the Pilot tab's screens list `"Fly/<key>"`), make every producer (pushes, alerts, widgets,
+  `ctx.open`) emit the new route, and append the new routes to
+  `src/test/resources/routes-v1.txt` (append-only: old lines stay, a posted notification may still hold one).
+  `RouteCompatTest` checks every listed route still opens a screen, that every registered screen is listed, and that
+  pushes and widgets emit a screen's own route rather than an alias.
 - The shell draws the top bar, the back bar with your title, the bottom bar and the insets. Your `content` fills the
   rest; make it scrollable yourself (`EchelonPage`, or your feature's `FlyPage`/`PlanPage`/`CorpPage`). The shell's
   Scaffold already pads for the bottom bar and the navigation bar, so never add `navigationBarsPadding()` at a page's
@@ -85,8 +114,18 @@ object FlyFeature : Feature {
   `Problem.of(e)` tells an expired sign-in from an outage. A 401 already drops that one token.
 - Pull-to-refresh on the hub calls `sync.refresh(force = true)`. To refresh your own data with it (and on resume),
   call `container.sync.addRefresher { … }` once.
+- Public ESI: `container.eveNames` (core/esi/EveNames.kt) for names and type lookups, and `container.skillGroups`
+  (core/esi/SkillGroups.kt): the published skill groups as `[{name, types}]` for the pilot title, kept 7 days in
+  cacheDir like the web's ui/esi.js `loadSkillGroups`; a stale copy serves while ESI is down, a partial list is never
+  kept.
+- Pilot titles: `container.pilotTitles.of(skills)` (core/data/PilotTitles.kt) gives `Known("Veteran Industrialist", roles)`,
+  `Loading` until the skill groups are known (never a provisional rank, as the website) or `None`; memoised per skills.
 - Market: `market.state` holds `MarketData` (snapshot + universe merged, `systems`, `regionName`, `metaData`) and the
   raw `universeJson` for the planner bridge.
+- Public ESI (core.esi, no token): `container.eveNames` resolves names, plus `categories(types)` (type → category name,
+  4 lookups at a time, cached in `files/esi/esi-categories.json`; skill groups are `container.skillGroups`, above);
+  `container.esiPrices.refresh()` reads markets/prices at most once an hour (`prices`:
+  average else adjusted; `adjusted`).
 
 ### JS planner bridge (core.js)
 
@@ -109,6 +148,12 @@ it needs WebView, is async-only with string messages, and cannot run in JVM test
   app passes `now` and fresh ids in, so every call is deterministic; `JournalBridgeTest` replays
   `src/test/resources/journal-fixture.json` (written by `node scripts/android-journal-fixture.mjs`, kept current by
   `tests/android-journal-fixture.test.js`).
+- `core.logbook` is the Logbook without screens. `JournalCalls` types those calls; `LogbookStore` keeps
+  `files/logbook.json` (the website's backup format), `logbook-sync.json` (`{on, cursor, known}`, on by default) and
+  `logbook-draft.json`, each written whole by `atomicWrite`, and locks without writing when the journal can't be read
+  (`rawText` for a recovery copy); `LogbookSync` is ui/journalsync.js (pull per connected pilot, send in batches of 40,
+  conflict copies, hand-over, one run at a time); `LossEntry` is the website's "Add to journal" text for a loss. Tests
+  run them against a Worker-shaped fake (`LogbookSyncTest`).
 
 ### Wing sharing (core.wing, core.push)
 
@@ -161,7 +206,9 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Fly feature (fly)
 
-- `FlyFeature` registers `cockpit` first, then `wing`, `timers`, `live`, `fit`, `skills`, `jobs`. Each has a stateless screen
+- `FlyFeature` registers `cockpit` as the Fly tab's home (with `Fly/live`, the old "Where I am", as its alias: the
+  Cockpit shows all of it), then `timers`, `wing`, `fit` (the home's shortcuts), and the Pilot tab's fourteen screens in
+  `Destination.Pilot`, each with its old `Fly/<key>` alias. Each has a stateless screen
   (`fly/<name>/…Screen.kt`, screenshot-tested in `FlySnapshotTest`) and a small route in `FlyFeature.kt` that reads
   the container. `FlyLoader` (`FlyData.kt`) turns core data into screen state.
 - `container.fly` (`FlyServices`) holds `EveNames` (public ESI: `universe/names`, and type → group → category to tell
@@ -177,10 +224,14 @@ type ids are in `android/FLY_TIMERS.md`.
   time axis), a Jump radar (systems by jumps from here) and one card per system with ring countdowns, here first.
   Notifications name the system ("Gas site in Tama").
 - Cockpit (`fly/cockpit`): the screen to keep open while playing — where you are (security warnings on entering
-  low/null), the next timer, the wingmate, and one-tap calls and timers. `CockpitLive` polls location; the same screen
-  runs as `CockpitActivity` (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app
-  on a screen through `MainActivity.open(context, "Destination/key")` (`EXTRA_OPEN`, handled by
-  `EchelonShell(openOnStart)`, which opens it in its tab). Timer notifications open `Fly/cockpit`.
+  low/null), the next timer, the wingmate, and one-tap calls and timers. It is the Fly tab's root (`CockpitHome`: a
+  strip of shortcuts to Timers with how many run, Wing with a dot while a session runs, and Current fit, over
+  `CockpitRoute`), so the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
+  runs (`keepAwake`); `CockpitActivity` always does. `CockpitLive` polls `GET /api/live` while the Cockpit is started
+  (so on every app start with a connected pilot; the e2e backend serves it). The same screen runs as `CockpitActivity`
+  (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app on a screen through
+  `MainActivity.open(context, "Destination/key")` (`EXTRA_OPEN`, handled by `EchelonShell(openOnStart)`, which opens
+  it in its tab). Timer notifications open `Fly/cockpit`: Fly's root.
 - Follow mode: sending or sharing an Explore loop or a haul route calls `wingServices.follow(route)`, so (with status
   sharing on) the wingmate sees this pilot's destination and can set their own autopilot to it.
 - Fit and jobs reuse the web's `fit.js` and `jobs.js` through the bridge (`fit.groups`, `fit.eft`, `jobs.wing`). Encode
@@ -188,7 +239,15 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Star map's data (map.*)
 
-- No screen yet: it is drawn in the new visual system after the redesign. Its data is ready in the bridge through
+- The screen is `plan/starmap/` (`StarMapRoute`), not in the navigation yet. The region view draws on one Canvas:
+  `MapCamera` (pure: fit, pinch around the fingers, centre, hit tests, the web's label levels) holds pan and zoom,
+  `StarMapModel` reads `map.region` and `map.panel`, and search and the opening place (`r=…&s=…` like the site, or a
+  bare system id) are plain functions; `plan/starmap/StarMapLogicTest.kt` covers them. A tap opens the system sheet
+  (gates, NPC stations, the safe route from the pilot, the last hour's live facts); a tap on a neighbour's name
+  opens that region. The legend is one chip over the map; it opens the options sheet with the full legend, the 15
+  overlays in groups and jump range. `MapOverlay.kt` reads `map.overlay` (halos on the web's √ scale, sov's
+  per-owner colours) and words the chip; `AppContainer.mapLive` (`MapData.kt`) is the one `MapLive` of the app.
+- Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
   sovereignty, faction warfare, incursions, plus the names of the ones that failed) and the industry cost indices
@@ -199,8 +258,8 @@ type ids are in `android/FLY_TIMERS.md`.
   and `map.layers.remove` (at most four), `map.overlays`, `map.jumpShips`. Tests: `tests/android-map.test.js` pins
   them to the web modules, `core/js/MapBridgeTest.kt` to the Node output.
 - `core/map/MapLive` reads the live feeds and cost indices from ESI and loads them into the bridge with the web's
-  cache rules: 10 minutes, 1 minute when a feed failed (named in `failed`), cost indices hourly. Not wired into
-  `AppContainer` until the screen exists.
+  cache rules: 10 minutes, 1 minute when a feed failed (named in `failed`), cost indices hourly. The map screen asks
+  it each minute while open.
 
 ## The Plan feature (plan)
 
@@ -218,6 +277,16 @@ type ids are in `android/FLY_TIMERS.md`.
   (`explored:<id>`, newest per system) and the Haul plan (`haul:<id>`, newest wins). Wing goals read and write the
   journal's `goal` records directly; a write races the website at the record's rev, and a lost race keeps this
   phone's version as a "(conflict copy)", as the web does.
+- `crew.plan` (`android/js/plan/crew.js`) is the Crew map's data ahead of its screen: the web's crewInput, live picks
+  (`opportunities.js`), `capabilities` and `groupPlan`, and the Goals summary (`wingWorth`, `milestones`, titles),
+  with the site's tabs turned into `{destination, key, arg}`. It takes the skill groups as `pilot.title` does
+  (`SkillGroups.json()`, `[{name, types}]`). Without the map, meta, book or cost indices, or when `me` names none of the
+  pilots, it scores without live picks.
+- The Crew screen is `plan/crew/` (`CrewRoute`), not in the navigation yet. `CrewLoader` gathers both pilots (own
+  snapshot, else the wing summary, else the public sheet), values holdings at ESI's average prices, looks up
+  categories (`EveNames`) and skill groups (`SkillGroups.json()`), and calls `crew.plan`; missing prices, goals or
+  cost indices only thin the map. `crewTarget` turns its `{destination, key, arg}` into `ctx.open` (Fly's skills and
+  items live under Pilot). `plan/crew/CrewLogicTest.kt` covers the logic.
 - Tests: every adapter is pinned to what Node prints for the same call on `src/test/resources/plan-fixture.json`
   (the web's e2e market with times pinned; regenerate with `node scripts/android-plan-fixture.mjs`), plus a
   screenshot golden per screen in `PlanSnapshotTest`.
@@ -230,10 +299,11 @@ type ids are in `android/FLY_TIMERS.md`.
 - `CorpSection` gives every screen the same frame: no snapshot yet (404), the backend's error, a section the source
   pilot's in-game role can't read ("needs role Director"), one never read, then the content; the snapshot's age and
   source pilot sit on top. Fuel hours and days come computed from the Worker (worker/corp.js withHealth).
-- The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the first hub entry; its card is the overview in
-  miniature (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings), the
-  full screen adds the fuel bay (`LiquidGauge`: the fill sloshes when its value changes, a notch marks the alert line,
-  reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game role a section needs and who can fix it).
+- The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the Corp tab's home, so the tab opens on the full
+  console (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings) with the
+  tab's other screens under it in a "More" section. It has the fuel bay (`LiquidGauge`: the fill sloshes when its value
+  changes, a notch marks the alert line, reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game
+  role a section needs and who can fix it). `CorpOverviewCard` is the overview in miniature (unused by the app today).
   One health (`Thresholds`, `Starbase.health()`, `Structure.health()`; `Health.color()`/`tone()`/`cardTone()`) drives the
   overview, the Starbases and Structures screens and the alerts alike: a structure in armor or hull reinforcement or in the
   armor/hull vulnerable window after it counts as reinforced (under attack), low power counts as low. The overview buzzes
@@ -325,12 +395,14 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   `PrimaryButton`/`SecondaryButton`/`LinkButton`, `WingChip`, `GridBackground` (dot grid and a glow of the flying
   pilot's colour), `HeroBackground`, `EchelonRefreshBox` (pull-to-refresh with the Formation indicator),
   `ContentWidth` (caps a column at `Spacing.maxContent`). `Tone` picks neutral/accent/ok/warn/danger/info everywhere.
-  In `nav`: `HubCard(title, summary, icon, onOpen, trailing = …)` lets a feature's live hub `card` keep the hub's look.
+  `NavRow(title, icon, onClick, supporting, value, valueTone, valueDescription, sharedKey)` is a hub row: 56 dp, the
+  icon on a small square tile, one supporting line, a live value and a chevron, one button for TalkBack; `NavRowDividerInset`
+  is where the hairline between two rows starts.
 - Formatting (`ui.format`): `compactNumber`, `format(value, Kind.Isk|Pct|Hours|Count)` (the web's `format()`), `isk()`
   (two decimals), `duration`, `left`, `clock` (countdowns), `ago`, `parseIsk`, `plural`, `secShown`, `secBand`,
   `secLabel`. `FormatTest` pins them to values printed by the web's own functions.
 - Icons: `EchelonIcons`, a 1.6-stroke line set on a 20-unit grid. The destinations have filled twins
-  (`PlanSelected`, `FlySelected`, `CorpSelected`) that the tab bar swaps to; also `Wing` (the darts), `Waypoint`,
+  (`PlanSelected`, `FlySelected`, `PilotSelected`, `CorpSelected`) that the tab bar swaps to; also `Wing` (the darts), `Waypoint`,
   `Gauge`, `Target`, `Bell`, `Sparkle`. `material-icons-core` is available for anything else.
 
 ### Motion vocabulary (ui.motion)
@@ -342,7 +414,7 @@ mode and render end states, so goldens never catch an animation mid-way.
 | Moment | API | What it does |
 |---|---|---|
 | A screen opens | `StaggerRoot(key)` + `Modifier.entrance(index?)` | Cards, panels, headers, page sections, stat tiles, empty and error states rise 16 dp and fade in, 40 ms apart, for the first 0.7 s of a screen; once per visit. List rows never stagger on their own. The shell wraps every hub, sub-screen and Settings. `NoEntrance { }` stops it below a point (a card's content enters with the card). |
-| Hub → screen | `sharedContainer(key)`, `sharedText(key)`, `sharedHero(key)` | The hub card becomes the screen (container transform) and its title flies into the back bar. `sharedHero` is for an element that looks the same in both places (a portrait). |
+| Hub → screen | `sharedContainer(key)`, `sharedText(key)`, `sharedHero(key)` | The hub row becomes the screen (container transform) and its title flies into the back bar. `sharedHero` is for an element that looks the same in both places (a portrait). |
 | Push / pop / back gesture | `NavMotion` | Slide a fifth of the width on a spring with a fade; predictive back scrubs the pop. Tabs fade through with a slight zoom. |
 | Press, hover | `Modifier.pressScale(interactionSource)` | Sinks to 97 % on a stiff spring, lifts a hair on hover. Built into cards, rows, buttons, chips and the tab bar. |
 | Tab change | `BottomBar` | The Formation pill travels like a worm (leading edge first), the icon swaps to its filled twin and pops. |
@@ -351,7 +423,7 @@ mode and render end states, so goldens never catch an animation mid-way.
 | Refresh | `EchelonRefreshBox` | The disc drops with the pull, its arc plots to a ring (tick haptic at the threshold), then spins in the brand gradient. |
 | Done! | `Modifier.celebrate(fire, key)`, `CelebrationFrame` | A one-shot burst of darts and sparks in both pilots' colours with a ring and a confirm haptic, when `fire` turns true on screen (not when a screen opens already done). `Countdown` does it at zero; a goal reaching 100 % should use it too. |
 | Live | `Modifier.pulse(active, color)`, `StatusDot(live = true)` | A halo that breathes. |
-| Backdrop | `Starfield`/`HeroBackground` | Three parallax star depths, two wandering nebulae and, twice a minute and a half, a pair of streaks in echelon. One infinite transition; still when reduced. The hub hero parallaxes and fades as the list scrolls over it. |
+| Backdrop | `Starfield`/`HeroBackground` | Three parallax star depths, two wandering nebulae and, twice a minute and a half, a pair of streaks in echelon. One infinite transition; still when reduced. Opt-in in Settings (and behind the catalog); the hubs have no hero. |
 | Splash | `avd_splash`, `MainActivity` | The emblem assembles, then lifts and fades into the app. |
 
 Also: `Springs.nav/select/value/press/pop/enter`, `motionSpec(full, reduced)` (snap when reduced),

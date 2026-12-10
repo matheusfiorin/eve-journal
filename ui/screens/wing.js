@@ -1,5 +1,5 @@
 // Wing: what the two pilots are good at together tonight (Crew map) and what they're building toward (Goals).
-import {localDate, editedAt} from '../../model.js';
+import {localDate, editedAt, wingWorth, milestones} from '../../model.js';
 import {crewLayout, shown, ACT} from '../../capabilities.js';
 import {S, reduced, ordered, summary, assetCats} from '../state.js';
 import {name} from '../esi.js';
@@ -181,36 +181,18 @@ function wireMap() {
 
 // ── Goals & milestones ──
 // Combine before you split: wing totals first, each pilot only as a contribution, behind details.
-const SP_MARKS = [100e6, 50e6, 20e6, 10e6, 5e6, 2e6, 1e6, 5e5], WORTH_MARKS = [1e9, 500e6, 250e6, 100e6, 75e6, 50e6, 25e6, 10e6];
-function milestones(ps, sums, worth) {
-  const out = [];
-  const wingMark = WORTH_MARKS.find(m => worth >= m);
-  if (wingMark) out.push({who:'wing', text:`The wing passed ${format(wingMark, 'isk')}.`});
-  ps.forEach((p, i) => {
-    const s = sums[i], mark = SP_MARKS.find(m => s.sp >= m);
-    if (mark) out.push({who:p.name.toLowerCase(), p, text:`${p.name} reached ${format(mark, 'isk').replace(' ISK', '')} skill points.`});
-    for (const sk of (s.skills?.skills || []).filter(x => x.trained_skill_level === 5).slice(0, 3)) out.push({who:p.name.toLowerCase(), p, text:`${p.name} trained ${name(sk.skill_id)} V.`});
-  });
-  for (const g of S.data.goals.filter(g => g.done).slice(-4).reverse()) out.push({who:'wing', text:`Goal done: ${g.title}.`});
-  return out;
-}
 function renderSummary() {
-  const ps = ordered(), sums = ps.map(summary);
-  const sum = values => values.filter(Number.isFinite).reduce((a, b) => a + b, 0);
-  const total = sum(sums.map(x => x.worth)), done = S.data.goals.filter(g => g.done).length;
-  const top = sums.flatMap((x, i) => (x.holdings?.rows || []).slice(0, 10).map(r => ({...r, owner:ps[i]}))).sort((a, b) => b.value - a.value).slice(0, 10);
-  const groups = new Map();
-  for (const r of top) { const c = assetCats.get(r.type) || 'Other'; if (!groups.has(c)) groups.set(c, []); groups.get(c).push(r); }
-  const missing = ps.filter((p, i) => sums[i].worth === undefined).map(p => p.name);
+  const ps = ordered(), sums = ps.map(summary), byName = new Map(ps.map(p => [p.name, p])), done = S.data.goals.filter(g => g.done).length;
+  const w = wingWorth(ps.map((p, i) => ({name:p.name, title:sums[i].title, worth:sums[i].worth, sp:sums[i].sp, holdings:sums[i].holdings?.rows})), type => assetCats.get(type));
   $('#wing-summary').innerHTML = `<dl class="readout">
-      <div><dt>Combined net worth</dt><dd class="wing-total">${count('wing-total', total, 'isk')}</dd></div>
-      <div><dt>Combined skill points</dt><dd>${count('wing-sp-total', sum(sums.map(x => x.sp)))}</dd></div>
+      <div><dt>Combined net worth</dt><dd class="wing-total">${count('wing-total', w.total, 'isk')}</dd></div>
+      <div><dt>Combined skill points</dt><dd>${count('wing-sp-total', w.sp)}</dd></div>
       <div><dt>Goals done</dt><dd><span class="num">${done}</span><small>of ${S.data.goals.length}</small></dd></div></dl>
-    ${missing.length ? `<p class="hint">Not counted yet: ${missing.map(esc).join(', ')}. Wallet and assets appear after connecting with the asset permission${missing.some(n => n !== S.me) ? ' and wingmate sharing' : ''}.</p>` : ''}
-    <details class="own"><summary>What we own</summary>${top.length ? [...groups].map(([c, rows]) => `<h4>${esc(c)}</h4><ul class="holdings">${rows.map(r => `<li data-pilot="${esc(r.owner.name.toLowerCase())}">${portrait(r.owner, 24, 'portrait--xs')}<span>${esc(name(r.type))}<small>×${Number(r.quantity).toLocaleString()} · ${esc(r.owner.name)}</small></span><b>${format(r.value, 'isk')}</b></li>`).join('')}</ul>`).join('') : '<p class="hint">Nothing valued yet.</p>'}
-      <ul class="plain">${ps.map((p, i) => `<li data-pilot="${esc(p.name.toLowerCase())}"><b>${esc(p.name)}</b> <span class="role-badge">${esc(sums[i].title || 'Unranked')}</span><small>adds ${format(sums[i].worth, 'isk')} and ${format(sums[i].sp)} skill points</small></li>`).join('')}</ul></details>`;
-  const ms = milestones(ps, sums, total);
-  $('#milestones').innerHTML = ms.length ? ms.map(m => `<li data-pilot="${esc(m.who)}">${m.p ? portrait(m.p, 22, 'portrait--xs') : '<svg class="ms-emblem" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-emblem"/></svg>'}<span>${esc(m.text)}</span></li>`).join('')
+    ${w.missing.length ? `<p class="hint">Not counted yet: ${w.missing.map(esc).join(', ')}. Wallet and assets appear after connecting with the asset permission${w.missing.some(n => n !== S.me) ? ' and wingmate sharing' : ''}.</p>` : ''}
+    <details class="own"><summary>What we own</summary>${w.groups.length ? w.groups.map(({cat:c, rows}) => `<h4>${esc(c)}</h4><ul class="holdings">${rows.map(r => `<li data-pilot="${esc(r.owner.toLowerCase())}">${portrait(byName.get(r.owner), 24, 'portrait--xs')}<span>${esc(name(r.type))}<small>×${Number(r.quantity).toLocaleString()} · ${esc(r.owner)}</small></span><b>${format(r.value, 'isk')}</b></li>`).join('')}</ul>`).join('') : '<p class="hint">Nothing valued yet.</p>'}
+      <ul class="plain">${w.pilots.map(p => `<li data-pilot="${esc(p.name.toLowerCase())}"><b>${esc(p.name)}</b> <span class="role-badge">${esc(p.title || 'Unranked')}</span><small>adds ${format(p.worth, 'isk')} and ${format(p.sp)} skill points</small></li>`).join('')}</ul></details>`;
+  const ms = milestones({pilots:ps.map((p, i) => ({name:p.name, sp:sums[i].sp, fives:(sums[i].skills?.skills || []).filter(x => x.trained_skill_level === 5).map(x => x.skill_id)})), skillName:name, worth:w.total, goals:S.data.goals});
+  $('#milestones').innerHTML = ms.length ? ms.map(m => `<li data-pilot="${esc(m.who)}">${m.pilot ? portrait(byName.get(m.pilot), 22, 'portrait--xs') : '<svg class="ms-emblem" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-emblem"/></svg>'}<span>${esc(m.text)}</span></li>`).join('')
     : '<li class="hint">No milestones yet. The first one lands when either of you finishes a skill.</li>';
 }
 

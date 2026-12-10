@@ -13,6 +13,8 @@ import * as market from '../../market.js';
 import * as hauling from '../../hauling.js';
 import * as sell from '../../sell.js';
 import * as fit from '../../fit.js';
+import * as dogma from '../../dogma.js';
+import * as fitstats from '../../fitstats.js';
 import * as jobs from '../../jobs.js';
 import * as orderRules from '../../orders.js';
 import * as planets from '../../colonies.js';
@@ -23,7 +25,9 @@ import * as planBuild from './plan/build.js';
 import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
 import * as planMap from './plan/map.js';
+import * as planCrew from './plan/crew.js';
 import * as journal from './journal.js';
+import {pilotTitle, pilotRoles} from '../../model.js';
 
 // The gate map is about 1 MB: it is loaded once with universe.load and kept, with its graph.
 let universe = null, g = null, meta = null, orders = null, rawRegions = [];
@@ -35,6 +39,11 @@ const needMeta = () => { if (!meta) throw new Error('Load the market meta first 
 // The scanned regions' order book (market.js book): loaded with market.book once per market update, kept.
 const needBook = () => { if (!orders) throw new Error('Load the order book first (market.book).'); return orders; };
 const ctx = {graph:need, meta:needMeta, book:needBook, regions:() => rawRegions};
+// The fitting simulator's static data (dogma.js pack): the app sends the ESI objects it read, which add to what is held,
+// so a second fit only sends the types the first did not need.
+const rawPack = {types:{}, effects:{}, attributes:{}};
+let packed = null;
+const needPack = () => { if (!packed) throw new Error('Load the dogma pack first (fitting.load).'); return packed; };
 
 const api = {
   'universe.load': ({universe:u}) => { universe = u; g = route.graph(u); return {systems:g.systems.size, version:u?.version ?? null}; },
@@ -55,9 +64,27 @@ const api = {
   'fit.groups': ({items, charges = []}) => { const c = new Set(charges), catOf = id => c.has(id) ? 'Charge' : null; return {groups:fit.fitGroups(items, catOf), counts:fit.fitCounts(items, catOf), slots:fit.SLOTS}; },
   'fit.eft': ({ship, title, items, names = {}, charges = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
   // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
+  // The fitting simulator. load merges {types, effects, attributes} (ESI objects); a fit is {ship, modules:[{type, slot,
+  // state, charge}], drones:[{type, qty, active}], implants, skills}; stats answers fitstats.stats' JSON.
+  'fitting.load': ({pack = {}}) => { for (const k of Object.keys(rawPack)) Object.assign(rawPack[k], pack[k] || {}); packed = dogma.pack(rawPack); return {types:packed.types.size, effects:packed.effects.size, attributes:packed.attributes.size}; },
+  'fitting.has': ({types = []}) => types.filter(id => !rawPack.types[id]),
+  'fitting.stats': ({fit, profile}) => fitstats.fitStats(needPack(), fit, profile ? {profile} : undefined),
+  'fitting.parseEft': ({text}) => { const parsed = fit.parseEft(text); return parsed && {...parsed, names:fit.eftNames(parsed)}; },
+  'fitting.fromEft': ({parsed, ids = {}}) => fitstats.fitFromEft(needPack(), parsed, ids),
+  // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
+  'fitting.place': ({types = []}) => Object.fromEntries(types.map(id => [id, dogma.slotOf(needPack(), id) && {slot:dogma.slotOf(needPack(), id), state:dogma.defaultState(needPack(), id), canOverload:dogma.canOverload(needPack(), id)}])),
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
   // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
   // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+  // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
+  // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
+  'pilot.title': ({skills = null, groups = []}) => {
+    const byType = new Map(); for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
+    const groupOf = id => byType.get(id);
+    // As ui/state.js summary(): no title until the skills and the groups are known, so the badge never reads "Rookie" first.
+    const ready = Boolean(skills?.skills && byType.size);
+    return {title:ready ? pilotTitle(skills, groupOf) : null, roles:ready ? pilotRoles(skills, groupOf) : []};
+  },
   'planets.colonies': ({planets:list = [], now = Date.now(), volumes = {}}) => planets.colonies(list, now, id => volumes[id]),
   ...planExplore.api(ctx),
   ...planHaul.api(ctx),
@@ -66,12 +93,13 @@ const api = {
   ...planTrade.api(ctx),
   ...planSell.api(ctx),
   ...planMap.api(ctx),
+  ...planCrew.api(ctx),
   // The Logbook (journal entries and their sync), android/js/journal.js.
   ...journal.api(),
 };
 
 // Every planner module stays reachable for the Plan agent's adapters, and keeps esbuild from dropping it.
-const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules, planets};
+const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules, planets, dogma, fitstats};
 
 globalThis.EchelonPlanners = {
   version: 1,

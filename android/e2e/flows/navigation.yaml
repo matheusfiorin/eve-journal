@@ -1,37 +1,24 @@
 appId: com.echelon.eve.e2e
-name: Shell navigation across Plan, Fly and Corp
+name: Shell navigation across Fly, Plan, Pilot and Corp
 tags: [shell]
 ---
 # Public data is enough to move around the shell: no sign-in here (sign-in.yaml covers it).
 - runFlow: common/launch.yaml
 - tapOn: "Fiofka"
 - tapOn: "Continue without connecting"
-# Each tab is checked by the bottom bar's selected cell and the first row of its hub (Plan: Explore; Fly: Cockpit;
-# Corp: Starbases, under the corporation's card).
-- extendedWaitUntil:
-    visible:
-      selected: true
-      containsChild: "Plan"
-    timeout: 30000
-- assertVisible: "Explore"
-- tapOn: "Fly"
+# The app starts on Fly. Each tab is checked by the bottom bar's selected cell and something only that tab's root shows:
+# Fly's home is the Cockpit (its pinned "Need help" button, and the "Current fit" shortcut in the strip over it); Plan:
+# Explore; Pilot: Skill queue, under Character; Corp's home is the console, with Starbases among the rows under it. A
+# tab's label is only ever tapped from another tab (a hub's title repeats its tab's word).
 - extendedWaitUntil:
     visible:
       selected: true
       containsChild: "Fly"
-    timeout: 15000
+    timeout: 30000
 - extendedWaitUntil:
-    visible: "Cockpit"
+    visible: "Need help"
     timeout: 15000
-- tapOn: "Corp"
-- extendedWaitUntil:
-    visible:
-      selected: true
-      containsChild: "Corp"
-    timeout: 15000
-- extendedWaitUntil:
-    visible: "Starbases"
-    timeout: 15000
+- assertVisible: "Current fit"
 - tapOn: "Plan"
 - extendedWaitUntil:
     visible:
@@ -40,5 +27,33 @@ tags: [shell]
     timeout: 15000
 - extendedWaitUntil:
     visible: "Explore"
+    timeout: 15000
+- tapOn: "Pilot"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Pilot"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Skill queue"
+    timeout: 15000
+- tapOn: "Corp"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Corp"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Starbases"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Fly"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Fly"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Need help"
     timeout: 15000
 - takeScreenshot: navigation

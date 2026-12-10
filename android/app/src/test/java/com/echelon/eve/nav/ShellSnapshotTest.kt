@@ -26,12 +26,19 @@ class ShellSnapshotTest {
     private val s = ShellFixtures.state
 
     @Test fun plan() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = PlanRoute, zone = ShellFixtures.zone) }
-    @Test fun fly() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = FlyRoute, zone = ShellFixtures.zone) }
+    /** The app starts on Fly, whose root is its home: the shortcuts strip over the Cockpit. */
+    @Test fun fly() = paparazzi.echelon { EchelonShell(s, ShellActions(), zone = ShellFixtures.zone) }
+    @Test fun pilot() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = PilotRoute, zone = ShellFixtures.zone) }
     @Test fun corp() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = CorpRoute, zone = ShellFixtures.zone) }
 
     @Test fun decxusWithAnExpiredSignIn() = paparazzi.echelon(pilot = com.echelon.eve.ui.theme.PilotColors.Decxus) {
         val dec = PilotState(Pilot.Decxus, connected = false, problem = Problem(Problem.Kind.Expired, "This dashboard session expired."))
         EchelonShell(s.copy(pilots = listOf(ShellFixtures.fiofka, dec), selected = Pilot.Decxus, sync = s.sync.copy(expired = listOf(Pilot.Decxus))), ShellActions(), start = PlanRoute, zone = ShellFixtures.zone)
+    }
+
+    /** A home keeps the hub's banner on top, above its own body. */
+    @Test fun flyHomeWithAnOutage() = paparazzi.echelon {
+        EchelonShell(s.copy(sync = s.sync.copy(outage = Problem(Problem.Kind.Outage, "EVE's servers did not answer."))), ShellActions(), zone = ShellFixtures.zone)
     }
 
     @Test fun subScreen() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = SubRoute(Destination.Fly.name, "timers"), zone = ShellFixtures.zone) }
