@@ -4,10 +4,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.components.Tone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The hub's layout (sections, cards) and its rows' live values. */
+/** The hub's layout (sections, cards), the tabs' homes and its rows' live values. */
 class HubTest {
     private val icon = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 20f, viewportHeight = 20f).build()
     private fun screen(key: String, order: Int, section: String?) = SubScreen(key, key, "", icon, order, section = section) {}
@@ -40,15 +42,41 @@ class HubTest {
             assertTrue("${d.name} has no rows", rows.isNotEmpty())
             assertTrue("${d.name}: ${rows.filter { it.section == null }.map { it.key }} have no section", rows.all { it.section != null })
         }
-        // The Cockpit leads the Fly hub.
-        assertEquals("cockpit", registry.entries(Destination.Fly).first().key)
+    }
+
+    @Test fun flyAndCorpOpenOnTheirHomePlanAndPilotOnTheirHub() {
+        val registry = FeatureRegistry()
+        assertEquals("cockpit", registry.home(Destination.Fly)?.key)
+        assertEquals("overview", registry.home(Destination.Corp)?.key)
+        assertNull(registry.home(Destination.Plan))
+        assertNull(registry.home(Destination.Pilot))
+        // A home is the tab's root, never one of its rows; the rest is what the home offers (Fly: its shortcuts, in order).
+        for (d in Destination.entries) assertTrue(d.name, registry.entries(d).none { it.home })
+        assertEquals(listOf("timers", "wing", "fit"), registry.entries(Destination.Fly).map { it.key })
+        assertEquals(listOf("starbases", "structures", "refuel", "wallet", "members", "industry", "customs", "assets"), registry.entries(Destination.Corp).map { it.key })
+        // Where I am left the list: its route opens the Cockpit (RouteAliasTest).
+        assertNull(registry.find(Destination.Fly, "live"))
+    }
+
+    @Test fun aDestinationHasAtMostOneHome() {
+        fun home(key: String) = SubScreen(key, key, "", icon, home = true) {}
+        fun build(vararg screens: Pair<Destination, SubScreen>) = FeatureRegistry(listOf(object : Feature {
+            override val destination = Destination.Fly
+            override fun install(registry: FeatureRegistry) { screens.forEach { (d, s) -> registry.register(d, s) } }
+        }))
+        assertThrows(IllegalArgumentException::class.java) { build(Destination.Fly to home("cockpit"), Destination.Fly to home("console")) }
+        // A body for the root only makes sense on the home.
+        assertThrows(IllegalArgumentException::class.java) { build(Destination.Fly to SubScreen("timers", "Timers", "", icon, homeBody = { _, _ -> }) {}) }
+        // One home in each of two destinations is fine, and the home is not listed with the rows.
+        val r = build(Destination.Fly to home("cockpit"), Destination.Corp to home("overview"), Destination.Fly to screen("timers", 5, "In flight"))
+        assertEquals("cockpit", r.home(Destination.Fly)?.key)
+        assertEquals("overview", r.home(Destination.Corp)?.key)
+        assertEquals(listOf("timers"), r.entries(Destination.Fly).map { it.key })
+        assertEquals("a home still answers its key", "cockpit", r.find(Destination.Fly, "cockpit")?.key)
     }
 
     @Test fun thePilotHubReadsCharacterMoneyCommunicationThenReference() {
         val registry = FeatureRegistry()
-        assertEquals(listOf(
-            "In flight: cockpit, timers, wing, live, fit",
-        ), shape(hubBlocks(registry.entries(Destination.Fly))))
         assertEquals(listOf(
             "Character: profile, clones, skills, skillbrowser",
             "Money and industry: wallet, orders, contracts, jobs",
@@ -57,8 +85,8 @@ class HubTest {
         ), shape(hubBlocks(registry.entries(Destination.Pilot))))
     }
 
-    @Test fun theBottomBarReadsPlanFlyPilotCorp() =
-        assertEquals(listOf("Plan", "Fly", "Pilot", "Corp"), Destination.entries.map { it.label })
+    @Test fun theBottomBarReadsFlyPlanPilotCorp() =
+        assertEquals(listOf("Fly", "Plan", "Pilot", "Corp"), Destination.entries.map { it.label })
 
     @Test fun aCountdownReadsLikeTheCountdown() {
         val now = 1_000_000L

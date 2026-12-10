@@ -70,9 +70,18 @@ class RouteCompatTest {
         }
     }
 
-    @Test fun timerNotificationsOpenTheCockpit() {
+    @Test fun timerNotificationsOpenTheCockpitAtFlysRoot() {
         assertTrue(TimerNotifications.OPEN in listed)
-        assertEquals(SubRoute(Destination.Fly.name, "cockpit"), registry.resolve(TimerNotifications.OPEN)?.route)
+        val target = registry.resolve(TimerNotifications.OPEN)
+        assertEquals(SubRoute(Destination.Fly.name, "cockpit"), target?.route)
+        assertTrue("the Cockpit is Fly's home: the notification opens the tab's root, not a copy pushed on it", target?.home == true)
+    }
+
+    @Test fun everyListedRouteOfAHomeOpensItsTabsRoot() {
+        // "Fly/cockpit" (pushes, picture-in-picture, timers), "Fly/live" (Where I am, now the Cockpit), "Corp/overview".
+        val homes = listed.filter { registry.resolve(it)?.home == true }.toSet()
+        assertEquals(setOf("Fly/cockpit", "Fly/live", "Corp/overview"), homes)
+        for (d in Destination.entries) registry.home(d)?.let { assertEquals(d.name, d, registry.resolve(d, it.key)?.destination) }
     }
 
     @Test fun parseReadsTheShapeOnly() {

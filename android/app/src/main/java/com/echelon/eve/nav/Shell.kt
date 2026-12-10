@@ -81,7 +81,8 @@ fun destinationOf(entry: NavBackStackEntry?, registry: FeatureRegistry? = null):
 
 /**
  * The app: the theme (tinted for the pilot flying), the welcome and sign-in screen until a pilot is chosen, then the
- * top bar, a NavHost of the four destinations with their registered sub-screens and Settings, and the bottom bar.
+ * top bar, a NavHost of the four destinations with their registered sub-screens and Settings, and the bottom bar. It
+ * starts on Fly (the Cockpit: what you keep open while playing), the bar's first tab, also right after a sign-in.
  * Everything comes in through [state] and goes out through [actions], so screenshots render it without a backend.
  * Predictive back works throughout: NavHost plays the pop transition while the gesture is in progress.
  */
@@ -90,7 +91,7 @@ fun EchelonShell(
     state: ShellState,
     actions: ShellActions,
     registry: FeatureRegistry = remember { FeatureRegistry() },
-    start: Any = PlanRoute,
+    start: Any = FlyRoute,
     nav: NavHostController = rememberNavController(),
     zone: ZoneId = ZoneId.systemDefault(),
     /**
@@ -127,7 +128,7 @@ fun EchelonShell(
                 SharedElementsRoot {
                     // Changing destination warps: the streaks over the whole NavHost, the scales in NavMotion.tabEnter/tabExit.
                     NavHost(nav, startDestination = start, modifier = Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).warp(current), enterTransition = motion.enter, exitTransition = motion.exit, popEnterTransition = motion.popEnter, popExitTransition = motion.popExit) {
-                        // Back from a sub-screen to its hub is a pop (the card takes the screen back); back to another tab warps.
+                        // Back from a sub-screen to its hub or home is a pop (the row takes the screen back); back to another tab warps.
                         val hubPopEnter: androidx.compose.animation.AnimatedContentTransitionScope<NavBackStackEntry>.() -> androidx.compose.animation.EnterTransition = {
                             if (initialState.destination.hasRoute(SubRoute::class)) motion.popEnter(this) else motion.tabEnter(this)
                         }
@@ -139,17 +140,18 @@ fun EchelonShell(
                                 ProvideNavScope(this) { DestinationHub(d, state, actions, registry, open, padding) }
                             }
                             when (d) {
-                                Destination.Plan -> composable<PlanRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                                 Destination.Fly -> composable<FlyRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
+                                Destination.Plan -> composable<PlanRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                                 Destination.Pilot -> composable<PilotRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                                 Destination.Corp -> composable<CorpRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                             }
                         }
                         composable<SubRoute> { e ->
                             val r = e.toRoute<SubRoute>()
-                            // Resolved again here: a saved back stack may hold a route that is now an alias.
+                            // Resolved again here: a saved back stack may hold a route that is now an alias. (A tab's home is
+                            // opened as its tab's root, never pushed; a SubRoute to it still shows its content, under a back bar.)
                             val target = registry.resolve(r)
-                            val d = target?.destination ?: runCatching { Destination.valueOf(r.destination) }.getOrDefault(Destination.Plan)
+                            val d = target?.destination ?: runCatching { Destination.valueOf(r.destination) }.getOrDefault(Destination.Fly)
                             ProvideNavScope(this) { SubScreenHost(d, target?.screen, ScreenContext(state.selected, r.arg, open) { nav.popBackStack() }, padding) }
                         }
                         composable<SettingsRoute> { ProvideNavScope(this) { StaggerRoot("settings") { SettingsScreen(state, actions, onBack = { nav.popBackStack() }) } } }
