@@ -17,7 +17,8 @@ const safely = fn => { try { return fn() || null; } catch { return null; } };
  * graph: route.js graph(); meta: the snapshot's meta.data; book: market.js book(); adjusted: Map type → adjusted price;
  * costIndices: Map system → {activity: index}; pilot: {skills (ESI skills), wallet, location (system id), ship (type id)};
  * name(typeId) for types the snapshot does not name; route(from, to) defaults to safe gate routes over `graph` (the
- * browser passes its own so the route cache is shared). Returns {} without a graph, snapshot or pilot.
+ * browser passes its own so the route cache is shared). Returns {} without a graph, snapshot or pilot, so callers test
+ * `.from`, not the object.
  */
 export function opportunities({graph:g, meta, book, adjusted, costIndices, pilot, name = String, route} = {}) {
   if (!g || !meta || !book || !pilot) return {};

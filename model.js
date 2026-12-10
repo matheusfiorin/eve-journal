@@ -208,7 +208,7 @@ export function milestones({pilots = [], skillName = String, worth, goals = []} 
   const out = [], wingMark = WORTH_MARKS.find(m => worth >= m);
   if (wingMark) out.push({who:'wing', text:`The wing passed ${compactNumber(wingMark)} ISK.`});
   for (const p of pilots) {
-    const mark = SP_MARKS.find(m => p.sp >= m), who = p.name.toLowerCase();
+    const mark = SP_MARKS.find(m => p.sp >= m), who = String(p.name ?? '').toLowerCase();
     if (mark) out.push({who, pilot:p.name, text:`${p.name} reached ${compactNumber(mark)} skill points.`});
     for (const id of (p.fives || []).slice(0, 3)) out.push({who, pilot:p.name, text:`${p.name} trained ${skillName(id)} V.`});
   }
