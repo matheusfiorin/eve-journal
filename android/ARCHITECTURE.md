@@ -199,7 +199,12 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Star map's data (map.*)
 
-- No screen yet: it is drawn in the new visual system after the redesign. Its data is ready in the bridge through
+- The screen is `plan/starmap/` (`StarMapRoute`), not in the navigation yet. The region view draws on one Canvas:
+  `MapCamera` (pure: fit, pinch around the fingers, centre, hit tests, the web's label levels) holds pan and zoom,
+  `StarMapModel` reads `map.region` and `map.panel`, and search and the opening place (`r=…&s=…` like the site, or a
+  bare system id) are plain functions; `plan/starmap/StarMapLogicTest.kt` covers them. A tap opens the system sheet
+  (gates, NPC stations, the safe route from the pilot); a tap on a neighbour's name opens that region.
+- Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
   sovereignty, faction warfare, incursions, plus the names of the ones that failed) and the industry cost indices
