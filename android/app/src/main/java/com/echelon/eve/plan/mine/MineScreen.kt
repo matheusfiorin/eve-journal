@@ -64,10 +64,19 @@ data class Belt(
 @Serializable data class LedgerSystem(val name: String, val m3: Double, val isk: Double, val days: Int)
 @Serializable data class Ledger(val state: String, val m3: Double = 0.0, val isk: Double = 0.0, val days: Int = 0, val systems: List<LedgerSystem> = emptyList())
 @Serializable data class Ledgers(val me: Ledger? = null, val mate: Ledger? = null)
+@Serializable data class HarvestShip(val id: Long, val name: String, val rate: Double, val hold: Double)
+@Serializable
+data class HarvestField(
+    val name: String, val perM3: Double, val perUnit: Double = 0.0, val how: String, val at: String? = null, val iskHour: Double,
+    val region: String? = null, val system: Sys, val jumps: Int, val lowsec: Boolean = false,
+)
+/** Ice or gas: the ship that harvests it ([needs] says what to train when none does) and where each can appear. */
+@Serializable data class Harvest(val ready: Boolean = false, val ship: HarvestShip? = null, val needs: String? = null, val fields: List<HarvestField> = emptyList())
 @Serializable
 data class MineResult(
     val ready: Boolean = false, val priced: Boolean = true, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
     val ships: List<MineShip> = emptyList(), val train: List<MineTrain> = emptyList(), val ores: List<OreValue> = emptyList(), val ledgers: Ledgers = Ledgers(),
+    val ice: Harvest = Harvest(), val gas: Harvest = Harvest(),
 )
 
 data class MineSettings(val from: Long = 30000142, val maxJumps: Int = 5, val lowsec: Boolean = false, val ship: Long? = null)
@@ -195,6 +204,9 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
                 trailing = { Column(horizontalAlignment = Alignment.End) { RollingNumber(o.perM3, kind = Kind.Isk, style = Echelon.type.num, color = c.text); Text(o.how, style = Echelon.type.label, color = c.textMuted) } }, supportingLines = 2)
         }
     }
+    SectionHeader("Ice and gas", subtitle = "Ice fields are anomalies in some systems only; gas clouds are signatures to probe. Each shows the region where it can appear and its nearest system.")
+    HarvestCard("Ice", r.ice, me.name, ui.settings)
+    HarvestCard("Gas", r.gas, me.name, ui.settings)
     SectionHeader("Last 30 days")
     EchelonCard {
         LedgerBlock(me.name, r.ledgers.me)
@@ -208,6 +220,32 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
                 if (i > 0) Hairline()
                 ListRow(b.system.name, supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "here"} · ${b.ores.firstOrNull()?.name ?: ""}${if (b.kills > 0) " · ${b.kills} killed last hour" else ""}",
                     leading = { SecurityBadge(b.system.sec) }, trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.text) }, supportingLines = 2)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HarvestCard(label: String, h: Harvest, pilot: String, s: MineSettings) {
+    val c = Echelon.colors
+    val muted: @Composable (String) -> Unit = { text -> Text(text, style = MaterialTheme.typography.bodySmall, color = c.textMuted) }
+    EchelonCard(padding = h.ship == null || h.fields.isEmpty()) {
+        val ship = h.ship
+        when {
+            !h.ready -> { Text(label, style = Echelon.type.label, color = c.textMuted); muted("The pipeline lists ${label.lowercase()} on its next run.") }
+            ship == null -> { Text(label, style = Echelon.type.label, color = c.textMuted); muted("$pilot needs ${h.needs} first.") }
+            h.fields.isEmpty() -> {
+                Text("$label · ${ship.name}", style = Echelon.type.label, color = c.textMuted)
+                muted("None with hub prices within ${plural(s.maxJumps, "jump")}${if (s.lowsec) "" else " of high-sec"}.")
+            }
+            else -> {
+                ListRow("$label · ${ship.name}", supporting = "${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold")
+                h.fields.forEach { f ->
+                    Hairline()
+                    ListRow(f.name, supporting = listOfNotNull(f.region, "${f.system.name}, ${if (f.jumps > 0) plural(f.jumps, "jump") else "here"}", "best ${f.how}").joinToString(" · "),
+                        meta = if (f.lowsec) "Low-sec" else null, leading = { SecurityBadge(f.system.sec) },
+                        trailing = { Text(short(f.iskHour), style = Echelon.type.num, color = c.ok) }, supportingLines = 2)
+                }
             }
         }
     }
