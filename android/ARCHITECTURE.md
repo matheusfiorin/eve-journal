@@ -109,6 +109,12 @@ it needs WebView, is async-only with string messages, and cannot run in JVM test
   app passes `now` and fresh ids in, so every call is deterministic; `JournalBridgeTest` replays
   `src/test/resources/journal-fixture.json` (written by `node scripts/android-journal-fixture.mjs`, kept current by
   `tests/android-journal-fixture.test.js`).
+- `core.logbook` is the Logbook without screens. `JournalCalls` types those calls; `LogbookStore` keeps
+  `files/logbook.json` (the website's backup format), `logbook-sync.json` (`{on, cursor, known}`, on by default) and
+  `logbook-draft.json`, each written whole by `atomicWrite`, and locks without writing when the journal can't be read
+  (`rawText` for a recovery copy); `LogbookSync` is ui/journalsync.js (pull per connected pilot, send in batches of 40,
+  conflict copies, hand-over, one run at a time); `LossEntry` is the website's "Add to journal" text for a loss. Tests
+  run them against a Worker-shaped fake (`LogbookSyncTest`).
 
 ### Wing sharing (core.wing, core.push)
 
