@@ -1,11 +1,8 @@
 package com.echelon.eve.plan.build
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,16 +10,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.echelon.eve.plan.ChoiceGroup
+import com.echelon.eve.plan.CollapsibleSection
 import com.echelon.eve.plan.Fact
-import com.echelon.eve.plan.PlanPage
+import com.echelon.eve.plan.Param
+import com.echelon.eve.plan.PlanDetailSheet
+import com.echelon.eve.plan.PlannerScaffold
+import com.echelon.eve.plan.PlannerScope
 import com.echelon.eve.plan.Sys
+import com.echelon.eve.plan.ToggleRow
+import com.echelon.eve.plan.startLabel
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
@@ -37,8 +40,6 @@ import com.echelon.eve.ui.components.SecondaryButton
 import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SecurityBadge
 import com.echelon.eve.ui.components.SkeletonRows
-import com.echelon.eve.ui.components.Developed
-import com.echelon.eve.ui.components.rememberWasLoading
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tag
@@ -112,61 +113,157 @@ private fun short(v: Double) = compactNumber(v)
 private fun pct(x: Double) = "${"%.1f".format(java.util.Locale.US, x * 100)}%"
 private fun payback(days: Double) = if (days < 1) "under a day" else "${"%.1f".format(java.util.Locale.US, days)} days"
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Build as a planner: where from, the budget and the sort on the bar (category and over-budget picks in Adjust), then
+ * the best pick, the blueprints in order, and the wing plan, guide, facilities and library folded away. A pick's trip
+ * plan and material bill open in a sheet.
+ */
 @Composable
-fun BuildScreen(ui: BuildUi, actions: BuildActions, modifier: Modifier = Modifier, scroll: Boolean = true) = PlanPage(modifier, scroll) {
+fun BuildScreen(ui: BuildUi, actions: BuildActions, modifier: Modifier = Modifier, scroll: Boolean = true) {
+    val s = ui.settings
+    val r = ui.result
+    val home = ui.starts.firstOrNull()?.first ?: s.system
+    val budget = parseIsk(s.budget)
+    val openPick = r?.picks?.firstOrNull { it.bp == ui.open }
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
+    PlannerScaffold(
+        params = listOf(
+            Param("From", startLabel(ui.starts, s.system), changed = s.system != home),
+            Param("Budget", budget?.let { "${short(it.toDouble())} ISK" } ?: "Wallet", changed = budget != null),
+            Param("Sort", SORTS.firstOrNull { it.first == s.sort }?.second ?: SORTS.first().second, changed = s.sort != BuildSettings().sort),
+        ),
+        modifier = modifier,
+        scroll = scroll,
+        adjustTitle = "Build settings",
+        adjustChanged = listOf(s.category.isNotEmpty(), s.showAll).count { it },
+        onReset = { actions.settings(BuildSettings(system = home)) },
+        adjust = { BuildControls(ui, actions) },
+        sheets = { if (openPick != null) PickDetail(openPick, ui, actions) },
+    ) {
+        when {
+            problem != null -> item("state") { ErrorState("Couldn’t price blueprints", problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            r == null -> item("state") { SkeletonRows(rows = 5, label = "Pricing starter blueprints…") }
+            !r.ready -> item("state") { EmptyState("The hourly pipeline prices starter blueprints on its next run.", title = "No blueprint prices yet", icon = EchelonIcons.Plan) }
+            else -> results(ui, r, actions)
+        }
+    }
+}
+
+@Composable
+private fun BuildControls(ui: BuildUi, actions: BuildActions) {
     val c = Echelon.colors
     val s = ui.settings
-    EchelonCard {
-        Text("From", style = Echelon.type.label, color = c.textMuted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.system, onClick = { actions.settings(s.copy(system = id)) }) }
-        }
-        OutlinedTextField(s.budget, { actions.settings(s.copy(budget = it)) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), singleLine = true, label = { Text("Budget (ISK)") },
-            supportingText = parseIsk(s.budget)?.let { { Text(format(it.toDouble(), Kind.Isk)) } }, keyboardOptions = IskKeyboard,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text))
-        ui.result?.categories?.takeIf { it.isNotEmpty() }?.let { cats ->
+    ChoiceGroup("From") { ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.system, onClick = { actions.settings(s.copy(system = id)) }) } }
+    OutlinedTextField(s.budget, { actions.settings(s.copy(budget = it)) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Budget (ISK)") },
+        supportingText = { Text(parseIsk(s.budget)?.let { format(it.toDouble(), Kind.Isk) } ?: "Empty uses the wallet. 50m and 1.5b work too.") }, keyboardOptions = IskKeyboard,
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text))
+    ui.result?.categories?.takeIf { it.isNotEmpty() }?.let { cats ->
+        Column(Modifier.fillMaxWidth()) {
             Text("Category", style = Echelon.type.label, color = c.textMuted)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ChoiceChip("All", selected = s.category.isEmpty(), onClick = { actions.settings(s.copy(category = "")) })
                 cats.forEach { cat -> ChoiceChip(cat, selected = s.category == cat, onClick = { actions.settings(s.copy(category = cat)) }) }
             }
         }
-        Text("Sort", style = Echelon.type.label, color = c.textMuted, modifier = Modifier.padding(top = Spacing.sm))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SORTS.forEach { (k, label) -> ChoiceChip(label, selected = s.sort == k, onClick = { actions.settings(s.copy(sort = k)) }) }
-        }
-        Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text("Show picks over budget", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.weight(1f))
-            Switch(s.showAll, { actions.settings(s.copy(showAll = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
+    }
+    ChoiceGroup("Sort") { SORTS.forEach { (k, label) -> ChoiceChip(label, selected = s.sort == k, onClick = { actions.settings(s.copy(sort = k)) }) } }
+    ToggleRow("Show picks over budget", s.showAll, { actions.settings(s.copy(showAll = it)) })
+}
+
+private fun PlannerScope.results(ui: BuildUi, r: BuildResult, actions: BuildActions) {
+    val sm = r.summary
+    val needsMore = sm.overBudget > 0 && !ui.settings.showAll
+    item("verdict") { Verdict(ui, r, actions) }
+    item("picks-header") {
+        SectionHeader("Blueprints to start with", count = r.picks.size.takeIf { it > 0 }, subtitle = if (needsMore) "${sm.overBudget} more need a bigger budget." else null)
+    }
+    if (r.picks.isEmpty()) item("picks") {
+        EmptyState(if (needsMore) "${sm.overBudget} picks need more. Grow the wallet with the guide’s stage plan, or look at what’s over budget." else "Try another system or check after the next hourly scan.",
+            title = if (needsMore) "Nothing profitable fits this budget yet" else "No starter blueprint turns a profit at today’s prices", icon = EchelonIcons.Plan,
+            action = if (needsMore) ({ SecondaryButton("Show picks over budget", { actions.settings(ui.settings.copy(showAll = true)) }) }) else null)
+    }
+    else item("picks") {
+        val c = Echelon.colors
+        EchelonCard(padding = false) {
+            r.picks.forEachIndexed { i, p ->
+                if (i > 0) Hairline()
+                val open = ui.open == p.bp
+                ListRow(
+                    title = p.name,
+                    supporting = "${pct(p.margin)} margin · pays back in ${payback(p.payback)} · ${short(p.invest)} to start",
+                    meta = listOfNotNull(p.cat, p.plan?.let { "$it’s plan" }, if (!p.affordable) "Over budget" else null, if (p.missing.isNotEmpty()) "Needs skills" else null, p.owned).joinToString(" · "),
+                    trailing = {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("+${short(p.profitDay)}", style = Echelon.type.num, color = if (p.affordable) c.ok else c.textFaint)
+                            Text("ISK/day", style = Echelon.type.label, color = c.textMuted)
+                        }
+                    },
+                    onClick = { actions.open(if (open) null else p.bp) },
+                )
+            }
         }
     }
-    val r = ui.result
-    val developing = rememberWasLoading(r == null)
-    when {
-        ui.problem != null -> ErrorState("Couldn’t price blueprints", ui.problem, action = { SecondaryButton("Try again", actions.retry) })
-        r == null -> SkeletonRows(rows = 5, label = "Pricing starter blueprints…")
-        !r.ready -> EmptyState("The hourly pipeline prices starter blueprints on its next run.", title = "No blueprint prices yet", icon = EchelonIcons.Plan)
-        else -> Developed(developing) { Results(ui, r, actions) }
+    item("wing") { CollapsibleSection("Wing build plan", count = r.wing.count { it.chosen.isNotEmpty() }) { WingPlan(r) } }
+    r.guide?.let { g -> item("guide") { CollapsibleSection("Build guide") { GuideCard(g) } } }
+    val facilities = r.facilities.build.map { "Build" to it } + r.facilities.research.map { "Research (ME)" to it }
+    item("facilities") {
+        CollapsibleSection("Facilities", count = facilities.size) {
+            val c = Echelon.colors
+            Text("NPC stations in high-sec within 10 jumps; a lower index means cheaper jobs", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            EchelonCard(padding = false) {
+                if (facilities.isEmpty()) Text("No high-sec NPC station with these services within 10 jumps.", Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                facilities.forEachIndexed { i, (kind, f) ->
+                    if (i > 0) Hairline()
+                    ListRow(f.station, supporting = "$kind · ${if (f.jumps > 0) plural(f.jumps, "jump") else "here"} · index ${pct(f.index)} · job tax ${pct(f.tax)}", leading = { SecurityBadge(f.system.sec) }, supportingLines = 2)
+                }
+            }
+        }
+    }
+    item("library") {
+        CollapsibleSection("My blueprints", count = r.library.me?.size) {
+            Text("A blueprint that matches a pick skips its purchase and uses its own ME and TE", style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted)
+            EchelonCard {
+                LibraryBlock(ui.pilotName, r.library.me, ui.names)
+                if (ui.mateName.isNotEmpty()) { Hairline(Modifier.padding(vertical = Spacing.sm)); LibraryBlock(ui.mateName, r.library.mate, ui.names) }
+            }
+        }
     }
 }
 
+/** The best pick under the current sort, how much of the catalogue fits, who builds what, and where jobs are cheaper. */
 @Composable
-private fun Results(ui: BuildUi, r: BuildResult, actions: BuildActions) {
+private fun Verdict(ui: BuildUi, r: BuildResult, actions: BuildActions) {
     val c = Echelon.colors
     val sm = r.summary
-    PrimaryPanel {
-        StatRow {
-            StatTile("Fit your budget", sm.fit.toDouble(), Modifier.weight(1f), note = "of ${plural(sm.of, "blueprint")}")
-            StatTile("Best profit", null, Modifier.weight(1f), display = sm.best?.let { "+${short(it)}" } ?: "—", note = "ISK/day", tone = Tone.Ok)
-            StatTile("Build index", null, Modifier.weight(1f), display = pct(sm.buildIndex), note = sm.buildIn?.let { "at $it" })
+    val p = r.picks.firstOrNull()
+    PrimaryPanel(Modifier.fillMaxWidth(), compact = true) {
+        Text("Best pick", style = Echelon.type.overline, color = c.textMuted)
+        if (p == null) Text("Nothing to build with these settings yet.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(p.name, Modifier.weight(1f), style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("+${short(p.profitDay)}", style = Echelon.type.numStrip, color = if (p.affordable) c.ok else c.textFaint)
+                    Text("ISK/day", style = Echelon.type.label, color = c.textMuted)
+                }
+            }
+            Text("${pct(p.margin)} margin · pays back in ${payback(p.payback)} · ${short(p.invest)} to start", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
-        Text((if (sm.known) "${if (sm.alpha) "Alpha" else "Omega"} clone with ${plural(sm.build, "build slot")} and ${plural(sm.science, "research slot")}." else "Connect ${ui.pilotName} to plan with real skills, slots and wallet.") +
-            " Jobs cost ${pct(sm.jobTax)} in tax, selling ${pct(sm.salesTax + sm.brokerFee)} in fees.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        Text("${sm.fit} of ${plural(sm.of, "blueprint")} fit your budget · build index ${pct(sm.buildIndex)}${sm.buildIn?.let { " at $it" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = c.text)
+        val builders = r.wing.filter { it.chosen.isNotEmpty() }
+        if (builders.isNotEmpty()) Text(builders.joinToString("; ") { w -> "${w.name} builds ${w.chosen.joinToString(" and ") { it.name }}" }, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         sm.cheaper?.let { ch -> Text("Building in ${ch.system} (${plural(ch.jumps, "jump")}) is cheaper: ${pct(ch.index)} index instead of ${pct(ch.here)} here.", style = MaterialTheme.typography.bodySmall, color = c.warn) }
+        Text((if (sm.known) "${if (sm.alpha) "Alpha" else "Omega"} clone with ${plural(sm.build, "build slot")} and ${plural(sm.science, "research slot")}." else "Connect ${ui.pilotName} to plan with real skills, slots and wallet.") +
+            " Jobs cost ${pct(sm.jobTax)} in tax, selling ${pct(sm.salesTax + sm.brokerFee)} in fees.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+        if (p != null) SecondaryButton("Trip plan and materials", { actions.open(p.bp) }, Modifier.fillMaxWidth().padding(top = Spacing.xs))
     }
-    // Who builds what.
-    SectionHeader("Wing build plan")
+}
+
+/** Who builds what: the wing's picks split so the two pilots don't undercut each other. */
+@Composable
+private fun WingPlan(r: BuildResult) {
+    val c = Echelon.colors
     EchelonCard {
         val builders = r.wing.filter { it.chosen.isNotEmpty() }
         Text(if (builders.isEmpty()) "Nothing fits the wing’s wallets with today’s prices yet." else builders.joinToString(", ") { w -> "${w.name} builds ${w.chosen.joinToString(" and ") { if (it.owned) "${it.name} (owns the blueprint)" else it.name }}" } +
@@ -182,45 +279,13 @@ private fun Results(ui: BuildUi, r: BuildResult, actions: BuildActions) {
                 style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
     }
-    SectionHeader("Blueprints to start with", subtitle = "Best first. Tap one for its trip plan and material bill." + if (sm.overBudget > 0 && !ui.settings.showAll) " ${sm.overBudget} more need a bigger budget." else "")
-    if (r.picks.isEmpty()) EmptyState(if (sm.overBudget > 0 && !ui.settings.showAll) "${sm.overBudget} picks need more. Grow the wallet with the guide’s stage plan, or look at what’s over budget." else "Try another system or check after the next hourly scan.",
-        title = if (sm.overBudget > 0 && !ui.settings.showAll) "Nothing profitable fits this budget yet" else "No starter blueprint turns a profit at today’s prices", icon = EchelonIcons.Plan,
-        action = if (sm.overBudget > 0 && !ui.settings.showAll) ({ SecondaryButton("Show picks over budget", { actions.settings(ui.settings.copy(showAll = true)) }) }) else null)
-    else EchelonCard(padding = false) {
-        r.picks.forEachIndexed { i, p ->
-            if (i > 0) Hairline()
-            val open = ui.open == p.bp
-            ListRow(
-                title = p.name,
-                supporting = "${pct(p.margin)} margin · pays back in ${payback(p.payback)} · ${short(p.invest)} to start",
-                meta = listOfNotNull(p.cat, p.plan?.let { "$it’s plan" }, if (!p.affordable) "Over budget" else null, if (p.missing.isNotEmpty()) "Needs skills" else null, p.owned).joinToString(" · "),
-                trailing = { Text("+${short(p.profitDay)}", style = Echelon.type.num, color = if (p.affordable) c.ok else c.textFaint) },
-                onClick = { actions.open(if (open) null else p.bp) }, supportingLines = 2,
-            )
-            AnimatedVisibility(open) { PickDetail(p, ui) }
-        }
-    }
-    r.guide?.let { g -> Guide(g, sm) }
-    SectionHeader("Facilities", subtitle = "NPC stations in high-sec within 10 jumps; a lower index means cheaper jobs")
-    EchelonCard(padding = false) {
-        val all = r.facilities.build.map { "Build" to it } + r.facilities.research.map { "Research (ME)" to it }
-        if (all.isEmpty()) Text("No high-sec NPC station with these services within 10 jumps.", Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-        all.forEachIndexed { i, (kind, f) ->
-            if (i > 0) Hairline()
-            ListRow(f.station, supporting = "$kind · ${if (f.jumps > 0) plural(f.jumps, "jump") else "here"} · index ${pct(f.index)} · job tax ${pct(f.tax)}", leading = { SecurityBadge(f.system.sec) }, supportingLines = 2)
-        }
-    }
-    SectionHeader("My blueprints", subtitle = "A blueprint that matches a pick skips its purchase and uses its own ME and TE")
-    EchelonCard {
-        LibraryBlock(ui.pilotName, r.library.me, ui.names)
-        if (ui.mateName.isNotEmpty()) { Hairline(Modifier.padding(vertical = Spacing.sm)); LibraryBlock(ui.mateName, r.library.mate, ui.names) }
-    }
 }
 
+/** A pick's figures, flags, research, market, material bill and trip plan. */
 @Composable
-private fun PickDetail(p: Pick, ui: BuildUi) {
+private fun PickDetail(p: Pick, ui: BuildUi, actions: BuildActions) {
     val c = Echelon.colors
-    Column(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    PlanDetailSheet(p.name, onDismiss = { actions.open(null) }, subtitle = listOfNotNull(p.cat.ifEmpty { null }, "${pct(p.margin)} margin", if (!p.affordable) "over budget" else null).joinToString(" · ")) {
         StatRow {
             StatTile("Profit", null, Modifier.weight(1f), display = "+${short(p.profitDay)}", note = "ISK/day", tone = Tone.Ok)
             StatTile("Pays back", null, Modifier.weight(1f), display = if (p.payback < 1) "<1" else "%.1f".format(java.util.Locale.US, p.payback), note = "days")
@@ -257,9 +322,8 @@ private fun PickDetail(p: Pick, ui: BuildUi) {
 }
 
 @Composable
-private fun Guide(g: Guide, sm: BuildSummary) {
+private fun GuideCard(g: Guide) {
     val c = Echelon.colors
-    SectionHeader("Build guide")
     EchelonCard {
         Text(g.stage, style = MaterialTheme.typography.titleMedium, color = c.text)
         ProgressBar(((g.wallet ?: 0.0) / g.goal).toFloat().coerceIn(0f, 1f), Modifier.fillMaxWidth().padding(vertical = Spacing.xs))
