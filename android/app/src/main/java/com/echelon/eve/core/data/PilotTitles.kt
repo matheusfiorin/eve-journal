@@ -23,7 +23,7 @@ import kotlin.coroutines.cancellation.CancellationException
 sealed interface PilotTitle {
     /** The skill groups aren't known yet: show nothing (never a provisional "Rookie"), as ui/state.js summary(). */
     data object Loading : PilotTitle
-    /** No skills to read, or the planner failed: no title for this pilot. */
+    /** The skills are unknown, or the planner failed: no title for this pilot. */
     data object None : PilotTitle
     /** "Veteran Industrialist", with the SP per role, strongest first. */
     data class Known(val title: String, val roles: List<PilotRole>) : PilotTitle
@@ -46,7 +46,8 @@ class PilotTitles(private val groups: suspend () -> JsonArray?, private val brid
     }
 
     suspend fun of(skills: Skills?): PilotTitle {
-        if (skills == null || skills.skills.isEmpty()) return PilotTitle.None
+        // An empty skill list still has a title ("Rookie Capsuleer"), as on the website; only unknown skills have none.
+        if (skills == null) return PilotTitle.None
         mutex.withLock { memo[skills] }?.let { return it }
         // A failing groups source is the same as groups not known yet: Loading, and the next call tries again.
         val known = try { groups() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }

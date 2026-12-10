@@ -54,12 +54,13 @@ class PilotTitlesTest {
         assertEquals("Veteran Industrialist", (titles.of(veteran) as PilotTitle.Known).title)
     }
 
-    @Test fun noSkillsIsNone() = runTest {
+    @Test fun unknownSkillsAreNoneAndNoSkillsAreACapsuleer() = runTest {
         val titles = titles()
         assertEquals(PilotTitle.None, titles.of(null))
-        assertEquals(PilotTitle.None, titles.of(Skills()))
         assertEquals(0, groupCalls)
         assertEquals(0, bridgeCalls)
+        // tests/model.test.js: {total_sp:0, skills:[]} reads "Rookie Capsuleer" on the website.
+        assertEquals("Rookie Capsuleer", (titles.of(Skills()) as PilotTitle.Known).title)
     }
 
     @Test fun theSameSkillsAskTheBridgeOnce() = runTest {
