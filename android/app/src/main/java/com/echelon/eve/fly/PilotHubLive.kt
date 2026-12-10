@@ -192,8 +192,10 @@ fun clonesRow(clones: ClonesInfo?, synchronizing: Int, now: Long): RowLive? {
     if (count == 0) return RowLive(supporting = "No jump clones")
     val left = cloneJumpReadyAt(clones.lastCloneJumpDate, synchronizing)?.minus(now)
     val supporting = plural(count, "jump clone")
-    return if (left == null || left <= 0) RowLive(supporting, "Jump ready", Tone.Ok, "Clone jump ready")
-    else RowLive(supporting, "Jump in ${duration(left / 1000.0)}", Tone.Neutral, "Clone jump in ${spokenDuration(left)}")
+    if (left == null || left <= 0) return RowLive(supporting, "Jump ready", Tone.Ok, "Clone jump ready")
+    // Minutes rounded up, as the clones screen's cooldown line (cloneCooldownText) counts them.
+    val up = (left + 59_999) / 60_000 * 60_000
+    return RowLive(supporting, "Jump in ${duration(up / 1000.0)}", Tone.Neutral, "Clone jump in ${spokenDuration(up)}")
 }
 
 /** Wallet: the balance in short form ("1.2B ISK"). */
@@ -248,24 +250,24 @@ fun jobsRow(jobs: List<IndustryJob>?, now: Long): RowLive? {
     }
 }
 
-/** EVE Mail: "4 unread" in the accent tone, over the headers the Worker kept (as the mail screen counts them). */
+/** EVE Mail: "4 unread" in the info tone (accent is kept for what is selected), over the headers the Worker kept (as the mail screen counts them). */
 fun mailRow(box: MailBox?): RowLive? {
     box ?: return null
     val unread = box.mails.count { !it.read }
     if (unread == 0) return RowLive(supporting = "No unread mail")
-    return RowLive(null, "$unread unread", Tone.Accent, plural(unread, "unread mail"))
+    return RowLive(null, "$unread unread", Tone.Info, plural(unread, "unread mail"))
 }
 
 /**
  * Calendar: the next event that has not ended, in EVE time as the calendar screen shows it ("Tomorrow 19:00 · Fleet"),
- * and how soon it starts ("in 2h 10m"), "Now" while it runs.
+ * and how soon it starts ("in 2h 10m"), "Now" in the ok tone while it runs (as the calendar screen tags it).
  */
 fun calendarRow(book: CalendarBook?, now: Long): RowLive? {
     book ?: return null
     val next = upcoming(book, now).firstOrNull { !it.gone } ?: return RowLive(supporting = "No upcoming events")
     val day = dayName(Instant.ofEpochMilli(next.startMillis).atZone(ZoneOffset.UTC).toLocalDate(), now)
     val supporting = "$day ${eveTime(next.startMillis)} · ${next.title.ifBlank { "Event" }}"
-    if (next.isLive(now)) return RowLive(supporting, "Now", Tone.Accent, "Happening now")
+    if (next.isLive(now)) return RowLive(supporting, "Now", Tone.Ok, "Happening now")
     // startsIn rounds up to the minute; say the same minute aloud.
     val left = (next.startMillis - now + 59_999) / 60_000 * 60_000
     return RowLive(supporting, startsIn(next, now), Tone.Neutral, "Starts in ${spokenDuration(left)}")

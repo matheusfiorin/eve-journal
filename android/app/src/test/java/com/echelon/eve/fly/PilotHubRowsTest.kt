@@ -61,6 +61,7 @@ class PilotHubRowsTest {
         assertEquals(RowLive("2 jump clones", "Jump in 4h", Tone.Neutral, "Clone jump in 4 hours"), clonesRow(clones, 0, now))
         assertEquals("Infomorph Synchronizing V takes 5 hours off", "Jump ready", clonesRow(clones, 5, now)?.value)
         assertEquals(Tone.Ok, clonesRow(clones.copy(lastCloneJumpDate = null), 0, now)?.tone)
+        assertEquals("minutes round up, as the screen's cooldown line", "Jump in 3h 12m", clonesRow(clones.copy(lastCloneJumpDate = iso(now - 20 * hour - 48 * 60_000 - 30_000)), 0, now)?.value)
         assertEquals(RowLive(supporting = "No jump clones"), clonesRow(ClonesInfo(), 0, now))
         assertNull(clonesRow(null, 0, now))
     }
@@ -96,7 +97,7 @@ class PilotHubRowsTest {
 
     @Test fun mailCountsTheUnread() {
         fun mail(id: Long, read: Boolean) = MailHeader(id, 1, "Subject $id", "2026-12-19T10:00:00Z", listOf(1), read)
-        assertEquals(RowLive(null, "2 unread", Tone.Accent, "2 unread mails"), mailRow(MailBox(listOf(mail(1, false), mail(2, false), mail(3, true)), emptyList(), emptyList())))
+        assertEquals(RowLive(null, "2 unread", Tone.Info, "2 unread mails"), mailRow(MailBox(listOf(mail(1, false), mail(2, false), mail(3, true)), emptyList(), emptyList())))
         assertEquals(RowLive(supporting = "No unread mail"), mailRow(MailBox(listOf(mail(3, true)), emptyList(), emptyList())))
         assertNull(mailRow(null))
     }
@@ -108,7 +109,7 @@ class PilotHubRowsTest {
         val book = CalendarBook(listOf(event(1, now - 2 * hour, "Over", 30), event(3, now + hour, "Deleted", gone = true), fleet))
         assertEquals(RowLive("Tomorrow 19:00 · Fleet", "in 1d 9h", Tone.Neutral, "Starts in 1 day 9 hours"), calendarRow(book, now))
         val live = calendarRow(CalendarBook(listOf(event(4, now - 10 * 60_000, "Mining op", 60))), now)!!
-        assertEquals(RowLive("Today 09:50 · Mining op", "Now", Tone.Accent, "Happening now"), live)
+        assertEquals(RowLive("Today 09:50 · Mining op", "Now", Tone.Ok, "Happening now"), live)
         assertEquals(RowLive(supporting = "No upcoming events"), calendarRow(CalendarBook(emptyList()), now))
         assertNull(calendarRow(null, now))
     }
