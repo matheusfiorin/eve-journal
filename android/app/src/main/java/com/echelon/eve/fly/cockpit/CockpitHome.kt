@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -21,11 +19,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.core.wing.WingSession
 import com.echelon.eve.fly.fly
@@ -43,7 +45,6 @@ import com.echelon.eve.ui.motion.sharedContainer
 import com.echelon.eve.ui.motion.sharedText
 import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
-import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Press
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
@@ -88,34 +89,37 @@ fun CockpitHome(ctx: ScreenContext, rest: List<SubScreen>) {
 }
 
 /**
- * The strip under the top bar: one 48 dp target per shortcut, side by side, a hairline under them. Each opens its screen
- * (the shortcut's container and title morph into it); Timers shows how many run, Wing a live dot while a session runs.
+ * The strip under the top bar: the shortcuts side by side in equal cells, a hairline between two cells and under them,
+ * text only. Each opens its screen (the shortcut's container and title morph into it); Timers says how many run, Wing
+ * shows a live dot while a session runs.
  */
 @Composable
 fun CockpitShortcuts(items: List<CockpitShortcut>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     if (items.isEmpty()) return
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Layout.gutter), horizontalArrangement = Arrangement.spacedBy(Layout.itemGap)) {
-            items.forEach { s -> ShortcutItem(s, { onOpen(s.key) }, Modifier.weight(1f)) }
+        Row(Modifier.fillMaxWidth()) {
+            items.forEachIndexed { i, s -> ShortcutItem(s, { onOpen(s.key) }, Modifier.weight(1f), divider = i < items.lastIndex) }
         }
         Hairline()
     }
 }
 
 @Composable
-private fun ShortcutItem(s: CockpitShortcut, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ShortcutItem(s: CockpitShortcut, onClick: () -> Unit, modifier: Modifier = Modifier, divider: Boolean = false) {
     val c = Echelon.colors
     val key = subKey(Destination.Fly, s.key)
     val interaction = remember { MutableInteractionSource() }
+    val rule = c.line
     Row(
-        modifier.heightIn(min = Dimens.touch).sharedContainer(key).clip(RoundedCornerShape(Radii.control)).pressScale(interaction, Press.scale)
+        modifier.drawBehind {
+            if (divider) { val x = if (layoutDirection == LayoutDirection.Ltr) size.width - .5f else .5f; drawLine(rule, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()) }
+        }.heightIn(min = Dimens.touch).sharedContainer(key).clip(RoundedCornerShape(Radii.control)).pressScale(interaction, Press.scale)
             .clickable(interaction, ripple(color = c.accent), onClickLabel = "Open ${s.title}", role = Role.Button, onClick = onClick)
-            .padding(horizontal = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(s.icon, null, Modifier.size(Dimens.iconSmall), tint = c.accentStrong)
-        Text(s.title, Modifier.sharedText("$key:title"), style = Echelon.type.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        s.count?.let { n -> Text("· $n", Modifier.semantics { contentDescription = "$n running" }, style = Echelon.type.numSmall, color = c.textMuted, maxLines = 1) }
+        Text(s.title, Modifier.weight(1f, fill = false).sharedText("$key:title"), style = Echelon.type.bodyDense, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        s.count?.let { n -> Text("$n running", style = Echelon.type.numSmall, color = c.textFaint, maxLines = 1) }
         if (s.live) StatusDot(Tone.Ok, Modifier.semantics { contentDescription = "session running" }, live = true)
     }
 }

@@ -72,6 +72,9 @@ fun stateLabel(state: String): String = when (state.lowercase()) {
     else -> "Online"
 }
 
+/** A state as the module sheet offers it: a choice to make ("Overheat"), where the row's tag says what it is ("Overheated"). */
+fun stateChoice(state: String): String = if (stateLabel(state) == "Overheated") "Overheat" else stateLabel(state)
+
 private val RACKS = listOf("high" to "High slots", "mid" to "Mid slots", "low" to "Low slots", "rig" to "Rigs", "sub" to "Subsystems")
 fun rackTitle(slot: String?): String = RACKS.firstOrNull { it.first == slot }?.second ?: "Other"
 
@@ -82,6 +85,51 @@ fun racks(modules: List<ModuleStats>): List<Pair<String, List<ModuleStats>>> {
         .sortedBy { (slot, _) -> order.indexOf(slot).let { if (it < 0) order.size else it } }
         .map { (slot, list) -> rackTitle(slot) to list.sortedBy { it.index } }
 }
+
+/** One rack as the screen lists it: its fitted modules, then [empty] rows for the slots the hull still has free. */
+data class RackSection(val slot: String, val title: String, val use: Use, val modules: List<ModuleStats>, val empty: Int)
+
+private fun Slots.of(rack: String): Use = when (rack) { "high" -> high; "mid" -> mid; "low" -> low; "rig" -> rig; "sub" -> sub; else -> Use() }
+
+/** Every rack the hull has or the fit uses, high to subsystems; modules in no known rack come last, with no empty rows. */
+fun rackSections(s: FitStats): List<RackSection> {
+    val grouped = racks(s.modules).toMap()
+    val known = RACKS.map { (slot, title) ->
+        val use = s.slots.of(slot)
+        RackSection(slot, title, use, grouped[title].orEmpty(), (use.total.roundToInt() - use.used.roundToInt()).coerceAtLeast(0))
+    }.filter { it.modules.isNotEmpty() || it.empty > 0 }
+    return known + listOfNotNull(grouped["Other"]?.let { RackSection("other", "Other", Use(it.size.toDouble(), 0.0), it, 0) })
+}
+
+fun pickerTitle(kind: PickKind, rack: String?): String = when (kind) {
+    PickKind.Hull -> "New fit: pick a hull"
+    PickKind.Module -> "Fit the empty ${slotWord(rack.orEmpty())}"
+    PickKind.Drone -> "Add drones"
+}
+
+fun searchLabel(kind: PickKind): String = when (kind) { PickKind.Hull -> "Search ships"; PickKind.Module -> "Search modules"; PickKind.Drone -> "Search drones" }
+
+fun typeCount(n: Int): String = if (n == 1) "1 type" else "$n types"
+
+fun emptySlotText(rack: String): String = "Empty ${slotWord(rack)}"
+
+/** The drones section's second line: how many fly (the engine counts bandwidth and the five-drone limit) or that they stay in the bay. */
+fun droneText(d: DroneStats): String = when {
+    !d.active -> "Kept in the bay"
+    d.flying >= d.qty -> "In space"
+    d.flying > 0 -> "${d.flying} of ${d.qty} in space"
+    else -> "None can launch"
+}
+
+/** The drone sheet's count, where the drones are set to be: launched ones are in space, not in the bay. */
+fun droneQtyText(d: DroneStats): String = "×${d.qty} ${if (d.active) "in space" else "in the bay"}"
+
+/**
+ * What "Copy as EFT" says once the fit is on the clipboard. EFT here carries modules, charges and drones only: cargo a
+ * pasted fit had, and items EVE couldn't read ([partial]), are not in the text.
+ */
+fun copiedText(partial: Boolean): String =
+    "Fit copied, without cargo${if (partial) " or the items EVE couldn’t read" else ""}. Paste it into EVE’s fitting window (Import from clipboard)."
 
 fun offense(d: Damage): List<Figure> = buildList {
     add(Figure("Damage per second", "${dpsText(d.dps)} DPS"))
@@ -152,7 +200,7 @@ fun eftNote(result: EftResult): String? = when (result) {
     is EftResult.UnknownShip -> "EVE doesn’t know a ship called ${result.name}."
     EftResult.Offline -> OFFLINE
 }
-private const val OFFLINE = "EVE’s data couldn’t be read; check the connection."
+internal const val OFFLINE = "EVE’s data couldn’t be read; check the connection."
 
 fun leftOutText(names: List<String>): String? = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct().takeIf { it.isNotEmpty() }?.joinToString(", ", prefix = "Left out: ")
 
