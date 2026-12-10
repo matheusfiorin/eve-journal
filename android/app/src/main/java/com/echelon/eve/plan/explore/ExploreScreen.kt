@@ -253,7 +253,7 @@ private fun SystemRow(row: ExploreRow, ui: ExploreUi, now: Long, open: Boolean, 
                 meta = listOfNotNull(if (row.deadEnd) "Dead end" else null, row.visited?.let { "Visited ${agoShort(it, now)}" }, if (row.kills >= 1) plural(Math.round(row.kills).toInt(), "kill") else null).joinToString(" · ").ifEmpty { null },
                 leading = { SecurityBadge(row.system.sec) },
                 trailing = { Text("${row.score}", style = Echelon.type.num, color = if (row.score >= 50) c.ok else c.text) },
-                onClick = { actions.open(if (open) null else row.system.id) },
+                onClick = { actions.open(if (open) null else row.system.id) }, supportingLines = 2,
             )
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {

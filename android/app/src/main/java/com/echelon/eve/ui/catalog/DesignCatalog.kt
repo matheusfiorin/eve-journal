@@ -120,7 +120,7 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
             StatusDot(Tone.Ok, live = true); StatusDot(Tone.Warn); StatusDot(Tone.Neutral)
         }
         WingChip("Decxus", PilotColors.Decxus, "started ‘Gas site’", now - 180_000, now)
-        SectionHeader("Rows and cards")
+        SectionHeader("Rows and cards", count = 2)
         EchelonCard(padding = false) {
             ListRow("Jita", supporting = "The Forge · 3 jumps", meta = "Updated 4 min ago", leading = { SecurityBadge(0.946) }, onClick = {})
             Hairline()

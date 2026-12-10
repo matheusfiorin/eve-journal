@@ -166,7 +166,7 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
             r.brokers.forEachIndexed { i, h ->
                 if (i > 0) Hairline()
                 ListRow(h.hub, supporting = if (h.applied) "standing ${"%.1f".format(h.faction ?: 0.0)} with the faction, ${"%.1f".format(h.corp ?: 0.0)} with the corporation" else "standings not applied",
-                    trailing = { Text(pct(h.fee, 2), style = Echelon.type.num, color = c.text) })
+                    trailing = { Text(pct(h.fee, 2), style = Echelon.type.num, color = c.text) }, supportingLines = 2)
             }
         }
     }
@@ -193,7 +193,7 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                     ListRow(name(h.type, h.name), supporting = "${h.from.systemName} ${jumpsText(h.toA)} → ${h.to.systemName} +${h.ab} j · ${"%,d".format(h.units)} units",
                         meta = "Invest ${short(h.invest)} · +${short(h.profit)}${if (h.whole) " · whole budget" else ""}",
                         trailing = { Column(horizontalAlignment = Alignment.End) { Text(short(h.perJump), style = Echelon.type.num, color = c.ok); Text("ISK/jump", style = Echelon.type.label, color = c.textMuted) } },
-                        onClick = { actions.open(if (ui.open == h.key) null else h.key) })
+                        onClick = { actions.open(if (ui.open == h.key) null else h.key) }, supportingLines = 2)
                     AnimatedVisibility(ui.open == h.key) {
                         Detail {
                             KeyValueRow("Cargo", "${"%,d".format(h.units)} units · ${"%,d".format(Math.round(h.m3))} m³")
@@ -215,7 +215,7 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                     if (i > 0) Hairline()
                     ListRow(name(t.type, t.name), supporting = "${t.at.systemName} ${jumpsText(t.jumps)} · ${short(t.buy)} → ${short(t.sell)} · ${pct(t.margin)} margin",
                         trailing = { Column(horizontalAlignment = Alignment.End) { Text("~${short(t.daily)}", style = Echelon.type.num, color = c.ok); Text("per day", style = Echelon.type.label, color = c.textMuted) } },
-                        onClick = { actions.open(if (ui.open == t.key) null else t.key) })
+                        onClick = { actions.open(if (ui.open == t.key) null else t.key) }, supportingLines = 2)
                     AnimatedVisibility(ui.open == t.key) {
                         Detail {
                             Fact("Station", t.at.station)
@@ -239,7 +239,7 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                         ListRow(name(b.type, b.name), supporting = "${pct(b.margin)} margin · sells at ${b.at.systemName}${b.jumps?.let { " ${jumpsText(it)}" } ?: ""}",
                             meta = "Materials ${short(b.materials)} · job ${short(b.job)}",
                             trailing = { Text("${if (b.profit > 0) "+" else ""}${short(b.profit)}", style = Echelon.type.num, color = if (b.profit > 0) c.ok else c.danger) },
-                            onClick = { actions.open(if (ui.open == b.key) null else b.key) })
+                            onClick = { actions.open(if (ui.open == b.key) null else b.key) }, supportingLines = 2)
                         AnimatedVisibility(ui.open == b.key) {
                             Detail {
                                 KeyValueRow("Materials", format(b.materials, Kind.Isk)); KeyValueRow("Job cost", format(b.job, Kind.Isk)); KeyValueRow("Revenue", format(b.revenue, Kind.Isk))
@@ -277,7 +277,7 @@ private fun MyOrders(pilotName: String, o: OrdersState, name: (Long, String?) ->
                 trailing = { Column(horizontalAlignment = Alignment.End) {
                     RollingNumber(r.price, kind = Kind.Isk, style = Echelon.type.num, color = if (r.state == "outbid") c.danger else c.text)
                     Text("${"%,d".format(r.remain)} of ${"%,d".format(r.total)} left", style = Echelon.type.label, color = c.textMuted)
-                } })
+                } }, supportingLines = 2)
         }
     }
     v.history?.let { h ->
@@ -289,7 +289,7 @@ private fun MyOrders(pilotName: String, o: OrdersState, name: (Long, String?) ->
             h.rows.forEachIndexed { i, r ->
                 if (i > 0) Hairline()
                 ListRow(name(r.type, r.name), supporting = "${if (r.buy) "Buy" else "Sell"} · ${r.issued.take(10)} · ${"%,d".format(r.traded)} of ${"%,d".format(r.total)} traded",
-                    trailing = { Tag(r.outcome.replaceFirstChar { it.uppercase() }) })
+                    trailing = { Tag(r.outcome.replaceFirstChar { it.uppercase() }) }, supportingLines = 2)
             }
         }
     }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -43,6 +44,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.remember
 import com.echelon.eve.ui.motion.motionSpec
 import com.echelon.eve.ui.motion.rememberHaptics
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.PilotColors
 import com.echelon.eve.ui.theme.Radii
@@ -62,7 +64,7 @@ fun Tone.soft(): Color = Echelon.colors.let { c -> when (this) { Tone.Neutral ->
 fun Tag(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral) {
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.chip)
-    Box(modifier.height(20.dp).clip(shape).background(tone.soft()).border(1.dp, if (tone == Tone.Neutral) c.lineStrong else tone.color().copy(alpha = .4f), shape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = Dimens.tag).clip(shape).background(tone.soft()).border(1.dp, if (tone == Tone.Neutral) c.lineStrong else tone.color().copy(alpha = .4f), shape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
         Text(text, style = Echelon.type.chip, color = tone.color(), maxLines = 1)
     }
 }
