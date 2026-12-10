@@ -1,8 +1,9 @@
 #!/bin/sh
 # A stand-in for the Maestro CLI in tests/android-e2e-runner.test.js: the flow "passes" with FAKE_MAESTRO_EXIT (default 0)
-# and appends FAKE_SERVER_LINE to the fake backend's log, as the app's requests would. FAKE_MAESTRO_SECONDS: how long it runs.
+# and appends FAKE_SERVER_LINE to the fake backend's log, as the app's requests would. FAKE_MAESTRO_SECONDS: how long it runs
+# (0.3 s by default: the real CLI takes seconds to install its driver, and the runner looks for the app meanwhile).
 echo "fake maestro $*"
 echo "maestro $*" >> "$FAKE_SERVER_LOG.calls"
-[ -n "$FAKE_MAESTRO_SECONDS" ] && sleep "$FAKE_MAESTRO_SECONDS"
+sleep "${FAKE_MAESTRO_SECONDS:-0.3}"
 [ -n "$FAKE_SERVER_LINE" ] && echo "2026-12-08T10:00:00.000Z $FAKE_SERVER_LINE" >> "$FAKE_SERVER_LOG"
 exit "${FAKE_MAESTRO_EXIT:-0}"

@@ -8,7 +8,7 @@ import {mkdir, mkdtemp, readFile, readdir, rm, writeFile} from 'node:fs/promises
 import {tmpdir} from 'node:os';
 import {delimiter, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {annotations, artifacts, deviceAttempt, failed, flowInfo, forbiddenHosts, judge, postChecks, resetBackend, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
+import {annotations, artifacts, deviceAttempt, failed, flowInfo, forbiddenHosts, inForeground, judge, postChecks, prepareChrome, resetBackend, runFlows, serverLogMissing, summary} from '../android/e2e/run.mjs';
 import {startServer} from '../android/e2e/server.mjs';
 
 test('flowInfo reads the tags of the config header, inline or as a list', () => {
@@ -186,10 +186,20 @@ const clean = {
   'flows/navigation/attempt-1/maestro.txt': 'Flow passed\n',
 };
 
-test('postChecks passes a clean run: no unknown path, no E2E-BLOCKED, no forbidden host', async t => {
+test('postChecks passes a clean run: no unknown path, no E2E-BLOCKED, no forbidden host, no server error', async t => {
   const checks = await postChecks(await outDir(t, clean), FORBIDDEN);
-  assert.deepEqual(checks.map(c => [c.name, c.ok, c.detail]), [['unknown-paths', true, null], ['e2e-blocked', true, null], ['forbidden-hosts', true, null]]);
+  assert.deepEqual(checks.map(c => [c.name, c.ok, c.detail]), [['unknown-paths', true, null], ['e2e-blocked', true, null], ['forbidden-hosts', true, null], ['backend-errors', true, null]]);
   assert.equal(failed([], checks), false);
+});
+
+// A route the fake backend knows but refuses or breaks on (the wing socket's old 503 kept the app on "Reconnecting" and
+// no check saw it). 599 is the unknown-paths check's; a 4xx can be the flow's own point (a refused sign-in code).
+test('postChecks fails the run when the fake backend answered a 5xx other than 599, naming each request once', async t => {
+  const out = await outDir(t, {...clean, 'server.log': ['2026-12-09T01:24:04.448Z GET /api/wing/socket 503', '2026-12-09T01:24:07.599Z GET /api/wing/socket 503',
+    '2026-12-09T01:24:08.000Z POST /api/journal 500 pilot=2124810474', '2026-12-09T01:24:09.000Z GET /api/new-thing 599', '2026-12-09T01:24:10.000Z GET /api/session 401', ''].join('\n')});
+  const c = (await postChecks(out, FORBIDDEN)).find(x => x.name === 'backend-errors');
+  assert.deepEqual([c.ok, c.detail], [false, 'The fake backend answered with a server error: GET /api/wing/socket 503, POST /api/journal 500']);
+  assert.equal(failed([results[0]], [c]), true);
 });
 
 test('postChecks fails the run when the fake backend logged an unknown path, even if every flow passed (FR-003)', async t => {
@@ -286,4 +296,54 @@ test('deviceAttempt closes system dialogs (a busy launcher\'s "isn\'t responding
   const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).split('\n');
   const close = calls.indexOf('adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'), maestro = calls.findIndex(c => c.startsWith('maestro test'));
   assert.ok(close >= 0 && close < maestro, calls.join('\n'));
+});
+
+// The demo video must open on the app, not on the home screen while Maestro installs its driver (a launcher with its
+// long-press menu open was 10 s of the haul-route demo). Each attempt starts from a stopped app on a clean home screen,
+// and the recorder waits until the app is the resumed activity.
+const RECORD = 'adb shell screenrecord', FOREGROUND = 'adb shell dumpsys activity activities';
+// Chrome's first-run screen ("Welcome to Chrome") opened inside the sign-in Custom Tab. google_apis is a userdebug
+// image, where Chrome reads its flags from /data/local/tmp/chrome-command-line; the first word is a placeholder argv[0].
+test('prepareChrome switches Chrome\'s first-run screen off with its command-line file, then restarts Chrome', unix, async t => {
+  const out = await device(t, {});
+  await prepareChrome();
+  const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).trim().split('\n');
+  assert.deepEqual(calls, ['adb root', 'adb wait-for-device',
+    'adb shell echo \'_ --disable-fre --no-default-browser-check --no-first-run\' > /data/local/tmp/chrome-command-line && chmod 644 /data/local/tmp/chrome-command-line',
+    'adb shell am set-debug-app --persistent com.android.chrome', 'adb shell am force-stop com.android.chrome']);
+});
+test('inForeground reads the resumed activity, not any line that names the app', () => {
+  const resumed = app => `  topResumedActivity=ActivityRecord{9f1c3a0 u0 ${app} t13}\n`;
+  assert.equal(inForeground(resumed('com.echelon.eve.e2e/com.echelon.eve.MainActivity')), true);
+  assert.equal(inForeground('    mResumedActivity: ActivityRecord{9f1c3a0 u0 com.echelon.eve.e2e/com.echelon.eve.MainActivity t13}\n'), true);
+  // Chrome's Custom Tab in front, the app paused behind it; and the debug variant's id is another app.
+  assert.equal(inForeground(`${resumed('com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity')}  mLastPausedActivity: ActivityRecord{1 u0 com.echelon.eve.e2e/com.echelon.eve.MainActivity t13}\n`), false);
+  assert.equal(inForeground(resumed('com.echelon.eve.e2e.debug/com.echelon.eve.MainActivity')), false);
+  assert.equal(inForeground(resumed('com.google.android.apps.nexuslauncher/.NexusLauncherActivity')), false);
+});
+test('deviceAttempt starts each attempt from a stopped app on the home screen, before Maestro', unix, async t => {
+  const out = await device(t, {FAKE_MAESTRO_EXIT: '0', FAKE_SERVER_LINE: ''});
+  await deviceAttempt({name: 'haul-route', tags: ['demo'], demo: true, expect: [], file: '/flows/haul-route.yaml'}, 2, {out});
+  const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).split('\n'), maestro = calls.findIndex(c => c.startsWith('maestro test'));
+  const stop = calls.indexOf('adb shell am force-stop com.echelon.eve.e2e'), home = calls.indexOf('adb shell input keyevent KEYCODE_HOME');
+  assert.ok(stop >= 0 && home > stop && home < maestro, calls.join('\n'));
+});
+
+test('deviceAttempt records only once the app is in the foreground', unix, async t => {
+  const out = await device(t, {FAKE_MAESTRO_EXIT: '0', FAKE_SERVER_LINE: '', FAKE_MAESTRO_SECONDS: '1.5', FAKE_APP_SHOWN_AFTER: '3'});
+  const a = await deviceAttempt({name: 'haul-route', tags: ['demo'], demo: true, expect: [], file: '/flows/haul-route.yaml'}, 1, {out});
+  assert.equal(a.ok, true);
+  const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).split('\n');
+  const record = calls.findIndex(c => c.startsWith(RECORD)), polls = calls.filter(c => c === FOREGROUND).length;
+  // The stand-in shows the app on its third look; the recorder starts after it, not before.
+  assert.ok(polls >= 3 && record > calls.lastIndexOf(FOREGROUND), calls.join('\n'));
+});
+
+test('deviceAttempt still records an app that never comes to the front, once the wait runs out', unix, async t => {
+  const out = await device(t, {FAKE_MAESTRO_EXIT: '1', FAKE_SERVER_LINE: '', FAKE_MAESTRO_SECONDS: '1.5', FAKE_APP_SHOWN_AFTER: '1000'});
+  const a = await deviceAttempt({name: 'sign-in', tags: [], demo: false, expect: [], file: '/flows/sign-in.yaml'}, 1, {out, foregroundWaitMs: 400});
+  assert.equal(a.ok, false);
+  const calls = (await readFile(join(out, 'server.log.calls'), 'utf8')).split('\n');
+  assert.ok(calls.some(c => c.startsWith(RECORD)), calls.join('\n'));
+  assert.ok((await readdir(join(out, a.dir))).includes('screen.mp4'));
 });

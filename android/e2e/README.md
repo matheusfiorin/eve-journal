@@ -10,9 +10,13 @@ it are in [docs/briefs/android-e2e-ci.md](../../docs/briefs/android-e2e-ci.md).
 - `server.mjs`: the fake backend on `127.0.0.1:8787` (the host's loopback only, so nothing on the network reaches it),
   which the emulator reaches at `http://10.0.2.2:8787`. It serves the
   Worker API at `/` and stands in for ESI, the image server, EVE-Scout and zKillboard under `/_esi/`, `/_images/`,
-  `/_evescout/` and `/_zkill/`. A path it does not know answers 599 and is written to `out/unknown-paths.log`.
+  `/_evescout/` and `/_zkill/`. A path it does not know answers 599 and is written to `out/unknown-paths.log`. It also
+  runs a minimal wing room at `/api/wing/socket` (the `state` snapshot, presence, pongs), so the app's wing link
+  connects instead of showing "Reconnecting".
 - `fixtures/*.json`: the synthetic world it serves. `allowed-locations.json` lists the only places a fixture may name.
-- `run.mjs`: the runner. It runs each flow, retries a failure once, records the screen, checks the logs and writes the
+- `run.mjs`: the runner. It switches Chrome's first-run screen off (a command-line file; the image is userdebug), then
+  runs each flow, retries a failure once, records the screen from the moment the app is in front (so a demo opens on the
+  app, not the home screen), checks the logs and writes the
   report. Before every attempt (retries too) it calls the fake backend's `POST /_e2e/reset`, which forgets every
   session, sign-in code and journal row, so no flow depends on another. `report.mjs` turns that report into the PR
   comment.
@@ -27,8 +31,10 @@ Firebase, and a host fence that refuses any other host and logs `E2E-BLOCKED <ho
 - A flow fails twice. A flow that passes only on its retry is reported as **flaky**: a warning, the check stays green.
 - A line a flow declares with `# server-log:` is missing from what the fake backend logged during that attempt.
 - A demo's recording was cut (the device was lost, or the flow ran past 170 s).
-- After all flows: `out/unknown-paths.log` is not empty, an `E2E-BLOCKED` line is in a logcat, or a text file under
-  `out/` names the production Worker host, `workers.dev`, `eveonline.com` or `evetech.net`.
+- After all flows: `out/unknown-paths.log` is not empty, an `E2E-BLOCKED` line is in a logcat, a text file under
+  `out/` names the production Worker host, `workers.dev`, `eveonline.com` or `evetech.net`, or `out/server.log` has a
+  5xx other than 599 (`backend-errors`: a route the fake backend knows but refused or broke on, which the app would
+  quietly retry).
 
 ## Add a flow
 
@@ -94,8 +100,9 @@ node android/e2e/run.mjs
 node android/e2e/run.mjs --only sign-in --only navigation
 ```
 
-The emulator reaches the host's port 8787 as `10.0.2.2:8787`; do not use `adb reverse` (it lost the device in CI). On
-a fresh image Chrome shows its welcome screen inside the Custom Tab, and `common/sign-in.yaml` dismisses it. A run
+The emulator reaches the host's port 8787 as `10.0.2.2:8787`; do not use `adb reverse` (it lost the device in CI). The
+runner needs `adb root` (a `google_apis` or other userdebug image) to switch Chrome's welcome screen off; without it
+the screen shows inside the Custom Tab and the sign-in fails. A run
 writes `out/report.json`, the passing demos in `out/demos/` and each attempt in `out/flows/<flow>/attempt-<n>/`. Set
 `E2E_OUT` for both the server and the runner to write elsewhere. The app always expects the backend on port 8787.
 
