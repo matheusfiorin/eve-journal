@@ -289,10 +289,10 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Plan feature (plan)
 
-- Eight screens on the hub, each a package under `plan/`: Activities (`explore`, `mine`, `build`), Market (`trade`,
-  `sell`, `haul`), Navigation (`starmap`, key `map`: the Star map, above) and Wing (`goals`). Every screen but Wing
-  goals runs the web's own planner through one adapter file in `android/js/plan/` (the web's render function minus the
-  HTML: inputs in as JSON, the screen's rows out), so the numbers match the website.
+- Nine screens on the hub, each a package under `plan/`: Activities (`explore`, `mine`, `build`), Market (`trade`,
+  `sell`, `haul`), Navigation (`starmap`, key `map`: the Star map, above) and Wing (`crew`, `goals`). Every screen but
+  Wing goals runs the web's own planner through one adapter file in `android/js/plan/` (the web's render function minus
+  the HTML: inputs in as JSON, the screen's rows out), so the numbers match the website.
 - `PlanEngine.ready()` (`container.plan`) loads into the bridge, once per market update: the gate map
   (`universe.load`), region 0's meta (`market.meta`: traffic, risk, skill ids, ores, starters) and the scanned
   regions' order book (`market.book`). Adapters read them through the `ctx` in `android/js/planners.js`.
@@ -309,8 +309,8 @@ type ids are in `android/FLY_TIMERS.md`.
   with the site's tabs turned into `{destination, key, arg}`. It takes the skill groups as `pilot.title` does
   (`SkillGroups.json()`, `[{name, types}]`). Without the map, meta, book or cost indices, or when `me` names none of the
   pilots, it scores without live picks.
-- The Crew screen is `plan/crew/` (`CrewRoute`), not in the navigation yet. `CrewLoader` gathers both pilots (own
-  snapshot, else the wing summary, else the public sheet), values holdings at ESI's average prices, looks up
+- The Crew screen is `plan/crew/` (`CrewRoute`), Plan › Wing › Crew, before Wing goals. `CrewLoader` gathers both
+  pilots (own snapshot, else the wing summary, else the public sheet), values holdings at ESI's average prices, looks up
   categories (`EveNames`) and skill groups (`SkillGroups.json()`), and calls `crew.plan`; missing prices, goals or
   cost indices only thin the map. `crewTarget` turns its `{destination, key, arg}` into `ctx.open` (Fly's skills and
   items live under Pilot). `plan/crew/CrewLogicTest.kt` covers the logic.
