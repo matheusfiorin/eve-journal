@@ -22,6 +22,8 @@ object PlanFeature : Feature {
     /** Next up (core.nextup) is built here, from the planners, and drawn by the Plan tab and the Cockpit. */
     override fun start(container: com.echelon.eve.AppContainer) = com.echelon.eve.plan.nextup.startNextUp(container)
     override fun install(registry: FeatureRegistry) {
+        // Next up first: the website's Bridge list as a card at the top of the hub (and a page the Cockpit's line opens).
+        registry.register(destination, SubScreen("nextup", "Next up", "What to do next, for both pilots", EchelonIcons.Sparkle, 0, card = { ctx, _ -> com.echelon.eve.plan.nextup.NextUpCard(ctx) }) { com.echelon.eve.plan.nextup.NextUpRoute(it) })
         // What to go and do, then what to do with what you bring back, then the wing's own goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
