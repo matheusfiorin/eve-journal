@@ -5,8 +5,10 @@ import android.content.Context
 import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.echelon.eve.R
+import com.echelon.eve.ui.format.contrast
 import com.echelon.eve.ui.format.secColor
 import com.echelon.eve.ui.format.secLabel
 
@@ -44,6 +46,7 @@ class SummaryWidget : PilotWidgetProvider() {
                 if (sec != null) {
                     setTextViewText(R.id.summary_widget_sec, secLabel(sec))
                     setInt(R.id.summary_widget_sec, "setBackgroundColor", secColor(sec).toArgb())
+                    setTextColor(R.id.summary_widget_sec, secInk(context, sec))
                 }
                 setTextViewText(R.id.summary_widget_place, t.place)
                 setTextViewText(R.id.summary_widget_ship, t.ship)
@@ -63,6 +66,16 @@ class SummaryWidget : PilotWidgetProvider() {
                 setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/profile", OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
+        }
+
+        /**
+         * The figure's colour on the security block: the dark ink or white, whichever reads better on [sec]'s fill
+         * (white on the dark 0.0–0.3 reds and purple, where the dark ink fell under 3:1).
+         */
+        private fun secInk(context: Context, sec: Double): Int {
+            val fill = secColor(sec)
+            val dark = Color(context.getColor(R.color.widget_sec_ink))
+            return if (contrast(dark, fill) >= contrast(Color.White, fill)) dark.toArgb() else Color.White.toArgb()
         }
 
         /** The time left after the skill on the Training row: "Mining Foreman IV · 4h 43m". */

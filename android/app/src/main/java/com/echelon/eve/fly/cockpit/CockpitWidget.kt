@@ -132,6 +132,12 @@ class CockpitWidget : AppWidgetProvider() {
             if (ids.isNotEmpty()) render(context, manager, ids)
         }
 
+        /** Whether a cockpit widget is on the home screen (no need to redraw for the progress line otherwise). */
+        private fun placed(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context) ?: return false
+            return runCatching { manager.getAppWidgetIds(ComponentName(context, CockpitWidget::class.java)) }.getOrNull()?.isNotEmpty() == true
+        }
+
         /** Keeps every placed widget current for the life of the process. */
         fun watch(context: Context, scope: CoroutineScope) {
             val c = CockpitControl.container(context)
@@ -144,7 +150,8 @@ class CockpitWidget : AppWidgetProvider() {
                         // timer runs, so its progress line moves.
                         val next = TimerBoard.of(all.values, now).next ?: break
                         val toEnd = (next.endsAt - now).coerceAtLeast(0) + 500
-                        delay(minOf(toEnd, widgetRedrawStep(all.values, now) ?: toEnd))
+                        val step = if (placed(context)) widgetRedrawStep(all.values, now) else null
+                        delay(minOf(toEnd, step ?: toEnd))
                     }
                 }
             }
