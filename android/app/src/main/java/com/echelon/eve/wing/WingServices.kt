@@ -18,12 +18,12 @@ import java.util.WeakHashMap
  * The wing's coordination services, one set per [AppContainer]: this phone's wing choices, the live status publisher,
  * the session reporter and the background notifier. [start] runs once from EchelonApp.onCreate.
  *
- * For other features (Plan screens, the Cockpit):
+ * For other features (Plan screens, the Cockpit, the top bar):
  * - [follow] shares a route the pilot is about to fly (follow mode); [stopFollowing] clears it.
  * - [startSession] starts a session together; the Wing screen shows it and its summary.
  * - [jumpsToWingmate] is the "jumps apart" the Wing screen and the indicator show.
- * - `WingStatusIndicator()` (WingIndicator.kt) is the compact wing status, for a screen that wants one (the shell's top
- *   bar no longer carries it: one bar per screen keeps only the title, sync, pilot and Settings).
+ * - `WingStatusIndicator()` (WingIndicator.kt) is the wing status; `compact = true` is the badge every tab root's top bar
+ *   carries.
  */
 class WingServices(private val c: AppContainer) {
     val settings: WingSettings = SharedWingSettings(c.app)

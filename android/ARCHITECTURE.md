@@ -70,10 +70,13 @@ object FlyFeature : Feature {
 - One top bar per screen (`nav/Bars.kt`), drawn by the screen inside the NavHost (not by the Scaffold), 56 dp under the
   status bar, flat on `bg`, a 1 dp `line` hairline at its foot (on a hub only once the list is scrolled under it; homes,
   sub-screens and Settings always). A tab root (hub or home) has `TopBar`: the tab's title on the left (`tabTitle`, a
-  heading; nothing under it repeats it), and on the right the sync dot (48 dp; its whole line, "Synced 09:46", is its
-  description and shows on a tap, with Reconnect or Retry when there is a fix; an amber warning sign, not colour
+  heading; nothing under it repeats it), and on the right the wing badge (48 dp, `WingStatusIndicator(compact = true)`:
+  the wingmate's dart and initial with the wing's status dot, the whole state as its description, a tap opens Fly →
+  Wing; the two pilots fly together, so every tab root keeps it), the sync dot (48 dp; its whole line, "Synced 09:46",
+  is its description and shows on a tap, with Reconnect or Retry when there is a fix; an amber warning sign, not colour
   alone, when a sign-in expired or EVE isn't answering), a `search` slot (48 dp, right before the pilot; null today,
-  so nothing is drawn), the pilot chip (avatar and name; the avatar alone under 360 dp) and Settings. A sub-screen has
+  so nothing is drawn), the pilot chip (avatar and name; the avatar alone under `compactBelow`: 360 dp plus 48 per
+  slot in use, so 408 dp with the wing) and Settings. A sub-screen has
   `BackBar`: back arrow and its title (`screenTitle`, a heading, flown in from the hub row), then only the screen's
   own `SubScreen.actions` and the pilot chip (avatar alone under 480 dp). Settings has the back bar alone.
 - The hub (`nav/Hub.kt`) shows, under its top bar, any sign-in or outage banner, then the destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
@@ -195,9 +198,10 @@ The room's coordination types (worker/README.md, "Coordination types") on top of
   while the app is in the background and something holds the socket; with no socket the room pushes through FCM).
 - For other features: `wingServices.follow(route)` shares the route the pilot is about to fly (follow mode; the Wing
   screen does it when "Set my autopilot" is used), `wingServices.startSession(plan)`, `wingServices.jumpsToWingmate()`.
-- `WingStatusIndicator(onClick = { open Fly → wing })` (wing/WingIndicator.kt), the compact wing status, reads the
-  container itself and draws nothing without one (no longer in the top bar, which keeps only title, sync, pilot and
-  Settings); `WingIndicator(WingIndicatorState(...))` is the stateless form for screenshots.
+- Top bar: `WingStatusIndicator(compact = true, onClick = { open Fly → wing })` (wing/WingIndicator.kt) reads the
+  container itself and draws nothing without one; every tab root's `TopBar` carries it (`WingBadge`, one 48 dp target).
+  Without `compact` it is the wider chip with the wingmate's name and jumps; `WingIndicator(WingIndicatorState(...))`
+  and `WingBadge(WingIndicatorState(...))` are the stateless forms for screenshots.
 
 ### Gas operations (fly.timers, fly.wing, core.wing)
 

@@ -30,7 +30,17 @@ import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.motion.cometTrail
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.echelon.eve.ui.EchelonIcons
+import com.echelon.eve.ui.components.Dart
 
 /** The wing's sync state at a glance: is this phone in the room, is the wingmate, how far apart, and what is still queued. */
 data class WingIndicatorState(
@@ -90,12 +100,13 @@ data class WingIndicatorState(
 }
 
 /**
- * The compact wing status (once in the top bar; now for any screen that wants it): a dot (green: both in the room; amber: reconnecting; red: sign-in refused;
- * grey: offline or the wingmate away), the wingmate's name with jumps apart, and messages still queued.
- * Reads the container itself; renders nothing in previews. [onClick] typically opens Fly → Wing.
+ * The wing status: a dot (green: both in the room; amber: reconnecting; red: sign-in refused; grey: offline or the
+ * wingmate away), the wingmate's name with jumps apart, and messages still queued. [compact] is the tab roots' top-bar
+ * form ([WingBadge]: the wingmate's dart and initial with the dot, one 48 dp target, the whole state as its
+ * description). Reads the container itself; renders nothing in previews. [onClick] typically opens Fly → Wing.
  */
 @Composable
-fun WingStatusIndicator(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun WingStatusIndicator(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, compact: Boolean = false) {
     val c = LocalAppContainer.current ?: return
     val ch = c.wingChannel
     val status by ch.status.collectAsStateWithLifecycle()
@@ -106,7 +117,8 @@ fun WingStatusIndicator(modifier: Modifier = Modifier, onClick: (() -> Unit)? = 
     val pilot by c.selectedPilot.collectAsStateWithLifecycle()
     val market by c.market.state.collectAsStateWithLifecycle()
     val systems = market.data?.systems.orEmpty()
-    WingIndicator(WingIndicatorState.of(status, pilot, presence, statuses, { a, b -> jumpsBetween(systems, a, b) }, queued, session != null), modifier, onClick)
+    val state = WingIndicatorState.of(status, pilot, presence, statuses, { a, b -> jumpsBetween(systems, a, b) }, queued, session != null)
+    if (compact) WingBadge(state, modifier, onClick) else WingIndicator(state, modifier, onClick)
 }
 
 /** The stateless indicator, for screenshots and for a shell that already holds the state. */
@@ -128,6 +140,45 @@ fun WingIndicator(state: WingIndicatorState, modifier: Modifier = Modifier, onCl
             // A comet in the wingmate's colour when the line changes (they came online, jumped closer, the link dropped).
             StatusDot(state.tone, Modifier.cometTrail(state.label, mateColor), live = state.link == WingIndicatorState.Link.Live && state.mateOnline)
             Text(state.label, style = Echelon.type.label, color = if (state.link == WingIndicatorState.Link.Refused) c.danger else c.textMuted, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * The wing status as one 48 dp target, for the top bar of a tab root (next to the sync dot, the pilot chip and
+ * Settings, on a 360 dp phone): the wingmate's dart and initial in their colour (faded while they are away or the room
+ * is down), ringed in the accent while a session runs, with the status dot on its corner; a warning sign instead of
+ * the dot when the room refused the sign-in (a shape, not colour alone). Its description is the whole state
+ * ([WingIndicatorState.description]: "Wing room connected, Decxus online, 3 jumps apart").
+ */
+@Composable
+fun WingBadge(state: WingIndicatorState, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val c = Echelon.colors
+    val shape = RoundedCornerShape(Radii.control)
+    val mateColor = state.mate?.let { com.echelon.eve.ui.theme.PilotColors.of(it.id).color } ?: c.accent
+    val bright = state.link == WingIndicatorState.Link.Live && state.mateOnline
+    val ink = if (bright) mateColor else mateColor.copy(alpha = .5f)
+    Box(
+        modifier.size(Spacing.touch).clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "Open the wing", role = Role.Button, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) { contentDescription = state.description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(32.dp)) {
+            Row(
+                Modifier.matchParentSize().background(c.surface1, shape).border(1.dp, if (state.session) c.accent else c.line, shape),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+            ) {
+                Dart(ink, Modifier.size(width = 9.dp, height = 10.dp))
+                Spacer(Modifier.width(2.dp))
+                // The description says it all: the initial isn't read out on its own.
+                Text(state.mate?.displayName?.take(1) ?: "?", Modifier.clearAndSetSemantics {}, style = Echelon.type.label, color = ink, maxLines = 1)
+            }
+            // The dot on the corner, cut out of the chip by a ring of the bar's ground; a comet when the line changes.
+            Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(12.dp).background(c.bg, CircleShape), contentAlignment = Alignment.Center) {
+                if (state.link == WingIndicatorState.Link.Refused) Icon(EchelonIcons.Alert, null, Modifier.size(10.dp), tint = c.danger)
+                else StatusDot(state.tone, Modifier.cometTrail(state.label, mateColor), live = bright)
+            }
         }
     }
 }

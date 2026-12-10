@@ -40,6 +40,7 @@ import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.motion.sharedContainer
 import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
+import com.echelon.eve.wing.WingStatusIndicator
 import java.time.ZoneId
 
 /** The shared-element key that links a hub row to its open sub-screen (a container transform). */
@@ -65,7 +66,7 @@ fun DestinationHub(destination: Destination, state: ShellState, actions: ShellAc
     val list = rememberLazyListState()
     StaggerRoot("hub:${destination.name}") {
         Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
-            TopBar(destination.label, state, actions, onSettings, zone = zone, scrolled = list.canScrollBackward)
+            TopBar(destination.label, state, actions, onSettings, zone = zone, scrolled = list.canScrollBackward, wing = { WingBar(open) })
             EchelonRefreshBox(isRefreshing = state.sync.syncing, onRefresh = refresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(top = Layout.pageTop, bottom = Layout.pageBottom + contentPadding.calculateBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(Layout.blockGap), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -119,7 +120,7 @@ fun DestinationHome(destination: Destination, home: SubScreen, state: ShellState
     StaggerRoot("home:${destination.name}") {
         Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding())) {
             // The home scrolls on its own, out of the shell's sight: its bar keeps its hairline.
-            TopBar(destination.label, state, actions, onSettings, zone = zone)
+            TopBar(destination.label, state, actions, onSettings, zone = zone, wing = { WingBar(open) })
             EchelonRefreshBox(isRefreshing = state.sync.syncing, onRefresh = refresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                     if (hasBanner(state)) Banner(state, actions, Modifier.widthIn(max = HubMaxWidth).fillMaxWidth().padding(start = Layout.gutter, end = Layout.gutter, top = Layout.pageTop))
@@ -141,6 +142,12 @@ fun DestinationHome(destination: Destination, home: SubScreen, state: ShellState
 fun HomeRows(destination: Destination, screens: List<SubScreen>, ctx: ScreenContext, modifier: Modifier = Modifier, title: String? = "More") {
     if (screens.isEmpty()) return
     Box(modifier) { HubSection(destination, HubBlock.Section(title, screens), ctx, ctx.open) }
+}
+
+/** The wing's presence in a tab root's bar: the compact indicator, opening Fly → Wing as it always has. */
+@Composable
+private fun WingBar(open: (Destination, String, String?) -> Unit) {
+    WingStatusIndicator(compact = true, onClick = { open(Destination.Fly, "wing", null) })
 }
 
 /** One section of a hub: its header, then its rows flush in one card, hairlines between them under the text. */

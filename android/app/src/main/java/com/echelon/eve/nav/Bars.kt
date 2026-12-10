@@ -133,9 +133,11 @@ private fun BarFrame(scrolled: Boolean, modifier: Modifier = Modifier, start: Dp
 
 /**
  * A tab root's one top bar (its hub or its home): the tab's title, a heading, on the left; on the right, compact, the
- * sync dot (its whole line as its description and on a tap), the [search] slot (48 dp, right before the pilot; nothing
- * is drawn there while it is null), the pilot chip and Settings. Under 360 dp of width (400 with search) the chip keeps
- * only the avatar.
+ * [wing] slot (the wingmate's presence, 48 dp: WingStatusIndicator(compact = true), which opens Fly → Wing; the two
+ * pilots fly together, so every tab root keeps it in sight), the sync dot (its whole line as its description and on a
+ * tap), the [search] slot (48 dp, right before the pilot; nothing is drawn there while it is null), the pilot chip and
+ * Settings. The chip keeps only the avatar under [compactBelow] of width: 360 dp, plus 48 for each slot in use, so
+ * the title keeps about 120 dp (on a 360 dp phone with the wing: avatar only).
  */
 @Composable
 fun TopBar(
@@ -146,17 +148,22 @@ fun TopBar(
     modifier: Modifier = Modifier,
     zone: ZoneId = ZoneId.systemDefault(),
     scrolled: Boolean = true,
+    wing: (@Composable () -> Unit)? = null,
     search: (@Composable () -> Unit)? = null,
 ) {
     val c = Echelon.colors
     BarFrame(scrolled, modifier, start = Spacing.lg) { width ->
         Text(title, Modifier.weight(1f).semantics { heading() }, style = Echelon.type.tabTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        wing?.invoke()
         SyncDot(state, actions, zone)
         if (search != null) Box(Modifier.size(Spacing.touch), contentAlignment = Alignment.Center) { search() }
-        PilotSwitcher(state, actions, compact = width < (if (search != null) 400.dp else 360.dp))
+        PilotSwitcher(state, actions, compact = width < compactBelow(wing != null, search != null))
         IconButton(onSettings) { Icon(EchelonIcons.Settings, "Settings", tint = c.textMuted) }
     }
 }
+
+/** The width under which a tab root's pilot chip keeps only its avatar: 360 dp, plus a target's width per optional slot. */
+fun compactBelow(wing: Boolean, search: Boolean): Dp = 360.dp + Spacing.touch * ((if (wing) 1 else 0) + (if (search) 1 else 0))
 
 /**
  * The sync status as one 48 dp dot: green with the online breath when synced, a heartbeat while a sync runs, grey when
