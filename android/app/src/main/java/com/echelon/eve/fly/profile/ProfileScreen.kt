@@ -53,7 +53,7 @@ import androidx.compose.ui.layout.ContentScale
 import com.echelon.eve.ui.theme.Radii
 
 @Composable
-fun ProfileScreen(pilot: Pilot?, ui: ProfileUi, names: Map<Long, String>, modifier: Modifier = Modifier) = FlyPage(modifier) {
+fun ProfileScreen(pilot: Pilot?, ui: ProfileUi, names: Map<Long, String>, modifier: Modifier = Modifier, scroll: Boolean = true) = FlyPage(modifier, scroll) {
     if (pilot == null) {
         EmptyState("Choose who is flying at the top of the screen.", title = "No pilot", icon = EchelonIcons.Pilot)
         return@FlyPage

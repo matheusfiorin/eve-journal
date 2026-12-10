@@ -9,8 +9,10 @@ import com.echelon.eve.core.esi.EveNames
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.Skills
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -74,13 +76,17 @@ val BLOODLINES = mapOf(
 )
 
 class ProfileLoader(private val c: AppContainer) {
+    private companion object { const val TITLE_WAIT_MS = 1_500L }
+
     private val names get() = c.eveNames
 
     suspend fun load(pilot: Pilot): ProfileUi = coroutineScope {
         val state = c.pilots.state(pilot)
         val skills: Skills? = state.private?.skills ?: state.public?.skills
-        // The first time, the title waits on the skill groups from ESI: fetch them beside the rest, not after.
-        val title = async { c.pilotTitles.of(skills) }
+        // The first time, the title waits on the skill groups from ESI: fetch them beside the rest, not after, and off
+        // the main thread (the planner engine's first start reads its script). The profile never waits on it long:
+        // past TITLE_WAIT_MS it shows without the title, which comes on the next load, as while the groups are unknown.
+        val title = async(Dispatchers.Default) { c.pilotTitles.of(skills) }
 
         val info = runCatching {
             names.get("characters/${pilot.id}/")?.let {
@@ -102,7 +108,7 @@ class ProfileLoader(private val c: AppContainer) {
             pilot = pilot,
             info = info,
             attributes = attributes,
-            pilotTitle = title.await(),
+            pilotTitle = withTimeoutOrNull(TITLE_WAIT_MS) { title.await() } ?: PilotTitle.Loading.also { title.cancel() },
             totalSp = skills?.totalSp,
             unallocatedSp = skills?.unallocatedSp,
             corpHistory = history,

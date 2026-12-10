@@ -1,7 +1,7 @@
 package com.echelon.eve.fly.profile
 
-import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.data.PilotRole
+import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
@@ -23,5 +23,5 @@ class ProfileSnapshotTest {
         totalSp = 21_400_000, unallocatedSp = 120_000,
     )
 
-    @Test fun profileWithTitle() = paparazzi.echelon { ProfileScreen(Pilot.Fiofka, ui, mapOf(98000001L to "Echelon Industries")) }
+    @Test fun profileWithTitle() = paparazzi.echelon { ProfileScreen(Pilot.Fiofka, ui, mapOf(98000001L to "Echelon Industries"), scroll = false) }
 }
