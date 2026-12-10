@@ -271,6 +271,16 @@ Add to the existing notification framework (`TimerAlerts`, `CorpAlertWork`):
 
 Each channel gets its own Android notification channel with a toggle in
 Settings.
+- **Implemented for mail and calendar** (`fly/alerts/`, Settings › Pilot
+  alerts): an hourly WorkManager job (`PilotAlertWork.kt`) reads GET
+  /api/session with each pilot's own session on the phone, so a pilot's alerts
+  never reach the wingmate. Mail tells unread mail newer than the last one it
+  looked at (the first look tells nothing; read, sent and mail older than three
+  days are skipped) on the "EVE mail" channel. Calendar tells an event once when
+  it starts within 24 hours, unless declined or deleted, on the "Calendar
+  events" channel; a moved event is a new alert. Each has its own switch, and a
+  tap opens that mail or event. Skill queue, orders and contracts still reach
+  Discord only.
 
 #### 3.14 Character widgets
 Extend the cockpit widget or add new variants:
