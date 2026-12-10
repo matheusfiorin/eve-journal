@@ -5,6 +5,7 @@ import com.echelon.eve.nav.Feature
 import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.SubScreen
 import com.echelon.eve.plan.build.BuildRoute
+import com.echelon.eve.plan.crew.CrewRoute
 import com.echelon.eve.plan.explore.ExploreRoute
 import com.echelon.eve.plan.goals.GoalsRoute
 import com.echelon.eve.plan.haul.HaulRoute
@@ -20,13 +21,14 @@ import com.echelon.eve.ui.EchelonIcons
 object PlanFeature : Feature {
     override val destination = Destination.Plan
     override fun install(registry: FeatureRegistry) {
-        // What to go and do, then what to do with what you bring back, then the wing's own goals.
+        // What to go and do, then what to do with what you bring back, then the wing: who is best at what, then its goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
         registry.register(destination, SubScreen("trade", "Trade", "Trade and haul opportunities", EchelonIcons.Swap, 40, section = MARKET) { TradeRoute(it) })
         registry.register(destination, SubScreen("sell", "Sell", "The best markets for a cargo", EchelonIcons.Plan, 50, section = MARKET) { SellRoute(it) })
         registry.register(destination, SubScreen("haul", "Haul routes", "Safest, balanced and shortest routes", EchelonIcons.Route, 60, section = MARKET) { HaulRoute(it) })
+        registry.register(destination, SubScreen("crew", "Crew", "Who is best at what tonight, and what the wing owns", EchelonIcons.Wing, 65, section = WING) { CrewRoute(it) })
         registry.register(destination, SubScreen("goals", "Wing goals", "Shared goals and their progress", EchelonIcons.Wing, 70, section = WING) { GoalsRoute(it) })
     }
 }
