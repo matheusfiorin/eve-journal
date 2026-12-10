@@ -236,7 +236,10 @@ type ids are in `android/FLY_TIMERS.md`.
   `MapCamera` (pure: fit, pinch around the fingers, centre, hit tests, the web's label levels) holds pan and zoom,
   `StarMapModel` reads `map.region` and `map.panel`, and search and the opening place (`r=…&s=…` like the site, or a
   bare system id) are plain functions; `plan/starmap/StarMapLogicTest.kt` covers them. A tap opens the system sheet
-  (gates, NPC stations, the safe route from the pilot); a tap on a neighbour's name opens that region.
+  (gates, NPC stations, the safe route from the pilot, the last hour's live facts); a tap on a neighbour's name
+  opens that region. The legend is one chip over the map; it opens the options sheet with the full legend, the 15
+  overlays in groups and jump range. `MapOverlay.kt` reads `map.overlay` (halos on the web's √ scale, sov's
+  per-owner colours) and words the chip; `AppContainer.mapLive` (`MapData.kt`) is the one `MapLive` of the app.
 - Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
@@ -248,8 +251,8 @@ type ids are in `android/FLY_TIMERS.md`.
   and `map.layers.remove` (at most four), `map.overlays`, `map.jumpShips`. Tests: `tests/android-map.test.js` pins
   them to the web modules, `core/js/MapBridgeTest.kt` to the Node output.
 - `core/map/MapLive` reads the live feeds and cost indices from ESI and loads them into the bridge with the web's
-  cache rules: 10 minutes, 1 minute when a feed failed (named in `failed`), cost indices hourly. Not wired into
-  `AppContainer` until the screen exists.
+  cache rules: 10 minutes, 1 minute when a feed failed (named in `failed`), cost indices hourly. The map screen asks
+  it each minute while open.
 
 ## The Plan feature (plan)
 

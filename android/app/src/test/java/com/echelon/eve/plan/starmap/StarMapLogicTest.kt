@@ -18,6 +18,8 @@ class StarMapLogicTest {
     companion object {
         // MapBridgeTest's fixture map: The Forge (Jita, Perimeter, Tama) and Domain (Niarja, Amarr).
         private const val UNIVERSE = """{"systems":{"30000142":["Jita",0.946,10000002,[30000144],0,[0,0,0],[0,0],20000020],"30000144":["Perimeter",0.95,10000002,[30000142,30003504,30002813],4,[1,0,1],[4,0],20000020],"30003504":["Niarja",0.5,10000043,[30000144,30002187],3,[3,1,4],[8,4],20000322],"30002187":["Amarr",1,10000043,[30003504],0,[5,1,7],[12,6],20000322],"30002813":["Tama",0.3,10000002,[30000144],5,[2,-1,-2],[4,-5],20000021]},"regions":{"10000002":"The Forge","10000043":"Domain"},"constellations":{"20000020":["Kimotoro",10000002]},"stations":[[60003760,30000142,7,"Jita IV - Moon 4 - Caldari Navy Assembly Plant"],[60000001,30000144,4,"Perimeter station"]]}"""
+        private const val NOW = 1_795_000_000_000L
+        private const val LIVE = """{"at":$NOW,"failed":["fw"],"kills":[{"system_id":30002813,"ship_kills":4,"pod_kills":1,"npc_kills":30},{"system_id":30000142,"ship_kills":1,"pod_kills":0,"npc_kills":0}],"jumps":[{"system_id":30000142,"ship_jumps":900}],"sov":[{"system_id":30002813,"alliance_id":99000001}],"fw":[],"incursions":[]}"""
         private lateinit var bridge: PlannerBridge
 
         @BeforeClass @JvmStatic fun load() { bridge = PlannerBridge(File("src/main/assets/planners.js").readText()) }
@@ -86,6 +88,45 @@ class StarMapLogicTest {
         assertEquals("r=10000002&s=30000142", MapPlace(10000002, 30000142).query())
     }
 
+    @Test fun readsOverlaysTheirLegendAndJumpShips() = runTest {
+        bridge.loadUniverse(UNIVERSE)
+        bridge.callRaw("map.live", LIVE)
+        val infos = OverlayInfo.parseAll(Json.parseToJsonElement(bridge.callRaw("map.overlays", "{}")))
+        assertEquals(15, infos.size)
+        // Every overlay is in exactly one group of the options sheet.
+        assertEquals(infos.map { it.key }.sorted(), MapOverlays.GROUPS.flatMap { it.second }.sorted())
+        val kills = infos.first { it.key == "shipKills" }
+        assertEquals(hexColor("#FF7E70"), kills.color); assertEquals("ship kills", kills.noun)
+        assertNull(infos.first { it.key == "security" }.color)
+
+        val frame = OverlayFrame.parse(Json.parseToJsonElement(bridge.callRaw("map.overlay", """{"overlay":"shipKills","region":10000002,"now":$NOW}""")))
+        assertEquals(mapOf(30000142L to 1.0, 30002813L to 4.0), frame.value)
+        assertEquals(1f, frame.strength.getValue(30002813), 1e-6f)
+        assertEquals("4", frame.legend.maxText)
+        assertEquals("Ship kills (last hour) · max 4", MapOverlays.summary(kills, frame, "The Forge"))
+
+        val sov = OverlayFrame.parse(Json.parseToJsonElement(bridge.callRaw("map.overlay", """{"overlay":"sov","region":10000002,"names":{"99000001":"Test Alliance"},"now":$NOW}""")))
+        assertEquals(mapOf(30002813L to 99000001L), sov.owner)
+        assertEquals("Test Alliance", sov.text[30002813])
+        assertEquals(sov.color[30002813], sov.legend.ownerColors[99000001])
+        assertEquals("Sovereignty · Test Alliance holds 1 system", MapOverlays.summary(infos.first { it.key == "sov" }, sov, "The Forge") { if (it == 99000001L) "Test Alliance" else null })
+
+        val fw = OverlayFrame.parse(Json.parseToJsonElement(bridge.callRaw("map.overlay", """{"overlay":"fw","region":10000002,"now":$NOW}""")))
+        assertEquals("Faction warfare · Faction warfare feed unavailable", MapOverlays.summary(infos.first { it.key == "fw" }, fw, "The Forge"))
+
+        val ships = EchelonJson.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(JumpShip.serializer()), Json.parseToJsonElement(bridge.callRaw("map.jumpShips", "{}")))
+        assertEquals(listOf(8, 10, 7, 6), ships.map { it.ly })
+        val range = EchelonJson.decodeFromJsonElement(kotlinx.serialization.builtins.ListSerializer(RangeHit.serializer()), Json.parseToJsonElement(bridge.callRaw("map.range", """{"from":30000142,"ship":"jf"}""")))
+        assertEquals(30002813L, range.single().id)
+        assertEquals("Security · 1 in 10 ly", MapOverlays.summary(infos.first(), OverlayFrame(), "The Forge", ships[1] to 1))
+        assertEquals("Security · none in 10 ly", MapOverlays.summary(infos.first(), OverlayFrame(), "The Forge", ships[1] to 0))
+    }
+
+    @Test fun readsHexColours() {
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF5CD3DE), hexColor("#5CD3DE"))
+        assertNull(hexColor("teal")); assertNull(hexColor("#FFF"))
+    }
+
     @Test fun readsTheRegionAndPanelTheBridgeGives() = runTest {
         bridge.loadUniverse(UNIVERSE)
         val map = RegionMap.parse(Json.parseToJsonElement(bridge.callRaw("map.region", """{"region":10000002}""")))
@@ -102,6 +143,7 @@ class StarMapLogicTest {
         assertEquals(listOf(30000144L), panel.gates.map { it.id })
         assertEquals(listOf("Factory", "Lab", "Market"), panel.stations.single().services)
         assertEquals(3, panel.route?.jumps)
+        assertEquals(0, panel.live?.podKills)
         assertNull(panel.error)
         assertEquals("unknown-system", EchelonJson.decodeFromJsonElement(SystemPanel.serializer(), Json.parseToJsonElement(bridge.callRaw("map.panel", """{"system":1}"""))).error)
     }

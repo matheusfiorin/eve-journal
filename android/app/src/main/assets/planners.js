@@ -3051,6 +3051,19 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return "#ffffff";
   }
   var SEC_TEXT = SEC.map((c) => readable(c));
+  function ownerColor(id) {
+    const h = Math.round(Number(id) * 0.618033988749895 % 1 * 360);
+    return hsl(h, 70, 62);
+  }
+  function hsl(h, s, l) {
+    s /= 100;
+    l /= 100;
+    const f = (n) => {
+      const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
   var GRID = 2.05;
   function regionLayout(g2, region, { cell = 28, pad = 70 } = {}) {
     const inside = [...g2.systems.values()].filter((s) => s.region === region && s.p2);
@@ -3353,13 +3366,16 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       /**
        * {overlay, region (null: all of New Eden), camps:{id: campIntel}, names:{id: name}, now} → values, halo strengths and
        * words per system in scope (only systems with something to say), the legend's facts and which feed is down.
+       * For sov and fw, `owner` names each system's alliance or faction (to look its name up) and `color` gives sov's
+       * per-owner halo colour, as the web colours it (ownerColor); the legend's `ownerColors` colour its top owners.
        */
       "map.overlay": ({ overlay, region = null, camps = {}, names = {}, now }) => {
         const g2 = graph2(), m = asMap(camps), opts = { ...state(), meta: ctxMeta(), camps: m, now };
         const values = overlayValues(g2, overlay, opts);
         const scope = region == null ? [...g2.systems.keys()] : [...g2.systems.values()].filter((s) => s.region === region).map((s) => s.id);
         const k = overlay === "security" ? () => 0 : strengths(Object.fromEntries(scope.map((id) => [id, values[id]])));
-        const out4 = { value: {}, strength: {}, text: {} };
+        const out4 = { value: {}, strength: {}, text: {}, owner: {}, color: {} };
+        const ownerOf2 = overlay === "sov" ? (id) => sovOwner(live, id) : overlay === "fw" ? (id) => live.fw[id]?.occupier_faction_id : () => null;
         const name = (id) => names[id] ?? String(id);
         for (const id of scope) {
           const v = values[id];
@@ -3368,12 +3384,17 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           if (s) out4.strength[id] = s;
           const t = overlay === "security" ? "" : valueText(overlay, id, v, { live, name, camps: m });
           if (t) out4.text[id] = t;
+          const o = ownerOf2(id);
+          if (o) {
+            out4.owner[id] = o;
+            if (overlay === "sov") out4.color[id] = ownerColor(o);
+          }
         }
         const facts = legendFacts(overlay, scope, values, { live, camps: m });
         return {
           overlay,
           ...out4,
-          legend: { ...facts, maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
+          legend: { ...facts, ownerColors: Object.fromEntries(facts.owners.map(([o]) => [o, ownerColor(o)])), maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
           down: feedDown(OVERLAYS[overlay]?.feed, { live, meta: ctxMeta(), costIndices: costIndices2 })
         };
       },
