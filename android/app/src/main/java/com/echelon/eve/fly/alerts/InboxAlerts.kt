@@ -29,7 +29,8 @@ data class PilotInbox(val pilotId: Long, val pilotName: String, val mail: MailBo
 
 /**
  * One notification. [key] is unique per thing told (it is also the notification's tag), [lines] are the extra lines of
- * an expanded notification, and [route] is the sub-screen a tap opens ("Fly/mail/<id>", "Fly/calendar/<id>").
+ * an expanded notification, and [route] is the sub-screen a tap opens, in the Pilot tab ("Pilot/mail/<id>",
+ * "Pilot/calendar/<id>"; the "Fly/…" routes of notifications already posted still resolve, as aliases).
  */
 data class InboxAlert(
     val kind: InboxAlertKind,
@@ -120,7 +121,7 @@ private fun eventAlert(inbox: PilotInbox, e: CalendarEvent, key: String, several
     val day = dayName(Instant.ofEpochMilli(e.startMillis).atZone(ZoneOffset.UTC).toLocalDate(), now)
     val notes = listOfNotNull("Important".takeIf { e.important }, "No reply yet".takeIf { e.response == EventResponse.NotResponded })
     val body = (listOf("$day at ${eveTime(e.startMillis)} EVE") + notes).joinToString(" · ")
-    return InboxAlert(InboxAlertKind.Calendar, key, inbox.pilotId, "$who${e.title.ifBlank { "An event" }} ${startsIn(e, now)}", body, "Fly/calendar/${e.id}")
+    return InboxAlert(InboxAlertKind.Calendar, key, inbox.pilotId, "$who${e.title.ifBlank { "An event" }} ${startsIn(e, now)}", body, "Pilot/calendar/${e.id}")
 }
 
 private fun sender(m: MailHeader, names: InboxNames) = m.from?.let { names.name(it) } ?: "someone"
@@ -131,7 +132,7 @@ private fun mailAlert(inbox: PilotInbox, fresh: List<MailHeader>, several: Boole
     val who = if (several) "${inbox.pilotName}: " else ""
     val newest = fresh.first()
     if (fresh.size == 1) return InboxAlert(InboxAlertKind.Mail, "mail:${inbox.pilotId}:${newest.id}", inbox.pilotId,
-        "${who}New mail from ${sender(newest, names)}", subject(newest), "Fly/mail/${newest.id}")
+        "${who}New mail from ${sender(newest, names)}", subject(newest), "Pilot/mail/${newest.id}")
     val senders = fresh.map { sender(it, names) }.distinct()
     val from = when (senders.size) {
         1 -> "From ${senders[0]}"
@@ -139,5 +140,5 @@ private fun mailAlert(inbox: PilotInbox, fresh: List<MailHeader>, several: Boole
         else -> "From ${senders[0]}, ${senders[1]} and others"
     }
     val lines = fresh.take(MAIL_LINES).map { "${sender(it, names)}: ${subject(it)}" } + listOfNotNull((fresh.size - MAIL_LINES).takeIf { it > 0 }?.let { "and $it more" })
-    return InboxAlert(InboxAlertKind.Mail, "mail:${inbox.pilotId}:${newest.id}", inbox.pilotId, "$who${fresh.size} new EVE mails", from, "Fly/mail", lines)
+    return InboxAlert(InboxAlertKind.Mail, "mail:${inbox.pilotId}:${newest.id}", inbox.pilotId, "$who${fresh.size} new EVE mails", from, "Pilot/mail", lines)
 }

@@ -24,7 +24,8 @@ com.echelon.eve
 │   ├── format     ISK and number formatting (the web's format()), durations, security colours
 │   └── catalog    DesignCatalog: every component on one page (and its screenshot test)
 ├── nav            the shell: Destination, routes, FeatureRegistry, top/bottom bars, hubs, Settings, Welcome
-├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit, skills, jobs
+├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit; and the Pilot
+│                tab's screens (profile, skills, wallet, orders, contracts, jobs, mail, calendar, contacts, killmails, items)
 ├── plan         explore, build, mine, trade, sell, haul routes, wing goals (the web's planners via the bridge)
 ├── corp         starbases, structures, wallet, members, corp jobs, customs offices, assets (GET /api/corp, /api/assets)
 ```
@@ -37,8 +38,14 @@ Rules: `ui` depends on nothing in the app but itself. `core` never imports `ui` 
 
 ### Registering screens (no shell edits)
 
+Four tabs, in the bottom bar's order (the `Destination` enum's): **Plan** (the web's planners), **Fly** (what you use
+while playing: Cockpit, Timers, Wing, Where I am, Current fit), **Pilot** (the pilot's own reference: Character,
+Money and industry, Communication, Combat and reference) and **Corp**. The app starts on Plan.
+
 Each feature owns one `Feature` object (`plan/PlanFeature.kt`, `fly/FlyFeature.kt`, `corp/CorpFeature.kt`).
-`nav/Features.kt` lists them: that is the only "registration line", and it already names all three.
+`nav/Features.kt` lists them: that is the only "registration line", and it already names all three. A feature may
+register in another tab: `FlyFeature` registers the Pilot tab's screens in `Destination.Pilot` (their files stay in
+`fly/`), so the Pilot tab has no feature object of its own.
 
 ```kotlin
 object FlyFeature : Feature {
@@ -61,12 +68,15 @@ object FlyFeature : Feature {
 - `ScreenContext` gives a screen the flying `pilot`, its `arg`, `open(destination, key, arg)` for any other registered
   screen (also across destinations: a screen of another tab opens in that tab), and `back()`.
 - Routes (`nav/Routes.kt`): a screen is also reached by a string, `"Destination/key[/arg]"` (`MainActivity.open(context,
-  "Fly/mail/<id>")` from notifications, widgets and picture-in-picture). `Routes.parse`/`Routes.format` are the one
+  "Pilot/mail/<id>")` from notifications, widgets and picture-in-picture). `Routes.parse`/`Routes.format` are the one
   reader and writer, and `registry.resolve(...)` the one lookup: the screen registered under that key, else the one that
   lists the route in `SubScreen(aliases = listOf("Fly/wallet"))`. An alias may not be a registered screen's route nor
   belong to two screens (the registry fails to build). A route from outside the app opens in its tab, so Back goes to
-  that tab's hub. Moving a screen: keep its old route as an alias; `RouteCompatTest` checks every route in
-  `src/test/resources/routes-v1.txt` (append-only) still opens a screen, and that every registered screen is listed.
+  that tab's hub. Moving a screen: keep its old route as an alias (the Pilot tab's screens list `"Fly/<key>"`), make
+  every producer (pushes, alerts, widgets, `ctx.open`) emit the new route, and append the new routes to
+  `src/test/resources/routes-v1.txt` (append-only: old lines stay, a posted notification may still hold one).
+  `RouteCompatTest` checks every listed route still opens a screen, that every registered screen is listed, and that
+  pushes and widgets emit a screen's own route rather than an alias.
 - The shell draws the top bar, the back bar with your title, the bottom bar and the insets. Your `content` fills the
   rest; make it scrollable yourself (`EchelonPage`, or your feature's `FlyPage`/`PlanPage`/`CorpPage`). The shell's
   Scaffold already pads for the bottom bar and the navigation bar, so never add `navigationBarsPadding()` at a page's
@@ -161,7 +171,8 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Fly feature (fly)
 
-- `FlyFeature` registers `cockpit` first, then `wing`, `timers`, `live`, `fit`, `skills`, `jobs`. Each has a stateless screen
+- `FlyFeature` registers `cockpit` first, then `timers`, `wing`, `live`, `fit` (one "In flight" section), and the Pilot
+  tab's fourteen screens in `Destination.Pilot`, each with its old `Fly/<key>` alias. Each has a stateless screen
   (`fly/<name>/…Screen.kt`, screenshot-tested in `FlySnapshotTest`) and a small route in `FlyFeature.kt` that reads
   the container. `FlyLoader` (`FlyData.kt`) turns core data into screen state.
 - `container.fly` (`FlyServices`) holds `EveNames` (public ESI: `universe/names`, and type → group → category to tell
@@ -330,7 +341,7 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   (two decimals), `duration`, `left`, `clock` (countdowns), `ago`, `parseIsk`, `plural`, `secShown`, `secBand`,
   `secLabel`. `FormatTest` pins them to values printed by the web's own functions.
 - Icons: `EchelonIcons`, a 1.6-stroke line set on a 20-unit grid. The destinations have filled twins
-  (`PlanSelected`, `FlySelected`, `CorpSelected`) that the tab bar swaps to; also `Wing` (the darts), `Waypoint`,
+  (`PlanSelected`, `FlySelected`, `PilotSelected`, `CorpSelected`) that the tab bar swaps to; also `Wing` (the darts), `Waypoint`,
   `Gauge`, `Target`, `Bell`, `Sparkle`. `material-icons-core` is available for anything else.
 
 ### Motion vocabulary (ui.motion)

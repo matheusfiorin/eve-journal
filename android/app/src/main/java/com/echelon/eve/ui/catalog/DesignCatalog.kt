@@ -95,7 +95,7 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
         Palette()
         TypeSpecimen()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            listOf(EchelonIcons.PlanSelected, EchelonIcons.FlySelected, EchelonIcons.CorpSelected, EchelonIcons.Wing, EchelonIcons.Timer, EchelonIcons.Route,
+            listOf(EchelonIcons.PlanSelected, EchelonIcons.FlySelected, EchelonIcons.PilotSelected, EchelonIcons.CorpSelected, EchelonIcons.Wing, EchelonIcons.Timer, EchelonIcons.Route,
                 EchelonIcons.Waypoint, EchelonIcons.Gauge, EchelonIcons.Target, EchelonIcons.Bell, EchelonIcons.Sparkle).forEach { IconTile(it) }
         }
 

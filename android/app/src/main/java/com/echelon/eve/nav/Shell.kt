@@ -60,21 +60,28 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 
-/** Which bottom-bar destination a back stack entry belongs to (a sub-screen belongs to its parent). */
-fun destinationOf(entry: NavBackStackEntry?): Destination? {
+/**
+ * Which bottom-bar destination a back stack entry belongs to (a sub-screen belongs to its parent). With [registry], a
+ * sub-screen kept under an old route (an alias, "Fly/wallet") belongs to the tab its screen moved to (Pilot).
+ */
+fun destinationOf(entry: NavBackStackEntry?, registry: FeatureRegistry? = null): Destination? {
     val d = entry?.destination ?: return null
     return when {
         d.hasRoute(PlanRoute::class) -> Destination.Plan
         d.hasRoute(FlyRoute::class) -> Destination.Fly
+        d.hasRoute(PilotRoute::class) -> Destination.Pilot
         d.hasRoute(CorpRoute::class) -> Destination.Corp
-        d.hasRoute(SubRoute::class) -> runCatching { Destination.valueOf(entry.toRoute<SubRoute>().destination) }.getOrNull()
+        d.hasRoute(SubRoute::class) -> {
+            val route = entry.toRoute<SubRoute>()
+            registry?.resolve(route)?.destination ?: runCatching { Destination.valueOf(route.destination) }.getOrNull()
+        }
         else -> null
     }
 }
 
 /**
  * The app: the theme (tinted for the pilot flying), the welcome and sign-in screen until a pilot is chosen, then the
- * top bar, a NavHost of the three destinations with their registered sub-screens and Settings, and the bottom bar.
+ * top bar, a NavHost of the four destinations with their registered sub-screens and Settings, and the bottom bar.
  * Everything comes in through [state] and goes out through [actions], so screenshots render it without a backend.
  * Predictive back works throughout: NavHost plays the pop transition while the gesture is in progress.
  */
@@ -99,7 +106,7 @@ fun EchelonShell(
             if (state.selected == null) { WelcomeScreen(state, actions); return@GridBackground }
             val entry by nav.currentBackStackEntryAsState()
             val inSettings = entry?.destination?.hasRoute(SettingsRoute::class) == true
-            val current = destinationOf(entry) ?: if (entry == null && !inSettings) Destination.entries.firstOrNull { it.route() == start } else null
+            val current = destinationOf(entry, registry) ?: if (entry == null && !inSettings) Destination.entries.firstOrNull { it.route() == start } else null
             val motion = NavMotion(Echelon.reduceMotion)
             // Every route goes through the resolver (nav/Routes.kt): aliases of moved screens, and a screen of another tab opens in its tab.
             val open = { d: Destination, key: String, arg: String? -> nav.openScreen(registry, d, key, arg) }
@@ -125,7 +132,7 @@ fun EchelonShell(
                             if (initialState.destination.hasRoute(SubRoute::class)) motion.popEnter(this) else motion.tabEnter(this)
                         }
                         val hubExit: androidx.compose.animation.AnimatedContentTransitionScope<NavBackStackEntry>.() -> androidx.compose.animation.ExitTransition = {
-                            if (targetState.destination.hasRoute(SubRoute::class) && destinationOf(targetState) == destinationOf(initialState)) motion.underCard(this) else motion.tabExit(this)
+                            if (targetState.destination.hasRoute(SubRoute::class) && destinationOf(targetState, registry) == destinationOf(initialState, registry)) motion.underCard(this) else motion.tabExit(this)
                         }
                         Destination.entries.forEach { d ->
                             val hub: @Composable androidx.compose.animation.AnimatedContentScope.(NavBackStackEntry) -> Unit = {
@@ -134,6 +141,7 @@ fun EchelonShell(
                             when (d) {
                                 Destination.Plan -> composable<PlanRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                                 Destination.Fly -> composable<FlyRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
+                                Destination.Pilot -> composable<PilotRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                                 Destination.Corp -> composable<CorpRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
                             }
                         }

@@ -53,7 +53,7 @@ class InboxAlertsTest {
         assertEquals(InboxAlertKind.Mail, a.kind)
         assertEquals("New mail from Aura Seeker", a.title)
         assertEquals("Fleet at 20:00", a.body)
-        assertEquals("Fly/mail/12", a.route)
+        assertEquals("Pilot/mail/12", a.route)
         assertEquals(PilotAlerts.CHANNEL_MAIL, a.kind.channel)
         assertEquals(12L, run.memory.mailSeen[f.ME])
     }
@@ -71,7 +71,7 @@ class InboxAlertsTest {
         assertEquals("3 new EVE mails", a.title)
         assertEquals("From Cy Vex, Aura Seeker and others", a.body)
         assertEquals(listOf("Cy Vex: Ops", "Aura Seeker: (no subject)", "Bo Rin: Moon"), a.lines)
-        assertEquals("the list, not one mail", "Fly/mail", a.route)
+        assertEquals("the list, not one mail", "Pilot/mail", a.route)
         assertEquals("mail:${f.ME}:13", a.key)
     }
 
@@ -94,7 +94,7 @@ class InboxAlertsTest {
             memory = InboxMemory(mapOf(f.ME to 10L)),
         )
         val a = run.alerts.single()
-        assertEquals("only the mail without a known sender is new", "Fly/mail/14", a.route)
+        assertEquals("only the mail without a known sender is new", "Pilot/mail/14", a.route)
         assertEquals("New mail from someone", a.title)
         assertEquals(14L, run.memory.mailSeen[f.ME])
     }
@@ -144,7 +144,7 @@ class InboxAlertsTest {
         assertEquals(InboxAlertKind.Calendar, a.kind)
         assertEquals("Fleet op in 5h", a.title)
         assertEquals("Today at 17:00 EVE · Important · No reply yet", a.body)
-        assertEquals("Fly/calendar/1", a.route)
+        assertEquals("Pilot/calendar/1", a.route)
         assertEquals(PilotAlerts.CHANNEL_CALENDAR, a.kind.channel)
         assertEquals(setOf(eventKey(f.ME, f.event(1, 5.0))), run.memory.told)
     }
@@ -161,7 +161,7 @@ class InboxAlertsTest {
 
     @Test fun declinedDeletedAndStartedEventsAreNotTold() {
         val run = run(f.calendar(f.event(1, 2.0, response = EventResponse.Declined), f.event(2, 2.0, gone = true), f.event(3, -0.5), f.event(4, 24.0, "Edge", EventResponse.Tentative)))
-        assertEquals(listOf("Fly/calendar/4"), run.alerts.map { it.route })
+        assertEquals(listOf("Pilot/calendar/4"), run.alerts.map { it.route })
         assertEquals("Edge in 1d", run.alerts.single().title)
     }
 
