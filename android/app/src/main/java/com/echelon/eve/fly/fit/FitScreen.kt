@@ -79,7 +79,7 @@ fun FitScreen(ui: FitUi?, flying: Pilot?, onPick: (Pilot) -> Unit, onCopy: (Stri
                         ListRow(
                             title = name(item.type),
                             supporting = item.charge?.let { "Loaded: ${name(it)}" },
-                            leading = { TypeIcon(item.type, size = 32.dp) },
+                            leading = { TypeIcon(item.type, size = 32.dp, name = ui.names[item.type]) },
                             trailing = if (key in STACKED) ({ Text("×${item.qty}", style = Echelon.type.num, color = c.textMuted) }) else null,
                         )
                     }

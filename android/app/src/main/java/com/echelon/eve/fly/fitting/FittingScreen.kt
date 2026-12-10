@@ -239,7 +239,7 @@ private fun FitBlocks(ui: FittingUi, s: FitStats, onModule: (Int) -> Unit, onRes
         EchelonCard(padding = false) {
             drones.forEachIndexed { i, d ->
                 if (i > 0) Hairline()
-                ListRow(d.name, supporting = droneText(d), leading = { TypeIcon(d.type, size = 32.dp) },
+                ListRow(d.name, supporting = droneText(d), leading = { TypeIcon(d.type, size = 32.dp, name = d.name) },
                     trailing = { Text("×${d.qty}", style = Echelon.type.num, color = c.textMuted) }, onClick = { edit.onDrone(d.type) })
             }
             if (drones.isNotEmpty()) Hairline()
@@ -310,7 +310,7 @@ private fun LayerRow(l: LayerLine) {
 @Composable
 private fun ModuleRow(m: ModuleStats, onClick: () -> Unit) {
     val tone = when (stateLabel(m.state)) { "Active" -> Tone.Ok; "Overheated" -> Tone.Warn; else -> Tone.Neutral }
-    ListRow(m.name, supporting = m.charge?.let { "Loaded: ${it.name}" }, leading = { TypeIcon(m.type, size = 32.dp) }, trailing = { Tag(stateLabel(m.state), tone = tone) }, onClick = onClick)
+    ListRow(m.name, supporting = m.charge?.let { "Loaded: ${it.name}" }, leading = { TypeIcon(m.type, size = 32.dp, name = m.name) }, trailing = { Tag(stateLabel(m.state), tone = tone) }, onClick = onClick)
 }
 
 /** A sheet over the fitting screen; [content] gets the modifier that scrolls it, since a list of variants, charges or a picker's groups outgrows a phone. */
@@ -384,7 +384,7 @@ internal fun ModuleOptions(
                 variants.forEachIndexed { i, v ->
                     if (i > 0) Hairline()
                     val fitted = v.type == m.type
-                    ListRow(v.name, leading = { TypeIcon(v.type, size = 32.dp) }, trailing = if (fitted) ({ Tag("Fitted", tone = Tone.Accent) }) else null,
+                    ListRow(v.name, leading = { TypeIcon(v.type, size = 32.dp, name = v.name) }, trailing = if (fitted) ({ Tag("Fitted", tone = Tone.Accent) }) else null,
                         onClick = if (fitted || open.busy) null else ({ onSwap(v.type) }))
                 }
             }

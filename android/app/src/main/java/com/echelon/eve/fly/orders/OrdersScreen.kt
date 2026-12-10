@@ -4,24 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.FlyPage
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.EchelonCard
 import com.echelon.eve.ui.components.EmptyState
 import com.echelon.eve.ui.components.ErrorState
-import com.echelon.eve.ui.components.EveImages
 import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.ListRow
 import com.echelon.eve.ui.components.PrimaryPanel
@@ -29,11 +23,11 @@ import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.format.left
 import com.echelon.eve.ui.theme.Echelon
-import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 
 @Composable
@@ -110,12 +104,7 @@ private fun OrderRow(order: OrderUi, now: Long) {
         title = "$action: ${order.typeName}",
         supporting = "$remaining · ${order.locationName}",
         leading = {
-            AsyncImage(
-                EveImages.typeIcon(order.typeId, 32.dp),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(Radii.control)),
-                contentScale = ContentScale.Fit,
-            )
+            TypeIcon(order.typeId, size = 32.dp, name = order.typeName)
         },
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
@@ -141,12 +130,7 @@ private fun HistoryRow(entry: OrderHistoryUi) {
         title = "$action: ${entry.typeName}",
         supporting = "$filled / ${entry.volumeTotal} filled · $status",
         leading = {
-            AsyncImage(
-                EveImages.typeIcon(entry.typeId, 32.dp),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(Radii.control)),
-                contentScale = ContentScale.Fit,
-            )
+            TypeIcon(entry.typeId, size = 32.dp, name = entry.typeName)
         },
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
