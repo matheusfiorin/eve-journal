@@ -35,14 +35,22 @@ val JetBrainsMono = FontFamily(mono(FontWeight.Normal), mono(FontWeight.Medium),
 @Immutable
 data class EchelonType(
     val hero: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.hero, lineHeight = 44.sp, letterSpacing = .01.em),
+    /** A tab's title in the top bar of its hub. */
+    val tabTitle: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = .01.em),
     val screenTitle: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = .01.em),
+    /** The one figure read at a glance (the Cockpit's countdown). */
+    val numHero: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
     val numLarge: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.xl, lineHeight = 26.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
+    /** A figure in a stat strip, or a row's highlighted trailing value. */
+    val numStrip: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.lg, lineHeight = 22.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
     val num: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.md, lineHeight = 20.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
     val numSmall: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = (-.02).em, fontFeatureSettings = "tnum, zero"),
     val label: TextStyle = TextStyle(fontFamily = Saira, fontWeight = FontWeight.Medium, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = .01.em),
     val chip: TextStyle = TextStyle(fontFamily = Saira, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 12.sp, letterSpacing = .02.em),
     /** Small caps-style overline over a section or a hero ("FORMATION · FIOFKA"): spaced capitals in the display face. */
     val overline: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = .16.em),
+    /** Dense body text: compact key-value rows and detail cells. Running text stays in bodyMedium (15/21). */
+    val bodyDense: TextStyle = TextStyle(fontFamily = Saira, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
 )
 
 private fun ui(weight: FontWeight, size: Float, line: Float) = TextStyle(fontFamily = Saira, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)

@@ -86,13 +86,15 @@ object ActivityColors {
     val Pvp = Color(0xFFFF6FAE)
 }
 
-/** Spacing on a 4 dp grid; [gutter] is the page side margin. */
+/** Spacing on a 4 dp grid; [gutter] is the page side margin. Raw steps: screens prefer the semantic [Layout] tokens. */
 object Spacing {
+    /** Title to supporting text inside a row. */
     val xxs = 2.dp
     val xs = 4.dp
     val sm = 8.dp
     val md = 12.dp
     val lg = 16.dp
+    @Deprecated("Off the layout scale: use Spacing.lg (16) or Spacing.xxl (24), or a Layout token", ReplaceWith("Spacing.lg"))
     val xl = 20.dp
     val xxl = 24.dp
     val xxxl = 32.dp
@@ -101,6 +103,76 @@ object Spacing {
     val touch = 48.dp
     /** The widest a column of content grows on tablets and in landscape; the rest is ground. */
     val maxContent = 720.dp
+}
+
+/**
+ * Page rhythm: what a gap means, not how big it is. Screens use these (through EchelonPage and PageSection) rather than
+ * one spacedBy over a whole page: sections sit [sectionGap] apart, blocks of a section [blockGap], a section's header
+ * [headerGap] above its content.
+ */
+object Layout {
+    /** The page side margin. */
+    val gutter = 16.dp
+    /** The side margin under 360 dp of width. */
+    val gutterNarrow = 12.dp
+    /** Between sections: the direct children of a page. */
+    val sectionGap = 24.dp
+    /** Between blocks of one section. */
+    val blockGap = 12.dp
+    /** A section's header to its content. */
+    val headerGap = 8.dp
+    /** Chips, tiles and buttons side by side. */
+    val itemGap = 8.dp
+    val pageTop = 12.dp
+    /** The page's own bottom space. The shell's Scaffold already adds the bottom bar and the system insets, so a page never adds navigationBarsPadding(). */
+    val pageBottom = 24.dp
+    /** A row inside a surface (16 when the list is edge to edge, with no card). */
+    val rowPaddingH = 12.dp
+    val rowPaddingV = 8.dp
+    val cardPadding = 16.dp
+    val cardPaddingCompact = 12.dp
+    /** PrimaryPanel sides and bottom. */
+    val panelPadding = 16.dp
+    /** PrimaryPanel top: the 8 dp tick ruler plus air. */
+    val panelPaddingTop = 20.dp
+    /** The widest running text grows. */
+    val readingWidth = 600.dp
+}
+
+/**
+ * Minimum sizes. Apply them with heightIn(min = …), never height(), so they grow with the font scale. (Not "Size": that
+ * would clash with androidx.compose.ui.geometry.Size.)
+ */
+object Dimens {
+    val touch = 48.dp
+    val topBar = 56.dp
+    val bottomBar = 64.dp
+    val navRail = 80.dp
+    val rowOneLine = 48.dp
+    val rowTwoLine = 56.dp
+    /** A two-line row with a 40 dp avatar or a two-line trailing (killmail, mail). */
+    val rowTwoLineMedia = 64.dp
+    val rowThreeLine = 72.dp
+    val navRow = 56.dp
+    /** A section header; [touch] when it carries an action. */
+    val sectionHeader = 32.dp
+    val statStrip = 52.dp
+    val searchField = 48.dp
+    /** A chip as drawn; its touch target is [touch]. */
+    val chip = 32.dp
+    val tag = 20.dp
+    val banner = 56.dp
+    val cockpitAction = 64.dp
+    val fab = 56.dp
+    val tabIndicatorWidth = 56.dp
+    val tabIndicatorHeight = 32.dp
+    val icon = 24.dp
+    val iconSmall = 18.dp
+    val avatar = 36.dp
+    val avatarLarge = 40.dp
+    val navTile = 32.dp
+    /** A fuel or progress bar inside a row. */
+    val gauge = 4.dp
 }
 
 /** Radii by hierarchy, plus popovers. Formation corners are tight; the 45° cut corner is the motif, so don't round further. */
@@ -145,6 +217,23 @@ object Durations {
     const val ripple = 900
     /** The skeleton developing into content. */
     const val develop = 420
+    /** Fade-through between tabs: the old screen out, then the new one in. */
+    const val tabOut = 90
+    const val tabIn = 150
+    /** How long an "Undo" snackbar stays. */
+    const val undo = 5000
+}
+
+/** The first-visit entrance budget: page sections only, never list rows. */
+object Stagger {
+    const val windowMs = 400L
+    const val maxSlots = 5
+    val distance = 8.dp
+}
+
+/** The one press feedback for cards and rows. */
+object Press {
+    const val scale = .97f
 }
 
 object Easings {
