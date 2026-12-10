@@ -7,4 +7,7 @@
     <string name="isk_widget_description">The flying pilot\'s wallet balance.</string>
     <string name="isk_widget_idle">—</string>
     <string name="isk_widget_unit">ISK</string>
+    <string name="summary_widget_name">Pilot</string>
+    <string name="summary_widget_description">The flying pilot at a glance: skill in training, ISK, ship and location.</string>
+    <string name="summary_widget_portrait">Pilot portrait</string>
 </resources>

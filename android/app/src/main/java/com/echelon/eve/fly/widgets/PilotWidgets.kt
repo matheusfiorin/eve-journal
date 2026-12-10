@@ -5,12 +5,25 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.compose.ui.unit.dp
 import com.echelon.eve.AppContainer
 import com.echelon.eve.EchelonApp
 import com.echelon.eve.MainActivity
+import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.esi.eveNames
+import com.echelon.eve.core.model.Location
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.core.model.Ship
+import com.echelon.eve.ui.components.EveImages
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -18,14 +31,18 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
+import okhttp3.Request
+import java.time.Instant
 
 /**
  * The pilot widgets' shared side (Evanova port, spec 3.14): what they read and when they redraw. They show the flying
  * pilot, as the cockpit widget does. Their text comes from PilotWidgetText.kt; each provider only draws it.
  *
+ * - The summary widget's portrait comes from EVE's image server once per process (rounded here: RemoteViews cannot clip).
  * - While the process lives, [watch] (from FlyFeature.start) redraws them whenever a snapshot, the flying pilot or a
  *   name changes, and again when their text changes by itself (a skill ends, a countdown starts).
  * - With the app closed, the launcher's update (every 30 minutes, android:updatePeriodMillis) starts the process:
@@ -42,20 +59,67 @@ object PilotWidgets {
         val queue = state.private?.queue ?: state.public?.queue
         val walletOp = state.private?.op("wallet")
         val denied = walletOp?.permission == false
-        val wallet = (walletOp?.takeIf { !denied }?.value as? JsonPrimitive)?.doubleOrNull ?: c.wing.of(pilot)?.wallet
-        return WidgetPilot(pilot, queue, c.eveNames.names.value, wallet, walletDenied = denied && wallet == null)
+        val mate = c.wing.of(pilot)
+        val wallet = (walletOp?.takeIf { !denied }?.value as? JsonPrimitive)?.doubleOrNull ?: mate?.wallet
+        val names = c.eveNames.names.value
+        val ship = state.private?.op("ship")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Ship.serializer(), it) }.getOrNull() } ?: mate?.ship
+        val location = state.private?.op("location")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Location.serializer(), it) }.getOrNull() } ?: mate?.location
+        val system = location?.let { c.market.state.value.data?.systems?.get(it.solarSystemId) }
+        val synced = (state.private?.fetchedAt ?: state.public?.fetchedAt ?: mate?.fetchedAt)?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
+        return WidgetPilot(
+            pilot, queue, names, wallet, walletDenied = denied && wallet == null,
+            shipType = ship?.let { names[it.shipTypeId] }, shipName = ship?.shipName,
+            system = system?.name ?: location?.let { names[it.solarSystemId] }, sec = system?.sec, docked = location?.docked,
+            syncedAt = synced,
+        )
     }
 
-    /** Ids a widget would show by name: the skill training now. */
-    private fun wanted(p: WidgetPilot?, now: Long): List<Long> {
-        p ?: return emptyList()
-        return listOfNotNull(p.queue?.let { com.echelon.eve.fly.skills.QueueState.of(it, now).training?.skillId })
+    /** Ids a widget would show by name: the skill training now, the ship's type, and the system when the map lacks it. */
+    private fun wanted(c: AppContainer, pilot: Pilot?, now: Long): List<Long> {
+        pilot ?: return emptyList()
+        val state = c.pilots.state(pilot)
+        val mate = c.wing.of(pilot)
+        val queue = state.private?.queue ?: state.public?.queue
+        val ship = state.private?.op("ship")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Ship.serializer(), it) }.getOrNull() } ?: mate?.ship
+        val location = state.private?.op("location")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Location.serializer(), it) }.getOrNull() } ?: mate?.location
+        return listOfNotNull(
+            queue?.let { com.echelon.eve.fly.skills.QueueState.of(it, now).training?.skillId },
+            ship?.shipTypeId,
+            location?.solarSystemId?.takeIf { c.market.state.value.data?.systems?.get(it) == null },
+        )
+    }
+
+    /** Portraits drawn so far, by pilot (rounded, 128 px): fetched once per process from EVE's image server. */
+    private val portraits = java.util.concurrent.ConcurrentHashMap<Long, Bitmap>()
+
+    fun portrait(pilot: Pilot?): Bitmap? = pilot?.let { portraits[it.id] }
+
+    private suspend fun fetchPortrait(c: AppContainer, pilot: Pilot?) {
+        if (pilot == null || portraits.containsKey(pilot.id) || ids(c.app, SummaryWidget::class.java).isEmpty()) return
+        val bitmap = withContext(Dispatchers.IO) {
+            runCatching {
+                c.http.newCall(Request.Builder().url(EveImages.portrait(pilot.id, 64.dp)).build()).execute().use { r ->
+                    if (r.isSuccessful) BitmapFactory.decodeStream(r.body.byteStream()) else null
+                }
+            }.getOrNull()
+        } ?: return
+        portraits[pilot.id] = rounded(bitmap)
+    }
+
+    /** The portrait with the app's control corners (8 of 64 dp), since RemoteViews cannot clip an image. */
+    private fun rounded(src: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(src, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        val r = src.width / 8f
+        Canvas(out).drawRoundRect(RectF(0f, 0f, src.width.toFloat(), src.height.toFloat()), r, r, paint)
+        return out
     }
 
     /** Redraws every placed pilot widget. */
     fun refreshAll(context: Context) {
         SkillWidget.refresh(context)
         IskWidget.refresh(context)
+        SummaryWidget.refresh(context)
     }
 
     fun ids(context: Context, provider: Class<out AppWidgetProvider>): IntArray {
@@ -63,7 +127,7 @@ object PilotWidgets {
         return runCatching { manager.getAppWidgetIds(ComponentName(context, provider)) }.getOrNull() ?: IntArray(0)
     }
 
-    private fun anyPlaced(context: Context) = listOf(SkillWidget::class.java, IskWidget::class.java).any { ids(context, it).isNotEmpty() }
+    private fun anyPlaced(context: Context) = listOf(SkillWidget::class.java, IskWidget::class.java, SummaryWidget::class.java).any { ids(context, it).isNotEmpty() }
 
     /** A tap that opens one sub-screen of the app ("Fly/skills"); [code] keeps each widget's intent apart. */
     fun open(context: Context, target: String, code: Int): PendingIntent =
@@ -77,7 +141,8 @@ object PilotWidgets {
                 if (!anyPlaced(context)) return@collectLatest
                 refreshAll(context)
                 // A new name redraws through the names flow above.
-                runCatching { c.eveNames.resolve(wanted(read(c, pilot), System.currentTimeMillis())) }
+                runCatching { c.eveNames.resolve(wanted(c, pilot, System.currentTimeMillis())) }
+                if (portrait(pilot) == null) { fetchPortrait(c, pilot); if (portrait(pilot) != null) refreshAll(context) }
                 while (true) {
                     val now = System.currentTimeMillis()
                     val next = skillWidgetNextChange(read(c, pilot), now)
@@ -106,7 +171,8 @@ object PilotWidgets {
                 a.await(); b.await()
             }
         }
-        runCatching { c.eveNames.resolve(wanted(read(c, pilot), System.currentTimeMillis())) }
+        runCatching { c.eveNames.resolve(wanted(c, pilot, System.currentTimeMillis())) }
+        fetchPortrait(c, pilot)
     }
 
     private const val REDRAW_MS = 30 * 60_000L
