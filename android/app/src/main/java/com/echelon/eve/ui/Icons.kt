@@ -60,6 +60,8 @@ object EchelonIcons {
     val Timer = lineIcon("timer", circle(10f, 11f, 6f), "M10 11V7.5M8 2.5h4M15 5l1.2-1.2")
     val Alert = lineIcon("alert", "M10 3 18 16.5H2Z", "M10 8v4", circle(10f, 14.3f, .6f), filled = setOf(2))
     val Check = lineIcon("check", "m4.5 10.5 3.5 3.5 7.5-8")
+    /** A padlock: a section a missing role or scope keeps shut. */
+    val Lock = lineIcon("lock", "M4.5 9h11v8h-11Z", "M7 9V6.5a3 3 0 0 1 6 0V9")
     val Plus = lineIcon("plus", "M10 4v12M4 10h12")
     val More = lineIcon("more", circle(4.5f, 10f, 1.2f), circle(10f, 10f, 1.2f), circle(15.5f, 10f, 1.2f), filled = setOf(0, 1, 2))
     val Link = lineIcon("link", "M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1", "M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1")

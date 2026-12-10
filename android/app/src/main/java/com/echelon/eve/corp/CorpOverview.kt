@@ -15,10 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,17 +44,13 @@ import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.format.ago
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.plural
-import com.echelon.eve.ui.motion.entrance
 import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.theme.formationShape
-import kotlinx.coroutines.delay
 import java.util.Locale
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.SpanStyle
@@ -207,7 +201,8 @@ fun CorpOverviewScreen(
             FlatRows {
                 bay.forEachIndexed { i, row ->
                     if (i > 0) Hairline()
-                    FuelRow(row, names) { open(if (row.tower) "starbases" else "structures", row.id.toString()) }
+                    // Keyed by item: a new reading that reorders the bay keeps each bar's level and pulse with its row.
+                    key(row.id, row.tower) { FuelRow(row, names) { open(if (row.tower) "starbases" else "structures", row.id.toString()) } }
                 }
             }
             Text("The notch on each bar is the alert line: under it, the tower or structure is low.", style = Echelon.type.label, color = c.textFaint)
@@ -232,7 +227,7 @@ private fun FlatRows(content: @Composable androidx.compose.foundation.layout.Col
     Column(Modifier.fillMaxWidth()) { Hairline(); content(); Hairline() }
 }
 
-/** "2 OK · 1 low · 1 reinforced", worst first; [none] when there are none, "Locked" when the section can't be read. */
+/** "1 reinforced · 1 low · 2 OK", worst first; [none] when there are none, "Locked" when the section can't be read. */
 internal fun healthBreakdown(count: HealthCount?, none: String): String = when {
     count == null -> "Locked: needs a role"
     count.total == 0 -> none
@@ -295,11 +290,22 @@ private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
     val c = Echelon.colors
     val stateColor = if (row.health == Health.Ok) c.textFaint else row.health.color()
     val sec = names.sec(row.system)
+    val system = names.system(row.system)
+    // The state's word beside the time left; a readout that is itself a state ("Reinforced", "Offline") stands alone.
+    val marked = row.readout.firstOrNull()?.isDigit() == true || (row.health != Health.Ok && row.readout != row.health.word())
+    // Read aloud once, as one sentence: the icon, the name, the place, the state, the time left and the bar say it in parts.
+    val spoken = buildList {
+        add(row.title)
+        names.type(row.type).takeIf { it != row.title }?.let { add(it) }
+        add(if (sec != null) "$system, security ${secLabel(sec)}, ${secBand(sec).label}" else system)
+        if (marked) add(row.health.word())
+        add(row.readout)
+    }.joinToString(", ")
     val place = buildAnnotatedString {
         withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.SemiBold)) { append(row.title) }
         withStyle(SpanStyle(color = c.textMuted)) { append(" · ") }
         if (sec != null) withStyle(SpanStyle(color = readable(secText(sec), c.surface3), fontFeatureSettings = "tnum")) { append(secLabel(sec)); append(" ") }
-        withStyle(SpanStyle(color = c.textMuted)) { append(names.system(row.system)) }
+        withStyle(SpanStyle(color = c.textMuted)) { append(system) }
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).stateEdge(row.health, pulse = true)
@@ -307,16 +313,14 @@ private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
             .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        TypeIcon(row.type, size = Dimens.navTile, contentDescription = names.type(row.type))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        TypeIcon(row.type, size = Dimens.navTile)
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(place, Modifier.weight(1f).semantics { if (sec != null) contentDescription = "${row.title}, ${names.system(row.system)}, security ${secLabel(sec)}, ${secBand(sec).label}" },
-                    style = Echelon.type.bodyDense, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // The state's word beside the time left; a readout that is itself a state ("Reinforced", "Offline") stands alone.
-                if (row.health != Health.Ok && row.readout != row.health.word() || row.readout.firstOrNull()?.isDigit() == true) StateMark(row.health)
+                Text(place, Modifier.weight(1f), style = Echelon.type.bodyDense, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (marked) StateMark(row.health)
                 Text(row.readout, style = Echelon.type.num, color = if (row.health == Health.Ok) c.text else stateColor, maxLines = 1)
             }
-            FuelBar(row.fraction ?: 0f, stateColor, mark = row.mark, label = "${row.title}: ${row.readout}")
+            FuelBar(row.fraction ?: 0f, stateColor, mark = row.mark)
         }
     }
 }
@@ -329,7 +333,7 @@ private fun LockedRow(note: RoleNote) {
         Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).semantics(mergeDescendants = true) {}.padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        Icon(Icons.Outlined.Lock, null, Modifier.padding(top = 2.dp).size(Dimens.iconSmall), tint = c.textFaint)
+        Icon(EchelonIcons.Lock, null, Modifier.padding(top = 2.dp).size(Dimens.iconSmall), tint = c.textFaint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(note.section, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
             Text(note.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
