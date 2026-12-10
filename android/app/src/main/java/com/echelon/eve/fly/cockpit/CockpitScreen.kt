@@ -134,6 +134,8 @@ data class CockpitUi(
     val sessionLive: Long = 0,
     /** The quick timer armed by a first tap: its button asks for a second tap within [RESTART_ARM_MS] to restart it. */
     val armed: TimerKind? = null,
+    /** Next up's first row (core.nextup, [cockpitNextUp]), under the next timer; null hides the line. */
+    val nextUp: com.echelon.eve.core.nextup.NextUpStep? = null,
 )
 
 class CockpitActions(
@@ -148,6 +150,9 @@ class CockpitActions(
     val startSuggestion: () -> Unit = {},
     val dismissSuggestion: () -> Unit = {},
     val pickGas: (String, com.echelon.eve.fly.timers.Fullerite) -> Unit = { _, _ -> },
+    /** Next up's line: a tap opens the row's screen, a long press the whole list (Plan → Next up). */
+    val openNextUp: (com.echelon.eve.core.nextup.NextUpStep) -> Unit = {},
+    val seeAllNextUp: () -> Unit = {},
 )
 
 /** The calls the cockpit offers, in the wing feed's words. */
@@ -198,6 +203,8 @@ private fun ColumnScope.Info(ui: CockpitUi, now: Long, actions: CockpitActions, 
     // The timer worth starting now sits over the next timer: both are about the clock.
     SuggestionCard(ui.suggestion, ui.mining, actions.startSuggestion, actions.dismissSuggestion, Modifier.padding(start = Layout.gutter, end = Layout.gutter, top = Layout.blockGap))
     NextTimer(ui.timers, ui.pilot, now, actions.openTimers, compact, ui.mining?.profile)
+    // What to do next, under the clock: one line, a panel of its own like the cards above.
+    ui.nextUp?.let { step -> CardSlot { NextUpLine(step, onOpen = { actions.openNextUp(step) }, onSeeAll = actions.seeAllNextUp) } }
     if (withMate) ui.mate?.let { Mate(it, now, actions.openWing) }
 }
 

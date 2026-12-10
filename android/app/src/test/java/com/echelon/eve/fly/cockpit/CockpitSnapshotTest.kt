@@ -48,6 +48,11 @@ class CockpitSnapshotTest {
 
     @Test fun cockpit() = paparazzi.echelon { CockpitScreen(CockpitFixtures.ui, now, CockpitActions()) }
 
+    // Next up's first row under the next timer, with the wingmate below it.
+    @Test fun cockpitWithNextUp() = paparazzi.echelon {
+        CockpitScreen(CockpitFixtures.ui.copy(nextUp = NextUpLineFixtures.jobs, status = null), now, CockpitActions())
+    }
+
     @Test fun cockpitWithALiveGasOperation() = paparazzi.echelon {
         val gas = com.echelon.eve.fly.timers.GasLive(com.echelon.eve.fly.wing.SessionFixtures.liveEstimate, "Gas site", confirmed = 232, owner = Pilot.Fiofka, timerId = "t4")
         CockpitScreen(CockpitFixtures.ui.copy(gas = gas, session = com.echelon.eve.fly.wing.SessionFixtures.mid, banner = null, plan = null, status = null,
