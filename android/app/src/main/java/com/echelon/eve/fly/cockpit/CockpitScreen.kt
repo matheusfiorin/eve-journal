@@ -51,6 +51,7 @@ import com.echelon.eve.fly.timers.MiningProfile
 import com.echelon.eve.fly.timers.MiningUi
 import com.echelon.eve.fly.timers.SuggestionCard
 import com.echelon.eve.fly.timers.TimerBoard
+import com.echelon.eve.fly.timers.TimerKind
 import com.echelon.eve.fly.timers.fitLine
 import com.echelon.eve.fly.timers.ringHeat
 import androidx.compose.ui.graphics.lerp
@@ -124,6 +125,8 @@ data class CockpitUi(
     val gas: com.echelon.eve.fly.timers.GasLive? = null,
     val session: com.echelon.eve.core.wing.WingSession? = null,
     val sessionLive: Long = 0,
+    /** The quick timer armed by a first tap: its button asks for a second tap within [RESTART_ARM_MS] to restart it. */
+    val armed: TimerKind? = null,
 )
 
 class CockpitActions(
@@ -349,7 +352,10 @@ private fun Actions(ui: CockpitUi, actions: CockpitActions, columns: Int = 2, bu
     val here = ui.me?.systemName
     val target = ui.mate?.place?.takeIf { it.systemId != null }
     val plan = ui.plan
-    val specs = ui.quick.map { q -> Spec(q.kind.title, "${clock(q.durationMs)} · ${if (q.reuse != null) "restart" else "start"}", EchelonIcons.Timer, Tone.Accent) { actions.quick(q) } } +
+    val specs = ui.quick.map { q ->
+        if (q.kind == ui.armed) Spec("Tap again", if (q.reuse?.shared == true) "to restart, for $mate too" else "to restart it", EchelonIcons.Alert, Tone.Warn) { actions.quick(q) }
+        else Spec(q.kind.title, "${clock(q.durationMs)} · ${if (q.reuse != null) "restart" else "start"}", EchelonIcons.Timer, Tone.Accent) { actions.quick(q) }
+    } +
         Spec(pingLabel(WingPing.OMW), here?.let { "to $mate, from $it" } ?: "to $mate", EchelonIcons.Wing, Tone.Neutral) { actions.ping(WingPing.OMW) } +
         Spec(pingLabel(WingPing.HELP), here?.let { "in $it" } ?: "call $mate", EchelonIcons.Alert, Tone.Danger) { actions.ping(WingPing.HELP) } +
         Spec("Route to $mate", target?.systemName ?: "location unknown", EchelonIcons.Route, Tone.Neutral, enabled = target != null && target.systemId != ui.me?.systemId) { actions.routeToMate() } +

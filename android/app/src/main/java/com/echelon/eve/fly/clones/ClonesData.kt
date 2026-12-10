@@ -5,10 +5,12 @@ import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.esi.EveNames
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.core.model.Skills
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import java.time.Instant
 
 @Serializable
 data class ClonesInfo(
@@ -33,6 +35,30 @@ data class JumpClone(
     val name: String? = null,
 )
 
+/** Infomorph Synchronizing: each level takes an hour off the 24-hour jump clone cooldown. */
+const val INFOMORPH_SYNCHRONIZING = 33399L
+private const val HOUR = 60 * 60 * 1000L
+
+/** The active level of skill [id], 0 when untrained or unknown (the web's levelOf in model.js). */
+internal fun Skills?.levelOf(id: Long): Int = this?.skills?.firstOrNull { it.skillId == id }?.activeLevel ?: 0
+
+/**
+ * When the pilot may jump clones again (epoch ms): the last jump plus 24 hours less one per level of Infomorph
+ * Synchronizing, as the web's nextJump (ui/screens/pilot.js). Null when there is no last jump or it cannot be read.
+ */
+fun cloneJumpReadyAt(lastJump: String?, synchronizing: Int): Long? {
+    val at = lastJump?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return null
+    return at + (24 - synchronizing.coerceIn(0, 5)) * HOUR
+}
+
+/** The cooldown line: "Ready" once [readyAt] has passed (or is unknown), else "3h 12m remaining", minutes rounded up. */
+fun cloneCooldownText(readyAt: Long?, now: Long): String {
+    val left = (readyAt ?: return "Ready") - now
+    if (left <= 0) return "Ready"
+    val minutes = (left + 59_999) / 60_000
+    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m remaining" else "${minutes}m remaining"
+}
+
 data class ImplantUi(
     val typeId: Int,
     val name: String,
@@ -44,7 +70,8 @@ data class ClonesUi(
     val jumpClones: List<JumpCloneUi> = emptyList(),
     val activeImplants: List<ImplantUi> = emptyList(),
     val lastCloneJumpDate: String? = null,
-    val jumpCooldownReady: Boolean = true,
+    /** When the next clone jump is possible (epoch ms); the screen counts down to it. Null: no jump on record. */
+    val jumpReadyAt: Long? = null,
     val loading: Boolean = false,
     val note: String? = null,
 )
@@ -106,13 +133,8 @@ class ClonesLoader(private val c: AppContainer) {
             )
         }
 
-        val cooldownReady = clones.lastCloneJumpDate?.let { date ->
-            runCatching {
-                val jumpTime = java.time.Instant.parse(date).toEpochMilli()
-                val cooldownMs = 24 * 60 * 60 * 1000L
-                System.currentTimeMillis() - jumpTime >= cooldownMs
-            }.getOrDefault(true)
-        } ?: true
+        val synchronizing = (state.private?.skills ?: state.public?.skills).levelOf(INFOMORPH_SYNCHRONIZING)
+        val readyAt = cloneJumpReadyAt(clones.lastCloneJumpDate, synchronizing)
 
         val activeImplantsUi = activeImplants.map { typeId ->
             ImplantUi(typeId, resolvedNames[typeId.toLong()] ?: "Implant #$typeId")
@@ -124,7 +146,7 @@ class ClonesLoader(private val c: AppContainer) {
             jumpClones = jumpClonesUi,
             activeImplants = activeImplantsUi,
             lastCloneJumpDate = clones.lastCloneJumpDate,
-            jumpCooldownReady = cooldownReady,
+            jumpReadyAt = readyAt,
         )
     }
 

@@ -288,6 +288,16 @@ Extend the cockpit widget or add new variants:
 - **ISK widget** (1×1): wallet balance.
 - **Character summary widget** (4×2): portrait, name, skill training, ISK,
   ship, location.
+- **Implemented** (`fly/widgets/`): three home-screen widgets for the flying
+  pilot, as the cockpit widget follows it. "Skill training" (3×1) shows the
+  skill, the time left (a ticking chronometer in its last day) and how long
+  the queue runs; "ISK" (2×1, down to 1×1) shows the wallet in short form;
+  "Pilot" (4×2) shows the portrait, name, skill line, ISK, ship and location.
+  Each reads the pilot's own snapshot first, then the public queue or the wing
+  summary, and says when something is not shared. The app redraws them while
+  it runs; with the app closed the launcher's 30-minute update reads the
+  snapshots again (at most every 10 minutes). Taps open the skill queue, the
+  wallet and the profile.
 
 ### Phase 7: Fitting Simulator (stretch goal)
 

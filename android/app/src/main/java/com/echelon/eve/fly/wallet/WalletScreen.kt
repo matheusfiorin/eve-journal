@@ -80,20 +80,18 @@ private fun JournalSection(entries: List<JournalUi>) {
 @Composable
 private fun JournalRow(entry: JournalUi) {
     val c = Echelon.colors
-    val dateFormatted = formatDate(entry.date)
-    val amountStr = entry.amount?.let {
-        (if (it >= 0) "+" else "") + isk(it)
-    }
+    val description = entry.description.takeIf { it.isNotBlank() }
+    val date = formatDate(entry.date)
+    val amount = entry.amount
     ListRow(
-        title = entry.refType,
-        supporting = entry.description.takeIf { it.isNotBlank() } ?: dateFormatted,
-        meta = amountStr,
-        trailing = if (amountStr != null) {
+        title = description ?: entry.refType,
+        supporting = if (description != null) "${entry.refType} · $date" else date,
+        trailing = if (amount != null) {
             {
                 Text(
-                    amountStr,
+                    (if (amount >= 0) "+" else "") + isk(amount),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (entry.positive) c.accent else c.danger,
+                    color = if (amount >= 0) c.ok else c.danger,
                 )
             }
         } else null,

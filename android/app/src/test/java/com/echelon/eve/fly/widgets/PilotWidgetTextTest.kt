@@ -64,4 +64,23 @@ class PilotWidgetTextTest {
         assertEquals(IskWidgetText("—", "Fiofka · not synced yet"), iskWidgetText(WidgetPilot(Pilot.Fiofka)))
         assertEquals("No pilot flying", iskWidgetText(null).detail)
     }
+
+    @Test fun summaryReadsShipPlaceAndSync() {
+        val p = WidgetPilot(Pilot.Fiofka, listOf(gunnery, mining), names, wallet = 1_250_000_000.0, shipType = "Venture", shipName = "Gas runner",
+            system = "Perimeter", sec = .95, docked = false, syncedAt = now - 3 * 60_000)
+        val t = summaryWidgetText(p, now)
+        assertEquals("Fiofka", t.name); assertEquals("synced 3 min ago", t.synced)
+        assertEquals("Gunnery IV", t.skill.skill); assertEquals("1.3B ISK", t.isk)
+        assertEquals("Venture · Gas runner", t.ship); assertEquals("Perimeter 1.0 · in space", t.place)
+        // A ship named after its type reads once; docked says so.
+        val docked = summaryWidgetText(p.copy(shipName = "Venture", docked = true, sec = null), now)
+        assertEquals("Venture", docked.ship); assertEquals("Perimeter · docked", docked.place)
+    }
+
+    @Test fun summarySaysWhatIsNotShared() {
+        val t = summaryWidgetText(WidgetPilot(Pilot.Decxus, walletDenied = true), now)
+        assertEquals("Wallet not shared", t.isk); assertEquals("Ship not shared", t.ship); assertEquals("Location not shared", t.place); assertEquals("", t.synced)
+        assertEquals("ISK not synced yet", summaryWidgetText(WidgetPilot(Pilot.Decxus), now).isk)
+        assertEquals("No pilot flying", summaryWidgetText(null, now).name)
+    }
 }
