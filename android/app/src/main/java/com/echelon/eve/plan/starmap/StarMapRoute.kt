@@ -68,6 +68,7 @@ fun StarMapRoute(ctx: ScreenContext) {
     var listDir by rememberSaveable { mutableIntStateOf(-1) }
     // The open region's rows for the List view, and the region they are for; null until the first answer.
     var listRows by remember { mutableStateOf<Pair<Long, List<MapListRow>>?>(null) }
+    var listFailed by remember { mutableStateOf<Long?>(null) }
 
     // Where to open: the argument, else the pilot's system, else Jita. Chosen once the systems are known.
     LaunchedEffect(systems.isNotEmpty()) {
@@ -138,12 +139,13 @@ fun StarMapRoute(ctx: ScreenContext) {
     }
 
     // The List view's rows, again when the sort, the region or the live feeds change. Only while the list is shown.
-    LaunchedEffect(view, region, listSort, listDir, live, data) {
+    LaunchedEffect(view, region, listSort, listDir, live, data, tries) {
         if (view != MapView.LIST || region == null || data == null) return@LaunchedEffect
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             listRows = region to MapListRow.parseAll(EchelonJson.parseToJsonElement(bridge.callRaw("map.list", MapListSort.args(region, listSort, listDir))))
-        } catch (e: CancellationException) { throw e } catch (_: Exception) { listRows = region to emptyList() }
+            listFailed = null
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { listFailed = region }
     }
 
     val selected = place?.selected
@@ -176,7 +178,8 @@ fun StarMapRoute(ctx: ScreenContext) {
     }
     val shown = ui.copy(systems = systems, regionNames = regionNames, selected = selected, here = here, hits = hits,
         overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live,
-        view = view, list = listRows?.takeIf { it.first == region }?.second, listSort = listSort, listDir = listDir)
+        view = view, list = listRows?.takeIf { it.first == region }?.second, listSort = listSort, listDir = listDir,
+        listFailed = listFailed != null && listFailed == region)
     StarMapScreen(shown, StarMapActions(
         select = { id -> place = place?.copy(selected = id) },
         openRegion = { r, s -> go(r, s) },

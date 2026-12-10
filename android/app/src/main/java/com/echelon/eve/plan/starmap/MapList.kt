@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -199,6 +204,9 @@ fun StarMapList(
 ) {
     val c = Echelon.colors
     val order = MapListSort.effectiveDir(rows, sort, dir)
+    // A new sort starts at the top once its rows arrive; a refresh of the same sort keeps the place.
+    var sortedFor by remember { mutableStateOf(sort to dir) }
+    LaunchedEffect(rows) { if (sortedFor != (sort to dir)) { sortedFor = sort to dir; state.scrollToItem(0) } }
     Column(modifier.fillMaxSize().background(c.bg)) {
         Row(
             Modifier.fillMaxWidth().background(c.surface1).padding(horizontal = Layout.gutterNarrow),

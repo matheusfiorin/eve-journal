@@ -119,6 +119,8 @@ data class StarMapUi(
     val list: List<MapListRow>? = null,
     val listSort: String = MapListSort.DEFAULT,
     val listDir: Int = -1,
+    /** The List view's rows didn't load for the open region. */
+    val listFailed: Boolean = false,
 ) {
     val hereName: String? get() = here?.let { systems[it]?.name }
     val overlayInfo: OverlayInfo? get() = overlays.firstOrNull { it.key == overlay }
@@ -172,19 +174,28 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
     val open = ui.selected != null
     var fits by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(false) }
-    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty()) { if (ui.query.isNotEmpty()) actions.query("") else actions.select(null) }
-    LaunchedEffect(ui.selected) { if (ui.selected == null) sheet.bottomSheetState.partialExpand() }
+    val listing = ui.view == MapView.LIST
+    // Back clears the search, then leaves the List view for the map, then clears the selection.
+    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty() || listing) {
+        when {
+            ui.query.isNotEmpty() -> actions.query("")
+            listing -> actions.view(MapView.MAP)
+            else -> actions.select(null)
+        }
+    }
+    LaunchedEffect(ui.selected, listing) { if (ui.selected == null || listing) sheet.bottomSheetState.partialExpand() }
     BottomSheetScaffold(
         sheetContent = {
             when {
-                !open -> Spacer(Modifier.height(1.dp))
+                !open || listing -> Spacer(Modifier.height(1.dp))
                 ui.panel?.id == ui.selected -> SystemSheet(ui, actions)
                 else -> SkeletonRows(Modifier.padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl), rows = 2, label = null)
             }
         },
         modifier = modifier,
         scaffoldState = sheet,
-        sheetPeekHeight = if (open) 152.dp else 0.dp,
+        // The list marks its selected row itself; the sheet belongs to the map.
+        sheetPeekHeight = if (open && !listing) 152.dp else 0.dp,
         sheetContainerColor = c.surface1,
         sheetContentColor = c.text,
         sheetShape = RoundedCornerShape(topStart = Radii.pop, topEnd = Radii.pop),
@@ -194,8 +205,8 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
             MapSearchBar(ui, actions, Modifier)
             val rows = ui.list
             when {
-                ui.problem != null -> Box(Modifier.padding(Layout.gutter)) {
-                    ErrorState("The list can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
+                ui.listFailed -> Box(Modifier.padding(Layout.gutter)) {
+                    ErrorState("The list can't open", "The region's systems didn't load.", action = { LinkButton("Try again", actions.retry) })
                 }
                 rows == null -> SkeletonRows(Modifier.padding(Layout.gutter), rows = 4, label = "Loading the list…")
                 else -> StarMapList(rows, ui.listSort, ui.listDir, actions.sort, actions.open, Modifier.weight(1f), selected = ui.selected)
