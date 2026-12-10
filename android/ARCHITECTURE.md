@@ -263,6 +263,9 @@ type ids are in `android/FLY_TIMERS.md`.
   per-owner colours) and words the chip; `AppContainer.mapLive` (`MapData.kt`) is the one `MapLive` of the app.
   A Map / List switch sits under the search field: the List view (`MapList.kt`, `StarMapList`) is the region as
   `map.list` sorts it, five columns sized in sp; a header tap sorts (again flips), a row opens its system on the map.
+  The switch's third view, 3D (`Region3D.kt`, with the pure camera and projector in `Map3D.kt`), draws the region
+  from `map.positions` (loaded once per region) under the same search field, Locate me and Fit, with the same sheet;
+  overlays and the legend are left out there, and Back leaves it for the map once the search and selection are clear.
 - Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
@@ -270,7 +273,7 @@ type ids are in `android/FLY_TIMERS.md`.
   (`map.costIndices`); the gate map and region 0's meta come from `universe.load` and `market.meta` as for Plan, and
   the map works without the meta (security, gates, stations).
 - Calls: `map.region` (schematic layout, gates, exits, a route's runs inside the region), `map.overlay` (values, halo
-  strengths 0–1, words, legend, failed feed), `map.range`, `map.list`, `map.panel`, `map.frame`, `map.layers.add`
+  strengths 0–1, words, legend, failed feed), `map.range`, `map.list`, `map.panel`, `map.frame`, `map.positions` (3D positions for the 3D view), `map.layers.add`
   and `map.layers.remove` (at most four), `map.overlays`, `map.jumpShips`. Tests: `tests/android-map.test.js` pins
   them to the web modules, `core/js/MapBridgeTest.kt` to the Node output.
 - `core/map/MapLive` reads the live feeds and cost indices from ESI and loads them into the bridge with the web's

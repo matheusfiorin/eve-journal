@@ -113,7 +113,7 @@ data class StarMapUi(
     val names: Map<Long, String> = emptyMap(),
     /** The live feeds' last read, null until the first one; its `failed` names the feeds that didn't answer. */
     val live: MapLive.Status? = null,
-    /** Which view of the region is shown: [MapView.MAP] or [MapView.LIST]. */
+    /** Which view of the region is shown: [MapView.MAP], [MapView.LIST] or [MapView.THREE_D]. */
     val view: String = MapView.MAP,
     /** The List view's rows, sorted by [listSort] and [listDir]; null while they load. */
     val list: List<MapListRow>? = null,
@@ -121,6 +121,10 @@ data class StarMapUi(
     val listDir: Int = -1,
     /** The List view's rows didn't load for the open region. */
     val listFailed: Boolean = false,
+    /** The 3D view's positions (map.positions) for the open region; null while they load. The same list until the region changes. */
+    val positions: List<Placed>? = null,
+    /** The 3D view's positions didn't load for the open region. */
+    val positionsFailed: Boolean = false,
 ) {
     val hereName: String? get() = here?.let { systems[it]?.name }
     val overlayInfo: OverlayInfo? get() = overlays.firstOrNull { it.key == overlay }
@@ -153,7 +157,8 @@ class StarMapActions(
 object MapView {
     const val MAP = "map"
     const val LIST = "list"
-    val ALL = listOf(MAP to "Map", LIST to "List")
+    const val THREE_D = "3d"
+    val ALL = listOf(MAP to "Map", LIST to "List", THREE_D to "3D")
 }
 
 /** The most a pinch zooms in, in dp per map unit: a grid cell (28 units) about 84 dp wide. */
@@ -165,7 +170,8 @@ private const val FOCUS_DP_PER_UNIT = 1.2f
  * The Star map's region view, full-bleed: the region drawn on a canvas (pan with one finger, pinch, double-tap to zoom
  * in, tap a system to open its sheet, tap a neighbour's name to go there), a search field on top with the Map / List
  * switch under it, and two buttons (Locate me, Fit). The List view is the region as a sortable table ([StarMapList]); a
- * row opens its system on the map. Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
+ * row opens its system on the map. The 3D view is the region in 3D ([Region3D]) under the same search field and buttons,
+ * with the same system sheet. Everything else waits in the system sheet. Stateless: [StarMapRoute] loads the data.
  */
 @Composable
 fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = Modifier) {
@@ -175,12 +181,16 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
     var fits by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(false) }
     val listing = ui.view == MapView.LIST
-    // Back clears the search, then leaves the List view for the map, then clears the selection.
-    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty() || listing) {
+    val threeD = ui.view == MapView.THREE_D
+    // The focus count when 3D was opened: Region3D flies to later picks, even one that loads another region first.
+    val focusFrom = remember(threeD) { ui.focus }
+    // Back clears the search, then leaves the List view for the map, then clears the selection, then leaves 3D for the map.
+    BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty() || listing || threeD) {
         when {
             ui.query.isNotEmpty() -> actions.query("")
             listing -> actions.view(MapView.MAP)
-            else -> actions.select(null)
+            ui.selected != null -> actions.select(null)
+            else -> actions.view(MapView.MAP)
         }
     }
     LaunchedEffect(ui.selected, listing) { if (ui.selected == null || listing) sheet.bottomSheetState.partialExpand() }
@@ -212,7 +222,22 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
                 else -> StarMapList(rows, ui.listSort, ui.listDir, actions.sort, actions.open, Modifier.weight(1f), selected = ui.selected)
             }
         } else Box(Modifier.fillMaxSize().padding(bottom = inner.calculateBottomPadding())) {
+            val positions = ui.positions
             when {
+                threeD && ui.positionsFailed -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    ErrorState("The 3D view can't open", "The region's positions didn't load.", action = { LinkButton("Try again", actions.retry) })
+                }
+                threeD && ui.problem != null && (positions.isNullOrEmpty() || ui.map == null) -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
+                }
+                threeD && (positions == null || ui.map == null) -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 124.dp), rows = 3, label = "Loading the 3D view…")
+                threeD && positions.isNullOrEmpty() -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                    EmptyState("${ui.map?.name?.takeIf { it.isNotEmpty() } ?: "This region"} has no systems to draw. Search for another region.", title = "Nothing to show in 3D", icon = EchelonIcons.Route)
+                }
+                threeD -> Region3D(
+                    systems = positions.orEmpty(), edges = ui.map?.edges.orEmpty(), known = ui.systems, selected = ui.selected, here = ui.here,
+                    onSelect = actions.select, fits = fits, focus = ui.focus, focusFrom = focusFrom, description = describe3D(ui, positions.orEmpty().size),
+                )
                 ui.map != null && ui.map.nodes.isNotEmpty() -> RegionCanvas(ui, actions, fits)
                 ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
@@ -225,9 +250,11 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
             MapSearchBar(ui, actions, Modifier.align(Alignment.TopCenter))
             Column(Modifier.align(Alignment.TopEnd).padding(top = 128.dp, end = Layout.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 actions.locate?.let { MapButton("Locate me", it) { Icon(EchelonIcons.Target, null, Modifier.size(Dimens.icon), tint = c.text) } }
-                if (ui.map != null && ui.map.nodes.isNotEmpty()) MapButton("Fit the region", { fits++ }) { Text("Fit", style = Echelon.type.chip, color = c.text) }
+                val drawn = if (threeD) !ui.positions.isNullOrEmpty() && ui.map != null else ui.map != null && ui.map.nodes.isNotEmpty()
+                if (drawn) MapButton("Fit the region", { fits++ }) { Text("Fit", style = Echelon.type.chip, color = c.text) }
             }
-            if (ui.map != null && ui.map.nodes.isNotEmpty()) LegendChip(ui, { options = true }, Modifier.align(Alignment.BottomStart).padding(Layout.gutter))
+            // Overlays are not drawn in 3D, so its legend is left out there.
+            if (!threeD && ui.map != null && ui.map.nodes.isNotEmpty()) LegendChip(ui, { options = true }, Modifier.align(Alignment.BottomStart).padding(Layout.gutter))
         }
     }
     if (options) {
@@ -357,6 +384,13 @@ private fun RegionCanvas(ui: StarMapUi, actions: StarMapActions, fits: Int) {
             if (lod == MapLod.Full) secs[n.id]?.let { t -> drawText(t, topLeft = Offset(p.x + ring + 2f, p.y - t.size.height / 2f)) }
         }
     }
+}
+
+/** What a screen reader hears for the 3D view: the region, its size, and the selected system. */
+private fun describe3D(ui: StarMapUi, count: Int): String {
+    val sel = ui.selected?.let { ui.systems[it] }
+    return "Region in 3D: ${ui.map?.name?.takeIf { it.isNotEmpty() } ?: "this region"}, ${plural(count, "system")}." +
+        (sel?.let { " Selected: ${it.name}, ${secLabel(it.sec)} ${secBand(it.sec).label}." } ?: " Search to find a system.")
 }
 
 @Composable
