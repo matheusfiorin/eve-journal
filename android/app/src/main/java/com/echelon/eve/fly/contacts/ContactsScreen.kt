@@ -44,15 +44,24 @@ import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
 
-/** The spec's dark blue for +5 and above; light enough to read on the dark surfaces. */
-private val DarkBlue = Color(0xFF3D6EF2)
+/**
+ * The standing badge's colours, AA on every card surface (ColorContrastTest): Excellent (+5 and above) is a solid blue
+ * fill under dark text, so it reads strongest; Good (the theme's info blue) and Bad (danger) are tinted outlines whose
+ * text is the band's colour over a [TINT_ALPHA] wash of it.
+ */
+internal object StandingPalette {
+    /** Excellent's fill; textOnAccent on it is 6.8:1 (the old #3D6EF2 text was 3.4:1 on its own wash). */
+    val Excellent = Color(0xFF6B9BFF)
+    /** The wash behind an outlined badge's text. */
+    const val TINT_ALPHA = .16f
+}
 
-/** The band's colour: red below zero, blue from zero, dark blue from +5. */
+/** The band's colour: red below zero, blue from zero, a brighter, filled blue from +5. */
 @Composable
 private fun StandingBand.color(): Color = when (this) {
     StandingBand.Bad -> Echelon.colors.danger
     StandingBand.Good -> Echelon.colors.info
-    StandingBand.Excellent -> DarkBlue
+    StandingBand.Excellent -> StandingPalette.Excellent
 }
 
 /** Fly › Contacts: the pilot's contacts by label, coloured by standing, with a search over names, kinds and labels. */
@@ -117,15 +126,18 @@ private fun ContactRow(contact: Contact, name: String) {
 
 @Composable
 private fun StandingBadge(standing: Double) {
-    val color = bandOf(standing).color()
+    val band = bandOf(standing)
+    val color = band.color()
+    val filled = band == StandingBand.Excellent
     val shape = RoundedCornerShape(Radii.chip)
     val text = formatStanding(standing)
     Box(
-        Modifier.widthIn(min = 48.dp).clip(shape).background(color.copy(alpha = .16f)).border(1.dp, color.copy(alpha = .55f), shape)
+        Modifier.widthIn(min = 48.dp).clip(shape).background(if (filled) color else color.copy(alpha = StandingPalette.TINT_ALPHA))
+            .border(1.dp, if (filled) color else color.copy(alpha = .55f), shape)
             .padding(horizontal = 8.dp, vertical = 3.dp).semantics { contentDescription = "Standing $text" },
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = if (filled) Echelon.colors.textOnAccent else color, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }
 
