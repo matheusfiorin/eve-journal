@@ -27,10 +27,11 @@ tags: [plan]
 - extendedWaitUntil:
     visible: "Fit the region"
     timeout: 60000
-# The search field names the open region once its map is drawn; the switch under it offers Map and List.
+# The search field names the open region once its map is drawn; the switch under it offers Map, List and 3D.
 - assertVisible: ".*find a system or region"
 - assertVisible: "Map"
 - assertVisible: "List"
+- assertVisible: "3D"
 - tapOn: "List"
 - extendedWaitUntil:
     visible: "Tama, security .*"
