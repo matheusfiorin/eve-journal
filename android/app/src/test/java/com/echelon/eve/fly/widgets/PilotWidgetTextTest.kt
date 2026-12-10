@@ -32,7 +32,8 @@ class PilotWidgetTextTest {
     @Test fun trainingOverADayReadsAsDays() {
         val long = item(3386, 5, 0, now - hour, now + 2 * WIDGET_DAY + 4 * hour)
         val t = skillWidgetText(WidgetPilot(Pilot.Decxus, listOf(long), emptyMap()), now)
-        assertEquals("Skill 3386 V", t.skill)
+        // An unnamed skill never shows its type id.
+        assertEquals("Training · level V", t.skill)
         assertEquals("2d 4h", t.left)
         assertNull(t.countdownTo)
         assertEquals("Decxus · last skill in the queue", t.detail)
@@ -71,10 +72,37 @@ class PilotWidgetTextTest {
         val t = summaryWidgetText(p, now)
         assertEquals("Fiofka", t.name); assertEquals("synced 3 min ago", t.synced)
         assertEquals("Gunnery IV", t.skill.skill); assertEquals("1.3B ISK", t.isk)
-        assertEquals("Venture · Gas runner", t.ship); assertEquals("Perimeter 1.0 · in space", t.place)
+        assertEquals("Ship: Venture “Gas runner”", t.ship); assertEquals("Perimeter (1.0) · In space", t.place)
         // A ship named after its type reads once; docked says so.
         val docked = summaryWidgetText(p.copy(shipName = "Venture", docked = true, sec = null), now)
-        assertEquals("Venture", docked.ship); assertEquals("Perimeter · docked", docked.place)
+        assertEquals("Ship: Venture", docked.ship); assertEquals("Perimeter · Docked", docked.place)
+    }
+
+    @Test fun summaryNamesTheSkillOrSaysItIsTraining() {
+        val queue = listOf(item(3392, 4, 0, now - hour, now + 2 * hour))
+        val named = summaryWidgetText(WidgetPilot(Pilot.Fiofka, queue, mapOf(3392L to "Mechanics")), now)
+        assertEquals("Mechanics IV", named.skill.skill)
+        val unnamed = summaryWidgetText(WidgetPilot(Pilot.Fiofka, queue), now)
+        assertEquals("Training · level IV", unnamed.skill.skill)
+        assertFalse(unnamed.skill.skill.contains("3392"))
+    }
+
+    @Test fun trainingLabelFallsBackWithoutAnId() {
+        assertEquals("Mechanics IV", trainingLabel("Mechanics", 4))
+        assertEquals("Training · level I", trainingLabel(null, 1))
+        assertEquals("Training · level III", trainingLabel("  ", 3))
+    }
+
+    @Test fun shipAndPlaceAreLabelled() {
+        assertEquals("Ship: Venture “gisso”", shipLabel("Venture", "gisso"))
+        // The type's name not known yet: the custom name still says it is a ship.
+        assertEquals("Ship: “gisso”", shipLabel(null, " gisso "))
+        assertEquals("Ship: Venture", shipLabel("Venture", ""))
+        assertEquals("Ship not shared", shipLabel(null, "  "))
+        assertEquals("Gicodel (0.9) · Docked", placeLabel("Gicodel", .9, true))
+        assertEquals("Tama (0.3) · In space", placeLabel("Tama", .3, false))
+        assertEquals("Gicodel (0.9)", placeLabel("Gicodel", .9, null))
+        assertEquals("Location not shared", placeLabel(null, .9, true))
     }
 
     @Test fun summarySaysWhatIsNotShared() {

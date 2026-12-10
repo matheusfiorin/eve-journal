@@ -42,7 +42,9 @@ import java.time.Instant
  * The pilot widgets' shared side (Evanova port, spec 3.14): what they read and when they redraw. They show the flying
  * pilot, as the cockpit widget does. Their text comes from PilotWidgetText.kt; each provider only draws it.
  *
- * - The summary widget's portrait comes from EVE's image server once per process (rounded here: RemoteViews cannot clip).
+ * - Names (skill, ship type, system) come from ESI, and the summary widget's portrait from EVE's image server once per
+ *   process (rounded here: RemoteViews cannot clip). Both are kept on disk ([WidgetStore]), since the launcher's update
+ *   starts a fresh process that knows neither: drawn from memory alone, it showed "Skill 3392 IV" and the app's logo.
  * - While the process lives, [watch] (from FlyFeature.start) redraws them whenever a snapshot, the flying pilot or a
  *   name changes, and again when their text changes by itself (a skill ends, a countdown starts).
  * - With the app closed, the launcher's update (every 30 minutes, android:updatePeriodMillis) starts the process:
@@ -61,7 +63,8 @@ object PilotWidgets {
         val denied = walletOp?.permission == false
         val mate = c.wing.of(pilot)
         val wallet = (walletOp?.takeIf { !denied }?.value as? JsonPrimitive)?.doubleOrNull ?: mate?.wallet
-        val names = c.eveNames.names.value
+        // What this process resolved, over what earlier processes kept.
+        val names = store(c).names() + c.eveNames.names.value
         val ship = state.private?.op("ship")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Ship.serializer(), it) }.getOrNull() } ?: mate?.ship
         val location = state.private?.op("location")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Location.serializer(), it) }.getOrNull() } ?: mate?.location
         val system = location?.let { c.market.state.value.data?.systems?.get(it.solarSystemId) }
@@ -74,36 +77,69 @@ object PilotWidgets {
         )
     }
 
-    /** Ids a widget would show by name: the skill training now, the ship's type, and the system when the map lacks it. */
-    private fun wanted(c: AppContainer, pilot: Pilot?, now: Long): List<Long> {
-        pilot ?: return emptyList()
+    /** Names and portraits kept across processes, in filesDir/widgets. */
+    @Volatile private var store: WidgetStore? = null
+
+    private fun store(c: AppContainer): WidgetStore = store ?: synchronized(this) { store ?: WidgetStore(java.io.File(c.app.filesDir, "widgets")).also { store = it } }
+
+    /** Ids a widget would show by name: item types (the skill training now, the ship), and the system when the map lacks it. */
+    private class Wanted(val types: List<Long>, val systems: List<Long>) { val all get() = types + systems }
+
+    private fun wanted(c: AppContainer, pilot: Pilot?, now: Long): Wanted {
+        pilot ?: return Wanted(emptyList(), emptyList())
         val state = c.pilots.state(pilot)
         val mate = c.wing.of(pilot)
         val queue = state.private?.queue ?: state.public?.queue
         val ship = state.private?.op("ship")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Ship.serializer(), it) }.getOrNull() } ?: mate?.ship
         val location = state.private?.op("location")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Location.serializer(), it) }.getOrNull() } ?: mate?.location
-        return listOfNotNull(
-            queue?.let { com.echelon.eve.fly.skills.QueueState.of(it, now).training?.skillId },
-            ship?.shipTypeId,
-            location?.solarSystemId?.takeIf { c.market.state.value.data?.systems?.get(it) == null },
+        return Wanted(
+            types = listOfNotNull(queue?.let { com.echelon.eve.fly.skills.QueueState.of(it, now).training?.skillId }, ship?.shipTypeId),
+            systems = listOfNotNull(location?.solarSystemId?.takeIf { c.market.state.value.data?.systems?.get(it) == null }),
         )
     }
 
-    /** Portraits drawn so far, by pilot (rounded, 128 px): fetched once per process from EVE's image server. */
+    /**
+     * Names what the widgets show and keeps the names on disk. The ids already kept are not asked again (EVE names never
+     * change). A type that universe/names left out (it fails as a whole) is asked alone (universe/types/{id}/). True when
+     * a new name was kept, so the caller redraws.
+     */
+    private suspend fun resolveNames(c: AppContainer, pilot: Pilot?): Boolean {
+        val want = wanted(c, pilot, System.currentTimeMillis())
+        val kept = store(c).names()
+        val missing = want.all.filter { it !in kept }
+        if (missing.isEmpty()) return false
+        runCatching { c.eveNames.resolve(missing) }
+        for (type in want.types.filter { it in missing && c.eveNames.name(it) == null }) runCatching { c.eveNames.typeName(type) }
+        return store(c).remember(missing.mapNotNull { id -> c.eveNames.name(id)?.let { id to it } }.toMap())
+    }
+
+    /** Portraits drawn so far, by pilot (rounded, 128 px), and the pilots whose portrait this process has downloaded. */
     private val portraits = java.util.concurrent.ConcurrentHashMap<Long, Bitmap>()
+    private val downloaded = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
-    fun portrait(pilot: Pilot?): Bitmap? = pilot?.let { portraits[it.id] }
+    /** The pilot's portrait: this process's download, else the one kept on disk; null (the logo) when there is neither. */
+    fun portrait(c: AppContainer, pilot: Pilot?): Bitmap? = pilot?.let { p ->
+        portraits[p.id] ?: store(c).portrait(p.id)?.let { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+            ?.let { rounded(it) }?.also { portraits.putIfAbsent(p.id, it) }
+    }
 
-    private suspend fun fetchPortrait(c: AppContainer, pilot: Pilot?) {
-        if (pilot == null || portraits.containsKey(pilot.id) || ids(c.app, SummaryWidget::class.java).isEmpty()) return
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                c.http.newCall(Request.Builder().url(EveImages.portrait(pilot.id, 64.dp)).build()).execute().use { r ->
-                    if (r.isSuccessful) BitmapFactory.decodeStream(r.body.byteStream()) else null
-                }
-            }.getOrNull()
-        } ?: return
-        portraits[pilot.id] = rounded(bitmap)
+    /**
+     * Downloads the pilot's portrait once per process (off the main thread) and keeps it on disk, so an offline update
+     * still draws the face. True when a new portrait arrived, so the caller redraws. Kept before returning: a caller
+     * cancelled meanwhile (a new snapshot restarts [watch]) doesn't lose it.
+     */
+    private suspend fun fetchPortrait(c: AppContainer, pilot: Pilot?): Boolean {
+        if (pilot == null || pilot.id in downloaded || ids(c.app, SummaryWidget::class.java).isEmpty()) return false
+        return withContext(Dispatchers.IO) {
+            val bytes = runCatching {
+                c.http.newCall(Request.Builder().url(EveImages.portrait(pilot.id, 64.dp)).build()).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null }
+            }.getOrNull() ?: return@withContext false
+            val bitmap = runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() ?: return@withContext false
+            portraits[pilot.id] = rounded(bitmap)
+            downloaded += pilot.id
+            store(c).savePortrait(pilot.id, bytes)
+            true
+        }
     }
 
     /** The portrait with the app's control corners (8 of 64 dp), since RemoteViews cannot clip an image. */
@@ -140,9 +176,9 @@ object PilotWidgets {
             combine(c.selectedPilot, c.pilots.pilots, c.wing.wing, c.eveNames.names) { p, _, _, _ -> p }.collectLatest { pilot ->
                 if (!anyPlaced(context)) return@collectLatest
                 refreshAll(context)
-                // A new name redraws through the names flow above.
-                runCatching { c.eveNames.resolve(wanted(c, pilot, System.currentTimeMillis())) }
-                if (portrait(pilot) == null) { fetchPortrait(c, pilot); if (portrait(pilot) != null) refreshAll(context) }
+                // A name ESI resolves also redraws through the names flow above; one only the store learned does not.
+                if (resolveNames(c, pilot)) refreshAll(context)
+                if (fetchPortrait(c, pilot)) refreshAll(context)
                 while (true) {
                     val now = System.currentTimeMillis()
                     val next = skillWidgetNextChange(read(c, pilot), now)
@@ -163,16 +199,18 @@ object PilotWidgets {
         val pilot = c.selectedPilot.value ?: withTimeoutOrNull(2_000) { c.prefs.selectedPilot.first() } ?: return
         val now = System.currentTimeMillis()
         val state = c.pilots.state(pilot)
-        if (now - loadedAt > LOAD_EVERY_MS || (state.private == null && state.public == null)) {
-            loadedAt = now
-            coroutineScope {
+        coroutineScope {
+            // The portrait needs only who is flying: it downloads while the snapshots load.
+            val face = async { fetchPortrait(c, pilot) }
+            if (now - loadedAt > LOAD_EVERY_MS || (state.private == null && state.public == null)) {
+                loadedAt = now
                 val a = async { runCatching { c.pilots.refresh() } }
                 val b = async { runCatching { c.wing.refresh(pilot) } }
                 a.await(); b.await()
             }
+            resolveNames(c, pilot)
+            face.await()
         }
-        runCatching { c.eveNames.resolve(wanted(c, pilot, System.currentTimeMillis())) }
-        fetchPortrait(c, pilot)
     }
 
     private const val REDRAW_MS = 30 * 60_000L

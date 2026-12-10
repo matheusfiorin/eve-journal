@@ -30,7 +30,7 @@ class SummaryWidget : PilotWidgetProvider() {
             val t = summaryWidgetText(PilotWidgets.read(c, pilot), now)
             val s = t.skill
             val views = RemoteViews(context.packageName, R.layout.summary_widget).apply {
-                val face = PilotWidgets.portrait(pilot)
+                val face = PilotWidgets.portrait(c, pilot)
                 if (face != null) setImageViewBitmap(R.id.summary_widget_portrait, face) else setImageViewResource(R.id.summary_widget_portrait, R.drawable.ic_emblem)
                 setTextViewText(R.id.summary_widget_name, t.name)
                 setTextViewText(R.id.summary_widget_synced, t.synced)

@@ -56,12 +56,19 @@ fun skillWidgetText(p: WidgetPilot?, now: Long): SkillWidgetText {
         val why = if (q.entries.isNotEmpty()) "the queue is paused" else "add skills in EVE"
         return SkillWidgetText("Nothing training", "", null, "$who · $why", false)
     }
-    val name = "${p.names[t.skillId] ?: "Skill ${t.skillId}"} ${levelLabel(t.level)}"
+    val name = trainingLabel(p.names[t.skillId], t.level)
     val ms = t.finish - now
     val ends = q.ends
     val detail = if (ends != null && ends > t.finish) "$who · queue ends in ${duration((ends - now) / 1000.0)}" else "$who · last skill in the queue"
     return SkillWidgetText(name, duration(ms / 1000.0), if (ms < WIDGET_DAY) t.finish else null, detail, true)
 }
+
+/**
+ * The skill line: "Mechanics IV". Until the skill's name is known (no network yet, ESI down) it says what is happening
+ * instead of showing the type id: "Training · level IV".
+ */
+fun trainingLabel(skill: String?, level: Int): String =
+    skill?.trim()?.takeIf { it.isNotEmpty() }?.let { "$it ${levelLabel(level)}" } ?: "Training · level ${levelLabel(level)}"
 
 /** When the skill widget's text next changes by itself: the switch to a ticking clock, or the end of the skill. */
 fun skillWidgetNextChange(p: WidgetPilot?, now: Long): Long? {
@@ -89,16 +96,21 @@ fun summaryWidgetText(p: WidgetPilot?, now: Long): SummaryWidgetText {
     val skill = skillWidgetText(p, now)
     if (p == null) return SummaryWidgetText("No pilot flying", "", skill, "", "Open Echelon and choose who is flying", "")
     val isk = p.wallet?.let { "${iskShort(it)} ISK" } ?: if (p.walletDenied) "Wallet not shared" else "ISK not synced yet"
-    val type = p.shipType
-    val named = p.shipName?.trim()?.takeIf { it.isNotEmpty() && it != type }
-    val ship = when {
-        type != null && named != null -> "$type · $named"
-        type != null -> type
-        named != null -> named
-        else -> "Ship not shared"
-    }
-    val place = p.system?.let { name ->
-        listOfNotNull(p.sec?.let { "$name ${secLabel(it)}" } ?: name, p.docked?.let { if (it) "docked" else "in space" }).joinToString(" · ")
-    } ?: "Location not shared"
-    return SummaryWidgetText(p.pilot.displayName, p.syncedAt?.let { "synced ${ago(it, now)}" } ?: "", skill, isk, ship, place)
+    return SummaryWidgetText(p.pilot.displayName, p.syncedAt?.let { "synced ${ago(it, now)}" } ?: "", skill, isk, shipLabel(p.shipType, p.shipName), placeLabel(p.system, p.sec, p.docked))
+}
+
+/**
+ * The ship line, labelled so a bare custom name doesn't read as noise: "Ship: Venture “Gas runner”", the type alone when
+ * the pilot never renamed it ("Ship: Venture"), the name alone until the type's name is known ("Ship: “gisso”").
+ */
+fun shipLabel(type: String?, name: String?): String {
+    val t = type?.trim()?.takeIf { it.isNotEmpty() }
+    val named = name?.trim()?.takeIf { it.isNotEmpty() && it != t }?.let { "“$it”" }
+    return listOfNotNull(t, named).joinToString(" ").ifEmpty { null }?.let { "Ship: $it" } ?: "Ship not shared"
+}
+
+/** Where the pilot is, as the cockpit says it, short: "Gicodel (0.9) · Docked", "Tama (0.3) · In space". */
+fun placeLabel(system: String?, sec: Double?, docked: Boolean?): String {
+    system ?: return "Location not shared"
+    return listOfNotNull(sec?.let { "$system (${secLabel(it)})" } ?: system, docked?.let { if (it) "Docked" else "In space" }).joinToString(" · ")
 }
