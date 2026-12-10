@@ -30,6 +30,7 @@ import com.echelon.eve.core.wing.WingMessage
 import com.echelon.eve.core.wing.WingPing
 import com.echelon.eve.fly.fly
 import com.echelon.eve.fly.timers.TimerBoard
+import com.echelon.eve.fly.timers.TimerKind
 import com.echelon.eve.fly.timers.warningsPassed
 import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.LocalAppContainer
@@ -37,6 +38,7 @@ import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.ui.components.rememberNow
 import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.motion.HapticMoment
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Keeps the display on while composed: the phone lies next to the keyboard for the whole session. */
@@ -93,6 +95,14 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
     var sound by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
     var status by remember { mutableStateOf<String?>(null) }
     var banner by remember { mutableStateOf<Pair<CockpitEvent, Long>?>(null) }
+    // A running Sleeper timer restarts only on a second tap: the first arms its button (kind and when) for RESTART_ARM_MS.
+    var armed by remember { mutableStateOf<Pair<TimerKind, Long>?>(null) }
+    LaunchedEffect(armed) {
+        val a = armed ?: return@LaunchedEffect
+        delay(RESTART_ARM_MS)
+        armed = null
+        if (status == armedLine(a.first)) status = null
+    }
     val soundOn by rememberUpdatedState(sound)
 
     // A short beep for a security drop, from the notification stream so the phone's volume and silent mode apply.
@@ -160,6 +170,7 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         mining = mining,
         gas = pilot?.let { com.echelon.eve.fly.timers.GasOps.live(it, timers.values, gasIn, ledger, now) },
         session = session,
+        armed = armed?.first,
         sessionLive = pilot?.let { p -> session?.ops.orEmpty().filter { op -> op.live && op.by == p.id }.sumOf { op ->
             timers.values.firstOrNull { it.id == op.id }?.let { t -> (com.echelon.eve.fly.timers.GasOps.estimate(t, gasIn, now)?.value ?: op.value) - op.value } ?: 0L } } ?: 0L,
     )
@@ -167,6 +178,14 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         refresh = { live.refresh(); haptics.select() },
         quick = { q ->
             val p = pilot ?: return@CockpitActions
+            val tapAt = System.currentTimeMillis()
+            if (!q.restartAllowed(tapAt, armed?.takeIf { it.first == q.kind }?.second)) {
+                armed = q.kind to tapAt
+                haptics.tick()
+                status = armedLine(q.kind)
+                return@CockpitActions
+            }
+            armed = null
             if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             val t = CockpitControl.cycle(c.fly.timers, p, q.kind)
             scope.launch { haptics.play(HapticMoment.Start) }
@@ -205,6 +224,9 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
     )
     CockpitScreen(ui, now, actions)
 }
+
+/** The status line while a quick timer's button waits for the second tap. */
+private fun armedLine(kind: TimerKind) = "${kind.title} is still counting: tap again to restart it."
 
 /** A shared route older than this is stale for the autopilot button (the wing has moved on). */
 private const val PLAN_FRESH = 6 * 3_600_000L

@@ -77,17 +77,8 @@ private fun JumpTimerSection(ui: ClonesUi, now: Long) {
                 }.getOrNull() ?: ui.lastCloneJumpDate
                 KeyValueRow("Last jump", "$formatted (${ago(jumpMillis, now)})")
             }
-            if (ui.jumpCooldownReady) {
-                KeyValueRow("Cooldown", "Ready")
-            } else if (jumpMillis != null) {
-                val readyAt = jumpMillis + 24 * 60 * 60 * 1000L
-                val remaining = readyAt - now
-                if (remaining > 0) {
-                    val hours = remaining / (60 * 60 * 1000)
-                    val minutes = (remaining % (60 * 60 * 1000)) / (60 * 1000)
-                    KeyValueRow("Cooldown", "${hours}h ${minutes}m remaining")
-                }
-            }
+            // [now] ticks, so the line counts down and turns to "Ready" while the screen is open.
+            KeyValueRow("Cooldown", cloneCooldownText(ui.jumpReadyAt, now))
         } else {
             KeyValueRow("Last jump", "Unknown")
             KeyValueRow("Cooldown", "Ready")

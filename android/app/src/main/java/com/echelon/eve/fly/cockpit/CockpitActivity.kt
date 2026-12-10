@@ -95,7 +95,7 @@ class CockpitActivity : ComponentActivity() {
                         Column(Modifier.fillMaxSize().statusBarsPadding()) {
                             CockpitBar(pilot, onOpenApp = { openApp("Fly/cockpit") }, onClose = ::finish)
                             CompositionLocalProvider(LocalPipAnchor provides { r -> if (r != anchor) { anchor = r; updatePip() } }) {
-                                CockpitRoute(ScreenContext(pilot, null, open = { d, key, _ -> openApp("${d.name}/$key") }, back = ::finish))
+                                CockpitRoute(ScreenContext(pilot, null, open = { d, key, arg -> openApp(com.echelon.eve.nav.Routes.format(d, key, arg)) }, back = ::finish))
                             }
                         }
                     }

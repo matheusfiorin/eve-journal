@@ -89,7 +89,7 @@ class SystemAlarms(private val context: Context) : AlarmFacade {
     override fun setExact(alert: TimerAlert) { runCatching { am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alert.at, fire(alert)) }.onFailure { setInexact(alert) } }
 
     override fun setAlarmClock(alert: TimerAlert) {
-        val show = PendingIntent.getActivity(context, 2, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val show = PendingIntent.getActivity(context, 2, MainActivity.open(context, TimerNotifications.OPEN), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         runCatching { am.setAlarmClock(AlarmManager.AlarmClockInfo(alert.at, show), fire(alert)) }.onFailure { setInexact(alert) }
     }
 

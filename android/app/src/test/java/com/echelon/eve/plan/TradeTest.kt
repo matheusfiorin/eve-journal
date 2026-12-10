@@ -3,11 +3,14 @@ package com.echelon.eve.plan
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.js.PlannerBridge
 import com.echelon.eve.plan.trade.TradeResult
+import com.echelon.eve.plan.trade.hasRow
+import com.echelon.eve.plan.trade.key
 import com.echelon.eve.plan.trade.sortedHauls
 import com.echelon.eve.plan.trade.sortedSpreads
 import kotlinx.coroutines.test.runTest
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
@@ -53,5 +56,15 @@ class TradeTest {
         val r = EchelonJson.decodeFromString(TradeResult.serializer(), bridge.callRaw("trade.plan", """{"from":30000142,"maxJumps":10,"cargo":5000,"me":{}}"""))
         assertEquals(r.spreads.sortedByDescending { it.margin }, sortedSpreads(r.spreads, "margin"))
         assertEquals(r.hauls, sortedHauls(r.hauls, ""))
+    }
+
+    @Test fun theOpenRowIsKeptByWhatItIsNotWhereItSits() {
+        val r = PlanFixtures.trade
+        val open = r.hauls[1].key // Tritanium, second by profit per jump
+        assertEquals("haul:34:1:1", open)
+        assertEquals(open, sortedHauls(r.hauls, "invest").first().key) // the cheapest moves to the top and stays open
+        assertTrue(r.hasRow(open)); assertTrue(r.hasRow(r.spreads[0].key)); assertTrue(r.hasRow(r.builds[0].key))
+        assertFalse(r.copy(hauls = r.hauls.take(1)).hasRow(open)) // gone from a new scan: closed
+        assertFalse(r.hasRow("spread:34:1")) // same item, other list
     }
 }

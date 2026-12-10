@@ -70,6 +70,34 @@ class CockpitLogicTest {
         assertNull(fresh.reuse); assertEquals(TimerKind.Gas.defaultMs, fresh.durationMs)
     }
 
+    @Test fun aRunningSleeperTimerRestartsOnlyOnASecondTap() {
+        val sleeper = WingTimer("s", "sleeper", "Sleeper gas", now - 5 * MIN, 15 * MIN, owner = Pilot.Fiofka.id)
+        val q = QuickTimer.of(listOf(sleeper), Pilot.Fiofka, TimerKind.Sleeper)
+        assertTrue(q.guarded(now))
+        assertFalse(q.restartAllowed(now, armedAt = null))
+        // The second tap inside the window restarts; once the window has passed, a tap only arms it again.
+        assertTrue(q.restartAllowed(now, armedAt = now - 2_000))
+        assertFalse(q.restartAllowed(now, armedAt = now - RESTART_ARM_MS))
+        assertFalse(q.restartAllowed(now, armedAt = now + 1))
+        // A paused one is guarded too: its time left would be lost.
+        assertFalse(QuickTimer.of(listOf(sleeper.copy(pausedAt = now - MIN)), Pilot.Fiofka, TimerKind.Sleeper).restartAllowed(now, null))
+    }
+
+    @Test fun nothingToLoseStartsOnOneTap() {
+        // No Sleeper timer yet, or the last one has ended: one tap starts.
+        assertTrue(QuickTimer.of(emptyList(), Pilot.Fiofka, TimerKind.Sleeper).restartAllowed(now, null))
+        val ended = WingTimer("s", "sleeper", "Sleeper gas", now - 20 * MIN, 15 * MIN, owner = Pilot.Fiofka.id)
+        assertFalse(QuickTimer.of(listOf(ended), Pilot.Fiofka, TimerKind.Sleeper).guarded(now))
+        assertTrue(QuickTimer.of(listOf(ended), Pilot.Fiofka, TimerKind.Sleeper).restartAllowed(now, null))
+        // The wingmate's running Sleeper timer is never reused: the flying pilot's tap starts their own.
+        val theirs = ended.copy(id = "t", startedAt = now - MIN, owner = Pilot.Decxus.id)
+        assertTrue(QuickTimer.of(listOf(theirs), Pilot.Fiofka, TimerKind.Sleeper).restartAllowed(now, null))
+        // A running mining cycle restarts on one tap: that is the next cycle.
+        val mining = WingTimer("m", "mining", "Mining cycle", now - MIN, 3 * MIN, owner = Pilot.Fiofka.id)
+        assertFalse(QuickTimer.of(listOf(mining), Pilot.Fiofka, TimerKind.Mining).guarded(now))
+        assertTrue(QuickTimer.of(listOf(mining), Pilot.Fiofka, TimerKind.Mining).restartAllowed(now, null))
+    }
+
     @Test fun widgetAndTileText() {
         val running = WingTimer("g", "gas", "Ghost site", now - MIN, 20 * MIN, owner = Pilot.Decxus.id)
         val mining = WingTimer("m", "mining", "Mining cycle", now - 4 * MIN, 3 * MIN, owner = Pilot.Fiofka.id)

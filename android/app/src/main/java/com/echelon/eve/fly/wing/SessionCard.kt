@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +64,7 @@ import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.EchelonCard
 import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.ChoiceChip
+import com.echelon.eve.ui.components.LinkButton
 import com.echelon.eve.ui.components.PrimaryButton
 import com.echelon.eve.ui.components.SecondaryButton
 import com.echelon.eve.ui.components.Tag
@@ -109,6 +112,13 @@ fun siteNames(ops: List<GasOp>): Map<String, String> = ops.sortedBy { it.started
 fun goalProgress(s: WingSession): Float? = s.goal?.takeIf { it > 0 }?.let { (s.sum.value.toFloat() / it) }
 
 val WingSession.reached: Boolean get() = (goalProgress(this) ?: 0f) >= 1f
+
+/**
+ * What the End session dialog asks, as (title, body): "End Gas huffing?" and "126M ISK over 4 sites. It ends for both pilots."
+ * Ending is for the whole room, so the dialog says what stops and for whom before one tap closes it for both.
+ */
+fun endSessionPrompt(name: String, value: Long, sites: Int): Pair<String, String> =
+    "End $name?" to "${iskShort(value.toDouble())} ISK${if (sites > 0) " over ${plural(sites, "site")}" else " so far"}. It ends for both pilots."
 
 /** The bar's stripes: each pilot's gas in their colour, then the ISK added by hand, in value. */
 fun stripes(s: WingSession, pilot: Pilot): List<Pair<Long, Color>> =
@@ -175,10 +185,26 @@ fun SessionCard(
     val goal = s.goal?.takeIf { it > 0 }
     val reached = goal != null && value >= goal
     val names = remember(s.ops) { siteNames(s.ops) }
+    val name = s.title ?: (activityLabel(s.activity) + (s.where?.let { " in ${systemName(it) ?: "system $it"}" } ?: ""))
+    // One tap would end the session for both pilots, so the button asks first.
+    var ending by remember(s.id) { mutableStateOf(false) }
+    // Losing the wing room closes the dialog for good, so it doesn't pop up again by itself when the room comes back.
+    LaunchedEffect(canSend) { if (!canSend) ending = false }
+    if (ending && canSend) {
+        val (title, body) = endSessionPrompt(name, value, s.ops.size)
+        AlertDialog(
+            onDismissRequest = { ending = false },
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = { LinkButton("End session", { ending = false; onEnd() }, tone = Tone.Danger) },
+            dismissButton = { LinkButton("Keep flying", { ending = false }, tone = Tone.Neutral) },
+            containerColor = c.surface2, titleContentColor = c.text, textContentColor = c.textMuted,
+        )
+    }
     EchelonCard(modifier.celebrate(reached, key = s.id), tone = if (reached) Tone.Ok else Tone.Accent) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Tag(activityLabel(s.activity), tone = Tone.Accent)
-            Text(s.title ?: (activityLabel(s.activity) + (s.where?.let { " in ${systemName(it) ?: "system $it"}" } ?: "")), style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(duration((now - s.startedAt).coerceAtLeast(0) / 1000.0), style = Echelon.type.num, color = c.textMuted)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -207,7 +233,7 @@ fun SessionCard(
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SecondaryButton("Add ISK", onAdd, Modifier.weight(1f), enabled = canSend, leading = { Icon(EchelonIcons.Plus, null, Modifier.size(16.dp)) })
-            SecondaryButton("End session", onEnd, Modifier.weight(1f), enabled = canSend)
+            SecondaryButton("End session", { ending = true }, Modifier.weight(1f), enabled = canSend)
         }
     }
 }
@@ -309,7 +335,7 @@ fun AddIskForm(onAdd: (Long, String) -> Unit, modifier: Modifier = Modifier, ini
                 else -> "Takes ${iskShort(-parsed.toDouble())} ISK off the session."
             }) },
             isError = amount.isNotBlank() && parsed == null,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next), colors = fieldColors,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             QUICK_ADDS.forEach { q -> ChoiceChip("+${iskShort(q.toDouble())}", selected = false, onClick = { amount = quickAddAmount(amount, q) }) }
