@@ -2030,6 +2030,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var LOCAL_REPAIR = /* @__PURE__ */ new Map([[4, ["shield", A2.shieldBonus]], [4936, ["shield", A2.shieldBonus]], [27, ["armor", A2.armorRepair]], [5275, ["armor", A2.armorRepair]], [26, ["hull", A2.hullRepair]]]);
   var FUELED_SHIELD = 4936;
   var FUELED_ARMOR = 5275;
+  var POWER_BOOSTER = 48;
   var PASTE = 3;
   var BOOSTER_RELOAD = 1e4;
   var RANGE_CAP = 25e4;
@@ -2043,7 +2044,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   };
   function capacitor({ capacity, recharge, drains = [], injectors = [] }) {
     const tau = recharge / 1e3, use = drains.reduce((s, d) => s + (d.duration > 0 ? d.need / (d.duration / 1e3) : 0), 0);
-    const inject = injectors.reduce((s, j) => s + (j.clip > 0 && j.duration > 0 ? j.amount * j.clip / ((j.clip * j.duration + j.reload) / 1e3) : 0), 0);
+    const inject = injectors.reduce((s, j) => s + (j.clip > 0 && j.duration > 0 ? j.amount * j.clip / ((j.clip * j.duration + (j.reload || 0)) / 1e3) : 0), 0);
     const peak = capacity > 0 && tau > 0 ? 2.5 * capacity / tau : 0, net = use - inject;
     const out4 = { capacity, recharge: tau, peak, use, inject, delta: peak - net };
     if (!(capacity > 0) || !(tau > 0)) return { ...out4, stable: net <= 0, stableAt: net <= 0 ? 1 : 0, lasts: net <= 0 ? null : 0 };
@@ -2070,7 +2071,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         j.ready = t + j.duration / 1e3;
         if (--j.left === 0) {
           j.left = j.clip;
-          j.ready += j.reload / 1e3;
+          j.ready += (j.reload || 0) / 1e3;
         }
       }
       if (c < d.need) return { ...out4, stable: false, stableAt: 0, lasts: t };
@@ -2084,9 +2085,11 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var addDamage = (a, b, k = 1) => Object.fromEntries(DAMAGE.map((d) => [d, (a[d] || 0) + (b[d] || 0) * k]));
   var total = (dmg) => sum(DAMAGE, (d) => dmg[d] || 0);
   var cycleEffect = (p, it) => p.effects.get(it.type.defaultEffect) || it.type.effects.map((id) => p.effects.get(id)).find((e) => e?.category === 1 || e?.category === 2) || null;
+  var isBooster = (m) => m.type.effects.includes(POWER_BOOSTER);
+  var fueled = (f, m) => !!m.charge && !isBooster(m) && (m.type.effects.includes(FUELED_SHIELD) || f.value(m.charge, A2.capacitorBonus) > 0);
   var capCycle = (f, m) => {
     const e = cycleEffect(f.pack, m), ms = e?.duration ? f.value(m, e.duration) : 0;
-    return { need: e?.discharge && !(m.charge && m.type.effects.includes(FUELED_SHIELD)) ? f.value(m, e.discharge) : 0, ms: ms > 0 ? ms + f.value(m, A2.reactivationDelay) : 0 };
+    return { need: e?.discharge && !fueled(f, m) ? f.value(m, e.discharge) : 0, ms: ms > 0 ? ms + f.value(m, A2.reactivationDelay) : 0 };
   };
   function stats(f, { profile = UNIFORM } = {}) {
     const p = f.pack, ship = f.ship, v = (attr) => f.value(ship, attr);
@@ -2175,7 +2178,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const { need: need2, ms } = capCycle(f, m);
       return { need: need2, duration: ms, module: m.key };
     }).filter((d) => d.need > 0 && d.duration > 0);
-    const injectors = running.filter((m) => m.charge && !has(m, FUELED_SHIELD) && f.value(m.charge, A2.capacitorBonus) > 0).map((m) => {
+    const injectors = running.filter((m) => m.charge && isBooster(m) && f.value(m.charge, A2.capacitorBonus) > 0).map((m) => {
       const each = f.value(m.charge, A2.volume);
       return { amount: f.value(m.charge, A2.capacitorBonus), duration: capCycle(f, m).ms, clip: each > 0 ? Math.floor(f.value(m, A2.chargeCapacity) / each + 1e-9) : 0, reload: BOOSTER_RELOAD, module: m.key };
     }).filter((j) => j.clip > 0 && j.duration > 0);

@@ -111,14 +111,14 @@ test('EFT names become a fit: slots from item data, drones and cargo by category
 });
 
 // Repairers, boosters and a spooling gun, with EVE's effect and attribute ids where the engine names them.
-const R = {shieldBoost:4, armorRep:27, hullRep:26, asb:4936, aar:5275, remote:9180, booster:48, capBonus:67, chargeCapacity:38, delay:669, rangeCap:797, paste:1886, spool:2734};
+const R = {shieldBoost:4, armorRep:27, hullRep:26, asb:4936, aar:5275, remote:9180, remoteShield:9181, booster:48, capBonus:67, chargeCapacity:38, delay:669, rangeCap:797, paste:1886, spool:2734};
 const cycle = {duration_attribute_id:A.duration, discharge_attribute_id:A.capNeed};
 const active = (id, name) => effect(id, name, 1, [], cycle);
 const MORE = pack(extend({
   attributes:[attr(R.capBonus, 'capacitorBonus'), attr(R.chargeCapacity, 'capacity'), attr(R.delay, 'moduleReactivationDelay'), attr(R.rangeCap, 'maximumRangeCap'),
     attr(R.paste, 'chargedArmorDamageMultiplier'), attr(R.spool, 'damageMultiplierBonusMax')],
   effects:[active(R.shieldBoost, 'shieldBoosting'), active(R.armorRep, 'armorRepair'), active(R.hullRep, 'structureRepair'), active(R.asb, 'fueledShieldBoosting'),
-    active(R.aar, 'fueledArmorRepair'), effect(R.remote, 'targetArmorRepair', 2, [], cycle), effect(R.booster, 'powerBooster', 1, [], {duration_attribute_id:A.duration})],
+    active(R.aar, 'fueledArmorRepair'), effect(R.remote, 'targetArmorRepair', 2, [], cycle), effect(R.remoteShield, 'shipModuleAncillaryRemoteShieldBooster', 2, [], cycle), effect(R.booster, 'powerBooster', 1, [], {duration_attribute_id:A.duration})],
   types:[
     type(9500, 'Small Shield Booster', 40, 7, {[A.shieldBonus]:30, [A.duration]:3000, [A.capNeed]:15}, [E.medPower, E.online, {effect_id:R.shieldBoost, is_default:true}]),
     type(9501, 'Small Armor Repairer', 62, 7, {[A.armorDamage]:60, [A.duration]:6000, [A.capNeed]:20}, [E.loPower, E.online, {effect_id:R.armorRep, is_default:true}]),
@@ -134,6 +134,7 @@ const MORE = pack(extend({
     type(9511, 'Armor EM Hardener (delayed)', 328, 7, {[A.hardener]:-50, [A.duration]:10000, [A.capNeed]:20, [R.delay]:5000}, [E.loPower, E.online, {effect_id:E.hardener, is_default:true}]),
     type(9512, 'Long Sight', 25, 6, {[A.maxTargetRange]:300000}),
     type(9513, 'Short Cap', 25, 6, {[A.maxTargetRange]:300000, [R.rangeCap]:100000}),
+    type(9514, 'Small Ancillary Remote Shield Booster', 1697, 7, {[A.shieldBonus]:40, [A.duration]:5000, [A.capNeed]:20, [R.chargeCapacity]:30}, [E.hiPower, E.online, {effect_id:R.remoteShield, is_default:true}]),
   ]}));
 const more = (modules, ship = T.rifter) => fitStats(MORE, {ship, modules});
 
@@ -175,6 +176,22 @@ test('an ancillary shield booster burns its charges, not capacitor, and is not a
   close(fed.capacitor.use, 0);
   close(fed.capacitor.inject, 0);
   close(fed.tank.repair.shield.hp, 20);
+});
+
+test('a remote ancillary shield booster with capacitor charges burns them, and never feeds the capacitor', () => {
+  const hardeners = [{type:T.hardener}, {type:T.hardener}, {type:T.hardener}];
+  const fed = more([...hardeners, {type:9514, charge:9508}]), dry = more([...hardeners, {type:9514}]);
+  close(fed.capacitor.inject, 0);
+  close(fed.capacitor.use, more(hardeners).capacitor.use);
+  assert.equal(fed.capacitor.stable, false);
+  close(dry.capacitor.use, more(hardeners).capacitor.use + 4);
+  close(fed.tank.repair.shield.hp, 0); // its boost lands on someone else
+});
+
+test('a capacitor run without a reload time still counts the booster', () => {
+  const boosted = capacitor({capacity:100, recharge:100000, drains:[{need:50, duration:1000}], injectors:[{amount:100, duration:1000, clip:2}]});
+  close(boosted.inject, 100);
+  assert.equal(Number.isFinite(boosted.delta), true);
 });
 
 test('a spooling weapon shows its full-spool damage, with the unspooled total beside it', () => {

@@ -17,7 +17,7 @@ const TURRET = 42, LAUNCHER = 40;
 // Self-repair effects and the attribute each repairs by. Remote repairers carry the same amount attributes but repair
 // someone else, so the effect, not the attribute, decides.
 const LOCAL_REPAIR = new Map([[4, ['shield', A.shieldBonus]], [4936, ['shield', A.shieldBonus]], [27, ['armor', A.armorRepair]], [5275, ['armor', A.armorRepair]], [26, ['hull', A.hullRepair]]]);
-const FUELED_SHIELD = 4936, FUELED_ARMOR = 5275;
+const FUELED_SHIELD = 4936, FUELED_ARMOR = 5275, POWER_BOOSTER = 48;
 // An ancillary armor repairer with Nanite Repair Paste repairs this many times over when its data does not say.
 const PASTE = 3;
 // A capacitor booster reloads its clip in 10 s; EVE's target lock range never goes past 250 km.
@@ -43,7 +43,7 @@ export const effective = (hp, res, profile = UNIFORM) => {
 export function capacitor({capacity, recharge, drains = [], injectors = []}) {
   const tau = recharge / 1000, use = drains.reduce((s, d) => s + (d.duration > 0 ? d.need / (d.duration / 1000) : 0), 0);
   // A booster's average over a clip and its reload; the stability test treats it as steady recharge.
-  const inject = injectors.reduce((s, j) => s + (j.clip > 0 && j.duration > 0 ? j.amount * j.clip / ((j.clip * j.duration + j.reload) / 1000) : 0), 0);
+  const inject = injectors.reduce((s, j) => s + (j.clip > 0 && j.duration > 0 ? j.amount * j.clip / ((j.clip * j.duration + (j.reload || 0)) / 1000) : 0), 0);
   const peak = capacity > 0 && tau > 0 ? 2.5 * capacity / tau : 0, net = use - inject;
   const out = {capacity, recharge:tau, peak, use, inject, delta:peak - net};
   if (!(capacity > 0) || !(tau > 0)) return {...out, stable:net <= 0, stableAt:net <= 0 ? 1 : 0, lasts:net <= 0 ? null : 0};
@@ -62,7 +62,7 @@ export function capacitor({capacity, recharge, drains = [], injectors = []}) {
       if (j.ready > t) continue;
       c = Math.min(capacity, c + j.amount);
       j.ready = t + j.duration / 1000;
-      if (--j.left === 0) { j.left = j.clip; j.ready += j.reload / 1000; }
+      if (--j.left === 0) { j.left = j.clip; j.ready += (j.reload || 0) / 1000; }
     }
     if (c < d.need) return {...out, stable:false, stableAt:0, lasts:t};
     c -= d.need;
@@ -77,11 +77,14 @@ const addDamage = (a, b, k = 1) => Object.fromEntries(DAMAGE.map(d => [d, (a[d] 
 const total = dmg => sum(DAMAGE, d => dmg[d] || 0);
 // The effect that runs a module's cycle: its default effect, else its first active or target one.
 const cycleEffect = (p, it) => p.effects.get(it.type.defaultEffect) || it.type.effects.map(id => p.effects.get(id)).find(e => e?.category === 1 || e?.category === 2) || null;
-// A module's capacitor cost per cycle and the cycle in ms, reactivation delay included. An ancillary shield booster
-// burns its charges instead of capacitor while it has some.
+// A capacitor booster is the one module that feeds its charges into the capacitor (powerBooster effect). Any other
+// module loaded with capacitor charges (local or remote ancillary shield booster) burns them instead of capacitor.
+const isBooster = m => m.type.effects.includes(POWER_BOOSTER);
+const fueled = (f, m) => !!m.charge && !isBooster(m) && (m.type.effects.includes(FUELED_SHIELD) || f.value(m.charge, A.capacitorBonus) > 0);
+// A module's capacitor cost per cycle and the cycle in ms, reactivation delay included.
 const capCycle = (f, m) => {
   const e = cycleEffect(f.pack, m), ms = e?.duration ? f.value(m, e.duration) : 0;
-  return {need:e?.discharge && !(m.charge && m.type.effects.includes(FUELED_SHIELD)) ? f.value(m, e.discharge) : 0, ms:ms > 0 ? ms + f.value(m, A.reactivationDelay) : 0};
+  return {need:e?.discharge && !fueled(f, m) ? f.value(m, e.discharge) : 0, ms:ms > 0 ? ms + f.value(m, A.reactivationDelay) : 0};
 };
 
 /** Every stat of a simulated fit (dogma.simulate's result), against a damage profile for EHP (uniform by default). */
@@ -158,7 +161,7 @@ export function stats(f, {profile = UNIFORM} = {}) {
 
   const drains = running.map(m => { const {need, ms} = capCycle(f, m); return {need, duration:ms, module:m.key}; }).filter(d => d.need > 0 && d.duration > 0);
   // A capacitor booster: its charge's capacitorBonus each cycle, a clip of what fits in the module, then a reload.
-  const injectors = running.filter(m => m.charge && !has(m, FUELED_SHIELD) && f.value(m.charge, A.capacitorBonus) > 0).map(m => {
+  const injectors = running.filter(m => m.charge && isBooster(m) && f.value(m.charge, A.capacitorBonus) > 0).map(m => {
     const each = f.value(m.charge, A.volume);
     return {amount:f.value(m.charge, A.capacitorBonus), duration:capCycle(f, m).ms, clip:each > 0 ? Math.floor(f.value(m, A.chargeCapacity) / each + 1e-9) : 0, reload:BOOSTER_RELOAD, module:m.key};
   }).filter(j => j.clip > 0 && j.duration > 0);
