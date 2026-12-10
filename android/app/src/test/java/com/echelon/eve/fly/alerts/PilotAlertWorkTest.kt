@@ -23,12 +23,13 @@ class PilotAlertWorkTest {
     private class Env(
         override val prefs: PilotAlertPrefs = InMemoryPilotAlertPrefs(), var read: List<PilotInbox>? = emptyList(), var allowed: Boolean = true,
     ) : PilotAlertEnv {
-        val posted = mutableListOf<InboxAlert>(); var fetches = 0
+        val posted = mutableListOf<InboxAlert>(); val extractors = mutableListOf<ExtractorAlert>(); var fetches = 0
         override val now = InboxFixture.now
         override suspend fun inboxes(): List<PilotInbox>? { fetches++; return read }
         override suspend fun names(inboxes: List<PilotInbox>) = InboxFixture.names
         override fun canNotify() = allowed
         override fun notify(alert: InboxAlert) { posted += alert }
+        override fun notify(alert: ExtractorAlert) { extractors += alert }
     }
 
     private fun worker(env: PilotAlertEnv, attempt: Int = 0): PilotAlertWorker {
@@ -50,9 +51,23 @@ class PilotAlertWorkTest {
     }
 
     @Test fun theWorkerDoesNothingWithEveryKindOff() = runBlocking {
-        val env = Env(prefs = InMemoryPilotAlertPrefs(off = InboxAlertKind.entries.toMutableSet()), read = listOf(f.inbox(f.mail(10))))
+        val env = Env(prefs = InMemoryPilotAlertPrefs(off = InboxAlertKind.entries.toMutableSet(), extractorOn = mutableSetOf()), read = listOf(f.inbox(f.mail(10))))
         assertEquals(ListenableWorker.Result.success(), worker(env).doWork())
         assertEquals("not even a request", 0, env.fetches); assertTrue(env.posted.isEmpty())
+    }
+
+    @Test fun withOnlyExtractorAlertsOnTheWorkerStillReads() = runBlocking {
+        val prefs = InMemoryPilotAlertPrefs(off = InboxAlertKind.entries.toMutableSet())
+        val stopped = AlertPlanet(40000001, "lava", null, listOf(2268L to InboxFixture.now - 3_600_000))
+        val env = Env(prefs = prefs, read = listOf(PilotInbox(f.ME, "Me", planets = emptyList())))
+        worker(env).doWork()
+        assertEquals(1, env.fetches); assertTrue("the first run only looks", env.extractors.isEmpty())
+        env.read = listOf(PilotInbox(f.ME, "Me", planets = listOf(stopped)))
+        worker(env).doWork()
+        assertEquals(listOf("extractor:${f.ME}:40000001:${InboxFixture.now - 3_600_000}"), env.extractors.map { it.key })
+        assertTrue("no mail or calendar alert", env.posted.isEmpty())
+        worker(env).doWork()
+        assertEquals("the next hour is silent", 1, env.extractors.size)
     }
 
     @Test fun switchingMailBackOnStartsOver() = runBlocking {

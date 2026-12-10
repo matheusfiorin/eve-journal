@@ -22,10 +22,10 @@ enum class InboxAlertKind(val id: String, val label: String, val summary: String
 }
 
 /**
- * One pilot's private data as the job read it, with that pilot's own session. [mail] or [calendar] is null when it could
+ * One pilot's private data as the job read it, with that pilot's own session. [mail], [calendar] or [planets] is null when it could
  * not be read this time (no permission, an error, not synced yet): nothing fires for it and its memory is kept.
  */
-data class PilotInbox(val pilotId: Long, val pilotName: String, val mail: MailBox? = null, val calendar: CalendarBook? = null)
+data class PilotInbox(val pilotId: Long, val pilotName: String, val mail: MailBox? = null, val calendar: CalendarBook? = null, val planets: List<AlertPlanet>? = null)
 
 /**
  * One notification. [key] is unique per thing told (it is also the notification's tag), [lines] are the extra lines of

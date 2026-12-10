@@ -23,7 +23,8 @@ import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.TimeUnit
 
 // Local pilot alerts: an hourly WorkManager job reads GET /api/session with each pilot's own session on this phone and
-// tells what is new in their EVE mail and which calendar events start within a day (the rules are in InboxAlerts.kt).
+// tells what is new in their EVE mail, which calendar events start within a day (the rules are in InboxAlerts.kt) and
+// which planetary extractors stopped (ExtractorAlerts.kt).
 // The Worker reads both with the pilot's other extras, so hourly is as fresh as it gets; the job needs a network and runs whether or not the app is open. It reads
 // only the sessions this phone holds, so a pilot's alerts never show on the wingmate's phone.
 
@@ -34,7 +35,14 @@ interface PilotAlertPrefs {
     fun setEnabled(kind: InboxAlertKind, on: Boolean)
     fun memory(): InboxMemory
     fun setMemory(memory: InboxMemory)
+    /** Extractor alerts (ExtractorAlerts.kt). Their switches arrive with the Planets screen; until then [ExtractorAlertKind.onByDefault] holds. */
+    fun enabled(kind: ExtractorAlertKind): Boolean = kind.onByDefault
+    fun setEnabled(kind: ExtractorAlertKind, on: Boolean) {}
+    fun extractorMemory(): ExtractorMemory = ExtractorMemory()
+    fun setExtractorMemory(memory: ExtractorMemory) {}
 }
+
+fun PilotAlertPrefs.enabledExtractorKinds() = ExtractorAlertKind.entries.filter { enabled(it) }.toSet()
 
 fun PilotAlertPrefs.enabledKinds() = InboxAlertKind.entries.filter { enabled(it) }.toSet()
 
@@ -57,12 +65,24 @@ class SharedPilotAlertPrefs(private val sp: SharedPreferences) : PilotAlertPrefs
     override fun setMemory(memory: InboxMemory) {
         sp.edit().putStringSet(MAIL_SEEN, memory.mailSeen.map { (p, m) -> "$p=$m" }.toSet()).putStringSet(TOLD, memory.told).apply()
     }
+    override fun enabled(kind: ExtractorAlertKind) = sp.getBoolean("on:${kind.id}", kind.onByDefault)
+    override fun setEnabled(kind: ExtractorAlertKind, on: Boolean) { sp.edit().putBoolean("on:${kind.id}", on).apply() }
+    override fun extractorMemory() = ExtractorMemory(sp.getStringSet(EXTRACTOR_TOLD, emptySet()).orEmpty().toSet(), sp.getStringSet(EXTRACTOR_LOOKED, emptySet()).orEmpty().toSet())
+    override fun setExtractorMemory(memory: ExtractorMemory) { sp.edit().putStringSet(EXTRACTOR_TOLD, memory.told).putStringSet(EXTRACTOR_LOOKED, memory.looked).apply() }
 
-    private companion object { const val MAIL_SEEN = "mail-seen"; const val TOLD = "told" }
+    private companion object { const val MAIL_SEEN = "mail-seen"; const val TOLD = "told"; const val EXTRACTOR_TOLD = "extractor-told"; const val EXTRACTOR_LOOKED = "extractor-looked" }
 }
 
 /** Switches and memory in memory: previews, screenshots and tests. */
-class InMemoryPilotAlertPrefs(private val off: MutableSet<InboxAlertKind> = mutableSetOf(), private var mem: InboxMemory = InboxMemory()) : PilotAlertPrefs {
+class InMemoryPilotAlertPrefs(
+    private val off: MutableSet<InboxAlertKind> = mutableSetOf(), private var mem: InboxMemory = InboxMemory(),
+    private val extractorOn: MutableSet<ExtractorAlertKind> = ExtractorAlertKind.entries.filter { it.onByDefault }.toMutableSet(),
+    private var extractorMem: ExtractorMemory = ExtractorMemory(),
+) : PilotAlertPrefs {
+    override fun enabled(kind: ExtractorAlertKind) = kind in extractorOn
+    override fun setEnabled(kind: ExtractorAlertKind, on: Boolean) { if (on) extractorOn += kind else extractorOn -= kind }
+    override fun extractorMemory() = extractorMem
+    override fun setExtractorMemory(memory: ExtractorMemory) { extractorMem = memory }
     override fun enabled(kind: InboxAlertKind) = kind !in off
     override fun setEnabled(kind: InboxAlertKind, on: Boolean) {
         if (on) { off -= kind; if (kind == InboxAlertKind.Mail) mem = mem.copy(mailSeen = emptyMap()) } else off += kind
@@ -81,6 +101,7 @@ interface PilotAlertEnv {
     /** False when notifications are not allowed: nothing is told, and nothing counts as looked at. */
     fun canNotify(): Boolean
     fun notify(alert: InboxAlert)
+    fun notify(alert: ExtractorAlert) {}
 }
 
 class PilotAlertWorker(context: Context, params: WorkerParameters, private val env: PilotAlertEnv) : CoroutineWorker(context, params) {
@@ -89,12 +110,17 @@ class PilotAlertWorker(context: Context, params: WorkerParameters, private val e
 
     override suspend fun doWork(): Result {
         val enabled = env.prefs.enabledKinds()
-        if (enabled.isEmpty()) return Result.success()
+        val extractors = env.prefs.enabledExtractorKinds()
+        if (enabled.isEmpty() && extractors.isEmpty()) return Result.success()
         if (!env.canNotify()) return Result.success()
         val inboxes = env.inboxes() ?: return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.success()
-        val run = evaluateInboxAlerts(inboxes, enabled, env.prefs.memory(), env.now, env.names(inboxes))
+        val names = env.names(inboxes)
+        val run = evaluateInboxAlerts(inboxes, enabled, env.prefs.memory(), env.now, names)
         run.alerts.forEach { env.notify(it) }
         env.prefs.setMemory(run.memory)
+        val planets = evaluateExtractorAlerts(inboxes, extractors, env.prefs.extractorMemory(), env.now, names)
+        planets.alerts.forEach { env.notify(it) }
+        env.prefs.setExtractorMemory(planets.memory)
         return Result.success()
     }
 
@@ -137,14 +163,17 @@ class AppPilotAlertEnv(private val c: com.echelon.eve.AppContainer) : PilotAlert
                 if (record.characterId != pilot.id) continue // never tell one pilot's mail or events as another's
                 got += PilotInbox(pilot.id, pilot.displayName,
                     mail = record.op("mail").readable()?.let(::parseMailBox),
-                    calendar = record.op("calendar").readable()?.let(::parseCalendar))
+                    calendar = record.op("calendar").readable()?.let(::parseCalendar),
+                    planets = record.op("planets").readable()?.let(::alertPlanets))
             } catch (e: ApiError) { if (e !is ApiError.Expired) failed = true }
         }
         return if (got.isEmpty() && failed) null else got
     }
 
     override suspend fun names(inboxes: List<PilotInbox>): InboxNames {
-        val ids = inboxes.flatMap { i -> i.mail?.mails.orEmpty().filter { !it.read }.mapNotNull { it.from } }.filter { it > 0 }.distinct()
+        val ids = inboxes.flatMap { i ->
+            i.mail?.mails.orEmpty().filter { !it.read }.mapNotNull { it.from } + i.planets.orEmpty().flatMap { pl -> listOfNotNull(pl.system) + pl.extractors.map { it.first } }
+        }.filter { it > 0 }.distinct()
         if (ids.isNotEmpty()) runCatching { c.eveNames.resolve(ids) }
         return InboxNames { c.eveNames.name(it) }
     }
@@ -152,4 +181,6 @@ class AppPilotAlertEnv(private val c: com.echelon.eve.AppContainer) : PilotAlert
     override fun canNotify() = android.os.Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     override fun notify(alert: InboxAlert) = PilotAlerts.show(context, alert.kind.channel, alert.title, alert.body, alert.key, alert.route, alert.lines)
+
+    override fun notify(alert: ExtractorAlert) = PilotAlerts.show(context, PilotAlerts.CHANNEL_PI, alert.title, alert.body, alert.key, alert.route)
 }
