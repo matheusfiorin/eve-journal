@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,10 +26,12 @@ import com.echelon.eve.ui.motion.AnimatedNumber
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
+import com.echelon.eve.ui.theme.TypeScale
 
 /**
  * A summary figure (the web's readout): a label over a large tabular number that counts to its value, with an
- * optional note under it. [value] null shows "—". Use [display] for text that is not a number ("Docked").
+ * optional note under it. [value] null shows "—". Use [display] for text that is not a number ("Docked"); it shrinks
+ * (down to 13 sp) rather than cut when the tile is narrow.
  */
 @Composable
 fun StatTile(
@@ -49,7 +53,9 @@ fun StatTile(
         .padding(horizontal = Spacing.md, vertical = 10.dp).semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(label, style = Echelon.type.label, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (display != null) Text(display, style = Echelon.type.numLarge, color = color, maxLines = 1)
+        // A display that is wider than the tile ("~89 min" in a third of a phone) shrinks to fit rather than losing its unit.
+        if (display != null) BasicText(display, style = Echelon.type.numLarge.copy(color = color), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = TypeScale.sm, maxFontSize = Echelon.type.numLarge.fontSize))
         else AnimatedNumber(value, kind = kind, style = Echelon.type.numLarge, color = color)
         if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }

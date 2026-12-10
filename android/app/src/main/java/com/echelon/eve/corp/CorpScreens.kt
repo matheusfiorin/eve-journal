@@ -5,14 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -29,6 +23,7 @@ import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
+import com.echelon.eve.ui.components.EchelonPage
 import com.echelon.eve.ui.components.EmptyState
 import com.echelon.eve.ui.components.ErrorState
 import com.echelon.eve.ui.components.Hairline
@@ -52,6 +47,7 @@ import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.plural
 import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
 import java.time.Instant
 
@@ -69,11 +65,10 @@ data class CorpNames(
 internal fun iso(s: String?): Long? = s?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 private fun pct(x: Double?) = x?.let { "${Math.round(it * 1000) / 10.0}%" } ?: "—"
 
+/** A Corp screen's frame: an [EchelonPage] whose blocks sit [Layout.blockGap] apart, until each screen is built from PageSections. */
 @Composable
-fun CorpPage(modifier: Modifier = Modifier, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(Spacing.gutter).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)) { content(); Spacer(Modifier.size(Spacing.lg)) }
-}
+fun CorpPage(modifier: Modifier = Modifier, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
+    EchelonPage(modifier, scroll, gap = Layout.blockGap, content = content)
 
 /**
  * The frame every Corp section shares: loading, "no corporation data yet", the backend's error, then the section's own
@@ -294,7 +289,7 @@ fun CustomsScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry
                 ListRow(names.system(o.systemId),
                     supporting = "Tax: corp ${pct(o.taxCorp)} · alliance ${pct(o.taxAlliance)} · good ${pct(o.taxGood)} · neutral ${pct(o.taxNeutral)} · bad ${pct(o.taxBad)}",
                     meta = if (o.exitStart != null && o.exitEnd != null) "Reinforcement exits %02d:00–%02d:00 EVE".format(o.exitStart, o.exitEnd) else null,
-                    leading = { names.sec(o.systemId)?.let { SecurityBadge(it) } })
+                    leading = { names.sec(o.systemId)?.let { SecurityBadge(it) } }, supportingLines = 2)
             }
         }
         Text("Tax rates as EVE reports them: the share of the export or import cost the office keeps.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)

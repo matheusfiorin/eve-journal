@@ -157,7 +157,7 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
                 meta = listOfNotNull(if (b.lowsec) "Low-sec" else null, if (b.lowsecRoute) "Low-sec route" else null, if (b.crowd) "Busy" else null).joinToString(" · ").ifEmpty { null },
                 leading = { SecurityBadge(b.system.sec) },
                 trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.ok) },
-                onClick = { actions.open(if (open) null else b.system.id) },
+                onClick = { actions.open(if (open) null else b.system.id) }, supportingLines = 2,
             )
             AnimatedVisibility(open) {
                 Column(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -179,7 +179,7 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
         r.ships.forEachIndexed { i, sh ->
             if (i > 0) Hairline()
             ListRow(sh.name + if (sh.current) " · current" else "", supporting = "${Math.round(sh.rate)} m³/min · ${"%,d".format(Math.round(sh.hold))} m³ hold",
-                meta = sh.needs?.let { "Train $it" }, trailing = { Text(sh.iskHour?.let { short(it) } ?: "—", style = Echelon.type.num, color = if (sh.flyable) c.text else c.textFaint) })
+                meta = sh.needs?.let { "Train $it" }, trailing = { Text(sh.iskHour?.let { short(it) } ?: "—", style = Echelon.type.num, color = if (sh.flyable) c.text else c.textFaint) }, supportingLines = 2)
         }
     }
     if (r.train.isNotEmpty()) EchelonCard {
@@ -191,7 +191,7 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
         r.ores.forEachIndexed { i, o ->
             if (i > 0) Hairline()
             ListRow(o.name, supporting = "Raw ${format(o.raw, Kind.Isk)} · compressed ${format(o.compressed, Kind.Isk)} · minerals ${format(o.refined, Kind.Isk)} per unit",
-                trailing = { Column(horizontalAlignment = Alignment.End) { RollingNumber(o.perM3, kind = Kind.Isk, style = Echelon.type.num, color = c.text); Text(o.how, style = Echelon.type.label, color = c.textMuted) } })
+                trailing = { Column(horizontalAlignment = Alignment.End) { RollingNumber(o.perM3, kind = Kind.Isk, style = Echelon.type.num, color = c.text); Text(o.how, style = Echelon.type.label, color = c.textMuted) } }, supportingLines = 2)
         }
     }
     SectionHeader("Last 30 days")
@@ -206,7 +206,7 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
             m.sites.forEachIndexed { i, b ->
                 if (i > 0) Hairline()
                 ListRow(b.system.name, supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "here"} · ${b.ores.firstOrNull()?.name ?: ""}${if (b.kills > 0) " · ${b.kills} killed last hour" else ""}",
-                    leading = { SecurityBadge(b.system.sec) }, trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.text) })
+                    leading = { SecurityBadge(b.system.sec) }, trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.text) }, supportingLines = 2)
             }
         }
     }
