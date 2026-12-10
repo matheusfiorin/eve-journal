@@ -42,7 +42,7 @@
   "9000000102": "E2E Raider",
   "98999902": "E2E Opponents",
   "99000777": "E2E Alliance",
-  "9000000401": "E2E Neutral",
+  "98999903": "E2E Neutral",
   "3001": "125mm Gatling AutoCannon I"
  },
  "types": {
@@ -122,6 +122,12 @@
   },
   "25": {
    "name": "Frigate",
+   "types": [
+    587,
+    605,
+    16236
+   ],
+   "published": true,
    "category_id": 6
   },
   "255": {
@@ -167,16 +173,32 @@
  },
  "categories": {
   "4": {
-   "name": "Material"
+   "name": "Material",
+   "groups": [
+    18
+   ],
+   "published": true
   },
   "6": {
-   "name": "Ship"
+   "name": "Ship",
+   "groups": [
+    25
+   ],
+   "published": true
   },
   "7": {
-   "name": "Module"
+   "name": "Module",
+   "groups": [
+    700
+   ],
+   "published": true
   },
   "8": {
-   "name": "Charge"
+   "name": "Charge",
+   "groups": [
+    701
+   ],
+   "published": true
   },
   "16": {
    "name": "Skill",
@@ -187,10 +209,18 @@
    ]
   },
   "18": {
-   "name": "Drone"
+   "name": "Drone",
+   "groups": [
+    702
+   ],
+   "published": true
   },
   "20": {
-   "name": "Implant"
+   "name": "Implant",
+   "groups": [
+    300
+   ],
+   "published": true
   }
  },
  "prices": [
@@ -581,6 +611,99 @@
      }
     ]
    }
+  }
+ },
+ "typeDetails": {
+  "587": {
+   "description": "A synthetic Minmatar frigate for the e2e item database.",
+   "market_group_id": 64,
+   "mass": 1067000,
+   "radius": 31,
+   "dogma_attributes": [
+    {
+     "attribute_id": 37,
+     "value": 365
+    },
+    {
+     "attribute_id": 48,
+     "value": 130
+    },
+    {
+     "attribute_id": 11,
+     "value": 41
+    },
+    {
+     "attribute_id": 263,
+     "value": 450
+    },
+    {
+     "attribute_id": 182,
+     "value": 3327
+    },
+    {
+     "attribute_id": 277,
+     "value": 1
+    }
+   ]
+  }
+ },
+ "dogmaAttributes": {
+  "11": {
+   "name": "powerOutput",
+   "display_name": "Powergrid Output",
+   "unit_id": 107,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  },
+  "37": {
+   "name": "maxVelocity",
+   "display_name": "Maximum Velocity",
+   "unit_id": 11,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": false
+  },
+  "48": {
+   "name": "cpuOutput",
+   "display_name": "CPU Output",
+   "unit_id": 106,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  },
+  "263": {
+   "name": "shieldCapacity",
+   "display_name": "Shield Capacity",
+   "unit_id": 113,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  }
+ },
+ "marketGroups": {
+  "4": {
+   "name": "Ships",
+   "description": "Synthetic market group.",
+   "types": []
+  },
+  "64": {
+   "name": "Minmatar",
+   "description": "Synthetic market group.",
+   "types": [
+    587
+   ],
+   "parent_group_id": 1361
+  },
+  "1361": {
+   "name": "Frigates",
+   "description": "Synthetic market group.",
+   "types": [],
+   "parent_group_id": 4
   }
  }
 }

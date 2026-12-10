@@ -200,6 +200,9 @@ test('contacts come in the pilot\'s own snapshot, in the Worker\'s shape, with n
   assert.deepEqual([...new Set(mine.value.contacts.map(c => c.type))].sort(), [...kinds].sort(), 'every kind is on screen');
   assert.ok(mine.value.contacts.some(c => c.standing < 0) && mine.value.contacts.some(c => c.standing >= 5) && mine.value.contacts.some(c => c.standing >= 0 && c.standing < 5), 'every colour band');
   const ids = mine.value.contacts.map(c => c.id);
+  // The app asks universe/names/ only for ids ESI takes (core/esi/EveNames.kt resolve: 1..2147483646), so a contact in
+  // the synthetic character block (9000000000+) would read "Character <id>": the synthetic contacts are corporations.
+  for (const id of ids) assert.ok(id >= 1 && id <= 2147483646, `contact ${id} is outside what the app sends to universe/names/`);
   const names = await ok(await fetch(`${s.url}/_esi/universe/names/${ESI_Q}`, {method:'POST', body:JSON.stringify(ids)}), 'names');
   assert.deepEqual(names.map(n => n.id).sort(), [...ids].sort(), 'every contact has a name');
   assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.contacts, {permission:false});
@@ -313,6 +316,44 @@ test('/_esi/ serves the public ESI routes the app reads', async t => {
   assert.ok(refs.length >= 2);
   for (const r of refs) { const km = await ok(await fetch(`${s.url}/_esi/killmails/${r.id}/${r.hash}/${ESI_Q}`), `killmail ${r.id}`); assert.equal(km.victim.ship_type_id, r.ship);assert.ok(Date.parse(km.killmail_time) < Date.now()); }
   assert.equal((await fetch(`${s.url}/_esi/killmails/${refs[0].id}/wrong/${ESI_Q}`)).status, 422, 'a wrong hash');
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
+// The item database (fly/itembrowser) browses category → group → item from the root list, and an item's detail reads its
+// dogma attributes and its market group path: every step of that walk answers, with no unknown path.
+test('/_esi/ serves the item database walk: categories, groups, types, dogma attributes and market groups', async t => {
+  const s = await fake(t), get = async (path, what = path) => { const r = await fetch(`${s.url}/_esi/${path}${ESI_Q}`); assert.equal(r.status, 200, what); return r.json(); };
+  const ids = await get('universe/categories/');
+  assert.ok(ids.length > 1 && ids.every(Number.isInteger));
+  for (const id of ids) {
+    const c = await get(`universe/categories/${id}/`);
+    assert.equal(c.category_id, id);
+    for (const g of c.groups || []) assert.equal((await get(`universe/groups/${g}/`)).category_id, id, `group ${g} of category ${id}`);
+  }
+  const ship = await get('universe/categories/6/');
+  assert.equal(ship.name, 'Ship');
+  const frigate = await get(`universe/groups/${ship.groups[0]}/`);
+  assert.equal(frigate.name, 'Frigate');
+  assert.deepEqual(frigate.types, [587, 605, 16236]);
+  for (const type of frigate.types) assert.equal((await get(`universe/types/${type}/`)).group_id, frigate.group_id, `type ${type}`);
+  const rifter = await get('universe/types/587/');
+  assert.equal(rifter.name, 'Rifter');
+  assert.equal(rifter.market_group_id, 64);
+  const dogma = new Map(rifter.dogma_attributes.map(a => [a.attribute_id, a.value]));
+  assert.equal(dogma.get(182), 3327, 'requires Spaceship Command');
+  for (const id of [...dogma.keys()].filter(id => ![182, 277].includes(id))) {
+    const a = await get(`dogma/attributes/${id}/`);
+    assert.equal(a.attribute_id, id);
+    assert.ok(a.published && a.display_name && Number.isInteger(a.unit_id), `attribute ${id}`);
+  }
+  const path = [];
+  for (let next = rifter.market_group_id; next !== undefined;) { const g = await get(`markets/groups/${next}/`); path.unshift(g.name); next = g.parent_group_id; }
+  assert.deepEqual(path, ['Ships', 'Frigates', 'Minmatar']);
+  // Exact-name search answers the item, and a type with no extra details still reads.
+  const found = await (await fetch(`${s.url}/_esi/universe/ids/${ESI_Q}`, {method:'POST', body:JSON.stringify(['Rifter'])})).json();
+  assert.deepEqual(found.inventory_types, [{id:587, name:'Rifter'}]);
+  assert.equal((await get('universe/types/34/')).market_group_id, undefined);
+  for (const path of ['dogma/attributes/999999/', 'markets/groups/999999/']) assert.equal((await fetch(`${s.url}/_esi/${path}${ESI_Q}`)).status, 404, `${path}: a known route, an unknown id`);
   assert.equal(await s.log('unknown-paths.log'), '');
 });
 

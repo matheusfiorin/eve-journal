@@ -2,43 +2,62 @@ package com.echelon.eve.core.esi
 
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.api.await
+import com.echelon.eve.core.cache.atomicWrite
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
 import java.util.WeakHashMap
 
 /**
  * Public ESI lookups the Fly screens need and the Worker does not send: type, station and skill names
  * (POST universe/names/) and whether a type is a Charge (types → groups → category 8), so a loaded charge hangs on its
  * module instead of taking a slot. No token: these are public routes, pinned to the web's compatibility date
- * (ui/esi.js ESI_COMPAT). Results live for the process; names never change and the misses are retried next time.
+ * (ui/esi.js ESI_COMPAT). Results live for the process; names never change and the misses are retried next time. Type
+ * categories are also kept in `esi-categories.json` under [dir], so a restart doesn't walk types → groups → categories
+ * again. Skill groups are [SkillGroups]'s, with their own file.
  */
-class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.toHttpUrl()) {
+class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.toHttpUrl(), dir: File? = null) {
     private val _names = MutableStateFlow<Map<Long, String>>(emptyMap())
     /** Every name resolved so far; screens collect it so a row fills in when its name arrives. */
     val names: StateFlow<Map<Long, String>> = _names.asStateFlow()
-    private val categories = mutableMapOf<Long, Int>()
+    private val typeCategory = mutableMapOf<Long, Int>()
     private val groupCategory = mutableMapOf<Int, Int>()
+    private val categoryNames = mutableMapOf<Int, String>()
+    // Only type → group → category lookups (with category names) go here; the name says so, since skill groups are
+    // cached apart by SkillGroups.
+    private val file = dir?.let { File(it, "esi-categories.json") }
+    private var diskRead = false
     private val volumeOf = mutableMapOf<Long, Double>()
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
@@ -80,12 +99,64 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
 
     /** The ids among [types] whose category is Charge (8). Types ESI would not describe count as not charges. */
     suspend fun charges(types: Collection<Long>): Set<Long> = mutex.withLock {
-        for (type in types.distinct().filter { it !in categories }) {
+        readDisk()
+        for (type in types.distinct().filter { it !in typeCategory }) {
             val group = getJson("universe/types/$type/")?.get("group_id")?.jsonPrimitive?.intOrNull ?: continue
             val category = groupCategory[group] ?: getJson("universe/groups/$group/")?.get("category_id")?.jsonPrimitive?.int?.also { groupCategory[group] = it } ?: continue
-            categories[type] = category
+            typeCategory[type] = category
         }
-        types.filter { categories[it] == CHARGE }.toSet()
+        types.filter { typeCategory[it] == CHARGE }.toSet()
+    }
+
+    /**
+     * Each type's ESI category name ("Ship", "Module", "Commodity"…), as the website's loadAssetCategories: types → groups
+     * → categories, [LOOKUPS] requests at a time, each group and category asked once for all its types. A type ESI
+     * wouldn't describe is left out (shown as uncategorized) and asked again next time.
+     */
+    suspend fun categories(types: Collection<Long>): Map<Long, String> = mutex.withLock {
+        readDisk()
+        val missing = types.distinct().filter { categoryOf(it) == null }
+        if (missing.isNotEmpty()) {
+            val groupOf = fetchAll(missing.filter { it !in typeCategory }) { t -> getJson("universe/types/$t/")?.get("group_id")?.jsonPrimitive?.intOrNull }
+            groupCategory.putAll(fetchAll(groupOf.values.distinct().filter { it !in groupCategory }) { g -> getJson("universe/groups/$g/")?.get("category_id")?.jsonPrimitive?.intOrNull })
+            groupOf.forEach { (t, g) -> groupCategory[g]?.let { typeCategory[t] = it } }
+            val unnamed = missing.mapNotNull { typeCategory[it] }.distinct().filter { it !in categoryNames }
+            categoryNames.putAll(fetchAll(unnamed) { c -> getJson("universe/categories/$c/")?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } })
+            if (missing.any { categoryOf(it) != null }) writeDisk()
+        }
+        types.mapNotNull { t -> categoryOf(t)?.let { t to it } }.toMap()
+    }
+
+    private fun categoryOf(type: Long): String? = typeCategory[type]?.let { categoryNames[it] }
+
+    /** [fetch] for every key, [LOOKUPS] at a time; keys that fail or answer null are left out. */
+    private suspend fun <K, V : Any> fetchAll(keys: Collection<K>, fetch: suspend (K) -> V?): Map<K, V> = coroutineScope {
+        val permits = Semaphore(LOOKUPS)
+        keys.distinct().map { k -> async { permits.withPermit { runCatching { fetch(k) }.getOrNull() }?.let { v -> k to v } } }.awaitAll().filterNotNull().toMap()
+    }
+
+    /** Fills the caches from the file once per process; a missing, broken or differently pinned file is ignored. */
+    private suspend fun readDisk() {
+        if (diskRead) return
+        diskRead = true
+        val f = file ?: return
+        val root = withContext(Dispatchers.IO) { runCatching { if (f.exists()) json.parseToJsonElement(f.readText()) as JsonObject else null }.getOrNull() } ?: return
+        if ((root["compat"] as? JsonPrimitive)?.contentOrNull != COMPAT) return
+        (root["typeCategory"] as? JsonObject)?.forEach { (k, v) -> val t = k.toLongOrNull(); val c = (v as? JsonPrimitive)?.intOrNull; if (t != null && c != null) typeCategory.getOrPut(t) { c } }
+        (root["groupCategory"] as? JsonObject)?.forEach { (k, v) -> val g = k.toIntOrNull(); val c = (v as? JsonPrimitive)?.intOrNull; if (g != null && c != null) groupCategory.getOrPut(g) { c } }
+        (root["categoryNames"] as? JsonObject)?.forEach { (k, v) -> val c = k.toIntOrNull(); val n = (v as? JsonPrimitive)?.contentOrNull; if (c != null && n != null) categoryNames.getOrPut(c) { n } }
+    }
+
+    /** Writes the category caches whole (tens of kB); a failed write only costs a refetch after a restart. */
+    private suspend fun writeDisk() {
+        val f = file ?: return
+        val body = buildJsonObject {
+            put("compat", COMPAT)
+            put("typeCategory", buildJsonObject { typeCategory.forEach { (t, c) -> put(t.toString(), c) } })
+            put("groupCategory", buildJsonObject { groupCategory.forEach { (g, c) -> put(g.toString(), c) } })
+            put("categoryNames", buildJsonObject { categoryNames.forEach { (c, n) -> put(c.toString(), n) } })
+        }.toString()
+        withContext(Dispatchers.IO) { runCatching { f.parentFile?.mkdirs(); atomicWrite(f, body) } }
     }
 
     private suspend fun getJson(path: String): JsonObject? = runCatching {
@@ -115,6 +186,8 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         /** The same pin as the web (ui/esi.js ESI_COMPAT); see the note there before moving it. */
         const val COMPAT = "2025-09-26"
         const val CHARGE = 8
+        /** ESI lookups in flight at once for categories, as the website. */
+        const val LOOKUPS = 4
         private val JSON = "application/json".toMediaType()
     }
 }
@@ -122,4 +195,4 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
 
 private val shared = WeakHashMap<AppContainer, EveNames>()
 /** One EveNames per app, shared by the feature packages (names resolved once serve every screen). */
-val AppContainer.eveNames: EveNames get() = synchronized(shared) { shared.getOrPut(this) { EveNames(http) } }
+val AppContainer.eveNames: EveNames get() = synchronized(shared) { shared.getOrPut(this) { EveNames(http, dir = File(app.filesDir, "esi")) } }

@@ -118,8 +118,14 @@ object FlyFeature : Feature {
   (core/esi/SkillGroups.kt): the published skill groups as `[{name, types}]` for the pilot title, kept 7 days in
   cacheDir like the web's ui/esi.js `loadSkillGroups`; a stale copy serves while ESI is down, a partial list is never
   kept.
+- Pilot titles: `container.pilotTitles.of(skills)` (core/data/PilotTitles.kt) gives `Known("Veteran Industrialist", roles)`,
+  `Loading` until the skill groups are known (never a provisional rank, as the website) or `None`; memoised per skills.
 - Market: `market.state` holds `MarketData` (snapshot + universe merged, `systems`, `regionName`, `metaData`) and the
   raw `universeJson` for the planner bridge.
+- Public ESI (core.esi, no token): `container.eveNames` resolves names, plus `categories(types)` (type → category name,
+  4 lookups at a time, cached in `files/esi/esi-categories.json`; skill groups are `container.skillGroups`, above);
+  `container.esiPrices.refresh()` reads markets/prices at most once an hour (`prices`:
+  average else adjusted; `adjusted`).
 
 ### JS planner bridge (core.js)
 
@@ -271,6 +277,16 @@ type ids are in `android/FLY_TIMERS.md`.
   (`explored:<id>`, newest per system) and the Haul plan (`haul:<id>`, newest wins). Wing goals read and write the
   journal's `goal` records directly; a write races the website at the record's rev, and a lost race keeps this
   phone's version as a "(conflict copy)", as the web does.
+- `crew.plan` (`android/js/plan/crew.js`) is the Crew map's data ahead of its screen: the web's crewInput, live picks
+  (`opportunities.js`), `capabilities` and `groupPlan`, and the Goals summary (`wingWorth`, `milestones`, titles),
+  with the site's tabs turned into `{destination, key, arg}`. It takes the skill groups as `pilot.title` does
+  (`SkillGroups.json()`, `[{name, types}]`). Without the map, meta, book or cost indices, or when `me` names none of the
+  pilots, it scores without live picks.
+- The Crew screen is `plan/crew/` (`CrewRoute`), not in the navigation yet. `CrewLoader` gathers both pilots (own
+  snapshot, else the wing summary, else the public sheet), values holdings at ESI's average prices, looks up
+  categories (`EveNames`) and skill groups (`SkillGroups.json()`), and calls `crew.plan`; missing prices, goals or
+  cost indices only thin the map. `crewTarget` turns its `{destination, key, arg}` into `ctx.open` (Fly's skills and
+  items live under Pilot). `plan/crew/CrewLogicTest.kt` covers the logic.
 - Tests: every adapter is pinned to what Node prints for the same call on `src/test/resources/plan-fixture.json`
   (the web's e2e market with times pinned; regenerate with `node scripts/android-plan-fixture.mjs`), plus a
   screenshot golden per screen in `PlanSnapshotTest`.

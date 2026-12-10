@@ -2,7 +2,13 @@ package com.echelon.eve.core.js
 
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -13,6 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import java.io.File
+import kotlin.math.abs
 import kotlin.time.measureTime
 
 /**
@@ -81,5 +88,53 @@ class PlannerBridgeTest {
         assertEquals(8, path!!.size - 1) // 4,000 systems round the ring: eight 500-system chords (route.js under Node agrees)
         assertTrue("loading took $load", load.inWholeSeconds < 10)
         bridge.loadUniverse(FIXTURE)
+    }
+
+    /**
+     * The Crew map (android/js/plan/crew.js): plan-fixture.json holds four crew.plan calls (two pilots sharing everything;
+     * a wingmate who doesn't share; no market loaded; one pilot) with what the bundle answers under Node, and
+     * tests/android-crew.test.js pins those answers to the website's own Crew map. Each runs in a fresh engine with
+     * what its case has loaded: the fixture map, and for "market" its meta and order book too.
+     */
+    @Test fun crewMapAnswersLikeTheWebsite() = runTest {
+        val fixture = Json.parseToJsonElement(File("src/test/resources/plan-fixture.json").readText()).jsonObject
+        val calls = fixture.getValue("crew").jsonArray
+        assertEquals(4, calls.size)
+        for (c in calls) {
+            val o = c.jsonObject
+            val label = o.getValue("label").jsonPrimitive.content
+            PlannerBridge(File("src/main/assets/planners.js").readText()).use { engine ->
+                engine.callRaw("universe.load", "{\"universe\":${fixture.getValue("universe")}}")
+                if (o.getValue("load").jsonPrimitive.content == "market") {
+                    engine.callRaw("market.meta", "{\"meta\":${fixture.getValue("meta")}}")
+                    engine.callRaw("market.book", "{\"regions\":${fixture.getValue("regions")}}")
+                }
+                assertJson(label, o.getValue("expected"), engine.call("crew.plan", o.getValue("args")))
+            }
+        }
+    }
+
+    /** Same JSON; numbers may differ in the last bits (QuickJS's Math and V8's can round apart), text and shape may not. */
+    private fun assertJson(path: String, expected: JsonElement, actual: JsonElement) {
+        when (expected) {
+            is JsonObject -> {
+                assertTrue("$path: expected an object, got $actual", actual is JsonObject)
+                val a = actual as JsonObject
+                assertEquals("$path: keys", expected.keys, a.keys)
+                for ((k, v) in expected) assertJson("$path.$k", v, a.getValue(k))
+            }
+            is JsonArray -> {
+                assertTrue("$path: expected an array, got $actual", actual is JsonArray)
+                val a = actual as JsonArray
+                assertEquals("$path: size", expected.size, a.size)
+                expected.forEachIndexed { i, v -> assertJson("$path[$i]", v, a[i]) }
+            }
+            is JsonPrimitive -> {
+                val a = actual as? JsonPrimitive
+                if (!expected.isString && expected.doubleOrNull != null && a != null && !a.isString && a.doubleOrNull != null) {
+                    assertEquals(path, expected.double, a.double, 1e-9 * maxOf(1.0, abs(expected.double)))
+                } else assertEquals(path, expected, actual)
+            }
+        }
     }
 }
