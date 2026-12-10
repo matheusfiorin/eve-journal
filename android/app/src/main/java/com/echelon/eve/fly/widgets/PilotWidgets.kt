@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 
 /**
  * The pilot widgets' shared side (Evanova port, spec 3.14): what they read and when they redraw. They show the flying
@@ -38,7 +40,10 @@ object PilotWidgets {
         pilot ?: return null
         val state = c.pilots.state(pilot)
         val queue = state.private?.queue ?: state.public?.queue
-        return WidgetPilot(pilot, queue, c.eveNames.names.value)
+        val walletOp = state.private?.op("wallet")
+        val denied = walletOp?.permission == false
+        val wallet = (walletOp?.takeIf { !denied }?.value as? JsonPrimitive)?.doubleOrNull ?: c.wing.of(pilot)?.wallet
+        return WidgetPilot(pilot, queue, c.eveNames.names.value, wallet, walletDenied = denied && wallet == null)
     }
 
     /** Ids a widget would show by name: the skill training now. */
@@ -50,6 +55,7 @@ object PilotWidgets {
     /** Redraws every placed pilot widget. */
     fun refreshAll(context: Context) {
         SkillWidget.refresh(context)
+        IskWidget.refresh(context)
     }
 
     fun ids(context: Context, provider: Class<out AppWidgetProvider>): IntArray {
@@ -57,7 +63,7 @@ object PilotWidgets {
         return runCatching { manager.getAppWidgetIds(ComponentName(context, provider)) }.getOrNull() ?: IntArray(0)
     }
 
-    private fun anyPlaced(context: Context) = ids(context, SkillWidget::class.java).isNotEmpty()
+    private fun anyPlaced(context: Context) = listOf(SkillWidget::class.java, IskWidget::class.java).any { ids(context, it).isNotEmpty() }
 
     /** A tap that opens one sub-screen of the app ("Fly/skills"); [code] keeps each widget's intent apart. */
     fun open(context: Context, target: String, code: Int): PendingIntent =
@@ -67,7 +73,7 @@ object PilotWidgets {
     fun watch(context: Context, scope: CoroutineScope) {
         val c = container(context)
         scope.launch {
-            combine(c.selectedPilot, c.pilots.pilots, c.eveNames.names) { p, _, _ -> p }.collectLatest { pilot ->
+            combine(c.selectedPilot, c.pilots.pilots, c.wing.wing, c.eveNames.names) { p, _, _, _ -> p }.collectLatest { pilot ->
                 if (!anyPlaced(context)) return@collectLatest
                 refreshAll(context)
                 // A new name redraws through the names flow above.

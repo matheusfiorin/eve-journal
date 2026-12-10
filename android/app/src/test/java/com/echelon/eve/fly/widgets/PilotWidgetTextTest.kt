@@ -56,4 +56,12 @@ class PilotWidgetTextTest {
         assertEquals(finish, skillWidgetNextChange(WidgetPilot(Pilot.Fiofka, listOf(gunnery)), now))
         assertNull(skillWidgetNextChange(WidgetPilot(Pilot.Fiofka, emptyList()), now))
     }
+
+    @Test fun iskShortWithWhoseItIs() {
+        assertEquals(IskWidgetText("1.3B", "ISK · Fiofka"), iskWidgetText(WidgetPilot(Pilot.Fiofka, wallet = 1_250_000_000.0)))
+        assertEquals(IskWidgetText("750k", "ISK · Decxus"), iskWidgetText(WidgetPilot(Pilot.Decxus, wallet = 750_000.0)))
+        assertEquals(IskWidgetText("—", "Fiofka · wallet not shared"), iskWidgetText(WidgetPilot(Pilot.Fiofka, walletDenied = true)))
+        assertEquals(IskWidgetText("—", "Fiofka · not synced yet"), iskWidgetText(WidgetPilot(Pilot.Fiofka)))
+        assertEquals("No pilot flying", iskWidgetText(null).detail)
+    }
 }

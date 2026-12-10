@@ -3,4 +3,8 @@
     <string name="skill_widget_name">Skill training</string>
     <string name="skill_widget_description">The skill the flying pilot is training and the time left.</string>
     <string name="skill_widget_idle">Skill training</string>
+    <string name="isk_widget_name">ISK</string>
+    <string name="isk_widget_description">The flying pilot\'s wallet balance.</string>
+    <string name="isk_widget_idle">—</string>
+    <string name="isk_widget_unit">ISK</string>
 </resources>
