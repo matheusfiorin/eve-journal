@@ -43,8 +43,11 @@ class WidgetStore(private val dir: File) {
         o.entries.mapNotNull { (k, v) -> k.toLongOrNull()?.let { id -> v.jsonPrimitive.contentOrNull?.let { id to it } } }.toMap()
     }.getOrNull() ?: emptyMap()
 
-    /** Writes through a temporary file, so a process killed halfway leaves the old file whole. */
-    private fun write(name: String, bytes: ByteArray) {
+    /**
+     * Writes through a temporary file, so a process killed halfway leaves the old file whole. Synchronized: two updates
+     * saving the same portrait at once (the launcher's and [PilotWidgets.watch]) would otherwise share the temporary file.
+     */
+    @Synchronized private fun write(name: String, bytes: ByteArray) {
         runCatching {
             dir.mkdirs()
             val tmp = File(dir, "$name.tmp")

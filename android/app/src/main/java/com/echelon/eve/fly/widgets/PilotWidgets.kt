@@ -110,17 +110,28 @@ object PilotWidgets {
         if (missing.isEmpty()) return false
         runCatching { c.eveNames.resolve(missing) }
         for (type in want.types.filter { it in missing && c.eveNames.name(it) == null }) runCatching { c.eveNames.typeName(type) }
-        return store(c).remember(missing.mapNotNull { id -> c.eveNames.name(id)?.let { id to it } }.toMap())
+        val found = missing.mapNotNull { id -> c.eveNames.name(id)?.let { id to it } }.toMap()
+        return withContext(Dispatchers.IO) { store(c).remember(found) }
     }
 
     /** Portraits drawn so far, by pilot (rounded, 128 px), and the pilots whose portrait this process has downloaded. */
     private val portraits = java.util.concurrent.ConcurrentHashMap<Long, Bitmap>()
     private val downloaded = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
 
-    /** The pilot's portrait: this process's download, else the one kept on disk; null (the logo) when there is neither. */
-    fun portrait(c: AppContainer, pilot: Pilot?): Bitmap? = pilot?.let { p ->
-        portraits[p.id] ?: store(c).portrait(p.id)?.let { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
-            ?.let { rounded(it) }?.also { portraits.putIfAbsent(p.id, it) }
+    /** The pilot's portrait as held in memory (downloaded, or loaded by [warm]); null (the logo) when there is none. */
+    fun portrait(pilot: Pilot?): Bitmap? = pilot?.let { portraits[it.id] }
+
+    /**
+     * Loads what the store keeps (the names, the pilot's portrait) into memory off the main thread, so a draw, which
+     * runs on the main thread (onUpdate, [watch]), touches no disk.
+     */
+    suspend fun warm(c: AppContainer, pilot: Pilot?) = withContext(Dispatchers.IO) {
+        store(c).names()
+        if (pilot != null && !portraits.containsKey(pilot.id)) {
+            store(c).portrait(pilot.id)?.let { bytes -> runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+                ?.let { portraits.putIfAbsent(pilot.id, rounded(it)) }
+        }
+        Unit
     }
 
     /**
@@ -175,6 +186,7 @@ object PilotWidgets {
         scope.launch {
             combine(c.selectedPilot, c.pilots.pilots, c.wing.wing, c.eveNames.names) { p, _, _, _ -> p }.collectLatest { pilot ->
                 if (!anyPlaced(context)) return@collectLatest
+                warm(c, pilot)
                 refreshAll(context)
                 // A name ESI resolves also redraws through the names flow above; one only the store learned does not.
                 if (resolveNames(c, pilot)) refreshAll(context)
@@ -199,6 +211,7 @@ object PilotWidgets {
         val pilot = c.selectedPilot.value ?: withTimeoutOrNull(2_000) { c.prefs.selectedPilot.first() } ?: return
         val now = System.currentTimeMillis()
         val state = c.pilots.state(pilot)
+        warm(c, pilot)
         coroutineScope {
             // The portrait needs only who is flying: it downloads while the snapshots load.
             val face = async { fetchPortrait(c, pilot) }
@@ -222,10 +235,13 @@ abstract class PilotWidgetProvider : AppWidgetProvider() {
     abstract fun draw(context: Context, manager: AppWidgetManager, ids: IntArray)
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        draw(context, manager, ids)
         val done = goAsync()
-        PilotWidgets.container(context).scope.launch {
+        val c = PilotWidgets.container(context)
+        c.scope.launch {
             try {
+                // What the store keeps is read off the main thread first; then the first draw needs no disk.
+                PilotWidgets.warm(c, c.selectedPilot.value)
+                draw(context, manager, ids)
                 withTimeoutOrNull(LOAD_TIMEOUT_MS) { PilotWidgets.load(context) }
                 PilotWidgets.refreshAll(context)
             } finally { done.finish() }
