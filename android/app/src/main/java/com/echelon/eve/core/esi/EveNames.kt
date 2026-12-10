@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -38,6 +39,7 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
     val names: StateFlow<Map<Long, String>> = _names.asStateFlow()
     private val categories = mutableMapOf<Long, Int>()
     private val groupCategory = mutableMapOf<Int, Int>()
+    private val volumeOf = mutableMapOf<Long, Double>()
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -65,6 +67,15 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         val name = getJson("universe/types/$id/")?.get("name")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
         _names.update { it + (id to name) }
         return name
+    }
+
+    /**
+     * m³ per unit for each of [types] that ESI describes (universe/types/{id}/ volume), for a colony's storage fill.
+     * Volumes never change: each type is asked once per process, and a miss is asked again next time.
+     */
+    suspend fun volumes(types: Collection<Long>): Map<Long, Double> = mutex.withLock {
+        for (type in types.distinct().filter { it !in volumeOf }) getJson("universe/types/$type/")?.get("volume")?.jsonPrimitive?.doubleOrNull?.let { volumeOf[type] = it }
+        types.mapNotNull { t -> volumeOf[t]?.let { t to it } }.toMap()
     }
 
     /** The ids among [types] whose category is Charge (8). Types ESI would not describe count as not charges. */

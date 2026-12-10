@@ -72,4 +72,17 @@ class EveNamesTest {
         assertNull(names.getArray("universe/categories/"))
         assertNull(names.ids(listOf("Rifter")))
     }
+
+    @Test fun asksEachVolumeOnceAndRetriesAMiss() = runBlocking {
+        server.enqueue(json("""{"type_id":2268,"name":"Aqueous Liquids","volume":0.01}"""))
+        server.enqueue(json("""{"error":"Type not found"}""", code = 404))
+        val names = EveNames(OkHttpClient(), server.url("/"))
+        assertEquals(mapOf(2268L to 0.01), names.volumes(listOf(2268L, 9L, 2268L)))
+        assertEquals("/universe/types/2268/", server.takeRequest().url.encodedPath)
+        assertEquals("/universe/types/9/", server.takeRequest().url.encodedPath)
+        // 2268 is known now; 9 is asked again.
+        server.enqueue(json("""{"type_id":9,"name":"Nine","volume":1.5}"""))
+        assertEquals(mapOf(2268L to 0.01, 9L to 1.5), names.volumes(listOf(2268L, 9L)))
+        assertEquals(3, server.requestCount)
+    }
 }
