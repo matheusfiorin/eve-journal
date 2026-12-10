@@ -88,9 +88,8 @@ tags: [pilot]
     element: "Manufacturing · 2 runs · Fiofka"
     direction: DOWN
     timeout: 15000
-- scrollUntilVisible:
-    element: "Manufacturing · 2 runs · Decxus"
-    direction: DOWN
-    timeout: 15000
+# Both manufacturing jobs end at the same time, so their order is not fixed: the cards sit side by side, so the second
+# is asserted where it is rather than scrolled to (a DOWN scroll would never reach it if it came first).
+- assertVisible: "Manufacturing · 2 runs · Decxus"
 - assertVisible: "Heron"
 - takeScreenshot: pilot-money-jobs
