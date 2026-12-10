@@ -1,8 +1,8 @@
 // The Star map for the Android app: the web's map data (map.js, mapoverlay.js, ui/mapstate.js) without the drawing.
 // The app draws in Kotlin; everything it draws comes from here, so the numbers match the website. Live ESI feeds and
 // cost indices are loaded once per refresh (map.live, map.costIndices) and kept in the engine with the gate map.
-import {regionLayout, inRange, JUMP_SHIPS, strengths, liveFrom, frame, lightYears} from '../../../map.js';
-import {overlayValues, valueText, feedDown, legendFacts, listRows} from '../../../mapoverlay.js';
+import {regionLayout, inRange, JUMP_SHIPS, strengths, liveFrom, frame, lightYears, ownerColor} from '../../../map.js';
+import {overlayValues, valueText, feedDown, legendFacts, listRows, sovOwner} from '../../../mapoverlay.js';
 import {routeInRegion, sortRows, addLayer, removeLayer, OVERLAY_IDS} from '../../../ui/mapstate.js';
 import {OVERLAYS} from '../../../ui/screens/starmap-markup.js';
 import {leg} from '../../../route.js';
@@ -47,13 +47,16 @@ return {
   /**
    * {overlay, region (null: all of New Eden), camps:{id: campIntel}, names:{id: name}, now} → values, halo strengths and
    * words per system in scope (only systems with something to say), the legend's facts and which feed is down.
+   * For sov and fw, `owner` names each system's alliance or faction (to look its name up) and `color` gives sov's
+   * per-owner halo colour, as the web colours it (ownerColor); the legend's `ownerColors` colour its top owners.
    */
   'map.overlay': ({overlay, region = null, camps = {}, names = {}, now}) => {
     const g = graph(), m = asMap(camps), opts = {...state(), meta:ctxMeta(), camps:m, now};
     const values = overlayValues(g, overlay, opts);
     const scope = region == null ? [...g.systems.keys()] : [...g.systems.values()].filter(s => s.region === region).map(s => s.id);
     const k = overlay === 'security' ? () => 0 : strengths(Object.fromEntries(scope.map(id => [id, values[id]])));
-    const out = {value:{}, strength:{}, text:{}};
+    const out = {value:{}, strength:{}, text:{}, owner:{}, color:{}};
+    const ownerOf = overlay === 'sov' ? id => sovOwner(live, id) : overlay === 'fw' ? id => live.fw[id]?.occupier_faction_id : () => null;
     const name = id => names[id] ?? String(id);
     for (const id of scope) {
       const v = values[id];
@@ -62,9 +65,11 @@ return {
       if (s) out.strength[id] = s;
       const t = overlay === 'security' ? '' : valueText(overlay, id, v, {live, name, camps:m});
       if (t) out.text[id] = t;
+      const o = ownerOf(id);
+      if (o) { out.owner[id] = o; if (overlay === 'sov') out.color[id] = ownerColor(o); }
     }
     const facts = legendFacts(overlay, scope, values, {live, camps:m});
-    return {overlay, ...out, legend:{...facts, maxText:overlay === 'security' || facts.empty ? '' : valueText(overlay, 0, facts.max, {live, name, camps:m})},
+    return {overlay, ...out, legend:{...facts, ownerColors:Object.fromEntries(facts.owners.map(([o]) => [o, ownerColor(o)])), maxText:overlay === 'security' || facts.empty ? '' : valueText(overlay, 0, facts.max, {live, name, camps:m})},
       down:feedDown(OVERLAYS[overlay]?.feed, {live, meta:ctxMeta(), costIndices})};
   },
   /** {from, ship} → low/null-sec systems within the ship's jump range, nearest first: [{id, ly}]. */

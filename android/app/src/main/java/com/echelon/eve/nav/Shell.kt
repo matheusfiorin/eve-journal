@@ -80,8 +80,10 @@ fun destinationOf(entry: NavBackStackEntry?, registry: FeatureRegistry? = null):
 }
 
 /**
- * The app: the theme (tinted for the pilot flying), the welcome and sign-in screen until a pilot is chosen, then the
- * top bar, a NavHost of the four destinations with their registered sub-screens and Settings, and the bottom bar. It
+ * The app: the theme (tinted for the pilot flying), the welcome and sign-in screen until a pilot is chosen, then a
+ * NavHost of the four destinations with their registered sub-screens and Settings, and the bottom bar. Each screen
+ * draws its one top bar itself (a tab root: [TopBar] in [DestinationHub]; a sub-screen: [BackBar] in [SubScreenHost];
+ * Settings its own), inside the NavHost, so a hub row's title can fly into the bar of the screen it opens. It
  * starts on Fly (the Cockpit: what you keep open while playing), the bar's first tab, also right after a sign-in.
  * Everything comes in through [state] and goes out through [actions], so screenshots render it without a backend.
  * Predictive back works throughout: NavHost plays the pop transition while the gesture is in progress.
@@ -111,6 +113,7 @@ fun EchelonShell(
             val motion = NavMotion(Echelon.reduceMotion)
             // Every route goes through the resolver (nav/Routes.kt): aliases of moved screens, and a screen of another tab opens in its tab.
             val open = { d: Destination, key: String, arg: String? -> nav.openScreen(registry, d, key, arg) }
+            val settings = { nav.navigate(SettingsRoute) { launchSingleTop = true } }
             // From a widget, picture-in-picture or a notification: the screen's tab first, so Back leads to that tab's hub.
             // On a cold start the NavHost (inside the Scaffold's content, composed at layout) may not have set its graph when
             // this runs: wait for its first back stack entry before navigating.
@@ -118,8 +121,6 @@ fun EchelonShell(
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
-                topBar = { if (!inSettings) TopBar(state, actions, onSettings = { nav.navigate(SettingsRoute) { launchSingleTop = true } }, zone = zone,
-                    wing = { com.echelon.eve.wing.WingStatusIndicator(onClick = { open(Destination.Fly, "wing", null) }) }) },
                 bottomBar = {
                     // Each tab keeps its own back stack: leaving saves it, coming back restores it.
                     if (!inSettings) BottomBar(current, onSelect = { d -> nav.selectTab(d) })
@@ -137,7 +138,7 @@ fun EchelonShell(
                         }
                         Destination.entries.forEach { d ->
                             val hub: @Composable androidx.compose.animation.AnimatedContentScope.(NavBackStackEntry) -> Unit = {
-                                ProvideNavScope(this) { DestinationHub(d, state, actions, registry, open, padding) }
+                                ProvideNavScope(this) { DestinationHub(d, state, actions, registry, open, padding, onSettings = settings, zone = zone) }
                             }
                             when (d) {
                                 Destination.Fly -> composable<FlyRoute>(enterTransition = motion.tabEnter, exitTransition = hubExit, popEnterTransition = hubPopEnter, popExitTransition = motion.tabExit, content = hub)
@@ -152,7 +153,7 @@ fun EchelonShell(
                             // opened as its tab's root, never pushed; a SubRoute to it still shows its content, under a back bar.)
                             val target = registry.resolve(r)
                             val d = target?.destination ?: runCatching { Destination.valueOf(r.destination) }.getOrDefault(Destination.Fly)
-                            ProvideNavScope(this) { SubScreenHost(d, target?.screen, ScreenContext(state.selected, r.arg, open) { nav.popBackStack() }, padding) }
+                            ProvideNavScope(this) { SubScreenHost(d, target?.screen, ScreenContext(state.selected, r.arg, open) { nav.popBackStack() }, padding, state, actions) }
                         }
                         composable<SettingsRoute> { ProvideNavScope(this) { StaggerRoot("settings") { SettingsScreen(state, actions, onBack = { nav.popBackStack() }) } } }
                         registry.features.forEach { it.graph(this, nav) }

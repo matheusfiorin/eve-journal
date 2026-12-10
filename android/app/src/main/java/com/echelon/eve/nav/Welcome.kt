@@ -67,7 +67,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
@@ -91,10 +90,10 @@ fun WelcomeScreen(state: ShellState, actions: ShellActions, initialChosen: Pilot
             // The formation assembles once, the first time the app opens (the splash hands over to it).
             Emblem(size = 88.dp, highlight = chosen?.let { PilotColors.of(it.id) }, animate = true)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text("ECHELON", style = Echelon.type.hero.copy(letterSpacing = .14.em, fontSize = 34.sp), color = Echelon.colors.text, modifier = Modifier.entrance(1))
+                Text("ECHELON", style = Echelon.type.hero.copy(fontSize = 34.sp), color = Echelon.colors.text, modifier = Modifier.entrance(1))
                 Row(Modifier.entrance(2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     EchelonStripes(height = 8.dp)
-                    Text("THE WING CONSOLE", style = Echelon.type.overline, color = Echelon.colors.textMuted)
+                    Text("The wing console", style = Echelon.type.overline, color = Echelon.colors.textMuted)
                 }
             }
             AnimatedContent(chosen, transitionSpec = {

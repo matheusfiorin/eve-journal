@@ -202,6 +202,13 @@ export async function resetBackend(base = BACKEND) {
 }
 
 // One attempt of one flow, recorded, with its own logcat (a lost adb connection ends a running logcat, T001).
+// The end of a failed attempt's Maestro output, for the job log: which command failed and why, without downloading the
+// e2e-failure artifact. Colour codes are stripped; a missing file gives nothing.
+export async function maestroTail(file, lines = 25) {
+  const text = await readFile(file, 'utf8').catch(() => '');
+  return text.replace(/\x1b\[[0-9;]*m/g, '').split('\n').map(l => l.trimEnd()).filter(Boolean).slice(-lines);
+}
+
 export async function deviceAttempt(f, n, {out = OUT} = {}) {
   const dir = join(out, 'flows', f.name, `attempt-${n}`), serverLog = join(out, 'server.log');
   await rm(dir, {recursive: true, force: true}); await mkdir(join(dir, 'maestro'), {recursive: true});
@@ -258,6 +265,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`▶ ${f.name}${f.demo ? ' (demo)' : ''}, attempt ${n}`);
     const a = await deviceAttempt(f, n, {out});
     console.log(`  ${a.ok ? 'passed' : `failed: ${a.reason}`} in ${a.seconds} s`);
+    if (!a.ok) for (const line of await maestroTail(join(out, a.dir, 'maestro.txt'))) console.log(`    ${line}`);
     return a;
   }, report, {reset: () => resetBackend()});
   const checks = await postChecks(out, forbidden);

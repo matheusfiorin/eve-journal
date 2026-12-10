@@ -5,12 +5,16 @@
 //
 // The rules follow CCP's modifier model: each effect lists modifiers (func, domain, modified and modifying attribute,
 // operator); an attribute is its base value, then the operators in order, with the stacking penalty on multipliers of
-// non-stackable attributes unless the source is a ship, charge, skill, implant or subsystem. Two effects the data does
-// not describe fully are written out here: the propulsion modules' speed boost (mass-dependent) and per-level bonuses.
-// A skill's bonus counts once per trained level; a hull's shipBonus* attributes count once per level of the hull's
-// first required skill and eliteBonus* ones per level of its second (role bonuses are flat). Each rule steps aside when
-// the data already multiplies the attribute by the skill level itself. Not yet checked against live data: see the
-// fitting brief before trusting a number to the decimal.
+// non-stackable attributes unless the source is a ship, charge, skill, implant or subsystem. Penalised multipliers
+// only diminish each other within one stacking group (operator, plus the `stack` key a written-out rule may set).
+// Two effects the data does not describe fully are written out here: the propulsion modules' speed boost
+// (mass-dependent) and per-level bonuses. A skill's bonus counts once per trained level. A hull's per-level bonuses
+// (shipBonus*, miningBargeBonus*, freighterBonus*…) count once per level of the hull's first required skill, elite*
+// ones per level of its second; a hull with several racial skills (pirate hulls) takes the one its bonus name points
+// at; role bonuses and a few named exceptions are flat. A T3 subsystem's subsystemBonus* attributes count once per
+// level of the subsystem's own first required skill. Each rule steps aside when the data already multiplies the
+// attribute by the skill level itself. Not yet checked against live data: compare with the game before trusting a
+// number to the decimal.
 
 export const OP = {preAssign:-1, preMul:0, preDiv:1, modAdd:2, modSub:3, postMul:4, postDiv:5, postPercent:6, postAssign:7};
 const ORDER = [-1, 0, 1, 2, 3, 4, 5, 6, 7];
@@ -30,6 +34,16 @@ const SLOT_EFFECTS = [[12, 'high'], [13, 'mid'], [11, 'low'], [2663, 'rig'], [37
 const TOP_LEVEL = [['mass', 4], ['capacity', 38], ['volume', 161], ['radius', 162]];
 const PROP = {afterburner:'moduleBonusAfterburner', mwd:'moduleBonusMicrowarpdrive'};
 const A = {mass:4, maxVelocity:37, speedFactor:20, speedBoostFactor:567, massAddition:796};
+// Bonuses named like per-level hull bonuses that EVE gives flat: Navy destroyer bonuses, one Heavy Interdictor bonus,
+// the siege speed multiplier and the tournament ships' (AT, ATC, ATF) bonuses.
+const FLAT_HULL = [/^shipBonusNavyDestroyer/i, /^eliteBonusHeavyInterdictors3$/i, /^shipBonusSiegeSpeedMultiplier$/i, /^shipBonusAT/];
+// Per-level hull bonus families besides shipBonus*; elite* names take the hull's second skill.
+const PER_LEVEL_HULL = /^(shipBonus|elite|miningBargeBonus|exhumersBonus|expeditionFrigateBonus|freighterBonus|industrialCommandBonus|capitalIndustrialShipBonus)/i;
+// Which of a hull's several skills a bonus belongs to, matched against skill names: shipBonus<race><class><n>
+// (shipBonusCC2: Caldari Cruiser) or a family prefix (exhumersBonus: Exhumers).
+const FAMILY = /^(miningBarge|exhumers|expeditionFrigate|freighter|industrialCommand|capitalIndustrialShip)Bonus/;
+const RACE = {A:'amarr', C:'caldari', G:'gallente', M:'minmatar', P:'precursor'};
+const HULL_CLASS = {F:'frigate', D:'destroyer', C:'cruiser', BC:'battlecruiser', B:'battleship', I:'industrial'};
 /** The stacking penalty of the i-th strongest multiplier (0 is unpenalised). */
 export const penalty = i => Math.exp(-((i / 2.67) ** 2));
 
@@ -65,8 +79,9 @@ export function slotOf(p, typeId) {
   for (const [effect, slot] of SLOT_EFFECTS) if (t.effects.includes(effect)) return slot;
   return null;
 }
-/** Whether a module can be switched on (it has an active effect); passive modules, rigs and subsystems sit at online. */
-export const canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some(id => p.effects.get(id)?.category === 1);
+/** Whether a module can be switched on (it has an active or a target effect: a web, a remote repairer); passive modules,
+ * rigs and subsystems sit at online. */
+export const canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some(id => [1, 2].includes(p.effects.get(id)?.category));
 export const canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some(id => p.effects.get(id)?.category === 5);
 /** The state a module is in when it is just fitted: active when it can be, else online. */
 export const defaultState = (p, typeId) => canActivate(p, typeId) ? 'active' : 'online';
@@ -164,7 +179,9 @@ export function simulate(p, fit = {}) {
       }
       if (prop && ship) {
         push(ship, A.mass, {op:OP.modAdd, src, from:A.massAddition});
-        push(ship, A.maxVelocity, {op:OP.postPercent, src, fn:() => value(src, A.speedFactor) * value(src, A.speedBoostFactor) / (value(ship, A.mass) || 1)});
+        // EVE's boost is its own multiplier: it neither takes the first, unpenalised place among velocity bonuses
+        // (overdrives, implants…) nor is penalised with them.
+        push(ship, A.maxVelocity, {op:OP.postMul, stack:'prop', src, fn:() => 1 + value(src, A.speedFactor) * value(src, A.speedBoostFactor) / (value(ship, A.mass) || 1) / 100});
       }
     }
   }
@@ -175,22 +192,33 @@ export function simulate(p, fit = {}) {
     return it.type.attrs.has(attr) ? it.type.attrs.get(attr) : p.attributes.get(attr)?.default ?? 0;
   };
   const levelOf = skillId => skills.find(s => s.type.id === skillId)?.level ?? 0;
-  // When a skill's own effect already raises a hull bonus attribute, the data scales it and we must not.
-  const dataScalesHull = new Set(skills.flatMap(s => s.type.effects.flatMap(id => (p.effects.get(id)?.modifiers || []).filter(m => m.domain === 'shipID' && m.func === 'ItemModifier').map(m => m.attr))));
-  const hullLevel = attr => {
+  // When a skill's own effect already raises a hull or subsystem bonus attribute, the data scales it and we must not.
+  const dataScalesHull = new Set(skills.flatMap(s => s.type.effects.flatMap(id => (p.effects.get(id)?.modifiers || []).filter(m => m.domain === 'shipID').map(m => m.attr))));
+  // The skill a hull bonus counts against: elite* the second required skill; otherwise the one skill whose name the bonus
+  // points at when the hull has several (a pirate hull's shipBonusCC2 is Caldari Cruiser, its shipBonusGC2 Gallente
+  // Cruiser), else the first. Each wanted word must start a word of the skill's name, so "cruiser" is not "battlecruiser".
+  const hullSkill = name => {
+    const reqs = requiredSkills(p, ship.type.id);
+    if (/^elite/i.test(name)) return reqs[1];
+    const code = /^shipBonus([ACGMP])(BC|B|C|D|F|I)\d*$/.exec(name), family = FAMILY.exec(name);
+    const wanted = code ? [RACE[code[1]], HULL_CLASS[code[2]]] : family ? family[1].split(/(?=[A-Z])/).map(w => w.toLowerCase()) : null;
+    if (!wanted || reqs.length < 2) return reqs[0];
+    const match = reqs.filter(id => { const w = (p.types.get(id)?.name || '').toLowerCase().split(/\s+/); return wanted.every(x => w.some(y => y.startsWith(x))); });
+    return match.length === 1 ? match[0] : reqs[0];
+  };
+  const hullLevel = (src, attr) => {
     if (dataScalesHull.has(attr)) return 1;
     const name = p.attributes.get(attr)?.name || '';
-    if (/role/i.test(name)) return 1;
-    if (/^shipBonus/i.test(name)) return levelOf(requiredSkills(p, ship.type.id)[0]);
-    if (/^eliteBonus/i.test(name)) return levelOf(requiredSkills(p, ship.type.id)[1]);
-    return 1;
+    if (src.type.category === CATEGORY.subsystem) return /^subsystemBonus/i.test(name) ? levelOf(requiredSkills(p, src.type.id)[0]) : 1;
+    if (/role/i.test(name) || FLAT_HULL.some(r => r.test(name)) || !PER_LEVEL_HULL.test(name)) return 1;
+    return levelOf(hullSkill(name));
   };
   const amount = mod => {
     if (mod.fn) return mod.fn();
     const v = value(mod.src, mod.from);
     if (mod.from === SKILL_LEVEL) return v;
     if (mod.src.kind === 'skill') return scaledBySelf(mod.src.type, mod.from) ? v : v * mod.src.level;
-    if (mod.src.kind === 'ship' && fit.hullLevels !== false) return v * hullLevel(mod.from);
+    if ((mod.src.kind === 'ship' || mod.src.type.category === CATEGORY.subsystem) && fit.hullLevels !== false) return v * hullLevel(mod.src, mod.from);
     return v;
   };
   function value(it, attr) {
@@ -205,13 +233,13 @@ export function simulate(p, fit = {}) {
     for (const op of ORDER) {
       const here = mods.filter(m => m.op === op);
       if (!here.length) continue;
-      const amounts = here.map(m => ({v:amount(m), exempt:stackable || EXEMPT.has(m.src.type.category)}));
+      const amounts = here.map(m => ({v:amount(m), exempt:stackable || EXEMPT.has(m.src.type.category), stack:m.stack ?? null}));
       if (op === OP.preAssign || op === OP.postAssign) v = amounts[amounts.length - 1].v;
       else if (op === OP.modAdd) v += amounts.reduce((s, a) => s + a.v, 0);
       else if (op === OP.modSub) v -= amounts.reduce((s, a) => s + a.v, 0);
       else {
         const factor = a => op === OP.postPercent ? 1 + a.v / 100 : op === OP.preDiv || op === OP.postDiv ? (a.v ? 1 / a.v : 1) : a.v;
-        v *= multiply(amounts.map(a => ({f:factor(a), exempt:a.exempt})));
+        for (const stack of new Set(amounts.map(a => a.stack))) v *= multiply(amounts.filter(a => a.stack === stack).map(a => ({f:factor(a), exempt:a.exempt})));
       }
     }
     busy.delete(key);

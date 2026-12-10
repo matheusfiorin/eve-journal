@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -127,7 +126,7 @@ fun stripes(s: WingSession, pilot: Pilot): List<Pair<Long, Color>> =
 
 /**
  * The goal bar: [stripes] in order along a track, scaled so [goal] is the full width, filling on a spring (read in the draw phase
- * only). A glow rides the head while it is below the goal, and a still sheen of the brand gradient marks it when reached.
+ * only). When the goal is reached an ok-green hairline runs along its top.
  */
 @Composable
 fun GoalBar(stripes: List<Pair<Long, Color>>, goal: Long, modifier: Modifier = Modifier, height: Dp = 12.dp, addedColor: Color = Echelon.colors.accentStrong) {
@@ -140,7 +139,6 @@ fun GoalBar(stripes: List<Pair<Long, Color>>, goal: Long, modifier: Modifier = M
         val corner = CornerRadius(size.height / 2)
         // The stripes are square-edged and clipped to the rounded track, so both ends of the bar stay round.
         val clip = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, corner)) }
-        val sheen = Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .35f), Color.Transparent))
         onDrawBehind {
             drawRoundRect(track, cornerRadius = corner)
             val full = size.width * shown.value
@@ -153,7 +151,7 @@ fun GoalBar(stripes: List<Pair<Long, Color>>, goal: Long, modifier: Modifier = M
                     drawRect(if (colour == Color.Unspecified) addedColor else colour, Offset(x, 0f), Size(w, size.height))
                     x += w
                 }
-                if (shown.value >= .999f) { drawRect(sheen, size = size); drawRect(ok.copy(alpha = .6f), size = Size(size.width, 2f)) }
+                if (shown.value >= .999f) drawRect(ok, size = Size(size.width, 1.dp.toPx()))
             }
         }
     })
