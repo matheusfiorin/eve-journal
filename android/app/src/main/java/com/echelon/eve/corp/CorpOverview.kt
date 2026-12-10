@@ -284,9 +284,9 @@ private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
 // ── The hub card ──
 
 /**
- * The hub's top card: the overview in miniature (mark, ticker, members, treasury, two small rings and a sentence
- * saying what needs attention). Tapping opens the full overview. It does nothing until a snapshot exists, and then
- * it is the first thing on the Corp tab.
+ * The overview in miniature (mark, ticker, members, treasury, two small rings and a sentence saying what needs
+ * attention); tapping it should open the full overview. It was the Corp hub's top card: the Corp tab now opens on the
+ * full console (its home, CorpFeature), so nothing in the app shows it today; kept for a hub or widget that wants it.
  */
 @Composable
 fun CorpOverviewCard(load: Load<CorpSnapshot>, info: CorpInfo?, now: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {

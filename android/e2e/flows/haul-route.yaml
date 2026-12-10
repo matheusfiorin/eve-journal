@@ -1,8 +1,9 @@
 appId: com.echelon.eve.e2e
 name: Plan a haul from Jita to Amarr
 tags: [demo]
-# Demo (recorded, FR-007): sign in, then Plan → Haul routes plans the trip from where the pilot is (Jita in the fixtures)
-# to Amarr with the web's route planner in QuickJS, prices in the live gate kills, and lists the jumps.
+# Demo (recorded, FR-007): sign in (the app lands on Fly), then Plan → Haul routes plans the trip from where the pilot is
+# (Jita in the fixtures) to Amarr with the web's route planner in QuickJS, prices in the live gate kills, and lists the
+# jumps.
 # server-log: POST /api/mobile/redeem 200 pilot=2124810474
 ---
 - runFlow: common/launch.yaml
@@ -10,6 +11,13 @@ tags: [demo]
     file: common/sign-in.yaml
     env:
       PILOT: Fiofka
+# The sign-in lands on Fly (the Cockpit); the planners are on Plan.
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Plan"
+    timeout: 15000
 - scrollUntilVisible:
     element: "Haul routes"
     direction: DOWN
