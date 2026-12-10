@@ -176,6 +176,19 @@ class FittingEngineTest {
         assertEquals("[Rifter, Rifter]", e.eft(e.stats(FitSpec(RIFTER))!!))
     }
 
+    @Test fun anOfflineModuleIsCopiedOfflineAndReadBackSo() = runTest {
+        val e = engine()
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S, state = "offline"), FitModule(AB, state = "offline"), FitModule(PLATE)))
+        val stats = e.stats(fit)!!
+        val eft = e.eft(stats, "Cold")!!
+        assertTrue(eft, eft.contains("\n1MN Afterburner I /OFFLINE\n"))
+        assertTrue(eft, eft.contains("\n150mm Light AutoCannon I, EMP S /OFFLINE"))
+        // A module left online is written as it always was.
+        assertTrue(eft, stats.modules.first { it.type == PLATE }.name in eft.lines())
+        val back = (e.importEft(eft) as EftResult.Read).fit.fit.modules.associate { it.type to it.state }
+        assertEquals(mapOf(PLATE to null, AB to "offline", AUTOCANNON to "offline"), back)
+    }
+
     @Test fun readsAnEftFit() = runTest {
         val eft = "[Rifter, Brawler]\n150mm Light AutoCannon I, EMP S\n\n1MN Afterburner I\n\nWarrior I x2\nNot A Real Module x5"
         val read = engine().importEft(eft) as EftResult.Read

@@ -121,6 +121,16 @@ fun droneText(d: DroneStats): String = when {
     else -> "None can launch"
 }
 
+/** The drone sheet's count, where the drones are set to be: launched ones are in space, not in the bay. */
+fun droneQtyText(d: DroneStats): String = "×${d.qty} ${if (d.active) "in space" else "in the bay"}"
+
+/**
+ * What "Copy as EFT" says once the fit is on the clipboard. EFT here carries modules, charges and drones only: cargo a
+ * pasted fit had, and items EVE couldn't read ([partial]), are not in the text.
+ */
+fun copiedText(partial: Boolean): String =
+    "Fit copied, without cargo${if (partial) " or the items EVE couldn’t read" else ""}. Paste it into EVE’s fitting window (Import from clipboard)."
+
 fun offense(d: Damage): List<Figure> = buildList {
     add(Figure("Damage per second", "${dpsText(d.dps)} DPS"))
     add(Figure("Volley", whole(d.volley)))
