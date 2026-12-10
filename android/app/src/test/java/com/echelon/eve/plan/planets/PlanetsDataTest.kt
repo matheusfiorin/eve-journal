@@ -44,7 +44,8 @@ class PlanetsDataTest {
         assertEquals(listOf(40000001L, 40000002L, 40000004L), data.pilots[0].colonies.map { it.id })
         assertEquals(listOf(40000003L), data.pilots[1].colonies.map { it.id })
         assertTrue(data.pilots[0].pending) // the gas giant's pins are not read yet
-        assertEquals(PlanetsSummary(colonies = 4, expired = 1, soon = 0), data.summary)
+        // The lava colony has one extractor stopped; the storm colony's only extractor stops within a day.
+        assertEquals(PlanetsSummary(colonies = 4, expired = 1, soon = 1), data.summary)
         assertEquals(Pilot.Decxus to data.pilots[1].colonies[0], data.find(40000003L))
         assertNull(data.find(1L))
         assertEquals(setOf(30000142L, 30000144L, 30002187L, 2268L), namedIds(data))
