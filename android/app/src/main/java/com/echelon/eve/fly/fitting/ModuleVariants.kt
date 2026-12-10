@@ -17,13 +17,15 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 /*
  * What a fitted module can be swapped for: the published types of its group (universe/groups/{id} types) that take the
  * same size. A group shares a rack, but some span sizes: Projectile Weapon holds every autocannon and artillery from
- * small to capital, rigs come small to capital too. So a module with a charge size or a rig size keeps to its own,
- * which also keeps its loaded charge valid (any small projectile turret takes any S ammo). Read from public ESI, held
- * for the process: a type never changes group or size between patches, and a miss is asked again next time.
+ * small to capital, rigs come small to capital too. So a module with a charge size or a rig size keeps to its own. That
+ * does not keep a loaded charge valid (artillery and autocannons of a size share a group, Tech II guns take more ammo):
+ * the swap asks the engine (FittingEngine.canLoad). Read from public ESI, held for the process: a type never changes
+ * group or size between patches, and a miss is asked again next time.
  */
 
 private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
@@ -39,7 +41,8 @@ class ModuleVariants(private val get: suspend (String) -> JsonObject?, private v
     private val types = ConcurrentHashMap<Long, VariantType>()
     private val groups = ConcurrentHashMap<Int, List<Long>>()
 
-    private suspend fun fetch(path: String): JsonObject? = runCatching { get(path) }.getOrNull()
+    // A cancelled read is passed on: as a miss it would show "couldn't be read" for a sheet that was only closed.
+    private suspend fun fetch(path: String): JsonObject? = runCatching { get(path) }.getOrElse { if (it is CancellationException) throw it; null }
 
     private suspend fun read(id: Long): VariantType? = types[id] ?: fetch("universe/types/$id/")?.let { o ->
         VariantType(o.str("name") ?: return@let null, o.int("group_id") ?: return@let null, (o["published"] as? JsonPrimitive)?.booleanOrNull ?: true,

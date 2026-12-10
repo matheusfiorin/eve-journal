@@ -1674,6 +1674,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     REQUIRED_SKILLS: () => REQUIRED_SKILLS,
     SKILL_LEVEL: () => SKILL_LEVEL,
     canActivate: () => canActivate,
+    canLoad: () => canLoad,
     canOverload: () => canOverload,
     defaultState: () => defaultState,
     multiply: () => multiply,
@@ -1760,6 +1761,14 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => [1, 2].includes(p.effects.get(id)?.category));
   var canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 5);
   var defaultState = (p, typeId) => canActivate(p, typeId) ? "active" : "online";
+  var CHARGE_GROUPS = [604, 605, 606, 609, 610, 2076, 2077, 2078];
+  var CHARGE_SIZE = 128;
+  function canLoad(p, moduleId, chargeId) {
+    const m = p.types.get(Number(moduleId)), c = p.types.get(Number(chargeId));
+    if (!m || !c || !CHARGE_GROUPS.some((a) => Number(m.attrs.get(a)) === c.group)) return false;
+    const size = m.attrs.get(CHARGE_SIZE);
+    return !(size > 0) || c.attrs.get(CHARGE_SIZE) === size;
+  }
   var requiredSkills = (p, typeId) => REQUIRED_SKILLS.map((a) => p.types.get(Number(typeId))?.attrs.get(a)).filter((v) => v > 0).map(Number);
   function simulate(p, fit2 = {}) {
     const missing = /* @__PURE__ */ new Set(), items = [];
@@ -4339,6 +4348,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     "fitting.fromEft": ({ parsed, ids = {} }) => fitFromEft(needPack(), parsed, ids),
     // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
     "fitting.place": ({ types = [] }) => Object.fromEntries(types.map((id) => [id, slotOf(needPack(), id) && { slot: slotOf(needPack(), id), state: defaultState(needPack(), id), canOverload: canOverload(needPack(), id) }])),
+    // Whether a module takes a charge (dogma.canLoad), so a swap drops the loaded charge the new module cannot hold.
+    "fitting.canLoad": ({ module, charge }) => canLoad(needPack(), module, charge),
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.

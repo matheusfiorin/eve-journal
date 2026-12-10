@@ -16,6 +16,8 @@ import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.FlyLoader
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -39,9 +41,15 @@ fun FittingRoute(ctx: ScreenContext) {
     // The fit as changed here (null: as read), and the numbers last worked out for a change with the fit they are for.
     var edited by remember { mutableStateOf<FitSpec?>(null) }
     var editedStats by remember { mutableStateOf<Pair<FitSpec, FitStats>?>(null) }
-    var editFailed by remember { mutableStateOf(false) }
+    // Set when a change's numbers could not be worked out; the change is then undone, so the note outlives it.
+    var editNote by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<OpenModule?>(null) }
+    // A swap reading its new type: cancelled with the sheet, Reset or a new fit, so it never lands on a fit left behind.
+    var swap by remember { mutableStateOf<Job?>(null) }
+    // What the fit on screen was read from (the pasted text or the pilot), so a failed sync of it keeps the changes.
+    var readOf by remember { mutableStateOf<Any?>(null) }
     val text = pasted
+    fun clearEdits() { swap?.cancel(); swap = null; edited = null; editedStats = null; editNote = null; open = null }
     LaunchedEffect(if (text != null) listOf<Any?>(text, reads) else listOf<Any?>(pilot, pilots, wing, reads)) {
         if (container == null) return@LaunchedEffect
         read = read.copy(ui = read.ui.copy(loading = true))
@@ -53,16 +61,19 @@ fun FittingRoute(ctx: ScreenContext) {
                 onFailure = { if (it is CancellationException) throw it; ReadFit(FittingUi(note = "The fit could not be read: ${it.message}")) },
             )
         }
-        // A sync that brings the same fit back keeps the changes; another fit starts from what was read.
-        if (next.fit == null || next.fit != read.fit) { edited = null; editedStats = null; editFailed = false; open = null }
-        read = next
+        val of: Any? = text ?: pilot
+        // A sync that brings the same fit back keeps the changes, and so does one that failed to read it (a dropped
+        // connection is no reason to lose them; the note says the sync failed). Another fit starts from what was read.
+        if (edited != null && next.fit == null && of == readOf) read = read.copy(ui = read.ui.copy(loading = false, note = next.ui.note))
+        else { if (next.fit == null || next.fit != read.fit) clearEdits(); read = next; readOf = of }
     }
     LaunchedEffect(edited) {
         val fit = edited ?: return@LaunchedEffect
         val engine = container?.fittingEngine ?: return@LaunchedEffect
+        if (editedStats?.first == fit) return@LaunchedEffect
         val stats = runCatching { engine.stats(fit) }.getOrElse { if (it is CancellationException) throw it; null }
-        editFailed = stats == null
-        if (stats != null) editedStats = fit to stats
+        // A change without numbers is undone back to the last fit that has them: rows for a fit nobody can tap are dead.
+        if (stats != null) { editedStats = fit to stats; editNote = null } else { editNote = EDIT_FAILED; edited = editedStats?.first; open = null }
     }
     val current = edited ?: read.fit
     // The fit the numbers on screen are for: until a change's numbers arrive the rows still describe the fit before it,
@@ -73,13 +84,20 @@ fun FittingRoute(ctx: ScreenContext) {
     LaunchedEffect(openIndex, openType) {
         if (container == null || openType == null) return@LaunchedEffect
         val variants = runCatching { container.moduleVariants.variants(openType) }.getOrElse { if (it is CancellationException) throw it; null }
+        ensureActive()
         open = open?.takeIf { it.index == openIndex }?.copy(variants = variants.orEmpty())
     }
     val ui = read.ui.copy(
         stats = if (edited == null) read.ui.stats else editedStats?.second ?: read.ui.stats,
         edited = edited != null, module = open,
-        note = read.ui.note ?: EDIT_FAILED.takeIf { edited != null && editFailed },
+        note = read.ui.note ?: editNote,
     )
+    // A change that brings the fit back to what was read is no change: "Edited" and Reset go away. A module left
+    // without a state counts as in its type's own, so tapping a module back to where it started also counts.
+    fun change(next: FitSpec) {
+        val r = read.fit
+        if (r != null && next.sameAs(r, read.ui.stats?.let { defaultStates(r, it) }.orEmpty())) { edited = null; editedStats = null; editNote = null } else edited = next
+    }
     var pasting by remember { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
     val clipboard = LocalClipboard.current
@@ -96,22 +114,31 @@ fun FittingRoute(ctx: ScreenContext) {
             }
         },
         onModule = { i -> if (current != null && shownFit == current && i in current.modules.indices) open = OpenModule(i) },
-        onCloseModule = { open = null },
-        onState = { i, state -> current?.let { edited = it.withState(i, state) } },
-        onRemove = { i -> current?.let { edited = it.without(i) }; open = null },
+        onCloseModule = { swap?.cancel(); swap = null; open = null },
+        onState = { i, state -> if (open?.busy != true) current?.let { change(it.withState(i, state)) } },
+        onRemove = { i -> current?.let { change(it.without(i)) }; open = null },
         onSwap = { i, type ->
             val fit = current
+            val charge = fit?.modules?.getOrNull(i)?.charge
             if (container != null && fit != null) {
                 open = open?.copy(busy = true, note = null)
-                scope.launch {
-                    // place() reads the new type into the engine first, so the swap's numbers come at once; an empty map means it could not.
-                    val placed = runCatching { container.fittingEngine.place(listOf(type)) }.getOrElse { if (it is CancellationException) throw it; emptyMap() }
-                    if (!placed.containsKey(type)) open = open?.copy(busy = false, note = "That module’s data couldn’t be read; check the connection.")
-                    else { edited = fit.replaced(i, type, placed[type]); open = null }
+                swap?.cancel()
+                swap = scope.launch {
+                    val engine = container.fittingEngine
+                    // place() reads the new type into the engine first, so the swap's numbers come at once; null means it could not.
+                    // The loaded charge stays only if the new type takes it.
+                    val answer = runCatching {
+                        val placed = engine.place(listOf(type))
+                        if (!placed.containsKey(type)) null else placed[type] to (charge == null || engine.canLoad(type, charge))
+                    }.getOrElse { if (it is CancellationException) throw it; null }
+                    // The fit or the sheet may have moved on while the engine read: then the answer is for nothing on screen.
+                    if ((edited ?: read.fit) != fit || open?.index != i) return@launch
+                    if (answer == null) open = open?.copy(busy = false, note = "That module’s data couldn’t be read; check the connection.")
+                    else { change(fit.replaced(i, type, answer.first, loads = answer.second)); open = null }
                 }
             }
         },
-        onReset = { edited = null; editedStats = null; editFailed = false; open = null },
+        onReset = { clearEdits() },
     )
     if (pasting) PasteEftDialog(draft, onText = { draft = it }, onRead = { pasting = false; pasted = draft.trim(); reads++ }, onDismiss = { pasting = false })
 }

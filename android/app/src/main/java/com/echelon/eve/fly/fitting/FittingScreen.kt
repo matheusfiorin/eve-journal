@@ -252,8 +252,14 @@ internal fun ModuleOptions(m: ModuleStats, open: OpenModule, onState: (String) -
                 Text(listOfNotNull(rackTitle(m.slot), m.charge?.let { "Loaded: ${it.name}" }).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            allowedStates(m.canActivate, m.canOverload).forEach { st -> ChoiceChip(stateChoice(st), selected = stateLabel(m.state) == stateLabel(st), onClick = { onState(st) }, modifier = Modifier.weight(1f)) }
+        // A rig or subsystem has one state, online: no choice to offer. The chips wait while a swap reads its new type,
+        // and a tap on the state already shown changes nothing (it would only mark the fit as edited).
+        val states = allowedStates(m.canActivate, m.canOverload, m.slot)
+        if (states.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            states.forEach { st ->
+                val shown = stateLabel(m.state) == stateLabel(st)
+                ChoiceChip(stateChoice(st), selected = shown, onClick = { if (!shown) onState(st) }, modifier = Modifier.weight(1f), enabled = !open.busy)
+            }
         }
         SecondaryButton("Remove from the fit", onRemove, Modifier.fillMaxWidth(), enabled = !open.busy)
         SectionHeader("Swap for…", trailing = open.variants?.size?.takeIf { it > 1 }?.let { "${it - 1} other${if (it == 2) "" else "s"}" })

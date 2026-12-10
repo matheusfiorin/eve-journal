@@ -75,10 +75,11 @@ fun Tag(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral) 
  *
  * [role] is what TalkBack announces: one choice among several by default ([Role.RadioButton]); [Role.Tab] only where
  * the chips switch the view below them; [Role.Checkbox] or [Role.Switch] for an on/off chip, which then reads as
- * checked or on rather than selected; [Role.Button] for a chip that acts and holds no state.
+ * checked or on rather than selected; [Role.Button] for a chip that acts and holds no state. [enabled] false takes taps
+ * away and fades the label, for a choice that waits on work under way.
  */
 @Composable
-fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton) {
+fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton, enabled: Boolean = true) {
     val c = Echelon.colors
     val haptics = rememberHaptics()
     val fill by animateColorAsState(if (selected) c.accentSoft else c.surface2, motionSpec(Springs.select()), label = "chip fill")
@@ -88,13 +89,13 @@ fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: M
     val tap = { haptics.select(); onClick() }
     // A button chip is clickable, not selectable: a selectable node is announced as "not selected" even when it holds no state.
     val pick = when (role) {
-        Role.Checkbox, Role.Switch -> Modifier.toggleable(selected, interactionSource = interaction, indication = null, role = role, onValueChange = { tap() })
-        Role.Button -> Modifier.clickable(interactionSource = interaction, indication = null, role = role, onClick = tap)
-        else -> Modifier.selectable(selected, interactionSource = interaction, indication = null, role = role, onClick = tap)
+        Role.Checkbox, Role.Switch -> Modifier.toggleable(selected, interactionSource = interaction, indication = null, enabled = enabled, role = role, onValueChange = { tap() })
+        Role.Button -> Modifier.clickable(interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = tap)
+        else -> Modifier.selectable(selected, interactionSource = interaction, indication = null, enabled = enabled, role = role, onClick = tap)
     }
     Box(modifier.defaultMinSize(minHeight = Spacing.touch).then(pick), contentAlignment = Alignment.Center) {
         Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.text)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
-            Text(text, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = if (selected) c.text else c.textMuted, maxLines = 1)
+            Text(text, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = if (!enabled) c.textFaint else if (selected) c.text else c.textMuted, maxLines = 1)
         }
     }
 }

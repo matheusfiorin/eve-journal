@@ -8,8 +8,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.util.Collections
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * A module's variants against a small ESI: Projectile Weapon (group 55) holds small autocannons (charge size 1), a
@@ -75,5 +77,11 @@ class ModuleVariantsTest {
         assertNull(variants().variants(1))
         assertNull(variants(esi - "universe/groups/55/").variants(484))
         assertNull(ModuleVariants({ error("offline") }).variants(484))
+    }
+
+    @Test fun aCancelledReadIsPassedOnNotTakenForAMiss() {
+        // Taken for a miss, a sheet closed mid-read would flash "couldn't be read" (and the miss would answer null).
+        val v = ModuleVariants({ throw CancellationException("closed") })
+        assertThrows(CancellationException::class.java) { runBlocking { v.variants(484) } }
     }
 }

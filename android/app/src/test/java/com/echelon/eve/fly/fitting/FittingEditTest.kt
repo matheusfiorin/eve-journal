@@ -1,7 +1,9 @@
 package com.echelon.eve.fly.fitting
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Edits to a fit (FittingEdit.kt): one module changes, every other stays as it was. */
@@ -33,6 +35,12 @@ class FittingEditTest {
         assertEquals(listOf(ab, plate), fit.replaced(0, 2873).modules.drop(1))
     }
 
+    @Test fun aSwapToATypeThatCannotHoldTheChargeUnloadsIt() {
+        // Artillery shares the autocannon's group but not its S ammo: the charge goes, the rest is the swap as usual.
+        assertEquals(FitModule(2969, slot = "high", state = "active"), fit.replaced(0, 2969, Placement("high", "active", true), loads = false).modules[0])
+        assertEquals(FitModule(5973, slot = "mid", state = "active"), fit.replaced(1, 5973, Placement("mid", "active"), loads = false).modules[1])
+    }
+
     @Test fun chargesLoadAndUnload() {
         assertEquals(gun.copy(charge = 12608), fit.withCharge(0, 12608).modules[0])
         assertEquals(gun.copy(charge = null), fit.withCharge(0, null).modules[0])
@@ -55,6 +63,34 @@ class FittingEditTest {
         // The screen's word for overload, and a state the engine never sends, still move on.
         assertEquals("offline", nextState("Overheated", canActivate = true, canOverload = true))
         assertEquals("active", nextState("strange", canActivate = true, canOverload = false))
+    }
+
+    @Test fun rigsAndSubsystemsOnlySitOnline() {
+        // The engine fits them online whatever the fit says, so an offline choice would change nothing.
+        listOf("rig", "sub").forEach { slot ->
+            assertEquals(listOf("online"), allowedStates(canActivate = false, canOverload = false, slot = slot))
+            assertEquals(listOf("online"), allowedStates(canActivate = true, canOverload = true, slot = slot))
+            assertEquals("online", nextState("online", canActivate = false, canOverload = false, slot = slot))
+            assertEquals("online", nextState("offline", canActivate = false, canOverload = false, slot = slot))
+        }
+        assertEquals(listOf("offline", "online"), allowedStates(canActivate = false, canOverload = false, slot = "low"))
+    }
+
+    @Test fun aFitSetBackToWhatWasReadIsTheSameFit() {
+        // As EFT reads it: every module in its rack, the gun and the afterburner without a state (the engine starts them active).
+        val read = FitSpec(587, listOf(gun.copy(state = null), ab.copy(slot = "mid", state = null), plate.copy(slot = "low")))
+        val stats = FitStats(modules = listOf(ModuleStats(0, 484, "Gun", state = "active"), ModuleStats(1, 12052, "AB", state = "active"), ModuleStats(2, 11293, "Plate", state = "online")))
+        val defaults = defaultStates(read, stats)
+        assertEquals(mapOf(484L to "active", 12052L to "active", 11293L to "online"), defaults)
+        // Set by hand to the state it started in, or there and back again: no change.
+        assertTrue(read.withState(1, "active").sameAs(read, defaults))
+        assertTrue(read.withState(0, "offline").withState(0, "active").sameAs(read, defaults))
+        // A swap back to the type that was there comes in that type's own state.
+        assertTrue(read.replaced(1, 5973, Placement("mid", "active")).replaced(1, 12052, Placement("mid", "active")).sameAs(read, defaults))
+        assertFalse(read.withState(1, "online").sameAs(read, defaults))
+        assertFalse(read.without(2).sameAs(read, defaults))
+        // A charge unloaded by a swap and not put back is a change.
+        assertFalse(read.replaced(0, 2969, loads = false).replaced(0, 484).sameAs(read, defaults))
     }
 
     @Test fun allowedStatesFollowWhatTheModuleCanDo() {

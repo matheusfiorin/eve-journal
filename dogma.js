@@ -85,6 +85,20 @@ export const canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects 
 export const canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some(id => p.effects.get(id)?.category === 5);
 /** The state a module is in when it is just fitted: active when it can be, else online. */
 export const defaultState = (p, typeId) => canActivate(p, typeId) ? 'active' : 'online';
+// chargeGroup1-5, then the three CCP added later: the charge groups a module takes.
+const CHARGE_GROUPS = [604, 605, 606, 609, 610, 2076, 2077, 2078];
+const CHARGE_SIZE = 128;
+/**
+ * Whether a charge can be loaded in a module: its group is one the module lists and, when the module has a charge size
+ * (turrets, launchers, capacitor boosters), the charge has the same. A module's group alone does not say: Projectile
+ * Weapon holds autocannons and artillery of every size, and Tech II guns take ammo their Tech I versions do not.
+ */
+export function canLoad(p, moduleId, chargeId) {
+  const m = p.types.get(Number(moduleId)), c = p.types.get(Number(chargeId));
+  if (!m || !c || !CHARGE_GROUPS.some(a => Number(m.attrs.get(a)) === c.group)) return false;
+  const size = m.attrs.get(CHARGE_SIZE);
+  return !(size > 0) || c.attrs.get(CHARGE_SIZE) === size;
+}
 /** The skills a type requires, as type ids. */
 export const requiredSkills = (p, typeId) => REQUIRED_SKILLS.map(a => p.types.get(Number(typeId))?.attrs.get(a)).filter(v => v > 0).map(Number);
 

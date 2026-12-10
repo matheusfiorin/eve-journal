@@ -107,6 +107,20 @@ class FittingEngineTest {
         assertEquals(EMP_S, stats.modules[0].charge?.type)
     }
 
+    @Test fun aChargeLoadsOnlyInAModuleThatTakesIt() = runTest {
+        val e = engine()
+        assertTrue(e.canLoad(AUTOCANNON, EMP_S))
+        assertFalse(e.canLoad(PLATE, EMP_S))
+        assertFalse(e.canLoad(AB, EMP_S))
+        // What the screen's swap does: the gun swapped for a plate leaves its ammo behind, and the plate's numbers come through.
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S), FitModule(AB)))
+        val plated = fit.replaced(0, PLATE, e.place(listOf(PLATE))[PLATE], loads = e.canLoad(PLATE, EMP_S))
+        assertEquals(FitModule(PLATE, slot = "low", state = "online"), plated.modules[0])
+        val stats = e.stats(plated)!!
+        assertNull(stats.modules[0].charge)
+        assertEquals(0.0, stats.damage.dps, 1e-9)
+    }
+
     @Test fun readsAnEftFit() = runTest {
         val eft = "[Rifter, Brawler]\n150mm Light AutoCannon I, EMP S\n\n1MN Afterburner I\n\nWarrior I x2\nNot A Real Module x5"
         val read = engine().importEft(eft) as EftResult.Read
