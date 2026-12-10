@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.TextUnitType
@@ -119,7 +119,8 @@ fun TypeIcon(
     val urls = remember(typeId, size, art) { EveImages.typeIcons(typeId, size, art) }
     var attempt by remember(urls) { mutableIntStateOf(0) }
     var loaded by remember(urls) { mutableStateOf(false) }
-    val described = if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier
+    // One focus stop: the fallback initial is drawing, not text to read out.
+    val described = Modifier.clearAndSetSemantics { if (contentDescription != null) this.contentDescription = contentDescription }
     Box(modifier.size(size).clip(shape).background(c.surfaceSunk).then(described), contentAlignment = Alignment.Center) {
         if (!loaded) TypeGlyph(name, size, c.textFaint)
         urls.getOrNull(attempt)?.let { url ->
