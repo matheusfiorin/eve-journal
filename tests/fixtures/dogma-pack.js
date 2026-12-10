@@ -113,3 +113,9 @@ export const TYPES = [
 
 export const RAW = {types:Object.fromEntries(TYPES.map(t => [t.type_id, t])), effects:Object.fromEntries(EFFECTS.map(e => [e.effect_id, e])),
   attributes:Object.fromEntries(ATTRIBUTES.map(a => [a.attribute_id, a]))};
+
+/** RAW plus a test's own attributes, effects and types (arrays of the objects above); RAW itself stays as it is. */
+export const extend = ({attributes = [], effects = [], types = []} = {}) => {
+  const byId = (list, key) => Object.fromEntries(list.map(x => [x[key], x]));
+  return {attributes:{...RAW.attributes, ...byId(attributes, 'attribute_id')}, effects:{...RAW.effects, ...byId(effects, 'effect_id')}, types:{...RAW.types, ...byId(types, 'type_id')}};
+};

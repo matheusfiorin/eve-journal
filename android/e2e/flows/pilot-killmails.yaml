@@ -1,0 +1,95 @@
+appId: com.echelon.eve.e2e
+name: Killmails of Fiofka, a loss and a kill opened to their detail
+tags: [pilot]
+---
+# Pilot › Killmails lists the Worker's summaries from the session (session.json killmails); opening one reads the full
+# killmail from ESI by id and hash (esi.json killmails), and an item of it opens in the item database.
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/killmails
+# Both rows, newest first, named through universe/names: the kill (a Coercer in Amarr, Fiofka's final blow and 3,100
+# damage dealt) and the loss (Fiofka's Heron in Jita, 2,600 damage taken from E2E Opponents). The synthetic characters
+# (ids from 9000000000) are past the int32 ids universe/names takes, so the app names them "Pilot <id>".
+- extendedWaitUntil:
+    visible: "Coercer"
+    timeout: 30000
+- assertVisible: "Amarr · Pilot 9000000101 · E2E Opponents"
+- assertVisible: "2 attackers · final blow"
+- assertVisible: "3\\.1k dmg"
+- assertVisible: "Heron"
+- assertVisible: "Jita · E2E Opponents"
+- assertVisible: "1 attacker"
+- assertVisible: "2\\.6k dmg"
+# The loss: Fiofka is the victim (of E2E Test Corporation), the one attacker landed the final blow with all the damage.
+# Only the full killmail names the attacker and the items, so these prove the ESI read by id and hash.
+- tapOn: "Heron"
+- extendedWaitUntil:
+    visible: "By damage · 2,600 total"
+    timeout: 20000
+- assertVisible: "E2E Test Corporation"
+- scrollUntilVisible:
+    element: "100%"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Pilot 9000000102"
+- assertVisible: "Final blow"
+- scrollUntilVisible:
+    element: "Gas Cloud Scoop I"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "40 dropped"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Nanite Repair Paste"
+# Back closes the detail onto the list.
+- back
+- extendedWaitUntil:
+    visible: "Coercer"
+    timeout: 15000
+# The kill: two attackers by damage, Fiofka first with the final blow (above the second attacker's row).
+- tapOn: "Coercer"
+- extendedWaitUntil:
+    visible: "By damage · 4,200 total"
+    timeout: 20000
+- assertVisible: "Pilot 9000000101"
+- assertVisible: "Amarr"
+- scrollUntilVisible:
+    element: "Pilot 9000000102"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    text: "Final blow"
+    above: "Pilot 9000000102"
+- assertVisible: "3,100"
+- assertVisible: "73%"
+- assertVisible: "Rifter · 125mm Gatling AutoCannon I"
+- scrollUntilVisible:
+    element: "Medium Shield Extender I"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Hobgoblin I"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "2 destroyed"
+- scrollUntilVisible:
+    element: "1,200 dropped"
+    direction: DOWN
+    timeout: 20000
+# An item opens in the item database (Pilot/items/34): Tritanium, a Mineral of the Material category, read from ESI.
+- tapOn: "Tritanium"
+- extendedWaitUntil:
+    visible: "Mineral · Material"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "0\\.01 m³"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: pilot-killmails

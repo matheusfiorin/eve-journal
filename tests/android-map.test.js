@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {OUT} from '../scripts/bundle-android.mjs';
 import {graph} from '../route.js';
-import {regionLayout, inRange, liveFrom, strengths} from '../map.js';
+import {regionLayout, inRange, liveFrom, strengths, ownerColor, frame} from '../map.js';
 import {overlayValues, valueText, listRows} from '../mapoverlay.js';
 import {sortRows, routeInRegion} from '../ui/mapstate.js';
 
@@ -48,6 +48,15 @@ test('region layout, exits and route runs match the web', async () => {
   assert.deepEqual(r.runs, [routeInRegion([30002187, 30003504, 30000144, 30000142], id => g.systems.get(id).region === 10000002)]);
 });
 
+test('3D positions and framing come from the gate map', async () => {
+  const call = await engine(), g = graph(UNIVERSE);
+  assert.deepEqual(call('map.positions', {region:10000002}), [[30000142, 0, 0, 0], [30000144, 1, 0, 1], [30002813, 2, -1, -2]]);
+  assert.deepEqual(call('map.positions', {}).map(p => p[0]), [...g.systems.keys()]);
+  assert.deepEqual(call('map.positions', {region:1}), []);
+  const f = call('map.frame', {ids:[30000142, 30000144, 30002813]}), web = frame([30000142, 30000144, 30002813].map(id => g.systems.get(id)));
+  assert.deepEqual([f.center, f.radius], [web.center, web.radius]);
+});
+
 test('overlay values, halo strengths and words match the web', async () => {
   const call = await engine(), g = graph(UNIVERSE), live = liveFrom(LIVE), camps = new Map(Object.entries(CAMPS).map(([k, v]) => [Number(k), v]));
   call('market.meta', {meta:META});
@@ -67,6 +76,15 @@ test('overlay values, halo strengths and words match the web', async () => {
   assert.match(danger.text[30003504], /live gate camp/);
   assert.equal(danger.legend.campCount, 1);
   assert.equal(call('map.overlay', {overlay:'fw', region:10000002, now:NOW}).down, 'fw');
+
+  // Sovereignty names each owner and colours it as the web does.
+  const sov = call('map.overlay', {overlay:'sov', region:10000002, names:{99000001:'Test Alliance'}, now:NOW});
+  assert.deepEqual(sov.owner, {30002813:99000001});
+  assert.deepEqual(sov.color, {30002813:ownerColor(99000001)});
+  assert.equal(sov.text[30002813], 'Test Alliance');
+  assert.deepEqual(sov.legend.owners, [[99000001, 1]]);
+  assert.deepEqual(sov.legend.ownerColors, {99000001:ownerColor(99000001)});
+  assert.deepEqual(kills.owner, {});
 });
 
 test('jump range, list rows and the system panel match the web', async () => {

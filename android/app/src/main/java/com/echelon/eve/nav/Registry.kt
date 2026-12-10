@@ -1,5 +1,6 @@
 package com.echelon.eve.nav
 
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -61,7 +62,9 @@ data class ScreenContext(
  *   timer's countdown, ISK, a count). It runs while the row is composed, so keep it to reading state.
  * - [card] replaces the row with a card of the feature's own, on its own above or between sections; it should call
  *   onOpen when tapped. Meant for a home in miniature on a hub; a destination with a [home] shows it whole instead.
- * - [content] is the full screen, drawn under the shell's top bar with its own back arrow and title.
+ * - [content] is the full screen, drawn under its one top bar (the shell's back arrow and [title], and the pilot chip).
+ * - [actions] optionally puts the screen's own actions (icon buttons, 48 dp each) on the right of that bar, before the
+ *   pilot chip. Keep it to one or two; most screens need none.
  * - [order] sorts the hub (lower first); [visible] hides an entry, e.g. when a pilot lacks a scope (it still opens by
  *   route: a notification or a link reaches it).
  * - [aliases] are old routes ("Fly/wallet") that now open this screen, so a screen can move to another tab or key
@@ -89,6 +92,7 @@ class SubScreen(
     val aliases: List<String> = emptyList(),
     val home: Boolean = false,
     val homeBody: (@Composable (ctx: ScreenContext, rest: List<SubScreen>) -> Unit)? = null,
+    val actions: (@Composable RowScope.(ScreenContext) -> Unit)? = null,
     val content: @Composable (ScreenContext) -> Unit,
 )
 

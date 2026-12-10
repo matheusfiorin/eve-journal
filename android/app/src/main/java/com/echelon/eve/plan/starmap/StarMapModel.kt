@@ -48,12 +48,23 @@ data class RegionMap(val region: Long, val name: String, val width: Float, val h
 @Serializable data class PanelSystem(val id: Long, val name: String, val sec: Double, val region: Long)
 @Serializable data class PanelStation(val id: Long, val name: String, val services: List<String> = emptyList())
 @Serializable data class PanelRoute(val jumps: Int, val risky: Int = 0, val ids: List<Long> = emptyList())
+@Serializable data class PanelFw(val occupier: Long? = null, val contested: String = "", val share: Double = 0.0)
+@Serializable data class PanelIncursion(val state: String = "", val influence: Double = 0.0)
+@Serializable data class PanelIndustry(val manufacturing: Double? = null, val me: Double = 0.0)
+
+/** The system's live facts: the last hour's kills and jumps (ESI), ~24 h kills (the market's history), who holds it, incursion, cost index. */
+@Serializable
+data class PanelLive(
+    val shipKills: Int = 0, val podKills: Int = 0, val npcKills: Int = 0, val jumps: Int = 0, val kills24: Double? = null,
+    val sov: Long? = null, val fw: PanelFw? = null, val incursion: PanelIncursion? = null, val industry: PanelIndustry? = null,
+)
 
 /** The system sheet's facts (map.panel): where it is, its gates and NPC stations, and the safe route from the pilot. */
 @Serializable
 data class SystemPanel(
     val id: Long = 0, val name: String = "", val sec: Double = 0.0, val region: Long = 0, val regionName: String = "", val constellation: String = "",
-    val belts: Int = 0, val gates: List<PanelSystem> = emptyList(), val stations: List<PanelStation> = emptyList(), val route: PanelRoute? = null, val error: String? = null,
+    val belts: Int = 0, val gates: List<PanelSystem> = emptyList(), val stations: List<PanelStation> = emptyList(), val route: PanelRoute? = null, val live: PanelLive? = null,
+    val error: String? = null,
 )
 
 /** A search hit: a system (opens its region and selects it) or a whole region. */

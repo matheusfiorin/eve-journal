@@ -9,7 +9,7 @@ tags: [shell]
 # The app starts on Fly. Each tab is checked by the bottom bar's selected cell and something only that tab's root shows:
 # Fly's home is the Cockpit (its pinned "Need help" button, and the "Current fit" shortcut in the strip over it); Plan:
 # Explore; Pilot: Skill queue, under Character; Corp's home is the console, with Starbases among the rows under it. A
-# tab's label is only ever tapped from another tab (a hub's title repeats its tab's word).
+# tab's label is only ever tapped from another tab (a tab root's top bar repeats its tab's word as its title).
 - extendedWaitUntil:
     visible:
       selected: true
