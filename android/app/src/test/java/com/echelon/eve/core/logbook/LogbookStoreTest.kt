@@ -169,6 +169,21 @@ class LogbookStoreTest {
         assertEquals(SyncMeta.EMPTY_META, fresh.meta)
     }
 
+    @Test fun theFirstOpenNoteIsRememberedAndKeepsTheBookkeeping() = runTest {
+        val s = store()
+        assertFalse(s.syncMeta().noticed) // A new install hasn't shown the first-open line about sync.
+        s.markNoticed()
+        assertTrue(store().syncMeta().noticed)
+        s.setSyncOn(false)
+        val again = store().syncMeta()
+        assertTrue(again.noticed) // Turning sync off (or on) doesn't bring the line back.
+        assertFalse(again.on)
+        assertEquals(SyncMeta.EMPTY_META, again.meta) // The flag sits beside the bookkeeping, not inside it.
+        // A bookkeeping file written before the flag existed reads as not shown yet.
+        File(tmp.root, LogbookStore.SYNC).writeText("""{"on":true,"cursor":{},"known":{}}""")
+        assertFalse(store().syncMeta().noticed)
+    }
+
     @Test fun lossEntryReadsLikeTheWebsite() {
         val loss = com.echelon.eve.fly.killmails.KillmailRef(id = 123456789, hash = "h", time = "2026-12-03T21:15:00Z",
             role = com.echelon.eve.fly.killmails.KillRole.Loss, shipTypeId = 605, systemId = 30002537, attackers = 3)
