@@ -30,6 +30,9 @@ test('the journal calls behave like the website', () => {
   assert.deepEqual(by['deleted on the website, unchanged here: deleted here'].entries.map(e => e.id), ['e-b']);
   assert.equal(by['deleted on the website, edited here: the edit stays'].entries.find(e => e.id === 'e-a').body, 'Edited on the phone.');
   assert.deepEqual(by['a new entry from the website arrives; goals and prefs are dropped'].entries.map(e => e.id), ['e-a', 'e-b', 'e-c']);
+  const refused = by['a record this phone would not accept is left out'];
+  assert.deepEqual(refused.entries.map(e => e.id), ['e-a', 'e-b']);
+  assert.deepEqual(Object.keys(refused.meta.known).sort(), ['entry:e-a', 'entry:e-b']);
   assert.deepEqual(Object.keys(by['an entry the server says is the other pilot\'s is handed over'].known), ['entry:e-d']);
   assert.deepEqual(by['merge summary counts the entries'], {added:1, newer:0, kept:1});
   assert.match(by['a file that is not a backup is refused'].error, /not a Flight Journal v1 backup/);

@@ -19,6 +19,13 @@ function entryMeta(meta) {
 // phone, else the pilot flying here (journalsync.js ownerOf). `owners` maps pilot name to character id.
 const ownerOf = (owners = {}, flying = null) => entry => owners[entry?.pilot] ?? flying;
 // Kotlin hands over enough fresh ids for every possible conflict copy; running out is a bug on that side.
+// What the server sends is folded in only when this phone would accept it from a backup file, as journalsync.js valid()
+// does: a delete always, a record only when it is a valid entry whose id is the record's.
+const valid = records => records.filter(r => {
+  if (r?.kind !== 'entry') return false;
+  if (r.record === null) return true;
+  try { return journal([r.record]).entries[0].id === r.id; } catch { return false; }
+});
 const idSource = (ids = []) => { const left = [...ids]; return () => { if (!left.length) throw new Error('journal.remote needs one id per record.'); return left.shift(); }; };
 
 export const api = () => ({
@@ -44,7 +51,7 @@ export const api = () => ({
    * edited on both sides keeps the server's copy under its id and this phone's as a "(conflict copy)" with one of `ids`.
    */
   'journal.remote': ({entries = [], meta, records = [], pilotId, ids = [], now}) => {
-    const r = applyRemote(journal(entries), entryMeta(meta), records.filter(x => x?.kind === 'entry'), pilotId, idSource(ids), now);
+    const r = applyRemote(journal(entries), entryMeta(meta), valid(records), pilotId, idSource(ids), now);
     return {entries:r.data.entries, meta:r.meta, copies:r.copies};
   },
   /** {meta, denied, owner} → meta: entries the server says belong to the other pilot are left for their session. */

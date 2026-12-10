@@ -1390,6 +1390,120 @@
    }
   },
   {
+   "label": "a record this phone would not accept is left out",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-x",
+      "rev": 13,
+      "record": {
+       "id": "e-x",
+       "title": "",
+       "pilot": "Fiofka",
+       "date": "not a date",
+       "body": ""
+      }
+     },
+     {
+      "kind": "entry",
+      "id": "e-y",
+      "rev": 14,
+      "record": {
+       "id": "e-z",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
    "label": "an older rev than the agreed one is skipped",
    "name": "journal.remote",
    "args": {

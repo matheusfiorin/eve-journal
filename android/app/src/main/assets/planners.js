@@ -2448,6 +2448,15 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return { cursor: { ...base.cursor }, known: Object.fromEntries(Object.entries(base.known || {}).filter(([k]) => k.startsWith("entry:"))) };
   }
   var ownerOf = (owners = {}, flying = null) => (entry) => owners[entry?.pilot] ?? flying;
+  var valid = (records) => records.filter((r) => {
+    if (r?.kind !== "entry") return false;
+    if (r.record === null) return true;
+    try {
+      return journal([r.record]).entries[0].id === r.id;
+    } catch {
+      return false;
+    }
+  });
   var idSource = (ids = []) => {
     const left = [...ids];
     return () => {
@@ -2487,7 +2496,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * edited on both sides keeps the server's copy under its id and this phone's as a "(conflict copy)" with one of `ids`.
      */
     "journal.remote": ({ entries: entries2 = [], meta: meta2, records = [], pilotId, ids = [], now }) => {
-      const r = applyRemote(journal(entries2), entryMeta(meta2), records.filter((x) => x?.kind === "entry"), pilotId, idSource(ids), now);
+      const r = applyRemote(journal(entries2), entryMeta(meta2), valid(records), pilotId, idSource(ids), now);
       return { entries: r.data.entries, meta: r.meta, copies: r.copies };
     },
     /** {meta, denied, owner} → meta: entries the server says belong to the other pilot are left for their session. */
