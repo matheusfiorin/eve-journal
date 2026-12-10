@@ -1,10 +1,327 @@
 package com.echelon.eve.fly.logbook
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.echelon.eve.core.logbook.Entry
 import com.echelon.eve.core.logbook.Logbook
+import com.echelon.eve.core.logbook.LogbookRules
+import com.echelon.eve.core.logbook.LogbookSync
+import com.echelon.eve.core.logbook.SyncStatus
+import com.echelon.eve.core.logbook.logbook
+import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.nav.Destination
+import com.echelon.eve.nav.LocalAppContainer
+import com.echelon.eve.nav.RowLive
 import com.echelon.eve.nav.ScreenContext
+import com.echelon.eve.ui.EchelonIcons
+import com.echelon.eve.ui.components.ChoiceChip
+import com.echelon.eve.ui.components.EchelonCard
+import com.echelon.eve.ui.components.EchelonPage
+import com.echelon.eve.ui.components.EmptyState
+import com.echelon.eve.ui.components.ErrorState
+import com.echelon.eve.ui.components.Hairline
+import com.echelon.eve.ui.components.LinkButton
+import com.echelon.eve.ui.components.PrimaryButton
+import com.echelon.eve.ui.components.SecondaryButton
+import com.echelon.eve.ui.components.SkeletonRows
+import com.echelon.eve.ui.components.StatRow
+import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.components.StatusDot
+import com.echelon.eve.ui.components.Tag
+import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.theme.Dimens
+import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
+import com.echelon.eve.ui.theme.Spacing
+import java.time.LocalDate
+import java.util.Date
+import kotlin.coroutines.cancellation.CancellationException
 
-/** The list: stats, search and filters, entries and losses by date. Owner: list and reading. Stub until it lands. */
+/** What the list draws: the journal as saved (less an entry waiting to be deleted), the losses, the filter and the sync line. */
+data class LogbookListUi(
+    val loaded: Boolean = true,
+    /** Set when the saved journal can't be read: the list shows why and offers nothing that writes. */
+    val problem: String? = null,
+    val entries: List<Entry> = emptyList(),
+    val losses: List<LossLine> = emptyList(),
+    val filter: LogbookFilter = LogbookFilter(),
+    /** The phone's local date, `YYYY-MM-DD`, for This month. */
+    val today: String = "",
+    val syncOn: Boolean = true,
+    val syncLine: String? = null,
+    val syncTone: Tone = Tone.Neutral,
+    val appPilots: List<String> = Pilot.entries.map { it.displayName },
+)
+
+class LogbookListActions(
+    val filter: (LogbookFilter) -> Unit = {},
+    val open: (Entry) -> Unit = {},
+    val openLoss: (LossLine) -> Unit = {},
+    val addLoss: (LossLine) -> Unit = {},
+    val new: () -> Unit = {},
+    val sync: () -> Unit = {},
+)
+
+/** Pilot › Logbook's list: entries and losses by date, with search and filters, and Undo after a delete. */
 @Composable
 fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
+    val c = LocalAppContainer.current
+    val context = LocalContext.current
+    val state by logbook.store.state.collectAsStateWithLifecycle()
+    val status by logbook.sync.status.collectAsStateWithLifecycle()
+    val fallback = rememberCoroutineScope()
+    val undo = remember(logbook) { logbook.undo(c?.scope ?: fallback) }
+    val pending by undo.pending.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var pilot by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("") }
+    var show by rememberSaveable { mutableStateOf(LogbookShow.All.name) }
+    var sheet by rememberSaveable { mutableStateOf(false) }
+    var losses by remember { mutableStateOf(emptyList<LossLine>()) }
+    val pilots = c?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(logbook) {
+        try {
+            logbook.store.load()
+            // Opening the Logbook pulls what other devices wrote, unless a sync ran moments ago (journalsync.js).
+            val s = logbook.sync.status.value
+            if (s.on && !s.busy && System.currentTimeMillis() - s.lastAt > LogbookSync.STALE_AFTER) logbook.sync.sync() else logbook.sync.refresh()
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+    LaunchedEffect(c, pilots) {
+        if (c == null) return@LaunchedEffect
+        losses = try { LogbookLosses(c).load().map { it.line() } } catch (e: CancellationException) { throw e } catch (_: Exception) { losses }
+    }
+    val host = remember { SnackbarHostState() }
+    // The snackbar stays while the delete can be undone; it goes when the delete is sent (the effect is cancelled).
+    LaunchedEffect(pending) {
+        if (pending == null) return@LaunchedEffect
+        if (host.showSnackbar("Entry deleted.", actionLabel = "Undo", duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed) undo.undo()
+    }
+    val time = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
+    val ui = LogbookListUi(
+        loaded = state.loaded,
+        problem = if (state.locked) state.problem ?: "The saved Logbook could not be read, so nothing is written over it." else null,
+        entries = pending?.let { p -> state.entries.filter { it.id != p.id } } ?: state.entries,
+        losses = losses,
+        filter = LogbookFilter(query, pilot, category, runCatching { LogbookShow.valueOf(show) }.getOrDefault(LogbookShow.All)),
+        today = LocalDate.now().toString(),
+        syncOn = status.on,
+        syncLine = status.text { time.format(Date(it)) },
+        syncTone = listSyncTone(status),
+    )
+    LogbookListScreen(ui, LogbookListActions(
+        filter = { f -> query = f.query; pilot = f.pilot; category = f.category; show = f.show.name },
+        open = { e -> ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.Read(e.id))) },
+        // There is no route to one killmail: the Killmails screen opens on its list.
+        openLoss = { ctx.open(Destination.Pilot, "killmails", null) },
+        addLoss = { l -> ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.New(l.id))) },
+        new = { ctx.open(Destination.Pilot, "logbook", LogbookPlace.arg(LogbookPlace.New())) },
+        sync = { sheet = true },
+    ), snackbar = host)
+    if (sheet) LogbookSyncSheet(logbook) { sheet = false }
+}
+
+private fun LossItem.line() = LossLine(ref.id, ref.time.take(10), pilot.displayName, ship, system, ref.attackers, finalBlowCorp)
+
+/** The sync line's dot: off grey, syncing blue, failed amber, synced green. */
+private fun listSyncTone(s: SyncStatus): Tone = when {
+    !s.on -> Tone.Neutral
+    s.busy -> Tone.Info
+    s.error != null -> Tone.Warn
+    s.lastAt > 0 -> Tone.Ok
+    else -> Tone.Neutral
+}
+
+/** The Logbook row on the Pilot hub: "12 entries", or "Not synced" when the last sync failed. */
+@Composable
+fun logbookLive(): RowLive {
+    val c = LocalAppContainer.current ?: return RowLive()
+    val logbook = c.logbook
+    val state by logbook.store.state.collectAsStateWithLifecycle()
+    val status by logbook.sync.status.collectAsStateWithLifecycle()
+    val v = LogbookList.hubValue(state.loaded, state.locked, state.entries.size, status) ?: return RowLive()
+    return RowLive(value = v.text, tone = if (v.warn) Tone.Warn else Tone.Neutral)
+}
+
+@Composable
+fun LogbookListScreen(ui: LogbookListUi, actions: LogbookListActions, modifier: Modifier = Modifier, scroll: Boolean = true, snackbar: SnackbarHostState? = null) {
+    val c = Echelon.colors
+    Box(modifier.fillMaxSize()) {
+        EchelonPage(scroll = scroll, gap = Layout.blockGap) {
+            ui.syncLine?.let { SyncLine(it, ui.syncTone, actions.sync) }
+            when {
+                ui.problem != null -> ErrorState("The Logbook can’t be read", ui.problem, action = { SecondaryButton("Sync & backup", actions.sync) })
+                !ui.loaded -> SkeletonRows(rows = 4, label = "Reading the Logbook…")
+                else -> ListContent(ui, actions)
+            }
+        }
+        if (snackbar != null) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(Spacing.lg)) { data ->
+            Snackbar(data, containerColor = c.surface3, contentColor = c.text, actionColor = c.accentStrong)
+        }
+    }
+}
+
+@Composable
+private fun ListContent(ui: LogbookListUi, actions: LogbookListActions) {
+    val c = Echelon.colors
+    val view = remember(ui.entries, ui.losses, ui.filter, ui.today, ui.syncOn, ui.appPilots) {
+        LogbookList.view(ui.entries, ui.losses, ui.filter, ui.today, ui.syncOn, ui.appPilots)
+    }
+    val f = view.filter
+    PrimaryButton("New entry", actions.new, Modifier.fillMaxWidth(), leading = {
+        Icon(EchelonIcons.Plus, null, Modifier.size(Dimens.iconSmall)); Spacer(Modifier.width(Spacing.sm))
+    })
+    Stats(view.stats)
+    OutlinedTextField(
+        f.query, { actions.filter(f.copy(query = it)) }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("Search titles and notes") },
+        leadingIcon = { Icon(EchelonIcons.Search, null, Modifier.size(18.dp), tint = c.textMuted) },
+        trailingIcon = { if (f.query.isNotEmpty()) IconButton({ actions.filter(f.copy(query = "")) }) { Icon(EchelonIcons.Close, "Clear search", Modifier.size(18.dp), tint = c.textMuted) } },
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text),
+    )
+    ChipLine {
+        LogbookShow.entries.forEach { s -> ChoiceChip(s.label, f.show == s, { actions.filter(f.copy(show = s)) }) }
+    }
+    ChipLine {
+        ChoiceChip("All pilots", f.pilot.isEmpty(), { actions.filter(f.copy(pilot = "")) })
+        view.pilots.forEach { p -> ChoiceChip(p, f.pilot == p, { actions.filter(f.copy(pilot = p)) }) }
+    }
+    // A loss has no focus: picking one shows entries only (the website hides the losses too).
+    ChipLine {
+        ChoiceChip("Any focus", f.category.isEmpty(), { actions.filter(f.copy(category = "")) })
+        LogbookRules.CATEGORIES.forEach { k -> ChoiceChip(k, f.category == k, { actions.filter(f.copy(category = k)) }) }
+    }
+    Text(view.count, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+    val empty = view.empty
+    if (empty != null) EmptyState(empty.message, title = empty.title, icon = EchelonIcons.Logbook)
+    else EchelonCard(padding = false) {
+        view.rows.forEachIndexed { i, row ->
+            if (i > 0) Hairline()
+            when (row) {
+                is LogbookRow.Written -> EntryRow(row.entry) { actions.open(row.entry) }
+                is LogbookRow.Lost -> LossRow(row.loss, open = { actions.openLoss(row.loss) }, add = { actions.addLoss(row.loss) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stats(s: LogbookStats) {
+    if (s.losses > 0) {
+        StatRow {
+            StatTile("Entries", s.entries.toDouble(), Modifier.weight(1f))
+            StatTile("Last entry", null, Modifier.weight(1f), display = s.lastEntry ?: "—")
+        }
+        StatRow {
+            StatTile("This month", s.thisMonth.toDouble(), Modifier.weight(1f))
+            StatTile("Losses", s.losses.toDouble(), Modifier.weight(1f))
+        }
+    } else StatRow {
+        StatTile("Entries", s.entries.toDouble(), Modifier.weight(1f))
+        StatTile("Last entry", null, Modifier.weight(1.3f), display = s.lastEntry ?: "—")
+        StatTile("This month", s.thisMonth.toDouble(), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ChipLine(content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) { content() }
+}
+
+@Composable
+private fun SyncLine(text: String, tone: Tone, onClick: () -> Unit) {
+    val c = Echelon.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Spacing.touch).clickable(onClickLabel = "Open Logbook sync and backup", role = Role.Button, onClick = onClick)
+            .padding(horizontal = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(tone)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Icon(EchelonIcons.Chevron, null, Modifier.size(Dimens.iconSmall), tint = c.textFaint)
+    }
+}
+
+@Composable
+private fun DateText(date: String) {
+    Text(date, Modifier.widthIn(min = 76.dp), style = Echelon.type.numSmall, color = Echelon.colors.textMuted, maxLines = 1)
+}
+
+@Composable
+private fun EntryRow(e: Entry, onClick: () -> Unit) {
+    val c = Echelon.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Read", onClick = onClick)
+            .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DateText(e.date)
+        Column(Modifier.weight(1f)) {
+            Text(e.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(LogbookList.entryLine(e), Modifier.padding(top = Spacing.xxs), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun LossRow(l: LossLine, open: () -> Unit, add: () -> Unit) {
+    val c = Echelon.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open killmails", onClick = open)
+            .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DateText(l.date)
+        Column(Modifier.weight(1f)) {
+            Text(l.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Tag("Loss", tone = Tone.Danger)
+                Text(l.line, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
+        LinkButton("Add to journal", add)
+    }
 }

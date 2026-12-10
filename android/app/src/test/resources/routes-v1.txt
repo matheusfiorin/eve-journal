@@ -103,3 +103,8 @@ Pilot/contacts
 Pilot/killmails
 Pilot/items
 Pilot/server
+# Pilot › Logbook (fly/logbook): the list, one entry, a new entry and a new entry from a loss (Add to journal)
+Pilot/logbook
+Pilot/logbook/0b7c2f4e-1a2b-4c3d-8e9f-001122334455
+Pilot/logbook/new
+Pilot/logbook/new?loss=123456789
