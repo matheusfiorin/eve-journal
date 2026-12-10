@@ -25,6 +25,7 @@ import * as planBuild from './plan/build.js';
 import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
 import * as planMap from './plan/map.js';
+import * as planCrew from './plan/crew.js';
 import * as journal from './journal.js';
 import {pilotTitle, pilotRoles} from '../../model.js';
 
@@ -92,6 +93,7 @@ const api = {
   ...planTrade.api(ctx),
   ...planSell.api(ctx),
   ...planMap.api(ctx),
+  ...planCrew.api(ctx),
   // The Logbook (journal entries and their sync), android/js/journal.js.
   ...journal.api(),
 };

@@ -275,6 +275,11 @@ type ids are in `android/FLY_TIMERS.md`.
   (`explored:<id>`, newest per system) and the Haul plan (`haul:<id>`, newest wins). Wing goals read and write the
   journal's `goal` records directly; a write races the website at the record's rev, and a lost race keeps this
   phone's version as a "(conflict copy)", as the web does.
+- `crew.plan` (`android/js/plan/crew.js`) is the Crew map's data ahead of its screen: the web's crewInput, live picks
+  (`opportunities.js`), `capabilities` and `groupPlan`, and the Goals summary (`wingWorth`, `milestones`, titles),
+  with the site's tabs turned into `{destination, key, arg}`. It takes the skill groups as `pilot.title` does
+  (`SkillGroups.json()`, `[{name, types}]`). Without the map, meta, book or cost indices, or when `me` names none of the
+  pilots, it scores without live picks.
 - Tests: every adapter is pinned to what Node prints for the same call on `src/test/resources/plan-fixture.json`
   (the web's e2e market with times pinned; regenerate with `node scripts/android-plan-fixture.mjs`), plus a
   screenshot golden per screen in `PlanSnapshotTest`.
