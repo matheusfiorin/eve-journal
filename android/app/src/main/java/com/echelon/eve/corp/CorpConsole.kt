@@ -10,7 +10,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,19 +38,23 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Durations
 import com.echelon.eve.ui.theme.Easings
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.LocalReduceMotion
 import com.echelon.eve.ui.theme.Radii
+import com.echelon.eve.ui.theme.Spacing
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-// The pieces that make the Corp tab a station's operations console: liquid fuel gauges, the segmented health rings and
-// the red pulse of a reinforced item. All of them stand still with reduced motion and in screenshots.
+// The pieces that make the Corp tab a station's operations console: the flat fuel bar and the state mark (a shape and a
+// word) of the console's rows, liquid fuel gauges, the segmented health rings and the red pulse of a reinforced item.
+// All of them stand still with reduced motion and in screenshots.
 
 /** The colour of a health state: green, amber, red. */
 @Composable
@@ -56,6 +62,71 @@ fun Health.color(): Color = Echelon.colors.let { when (this) { Health.Ok -> it.o
 
 @Composable
 private fun rememberStill() = LocalReduceMotion.current || LocalInspectionMode.current
+
+/** A health state's word: "OK", "Low", "Reinforced" (colour never stands alone). */
+fun Health.word() = when (this) { Health.Ok -> "OK"; Health.Low -> "Low"; Health.Reinforced -> "Reinforced" }
+
+/**
+ * A health state as a shape and a word: a red diamond and "Reinforced", an amber triangle and "Low", "OK" alone in a quiet
+ * gray (normal is not a colour on an instrument).
+ */
+@Composable
+fun StateMark(health: Health, modifier: Modifier = Modifier) {
+    val color = if (health == Health.Ok) Echelon.colors.textFaint else health.color()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        if (health != Health.Ok) Canvas(Modifier.size(8.dp)) {
+            val w = size.width; val h = size.height
+            val shape = Path().apply {
+                if (health == Health.Low) { moveTo(w / 2, 0f); lineTo(w, h); lineTo(0f, h) }
+                else { moveTo(w / 2, 0f); lineTo(w, h / 2); lineTo(w / 2, h); lineTo(0f, h / 2) }
+                close()
+            }
+            drawPath(shape, color)
+        }
+        Text(health.word(), style = Echelon.type.label, color = color, maxLines = 1)
+    }
+}
+
+/**
+ * A row's state on its leading edge: a 2 dp amber edge for low, a red one for reinforced; with [pulse], a reinforced row
+ * gets [reinforcedPulse] instead (a wash and edge that breathe, still with reduced motion). OK draws nothing.
+ */
+@Composable
+fun Modifier.stateEdge(health: Health?, pulse: Boolean = false): Modifier {
+    val c = Echelon.colors
+    return when (health) {
+        Health.Reinforced -> if (pulse) reinforcedPulse(true) else edge(c.danger)
+        Health.Low -> edge(c.warn)
+        else -> this
+    }
+}
+
+private fun Modifier.edge(color: Color) = drawBehind {
+    val w = 2.dp.toPx()
+    drawRect(color, Offset(if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - w, 0f), Size(w, size.height))
+}
+
+/**
+ * The flat form of [LiquidGauge], for the console's dense rows: a [Dimens.gauge] (4 dp) track filled to [fraction] in
+ * [color], and a notch across it at [mark] (the alert line). The fill eases to a new level; with reduced motion and in
+ * screenshots it stands at its level. Read aloud as [label] (or the percentage).
+ */
+@Composable
+fun FuelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, mark: Float? = null, label: String? = null) {
+    val c = Echelon.colors
+    val still = rememberStill()
+    val target = fraction.coerceIn(0f, 1f)
+    val level = remember { Animatable(if (still) target else 0f) }
+    LaunchedEffect(target, still) { if (still) level.snapTo(target) else level.animateTo(target, tween(Durations.long, easing = Easings.out)) }
+    Canvas(modifier.fillMaxWidth().height(Dimens.gauge + 4.dp).semantics { contentDescription = label ?: "Fuel ${(target * 100).toInt()} percent" }) {
+        val bar = Dimens.gauge.toPx(); val top = (size.height - bar) / 2
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        drawRect(c.line, Offset(0f, top), Size(size.width, bar))
+        val w = size.width * level.value // read while drawing: a new level redraws, never recomposes
+        if (w > 0f) drawRect(color, Offset(if (rtl) size.width - w else 0f, top), Size(w, bar))
+        if (mark != null) { val x = size.width * (if (rtl) 1f - mark else mark); drawLine(c.text, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()) }
+    }
+}
 
 /**
  * A fuel gauge as a tank of liquid lying on its side: the fill reaches [fraction] of the track along a surface that
