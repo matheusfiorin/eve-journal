@@ -258,7 +258,7 @@ internal fun ModuleOptions(m: ModuleStats, open: OpenModule, onState: (String) -
         if (states.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             states.forEach { st ->
                 val shown = stateLabel(m.state) == stateLabel(st)
-                ChoiceChip(stateChoice(st), selected = shown, onClick = { if (!shown) onState(st) }, modifier = Modifier.weight(1f), enabled = !open.busy)
+                ChoiceChip(stateChoice(st), selected = shown, onClick = { if (!shown && !open.busy) onState(st) }, modifier = Modifier.weight(1f))
             }
         }
         SecondaryButton("Remove from the fit", onRemove, Modifier.fillMaxWidth(), enabled = !open.busy)
