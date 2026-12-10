@@ -1538,10 +1538,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     const comma = head[1].indexOf(","), ship = (comma < 0 ? head[1] : head[1].slice(0, comma)).trim();
     if (!ship) return null;
     const out4 = { ship, title: comma < 0 ? ship : head[1].slice(comma + 1).trim() || ship, modules: [], drones: [], cargo: [], problems: [] };
-    const add = (list, n, qty) => {
-      const same = list.find((s) => s.name === n);
-      if (same) same.qty += qty;
-      else list.push({ name: n, qty });
+    const add = (list2, n, qty) => {
+      const same2 = list2.find((s) => s.name === n);
+      if (same2) same2.qty += qty;
+      else list2.push({ name: n, qty });
     };
     let block = -1, open = false, stackBlock = -1;
     lines.slice(start + 1).forEach((line, i) => {
