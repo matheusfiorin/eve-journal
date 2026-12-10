@@ -9,13 +9,17 @@ import androidx.navigation.toRoute
 // "Pilot/mail/<id>", "Corp/structures/<id>"), from notifications, widgets, picture-in-picture and links between screens
 // (MainActivity.EXTRA_OPEN), or by a SubRoute in the back stack. Both are turned into a screen here and nowhere else:
 // first the screen registered under that destination and key, else the screen that declared the route as one of its
-// SubScreen.aliases (a screen that moved to another tab or key). src/test/resources/routes-v1.txt lists every route
-// the app has emitted; RouteCompatTest fails if one stops resolving, so remove a key only with an alias in its place.
+// SubScreen.aliases (a screen that moved to another tab or key). A tab's home (SubScreen.home: Fly's Cockpit) resolves
+// like any screen but is opened as the tab's root, never pushed on top of itself. src/test/resources/routes-v1.txt lists
+// every route the app has emitted; RouteCompatTest fails if one stops resolving, so remove a key only with an alias in
+// its place.
 
 /** Where a route lands now: the tab the screen belongs to, the screen, and the argument the route carried. */
 data class ResolvedRoute(val destination: Destination, val screen: SubScreen, val arg: String?) {
-    /** The canonical route to navigate to (what the back stack keeps). */
+    /** The canonical route to navigate to (what the back stack keeps). For a [home] it is not pushed: the tab's root shows it. */
     val route: SubRoute get() = SubRoute(destination.name, screen.key, arg)
+    /** The screen is its tab's home: opening it means going to the tab's root ([openInTab], [openScreen]). */
+    val home: Boolean get() = screen.home
 }
 
 object Routes {
@@ -56,16 +60,23 @@ fun NavController.selectTab(destination: Destination) {
     }
 }
 
+/** Goes back to [destination]'s root (its hub or its home), dropping the screens on top of it in its stack. */
+fun NavController.toTabRoot(destination: Destination) {
+    popBackStack(destination.route(), inclusive = false)
+}
+
 /**
  * Opens [target] from outside its tab (a notification, a widget, picture-in-picture, a link to another tab): its tab
  * first, then the screen on that tab's hub, so the bottom bar lights the right tab and Back goes to that tab's hub
- * (not to the tab the app was on). If the tab already shows exactly that screen, it stays as it is.
+ * (not to the tab the app was on). If the tab already shows exactly that screen, it stays as it is. A tab's home
+ * ("Fly/cockpit") opens the tab at its root.
  */
 fun NavController.openInTab(target: ResolvedRoute) {
     // Settings sits on top of a tab's stack: leave it first, or selectTab would save it into that tab's stack and a
     // later tap on the tab would land in Settings.
     if (currentBackStackEntry?.destination?.hasRoute(SettingsRoute::class) == true) popBackStack()
     selectTab(target.destination)
+    if (target.home) return toTabRoot(target.destination)
     val top = currentBackStackEntry
     if (top != null && top.destination.hasRoute(SubRoute::class) && top.toRoute<SubRoute>() == target.route) return
     popBackStack(target.destination.route(), inclusive = false)
@@ -74,12 +85,16 @@ fun NavController.openInTab(target: ResolvedRoute) {
 
 /**
  * A link between screens (ScreenContext.open): resolved like any route, pushed on the current tab when the screen
- * belongs to it, else opened in its own tab ([openInTab]). A key nothing answers still opens, and says it isn't
- * available in this version.
+ * belongs to it (the tab's home: back to the tab's root), else opened in its own tab ([openInTab]). A key nothing
+ * answers still opens, and says it isn't available in this version.
  */
 fun NavController.openScreen(registry: FeatureRegistry, destination: Destination, key: String, arg: String?) {
     val target = registry.resolve(destination, key, arg) ?: return navigate(SubRoute(destination.name, key, arg))
-    if (target.destination == destinationOf(currentBackStackEntry, registry)) navigate(target.route) else openInTab(target)
+    when {
+        target.destination != destinationOf(currentBackStackEntry, registry) -> openInTab(target)
+        target.home -> toTabRoot(target.destination)
+        else -> navigate(target.route)
+    }
 }
 
 /**

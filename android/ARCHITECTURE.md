@@ -38,9 +38,10 @@ Rules: `ui` depends on nothing in the app but itself. `core` never imports `ui` 
 
 ### Registering screens (no shell edits)
 
-Four tabs, in the bottom bar's order (the `Destination` enum's): **Plan** (the web's planners), **Fly** (what you use
-while playing: Cockpit, Timers, Wing, Where I am, Current fit), **Pilot** (the pilot's own reference: Character,
-Money and industry, Communication, Combat and reference) and **Corp**. The app starts on Plan.
+Four tabs, in the bottom bar's order (the `Destination` enum's): **Fly** (what you use while playing: the Cockpit, with
+Timers, Wing and Current fit), **Plan** (the web's planners), **Pilot** (the pilot's own reference: Character, Money
+and industry, Communication, Combat and reference) and **Corp**. The app starts on Fly, the first tab, also right after
+a sign-in. A tab's root is its hub (Plan, Pilot) or its home (Fly's Cockpit, Corp's console; below).
 
 Each feature owns one `Feature` object (`plan/PlanFeature.kt`, `fly/FlyFeature.kt`, `corp/CorpFeature.kt`).
 `nav/Features.kt` lists them: that is the only "registration line", and it already names all three. A feature may
@@ -56,7 +57,8 @@ object FlyFeature : Feature {
             title = "Timers", summary = "Gas sites, mining cycles, despawn and cyno",
             icon = EchelonIcons.Timer, order = 10,
             visible = { pilot -> true },          // hide an entry, e.g. without a scope
-            card = { ctx, onOpen -> TimersCard(onOpen) },   // optional live card on the hub
+            section = "In flight",                // the hub section the row sits in
+            live = { timersLive() },              // optional: a live supporting line and value (RowLive)
         ) { ctx -> TimersScreen(ctx) })
     }
     // Optional: routes of your own (a detail screen with typed arguments).
@@ -64,7 +66,21 @@ object FlyFeature : Feature {
 }
 ```
 
-- The hub (`nav/Hub.kt`) lists a destination's entries sorted by `order`; a tap opens `SubRoute(destination, key, arg)`.
+- The hub (`nav/Hub.kt`) shows the tab's title on one line (no hero), any sign-in or outage banner, then the
+  destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
+  one flush card of `NavRow`s (56 dp, hairlines between them), and sections follow their lowest `order`. `live` feeds a
+  row while it is on screen: `RowLive(supporting, value, tone, spoken)`, e.g. `RowLive.countdown(endsAt, now)` for the
+  next timer. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
+  miniature (no tab uses it today). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
+  title flies into the back bar.
+- Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
+  most one per destination; the registry fails to build on a second). The shell keeps the hub's banner on top and its
+  pull-to-refresh, and draws `homeBody(ctx, rest)`, where `rest` is the tab's other visible entries
+  (`registry.entries(d)`, which never lists the home) for the home to offer its own way: Fly's Cockpit puts them in a
+  48 dp strip of shortcuts (`CockpitHome`), Corp's console under itself as a "More" section of rows (`HomeRows`).
+  Without a `homeBody` the root shows `content`. The home's route and its aliases resolve as `ResolvedRoute.home`:
+  opening them goes to the tab's root (`toTabRoot`) instead of pushing the home on itself, and every other screen of the
+  tab opens on top of it, so Back leads home.
 - `ScreenContext` gives a screen the flying `pilot`, its `arg`, `open(destination, key, arg)` for any other registered
   screen (also across destinations: a screen of another tab opens in that tab), and `back()`.
 - Routes (`nav/Routes.kt`): a screen is also reached by a string, `"Destination/key[/arg]"` (`MainActivity.open(context,
@@ -72,8 +88,9 @@ object FlyFeature : Feature {
   reader and writer, and `registry.resolve(...)` the one lookup: the screen registered under that key, else the one that
   lists the route in `SubScreen(aliases = listOf("Fly/wallet"))`. An alias may not be a registered screen's route nor
   belong to two screens (the registry fails to build). A route from outside the app opens in its tab, so Back goes to
-  that tab's hub. Moving a screen: keep its old route as an alias (the Pilot tab's screens list `"Fly/<key>"`), make
-  every producer (pushes, alerts, widgets, `ctx.open`) emit the new route, and append the new routes to
+  that tab's hub or home; a home's own route ("Fly/cockpit") opens the tab at its root. Moving a screen: keep its old
+  route as an alias (the Pilot tab's screens list `"Fly/<key>"`), make every producer (pushes, alerts, widgets,
+  `ctx.open`) emit the new route, and append the new routes to
   `src/test/resources/routes-v1.txt` (append-only: old lines stay, a posted notification may still hold one).
   `RouteCompatTest` checks every listed route still opens a screen, that every registered screen is listed, and that
   pushes and widgets emit a screen's own route rather than an alias.
@@ -180,8 +197,9 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Fly feature (fly)
 
-- `FlyFeature` registers `cockpit` first, then `timers`, `wing`, `live`, `fit` (one "In flight" section), and the Pilot
-  tab's fourteen screens in `Destination.Pilot`, each with its old `Fly/<key>` alias. Each has a stateless screen
+- `FlyFeature` registers `cockpit` as the Fly tab's home (with `Fly/live`, the old "Where I am", as its alias: the
+  Cockpit shows all of it), then `timers`, `wing`, `fit` (the home's shortcuts), and the Pilot tab's fourteen screens in
+  `Destination.Pilot`, each with its old `Fly/<key>` alias. Each has a stateless screen
   (`fly/<name>/…Screen.kt`, screenshot-tested in `FlySnapshotTest`) and a small route in `FlyFeature.kt` that reads
   the container. `FlyLoader` (`FlyData.kt`) turns core data into screen state.
 - `container.fly` (`FlyServices`) holds `EveNames` (public ESI: `universe/names`, and type → group → category to tell
@@ -197,10 +215,14 @@ type ids are in `android/FLY_TIMERS.md`.
   time axis), a Jump radar (systems by jumps from here) and one card per system with ring countdowns, here first.
   Notifications name the system ("Gas site in Tama").
 - Cockpit (`fly/cockpit`): the screen to keep open while playing — where you are (security warnings on entering
-  low/null), the next timer, the wingmate, and one-tap calls and timers. `CockpitLive` polls location; the same screen
-  runs as `CockpitActivity` (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app
-  on a screen through `MainActivity.open(context, "Destination/key")` (`EXTRA_OPEN`, handled by
-  `EchelonShell(openOnStart)`, which opens it in its tab). Timer notifications open `Fly/cockpit`.
+  low/null), the next timer, the wingmate, and one-tap calls and timers. It is the Fly tab's root (`CockpitHome`: a
+  strip of shortcuts to Timers with how many run, Wing with a dot while a session runs, and Current fit, over
+  `CockpitRoute`), so the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
+  runs (`keepAwake`); `CockpitActivity` always does. `CockpitLive` polls `GET /api/live` while the Cockpit is started
+  (so on every app start with a connected pilot; the e2e backend serves it). The same screen runs as `CockpitActivity`
+  (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app on a screen through
+  `MainActivity.open(context, "Destination/key")` (`EXTRA_OPEN`, handled by `EchelonShell(openOnStart)`, which opens
+  it in its tab). Timer notifications open `Fly/cockpit`: Fly's root.
 - Follow mode: sending or sharing an Explore loop or a haul route calls `wingServices.follow(route)`, so (with status
   sharing on) the wingmate sees this pilot's destination and can set their own autopilot to it.
 - Fit and jobs reuse the web's `fit.js` and `jobs.js` through the bridge (`fit.groups`, `fit.eft`, `jobs.wing`). Encode
@@ -255,10 +277,11 @@ type ids are in `android/FLY_TIMERS.md`.
 - `CorpSection` gives every screen the same frame: no snapshot yet (404), the backend's error, a section the source
   pilot's in-game role can't read ("needs role Director"), one never read, then the content; the snapshot's age and
   source pilot sit on top. Fuel hours and days come computed from the Worker (worker/corp.js withHealth).
-- The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the first hub entry; its card is the overview in
-  miniature (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings), the
-  full screen adds the fuel bay (`LiquidGauge`: the fill sloshes when its value changes, a notch marks the alert line,
-  reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game role a section needs and who can fix it).
+- The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the Corp tab's home, so the tab opens on the full
+  console (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings) with the
+  tab's other screens under it in a "More" section. It has the fuel bay (`LiquidGauge`: the fill sloshes when its value
+  changes, a notch marks the alert line, reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game
+  role a section needs and who can fix it). `CorpOverviewCard` is the overview in miniature (unused by the app today).
   One health (`Thresholds`, `Starbase.health()`, `Structure.health()`; `Health.color()`/`tone()`/`cardTone()`) drives the
   overview, the Starbases and Structures screens and the alerts alike: a structure in armor or hull reinforcement or in the
   armor/hull vulnerable window after it counts as reinforced (under attack), low power counts as low. The overview buzzes
@@ -350,7 +373,9 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   `PrimaryButton`/`SecondaryButton`/`LinkButton`, `WingChip`, `GridBackground` (dot grid and a glow of the flying
   pilot's colour), `HeroBackground`, `EchelonRefreshBox` (pull-to-refresh with the Formation indicator),
   `ContentWidth` (caps a column at `Spacing.maxContent`). `Tone` picks neutral/accent/ok/warn/danger/info everywhere.
-  In `nav`: `HubCard(title, summary, icon, onOpen, trailing = …)` lets a feature's live hub `card` keep the hub's look.
+  `NavRow(title, icon, onClick, supporting, value, valueTone, valueDescription, sharedKey)` is a hub row: 56 dp, the
+  icon on a small square tile, one supporting line, a live value and a chevron, one button for TalkBack; `NavRowDividerInset`
+  is where the hairline between two rows starts.
 - Formatting (`ui.format`): `compactNumber`, `format(value, Kind.Isk|Pct|Hours|Count)` (the web's `format()`), `isk()`
   (two decimals), `duration`, `left`, `clock` (countdowns), `ago`, `parseIsk`, `plural`, `secShown`, `secBand`,
   `secLabel`. `FormatTest` pins them to values printed by the web's own functions.
@@ -367,7 +392,7 @@ mode and render end states, so goldens never catch an animation mid-way.
 | Moment | API | What it does |
 |---|---|---|
 | A screen opens | `StaggerRoot(key)` + `Modifier.entrance(index?)` | Cards, panels, headers, page sections, stat tiles, empty and error states rise 16 dp and fade in, 40 ms apart, for the first 0.7 s of a screen; once per visit. List rows never stagger on their own. The shell wraps every hub, sub-screen and Settings. `NoEntrance { }` stops it below a point (a card's content enters with the card). |
-| Hub → screen | `sharedContainer(key)`, `sharedText(key)`, `sharedHero(key)` | The hub card becomes the screen (container transform) and its title flies into the back bar. `sharedHero` is for an element that looks the same in both places (a portrait). |
+| Hub → screen | `sharedContainer(key)`, `sharedText(key)`, `sharedHero(key)` | The hub row becomes the screen (container transform) and its title flies into the back bar. `sharedHero` is for an element that looks the same in both places (a portrait). |
 | Push / pop / back gesture | `NavMotion` | Slide a fifth of the width on a spring with a fade; predictive back scrubs the pop. Tabs fade through with a slight zoom. |
 | Press, hover | `Modifier.pressScale(interactionSource)` | Sinks to 97 % on a stiff spring, lifts a hair on hover. Built into cards, rows, buttons, chips and the tab bar. |
 | Tab change | `BottomBar` | The Formation pill travels like a worm (leading edge first), the icon swaps to its filled twin and pops. |
@@ -376,7 +401,7 @@ mode and render end states, so goldens never catch an animation mid-way.
 | Refresh | `EchelonRefreshBox` | The disc drops with the pull, its arc plots to a ring (tick haptic at the threshold), then spins in the brand gradient. |
 | Done! | `Modifier.celebrate(fire, key)`, `CelebrationFrame` | A one-shot burst of darts and sparks in both pilots' colours with a ring and a confirm haptic, when `fire` turns true on screen (not when a screen opens already done). `Countdown` does it at zero; a goal reaching 100 % should use it too. |
 | Live | `Modifier.pulse(active, color)`, `StatusDot(live = true)` | A halo that breathes. |
-| Backdrop | `Starfield`/`HeroBackground` | Three parallax star depths, two wandering nebulae and, twice a minute and a half, a pair of streaks in echelon. One infinite transition; still when reduced. The hub hero parallaxes and fades as the list scrolls over it. |
+| Backdrop | `Starfield`/`HeroBackground` | Three parallax star depths, two wandering nebulae and, twice a minute and a half, a pair of streaks in echelon. One infinite transition; still when reduced. Opt-in in Settings (and behind the catalog); the hubs have no hero. |
 | Splash | `avd_splash`, `MainActivity` | The emblem assembles, then lifts and fades into the app. |
 
 Also: `Springs.nav/select/value/press/pop/enter`, `motionSpec(full, reduced)` (snap when reduced),
