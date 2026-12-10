@@ -17,13 +17,14 @@ import com.echelon.eve.core.api.ApiError
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Operation
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.fly.calendar.parseCalendar
 import com.echelon.eve.fly.mail.parseMailBox
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.TimeUnit
 
 // Local pilot alerts: an hourly WorkManager job reads GET /api/session with each pilot's own session on this phone and
-// tells what is new in their EVE mail (the rules are in InboxAlerts.kt). The Worker reads mail with the pilot's other
-// extras, so hourly is as fresh as it gets; the job needs a network and runs whether or not the app is open. It reads
+// tells what is new in their EVE mail and which calendar events start within a day (the rules are in InboxAlerts.kt).
+// The Worker reads both with the pilot's other extras, so hourly is as fresh as it gets; the job needs a network and runs whether or not the app is open. It reads
 // only the sessions this phone holds, so a pilot's alerts never show on the wingmate's phone.
 
 /** Where the switches and the memory live. */
@@ -37,7 +38,7 @@ interface PilotAlertPrefs {
 
 fun PilotAlertPrefs.enabledKinds() = InboxAlertKind.entries.filter { enabled(it) }.toSet()
 
-/** SharedPreferences "pilot_alerts": every kind on by default; the newest mail looked at, per pilot. */
+/** SharedPreferences "pilot_alerts": every kind on by default; the newest mail looked at, per pilot; the events told. */
 class SharedPilotAlertPrefs(private val sp: SharedPreferences) : PilotAlertPrefs {
     constructor(context: Context) : this(context.applicationContext.getSharedPreferences("pilot_alerts", Context.MODE_PRIVATE))
     override fun enabled(kind: InboxAlertKind) = sp.getBoolean("on:${kind.id}", true)
@@ -51,12 +52,13 @@ class SharedPilotAlertPrefs(private val sp: SharedPreferences) : PilotAlertPrefs
             val (pilot, mail) = entry.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null
             (pilot.toLongOrNull() ?: return@mapNotNull null) to (mail.toLongOrNull() ?: return@mapNotNull null)
         }.toMap(),
+        told = sp.getStringSet(TOLD, emptySet()).orEmpty().toSet(),
     )
     override fun setMemory(memory: InboxMemory) {
-        sp.edit().putStringSet(MAIL_SEEN, memory.mailSeen.map { (p, m) -> "$p=$m" }.toSet()).apply()
+        sp.edit().putStringSet(MAIL_SEEN, memory.mailSeen.map { (p, m) -> "$p=$m" }.toSet()).putStringSet(TOLD, memory.told).apply()
     }
 
-    private companion object { const val MAIL_SEEN = "mail-seen" }
+    private companion object { const val MAIL_SEEN = "mail-seen"; const val TOLD = "told" }
 }
 
 /** Switches and memory in memory: previews, screenshots and tests. */
@@ -132,8 +134,10 @@ class AppPilotAlertEnv(private val c: com.echelon.eve.AppContainer) : PilotAlert
         for ((pilot, token) in signedIn) {
             try {
                 val record = c.api.session(token)
-                if (record.characterId != pilot.id) continue // never tell one pilot's mail as another's
-                got += PilotInbox(pilot.id, pilot.displayName, mail = record.op("mail").readable()?.let(::parseMailBox))
+                if (record.characterId != pilot.id) continue // never tell one pilot's mail or events as another's
+                got += PilotInbox(pilot.id, pilot.displayName,
+                    mail = record.op("mail").readable()?.let(::parseMailBox),
+                    calendar = record.op("calendar").readable()?.let(::parseCalendar))
             } catch (e: ApiError) { if (e !is ApiError.Expired) failed = true }
         }
         return if (got.isEmpty() && failed) null else got

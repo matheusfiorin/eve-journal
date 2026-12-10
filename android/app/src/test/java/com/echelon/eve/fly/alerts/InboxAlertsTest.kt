@@ -1,5 +1,8 @@
 package com.echelon.eve.fly.alerts
 
+import com.echelon.eve.fly.calendar.CalendarBook
+import com.echelon.eve.fly.calendar.CalendarEvent
+import com.echelon.eve.fly.calendar.EventResponse
 import com.echelon.eve.fly.mail.MailBox
 import com.echelon.eve.fly.mail.MailHeader
 import org.junit.Assert.assertEquals
@@ -16,6 +19,11 @@ object InboxFixture {
         MailHeader(id, from, subject, Instant.ofEpochMilli(now - ago).toString(), listOf(1), read)
     fun box(vararg mails: MailHeader) = MailBox(mails.toList(), emptyList(), emptyList())
     fun inbox(vararg mails: MailHeader, pilot: Long = ME, name: String = "Fiofka") = PilotInbox(pilot, name, mail = box(*mails))
+    fun event(id: Long, inHours: Double, title: String = "Event $id", response: EventResponse = EventResponse.Accepted, important: Boolean = false, gone: Boolean = false): CalendarEvent {
+        val start = now + (inHours * 3_600_000).toLong()
+        return CalendarEvent(id, Instant.ofEpochMilli(start).toString(), start, title, response, important, gone = gone)
+    }
+    fun calendar(vararg events: CalendarEvent, pilot: Long = ME, name: String = "Fiofka") = PilotInbox(pilot, name, calendar = CalendarBook(events.toList()))
     val names = InboxNames { mapOf(90000001L to "Aura Seeker", 90000002L to "Bo Rin", 90000003L to "Cy Vex")[it] }
 }
 
@@ -126,5 +134,67 @@ class InboxAlertsTest {
         val run = run(f.inbox(f.mail(9)), memory = InboxMemory(mapOf(f.ME to 12L)))
         assertTrue(run.alerts.isEmpty())
         assertEquals(12L, run.memory.mailSeen[f.ME])
+    }
+
+    // ── Calendar ──
+
+    @Test fun anEventWithinADayIsToldWithItsTimeAndOpensIt() {
+        val run = run(f.calendar(f.event(1, 5.0, "Fleet op", EventResponse.NotResponded, important = true), f.event(2, 30.0)))
+        val a = run.alerts.single()
+        assertEquals(InboxAlertKind.Calendar, a.kind)
+        assertEquals("Fleet op in 5h", a.title)
+        assertEquals("Today at 17:00 EVE · Important · No reply yet", a.body)
+        assertEquals("Fly/calendar/1", a.route)
+        assertEquals(PilotAlerts.CHANNEL_CALENDAR, a.kind.channel)
+        assertEquals(setOf(eventKey(f.ME, f.event(1, 5.0))), run.memory.told)
+    }
+
+    @Test fun anEventIsToldOnceThenWhenItComesIntoTheWindow() {
+        val first = run(f.calendar(f.event(1, 5.0), f.event(2, 30.0)))
+        assertEquals(1, first.alerts.size)
+        val again = run(f.calendar(f.event(1, 5.0), f.event(2, 30.0)), memory = first.memory)
+        assertTrue("the next hour is silent", again.alerts.isEmpty())
+        val later = run(f.calendar(f.event(1, 5.0), f.event(2, 23.0, "Tomorrow's op")), memory = again.memory)
+        assertEquals("Tomorrow's op in 23h", later.alerts.single().title)
+        assertEquals("Tomorrow at 11:00 EVE", later.alerts.single().body)
+    }
+
+    @Test fun declinedDeletedAndStartedEventsAreNotTold() {
+        val run = run(f.calendar(f.event(1, 2.0, response = EventResponse.Declined), f.event(2, 2.0, gone = true), f.event(3, -0.5), f.event(4, 24.0, "Edge", EventResponse.Tentative)))
+        assertEquals(listOf("Fly/calendar/4"), run.alerts.map { it.route })
+        assertEquals("Edge in 1d", run.alerts.single().title)
+    }
+
+    @Test fun aMovedEventIsANewAlertAndAPastOneIsForgotten() {
+        val told = run(f.calendar(f.event(1, 5.0)))
+        val moved = run(f.calendar(f.event(1, 8.0)), memory = told.memory)
+        assertEquals(1, moved.alerts.size)
+        assertEquals("only the new start is remembered", setOf(eventKey(f.ME, f.event(1, 8.0))), moved.memory.told)
+        val over = run(f.calendar(f.event(1, -1.0)), memory = moved.memory)
+        assertTrue(over.alerts.isEmpty()); assertTrue(over.memory.told.isEmpty())
+    }
+
+    @Test fun anUnreadableCalendarOrASwitchedOffKindKeepsWhatWasTold() {
+        val told = run(f.calendar(f.event(1, 5.0)))
+        val blind = run(PilotInbox(f.ME, "Fiofka"), memory = told.memory)
+        assertTrue(blind.alerts.isEmpty()); assertEquals(told.memory.told, blind.memory.told)
+        val off = run(f.calendar(f.event(1, 5.0), f.event(2, 6.0)), memory = told.memory, enabled = setOf(InboxAlertKind.Mail))
+        assertTrue(off.alerts.isEmpty()); assertEquals(told.memory.told, off.memory.told)
+    }
+
+    @Test fun eachPilotsEventsStayTheirOwn() {
+        val both = run(f.calendar(f.event(1, 5.0)), f.calendar(f.event(1, 5.0, "Mining"), pilot = f.MATE, name = "Decxus"))
+        assertEquals(2, both.alerts.size)
+        assertEquals("Decxus: Mining in 5h", both.alerts.single { it.pilotId == f.MATE }.title)
+        // Only one pilot read this hour: the other's told events are kept.
+        val one = run(f.calendar(), memory = both.memory)
+        assertEquals(setOf(eventKey(f.MATE, f.event(1, 5.0))), one.memory.told)
+    }
+
+    @Test fun mailAndCalendarWorkSideBySide() {
+        val inbox = PilotInbox(f.ME, "Fiofka", mail = InboxFixture.box(f.mail(11)), calendar = CalendarBook(listOf(f.event(1, 5.0))))
+        val run = run(inbox, memory = InboxMemory(mapOf(f.ME to 10L)))
+        assertEquals(setOf(InboxAlertKind.Mail, InboxAlertKind.Calendar), run.alerts.map { it.kind }.toSet())
+        assertEquals(11L, run.memory.mailSeen[f.ME])
     }
 }

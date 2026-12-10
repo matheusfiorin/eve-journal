@@ -29,7 +29,7 @@ fun CalendarRoute(ctx: ScreenContext) {
     val pilot: Pilot? = ctx.pilot
     val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
     var ui by remember(pilot) { mutableStateOf(CalendarUi(pilot = pilot, loading = container != null)) }
-    var openId by rememberSaveable(pilot) { mutableStateOf<Long?>(null) }
+    var openId by rememberSaveable(pilot) { mutableStateOf(ctx.arg?.toLongOrNull()) } // "Fly/calendar/<id>" from a notification opens that event
     LaunchedEffect(pilot, pilots) {
         if (pilot == null || container == null) return@LaunchedEffect
         ui = runCatching { CalendarLoader(container).load(pilot) }.getOrElse { CalendarUi(pilot = pilot, note = "The calendar could not be read: ${it.message}") }
