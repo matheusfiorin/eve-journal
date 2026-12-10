@@ -242,7 +242,7 @@ fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, m
         modifier = modifier.heightIn(min = Dimens.searchField),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = c.text),
         singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         interactionSource = interaction,
         cursorBrush = SolidColor(c.accent),
