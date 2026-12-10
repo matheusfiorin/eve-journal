@@ -120,6 +120,10 @@ object FlyFeature : Feature {
   kept.
 - Market: `market.state` holds `MarketData` (snapshot + universe merged, `systems`, `regionName`, `metaData`) and the
   raw `universeJson` for the planner bridge.
+- Public ESI (core.esi, no token): `container.eveNames` resolves names, plus `categories(types)` (type → category name,
+  4 lookups at a time, cached in `files/esi/esi-categories.json`; skill groups are `container.skillGroups`, above);
+  `container.esiPrices.refresh()` reads markets/prices at most once an hour (`prices`:
+  average else adjusted; `adjusted`).
 
 ### JS planner bridge (core.js)
 
