@@ -85,6 +85,17 @@ class HubTest {
         ), shape(hubBlocks(registry.entries(Destination.Pilot))))
     }
 
+    @Test fun thePlanHubReadsActivitiesMarketNavigationThenWing() {
+        val registry = FeatureRegistry()
+        assertEquals(listOf(
+            "Activities: explore, mining, industry",
+            "Market: trade, sell, haul",
+            "Navigation: map",
+            "Wing: goals",
+        ), shape(hubBlocks(registry.entries(Destination.Plan))))
+        assertEquals("Star map", registry.find(Destination.Plan, "map")?.title)
+    }
+
     @Test fun theBottomBarReadsFlyPlanPilotCorp() =
         assertEquals(listOf("Fly", "Plan", "Pilot", "Corp"), Destination.entries.map { it.label })
 

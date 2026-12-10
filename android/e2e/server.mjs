@@ -121,6 +121,10 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     if (p === 'universe/system_kills/') return json(e.systemKills);
     if (p === 'universe/system_jumps/') return json(e.systemJumps);
     if (p === 'incursions/') return json(e.incursions);
+    // The Star map's two other live feeds (core/map/MapLive.kt FEEDS, read by map.js liveFrom): who holds each system, and
+    // the faction warfare state of the warzone's systems.
+    if (p === 'sovereignty/map/') return json(e.sovereignty);
+    if (p === 'fw/systems/') return json(e.fwSystems);
     if (/^markets\/\d+\/orders\/$/.test(p)) return json(e.buyOrders[`${p.split('/')[1]}:${q.get('type_id')}`] || [], 200, {'X-Pages':'1'});
     // typeDetails adds what the item database reads on a few types: description, market group, mass and dogma.
     if (/^universe\/types\/\d+\/$/.test(p)) return known(e.names[id] && id < 500000 ? id : undefined, () => ({type_id:id, name:e.names[id], group_id:(e.types[id] || [1])[0], capacity:e.capacity[id] || 0, volume:1, ...(e.packaged[id] ? {packaged_volume:e.packaged[id]} : {}), ...e.typeDetails[id]}));

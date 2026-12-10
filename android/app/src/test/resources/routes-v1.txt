@@ -103,6 +103,8 @@ Pilot/contacts
 Pilot/killmails
 Pilot/items
 Pilot/server
+# The Star map, registered in Plan (plan/PlanFeature.kt)
+Plan/map
 
 # Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
 Plan/planets

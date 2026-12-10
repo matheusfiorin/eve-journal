@@ -184,6 +184,18 @@ export function ores(types, typeMaterials) {
     return {n, ore:ore._key, comp:comp?._key, vol:ore.volume, portion:ore.portionSize || 100, m:mats.get(ore._key), grades};
   }).filter(Boolean);
 }
+// Ice and booster gas harvested in high- and low-sec, in the shape of an ore (mining.js values all three alike). Ice
+// reprocesses into isotopes and fuel; gas has no reprocessing output and sells raw or compressed.
+export const ICE = ['Clear Icicle', 'White Glaze', 'Blue Ice', 'Glacial Mass', 'Glare Crust', 'Dark Glitter'];
+export const GAS = ['Amber', 'Azure', 'Celadon', 'Golden', 'Lime', 'Malachite', 'Vermillion', 'Viridian'].flatMap(f => [`${f} Mykoserocin`, `${f} Cytoserocin`]);
+export function harvestables(names, types, typeMaterials) {
+  const byName = new Map([...types.values()].filter(t => t.published).map(t => [sdeName(t.name), t]));
+  const mats = new Map(typeMaterials.map(t => [t._key, (t.materials || []).map(m => [m.materialTypeID, m.quantity])]));
+  return names.map(n => {
+    const t = byName.get(n), comp = byName.get(`Compressed ${n}`);
+    return t && t.volume ? {n, ore:t._key, comp:comp?._key, vol:t.volume, portion:t.portionSize || 1, m:mats.get(t._key) || [], grades:{[t._key]:0}} : null;
+  }).filter(Boolean);
+}
 
 async function main() {
   // PIPELINE_SECRET signs every request (worker/pipeline-auth.js). Without it the pipeline falls back to the old fixed
@@ -217,6 +229,8 @@ async function main() {
     const types = byKey(data.types);
     meta.starters = starters(data.blueprints, types, byKey(data.groups), byKey(data.categories), prices);
     meta.ores = ores(types, data.typeMaterials);
+    meta.ice = harvestables(ICE, types, data.typeMaterials);
+    meta.gas = harvestables(GAS, types, data.typeMaterials);
     meta.combat = combatTypes(types, byKey(data.groups));
     meta.skillNames = Object.fromEntries([...new Set(meta.starters.flatMap(s => s.sk.map(([k]) => k)))].map(k => [k, sdeName(types.get(k)?.name) || `Skill ${k}`]));
     console.log(`Recipes: ${Object.keys(meta.recipes).length} watchlist items; ${meta.starters.length} starter blueprints.`);
@@ -260,7 +274,7 @@ async function main() {
     meta.bpoSurvey = {regions:covered, of:regions.length, names:Object.fromEntries(Object.entries(survey.names).filter(([loc]) => locs.has(Number(loc))))};
     report.push(`${meta.starters.length} of ${screened} screened blueprints sold by NPCs; surveyed ${covered} of ${regions.length} high-sec regions (${surveyed} this run)`);
   }
-  const scan = [...new Set([...wanted, ...(meta.ores || []).flatMap(o => [o.ore, o.comp].filter(Boolean)), ...(meta.ores || []).flatMap(o => o.m.map(([id]) => id)), ...Object.values(meta.recipes).flatMap(r => r.m.map(([id]) => id)), ...meta.starters.flatMap(s => [s.type, ...s.m.map(([id]) => id)])])];
+  const scan = [...new Set([...wanted, ...[...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])].flatMap(o => [o.ore, o.comp, ...o.m.map(([id]) => id)].filter(Boolean)), ...Object.values(meta.recipes).flatMap(r => r.m.map(([id]) => id)), ...meta.starters.flatMap(s => [s.type, ...s.m.map(([id]) => id)])])];
 
   // Kills and jumps per system (meta.activity, meta.risk, meta.traffic) are sampled hourly by the Worker's cron
   // (worker/activity.js): GitHub runs this workflow only a few times a day, too seldom for an hourly history.
@@ -317,6 +331,6 @@ async function main() {
   const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region:0, data:meta})});
   if (!stored.ok) throw new Error(`Metadata upload failed: HTTP ${stored.status} ${await stored.text()}`);
   // Annotations show up in the run summary, so a failed scan is visible without opening the log.
-  console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);
+  console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${(meta.ice || []).length} ice, ${(meta.gas || []).length} gas, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();
