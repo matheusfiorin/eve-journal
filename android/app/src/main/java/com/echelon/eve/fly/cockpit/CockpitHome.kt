@@ -119,7 +119,7 @@ private fun ShortcutItem(s: CockpitShortcut, onClick: () -> Unit, modifier: Modi
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(s.title, Modifier.weight(1f, fill = false).sharedText("$key:title"), style = Echelon.type.bodyDense, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        s.count?.let { n -> Text("$n running", Modifier.semantics { contentDescription = "$n running" }, style = Echelon.type.numSmall, color = c.textFaint, maxLines = 1) }
+        s.count?.let { n -> Text("$n running", style = Echelon.type.numSmall, color = c.textFaint, maxLines = 1) }
         if (s.live) StatusDot(Tone.Ok, Modifier.semantics { contentDescription = "session running" }, live = true)
     }
 }

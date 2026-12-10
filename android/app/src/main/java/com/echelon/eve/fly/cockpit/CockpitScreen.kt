@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -391,7 +392,8 @@ private fun Mate(m: MateUi, now: Long, onOpen: () -> Unit) {
     val p = m.place
     Section(onClick = onOpen, onClickLabel = "Open wing") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Portrait(m.pilot.id, colors, Modifier.cometTrail(status, colors.color).pingRipple(m.lastPing?.at, colors.color), size = Dimens.avatarLarge)
+            // Decorative: the name beside it says who; keep its placeholder initial out of the row's spoken label.
+            Portrait(m.pilot.id, colors, Modifier.cometTrail(status, colors.color).pingRipple(m.lastPing?.at, colors.color).clearAndSetSemantics {}, size = Dimens.avatarLarge)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                 Text(m.pilot.displayName, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val app = when (m.appOpen) { true -> "App open"; false -> "App closed"; null -> null }
