@@ -1,6 +1,9 @@
 package com.echelon.eve.nav
 
 import com.echelon.eve.core.push.PushText
+import com.echelon.eve.fly.widgets.IskWidget
+import com.echelon.eve.fly.widgets.SkillWidget
+import com.echelon.eve.fly.widgets.SummaryWidget
 import com.echelon.eve.fly.timers.TimerNotifications
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -54,6 +57,16 @@ class RouteCompatTest {
             assertNotNull("$kind opens no screen", open)
             assertNotNull("$kind opens $open, which no screen answers", registry.resolve(open!!))
             assertTrue("$kind opens $open: add it to routes-v1.txt", open in listed)
+            assertEquals("$kind should open the screen's own route, not an old one it answers as an alias", open, Routes.format(registry.resolve(open)!!.route))
+        }
+    }
+
+    @Test fun thePilotWidgetsOpenTheirScreenInThePilotTab() {
+        for (open in listOf(SkillWidget.OPEN, IskWidget.OPEN, SummaryWidget.OPEN)) {
+            assertTrue("$open: add it to routes-v1.txt", open in listed)
+            val target = registry.resolve(open)
+            assertEquals(open, Destination.Pilot, target?.destination)
+            assertEquals("$open is the screen's own route", open, Routes.format(target!!.route))
         }
     }
 

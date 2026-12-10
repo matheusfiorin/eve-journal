@@ -6,7 +6,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.toRoute
 
 // The one route resolver. A screen is reached by a route string, "Destination/key[/arg]" ("Fly/cockpit",
-// "Fly/mail/<id>", "Corp/structures/<id>"), from notifications, widgets, picture-in-picture and links between screens
+// "Pilot/mail/<id>", "Corp/structures/<id>"), from notifications, widgets, picture-in-picture and links between screens
 // (MainActivity.EXTRA_OPEN), or by a SubRoute in the back stack. Both are turned into a screen here and nowhere else:
 // first the screen registered under that destination and key, else the screen that declared the route as one of its
 // SubScreen.aliases (a screen that moved to another tab or key). src/test/resources/routes-v1.txt lists every route
@@ -79,7 +79,7 @@ fun NavController.openInTab(target: ResolvedRoute) {
  */
 fun NavController.openScreen(registry: FeatureRegistry, destination: Destination, key: String, arg: String?) {
     val target = registry.resolve(destination, key, arg) ?: return navigate(SubRoute(destination.name, key, arg))
-    if (target.destination == destinationOf(currentBackStackEntry)) navigate(target.route) else openInTab(target)
+    if (target.destination == destinationOf(currentBackStackEntry, registry)) navigate(target.route) else openInTab(target)
 }
 
 /**

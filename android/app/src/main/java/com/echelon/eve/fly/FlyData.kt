@@ -152,7 +152,7 @@ class FlyLoader(private val c: AppContainer) {
         val (queue, skills, shared) = when {
             state.private != null -> Triple(state.private.queue, state.private.skills, false)
             state.public != null -> Triple(state.public.queue, state.public.skills, true)
-            else -> return SkillsUi(pilot, note = state.problem?.message ?: "${pilot.displayName}’s training has not loaded yet. Pull down on the Fly hub to sync.")
+            else -> return SkillsUi(pilot, note = state.problem?.message ?: "${pilot.displayName}’s training has not loaded yet. Pull down on the Pilot hub to sync.")
         }
         names.resolve(queue.map { it.skillId })
         return SkillsUi(pilot, QueueState.of(queue, now), names.names.value, skills?.totalSp, shared = shared)

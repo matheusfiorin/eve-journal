@@ -83,7 +83,10 @@ import com.echelon.eve.ui.components.rememberNow
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 
-/** FLY: help during play. Timers (shared with the wingmate), where you are, your fit, the skill queue and jobs. */
+/**
+ * FLY: help during play (the Cockpit, timers shared with the wingmate, the wing, where you are, your fit), and the
+ * Pilot tab's screens (profile, skills, wallet, mail, killmails …), which this feature registers in Destination.Pilot.
+ */
 object FlyFeature : Feature {
     override val destination = Destination.Fly
     /** Timers outlive the process: the store reads them back and restarts the service while one still counts down. */
@@ -103,29 +106,35 @@ object FlyFeature : Feature {
         registry.register(destination, SubScreen("wing", "Wing", "Calls, shared plans and who is online", EchelonIcons.Wing, 10, section = IN_FLIGHT, live = { com.echelon.eve.fly.wing.wingLive(it) }) { com.echelon.eve.fly.wing.WingRoute(it) })
         registry.register(destination, SubScreen("live", "Where I am", "Live location and ship from EVE", EchelonIcons.Route, 20, section = IN_FLIGHT) { LiveRoute(it) })
         registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30, section = IN_FLIGHT) { FitRoute(it) })
-        // The pilot: who they are and what they train.
-        registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 40, section = CHARACTER) { ProfileRoute(it) })
-        registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 42, section = CHARACTER) { ClonesRoute(it) })
-        registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 44, section = CHARACTER) { SkillsRoute(it) })
-        registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 46, section = CHARACTER) { SkillBrowserRoute(it) })
+
+        // The Pilot tab: the pilot's own reference, looked up rather than used while playing. The screens stay in this
+        // package; each keeps its old "Fly/<key>" route as an alias, so posted notifications, widgets and links still open it.
+        val pilot = Destination.Pilot
+        // Who they are and what they train.
+        registry.register(pilot, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 10, section = CHARACTER, aliases = fromFly("profile")) { ProfileRoute(it) })
+        registry.register(pilot, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 12, section = CHARACTER, aliases = fromFly("clones")) { ClonesRoute(it) })
+        registry.register(pilot, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 14, section = CHARACTER, aliases = fromFly("skills")) { SkillsRoute(it) })
+        registry.register(pilot, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 16, section = CHARACTER, aliases = fromFly("skillbrowser")) { SkillBrowserRoute(it) })
         // Their ISK and what earns it.
-        registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 50, section = MONEY) { WalletRoute(it) })
-        registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 52, section = MONEY) { OrdersRoute(it) })
-        registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 54, section = MONEY) { ContractsRoute(it) })
-        registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 56, section = MONEY) { JobsRoute(it) })
+        registry.register(pilot, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 20, section = MONEY, aliases = fromFly("wallet")) { WalletRoute(it) })
+        registry.register(pilot, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 22, section = MONEY, aliases = fromFly("orders")) { OrdersRoute(it) })
+        registry.register(pilot, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 24, section = MONEY, aliases = fromFly("contracts")) { ContractsRoute(it) })
+        registry.register(pilot, SubScreen("jobs", "Industry jobs", "Ready to deliver and in progress", EchelonIcons.Check, 26, section = MONEY, aliases = fromFly("jobs")) { JobsRoute(it) })
         // Mail, events and people.
-        registry.register(destination, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 60, section = COMMUNICATION) { com.echelon.eve.fly.mail.MailRoute(it) })
-        registry.register(destination, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 62, section = COMMUNICATION) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
-        registry.register(destination, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 64, section = COMMUNICATION) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
-        // Looking things up.
-        registry.register(destination, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 70, section = REFERENCE) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
-        registry.register(destination, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 72, section = REFERENCE) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
-        registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 74, section = REFERENCE) { ServerStatusRoute(it) })
+        registry.register(pilot, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 30, section = COMMUNICATION, aliases = fromFly("mail")) { com.echelon.eve.fly.mail.MailRoute(it) })
+        registry.register(pilot, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 32, section = COMMUNICATION, aliases = fromFly("calendar")) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
+        registry.register(pilot, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 34, section = COMMUNICATION, aliases = fromFly("contacts")) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
+        // Looking things up. Server status stays the last row here until the sync sheet carries it.
+        registry.register(pilot, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 40, section = REFERENCE, aliases = fromFly("killmails")) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
+        registry.register(pilot, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 42, section = REFERENCE, aliases = fromFly("items")) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
+        registry.register(pilot, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 49, section = REFERENCE, aliases = fromFly("server")) { ServerStatusRoute(it) })
     }
 }
 
+/** The route a screen had before it moved from Fly to the Pilot tab: kept as its alias (nav/Routes.kt). */
+private fun fromFly(key: String) = listOf("Fly/$key")
 
-// The Fly hub's sections (nav.SubScreen.section), in the order of their first rows.
+// The hubs' sections (nav.SubScreen.section), in the order of their first rows: Fly's one, then the Pilot tab's.
 private const val IN_FLIGHT = "In flight"
 private const val CHARACTER = "Character"
 private const val MONEY = "Money and industry"

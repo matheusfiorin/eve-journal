@@ -73,3 +73,33 @@ Corp/members
 Corp/industry
 Corp/customs
 Corp/assets
+
+# The Pilot tab (FlyFeature registers these screens in Destination.Pilot; each keeps its "Fly/<key>" route above as an
+# alias). What now emits them: pilot pushes (core/push/Push.kt), mail and calendar alerts (fly/alerts/InboxAlerts.kt),
+# the pilot widgets (fly/widgets) and Killmails' items (fly/killmails/KillmailsRoute.kt).
+Pilot/skills
+Pilot/orders
+Pilot/contracts
+Pilot/jobs
+Pilot/killmails
+Pilot/mail
+Pilot/mail/12
+Pilot/calendar/4
+Pilot/wallet
+Pilot/profile
+Pilot/items/34
+# Every screen registered in the Pilot tab
+Pilot/profile
+Pilot/clones
+Pilot/skills
+Pilot/skillbrowser
+Pilot/wallet
+Pilot/orders
+Pilot/contracts
+Pilot/jobs
+Pilot/mail
+Pilot/calendar
+Pilot/contacts
+Pilot/killmails
+Pilot/items
+Pilot/server
