@@ -83,6 +83,7 @@ fun Region3D(
     fits: Int = 0,
     focus: Int = 0,
     description: String = "Region in 3D",
+    focusFrom: Int = focus,
 ) {
     val c = Echelon.colors
     val reduce = Echelon.reduceMotion
@@ -98,9 +99,10 @@ fun Region3D(
     val current by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
 
-    // Only later changes move the camera: counts already above zero when the view first shows are old taps.
+    // Only later changes move the camera: counts already above zero when the view first shows are old taps. [focusFrom]
+    // is the focus count from before: the caller's count when 3D was opened, so a pick that loads a new region still flies.
     val fitsAtStart = remember { fits }
-    val focusAtStart = remember { focus }
+    val focusAtStart = remember { focusFrom }
     LaunchedEffect(fits) { if (fits != fitsAtStart) goal = home }
     LaunchedEffect(focus) {
         if (focus == focusAtStart) return@LaunchedEffect

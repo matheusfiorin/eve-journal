@@ -145,6 +145,7 @@ fun StarMapRoute(ctx: ScreenContext) {
     // The List view's rows, again when the sort, the region or the live feeds change. Only while the list is shown.
     LaunchedEffect(view, region, listSort, listDir, live, data, tries) {
         if (view != MapView.LIST || region == null || data == null) return@LaunchedEffect
+        listFailed = null
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             listRows = region to MapListRow.parseAll(EchelonJson.parseToJsonElement(bridge.callRaw("map.list", MapListSort.args(region, listSort, listDir))))
@@ -156,6 +157,7 @@ fun StarMapRoute(ctx: ScreenContext) {
     LaunchedEffect(view, region, data, tries) {
         if (view != MapView.THREE_D || region == null || data == null) return@LaunchedEffect
         if (positions?.first == region) return@LaunchedEffect
+        positionsFailed = null
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             positions = region to Placed.parseAll(bridge.call("map.positions", buildJsonObject { put("region", region) }))

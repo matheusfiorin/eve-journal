@@ -182,6 +182,8 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
     var options by remember { mutableStateOf(false) }
     val listing = ui.view == MapView.LIST
     val threeD = ui.view == MapView.THREE_D
+    // The focus count when 3D was opened: Region3D flies to later picks, even one that loads another region first.
+    val focusFrom = remember(threeD) { ui.focus }
     // Back clears the search, then leaves the List view for the map, then clears the selection, then leaves 3D for the map.
     BackHandler(enabled = ui.selected != null || ui.query.isNotEmpty() || listing || threeD) {
         when {
@@ -225,7 +227,7 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
                 threeD && ui.positionsFailed -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     ErrorState("The 3D view can't open", "The region's positions didn't load.", action = { LinkButton("Try again", actions.retry) })
                 }
-                threeD && ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
+                threeD && ui.problem != null && (positions.isNullOrEmpty() || ui.map == null) -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
                     ErrorState("The map can't open", ui.problem, action = { LinkButton("Try again", actions.retry) })
                 }
                 threeD && (positions == null || ui.map == null) -> SkeletonRows(Modifier.padding(Layout.gutter).padding(top = 124.dp), rows = 3, label = "Loading the 3D view…")
@@ -234,7 +236,7 @@ fun StarMapScreen(ui: StarMapUi, actions: StarMapActions, modifier: Modifier = M
                 }
                 threeD -> Region3D(
                     systems = positions.orEmpty(), edges = ui.map?.edges.orEmpty(), known = ui.systems, selected = ui.selected, here = ui.here,
-                    onSelect = actions.select, fits = fits, focus = ui.focus, description = describe3D(ui, positions.orEmpty().size),
+                    onSelect = actions.select, fits = fits, focus = ui.focus, focusFrom = focusFrom, description = describe3D(ui, positions.orEmpty().size),
                 )
                 ui.map != null && ui.map.nodes.isNotEmpty() -> RegionCanvas(ui, actions, fits)
                 ui.problem != null -> Box(Modifier.padding(Layout.gutter).padding(top = 124.dp)) {
