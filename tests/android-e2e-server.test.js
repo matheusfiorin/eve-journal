@@ -200,6 +200,9 @@ test('contacts come in the pilot\'s own snapshot, in the Worker\'s shape, with n
   assert.deepEqual([...new Set(mine.value.contacts.map(c => c.type))].sort(), [...kinds].sort(), 'every kind is on screen');
   assert.ok(mine.value.contacts.some(c => c.standing < 0) && mine.value.contacts.some(c => c.standing >= 5) && mine.value.contacts.some(c => c.standing >= 0 && c.standing < 5), 'every colour band');
   const ids = mine.value.contacts.map(c => c.id);
+  // The app asks universe/names/ only for ids ESI takes (core/esi/EveNames.kt resolve: 1..2147483646), so a contact in
+  // the synthetic character block (9000000000+) would read "Character <id>": the synthetic contacts are corporations.
+  for (const id of ids) assert.ok(id >= 1 && id <= 2147483646, `contact ${id} is outside what the app sends to universe/names/`);
   const names = await ok(await fetch(`${s.url}/_esi/universe/names/${ESI_Q}`, {method:'POST', body:JSON.stringify(ids)}), 'names');
   assert.deepEqual(names.map(n => n.id).sort(), [...ids].sort(), 'every contact has a name');
   assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.contacts, {permission:false});
