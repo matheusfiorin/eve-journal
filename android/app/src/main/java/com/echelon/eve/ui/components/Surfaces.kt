@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +48,9 @@ import com.echelon.eve.ui.motion.Starfield
 import com.echelon.eve.ui.motion.entrance
 import com.echelon.eve.ui.motion.pressScale
 import com.echelon.eve.ui.theme.Backdrop
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.theme.formationShape
@@ -91,7 +94,8 @@ fun HeroBackground(modifier: Modifier = Modifier, seed: Int = 7, content: @Compo
  * The basic panel: surface-1 with a hairline that is brighter along the top (light from above), [Radii.panel] corners.
  * Clickable when [onClick] is set: the accent ripple, and the card sinks a little under the finger ([pressScale]).
  * [tone] tints the ground and border for warnings and errors; [shape] swaps the silhouette (formationShape() for a
- * card that leads somewhere). Enters with the screen's staggered entrance.
+ * card that leads somewhere). Enters with the screen's staggered entrance. Children sit [gap] apart: 8 dp in a padded
+ * card, none without padding, so rows divided by a [Hairline] sit flush (each row brings its own padding).
  */
 @Composable
 fun EchelonCard(
@@ -101,6 +105,7 @@ fun EchelonCard(
     padding: Boolean = true,
     shape: Shape = RoundedCornerShape(Radii.panel),
     onClickLabel: String? = null,
+    gap: Dp = if (padding) Spacing.sm else 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Echelon.colors
@@ -111,8 +116,8 @@ fun EchelonCard(
             .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
             .clip(shape).background(if (tone == Tone.Neutral) c.surface1 else tone.soft()).border(1.dp, edge, shape)
             .then(if (onClick != null) Modifier.clickable(interaction, ripple(color = c.accent), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
-            .then(if (padding) Modifier.padding(Spacing.lg) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+            .then(if (padding) Modifier.padding(Layout.cardPadding) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) { NoEntrance { content() } }
 }
 
@@ -156,21 +161,49 @@ fun EchelonStripes(modifier: Modifier = Modifier, color: Color = Echelon.colors.
 }
 
 /**
- * A section heading: the echelon stripes, the title, an optional subtitle, and an action on the right ("See all", a
- * filter). Enters with the screen's staggered entrance.
+ * A section heading on one line: the echelon stripes, the title, a count or short note on the right ([count],
+ * [trailing], or a [subtitle] short enough to fit), and an action ("See all", a filter). 32 dp tall, 48 with an action
+ * (its touch target). A long [subtitle] still goes on a second line; prefer saying it once on the screen instead.
+ * Its own 12 dp on top separates it from the block above (with the page's 12 dp gap, sections read 24 dp apart).
+ * Enters with the screen's staggered entrance.
  */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, action: (@Composable RowScope.() -> Unit)? = null) {
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    count: Int? = null,
+    trailing: String? = null,
+    action: (@Composable RowScope.() -> Unit)? = null,
+) = SectionHeaderBar(title, modifier.entrance().padding(top = Layout.sectionGap - Layout.blockGap), subtitle, count, trailing, action)
+
+/** A subtitle this short reads as a note beside the title ("12 contacts"); a longer one keeps its own line. */
+internal const val INLINE_SUBTITLE_MAX = 24
+
+/** The header's row itself, with no space around it (PageSection places it). */
+@Composable
+internal fun SectionHeaderBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    count: Int? = null,
+    trailing: String? = null,
+    action: (@Composable RowScope.() -> Unit)? = null,
+) {
     val c = Echelon.colors
-    Row(modifier.entrance().fillMaxWidth().padding(top = Spacing.md, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val note = trailing ?: count?.toString() ?: subtitle?.takeIf { it.length <= INLINE_SUBTITLE_MAX }
+    val below = subtitle?.takeIf { it != note }
+    Row(modifier.fillMaxWidth().heightIn(min = if (action != null) Dimens.touch else Dimens.sectionHeader), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EchelonStripes(height = 9.dp)
                 Spacer(Modifier.width(Spacing.sm))
                 Text(title, Modifier.semantics { heading() }, style = androidx.compose.material3.MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (subtitle != null) Text(subtitle, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = c.textMuted)
+            if (below != null) Text(below, style = androidx.compose.material3.MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
+        if (note != null) Text(note, Modifier.padding(start = Spacing.sm, end = if (action != null) Spacing.xs else 0.dp),
+            style = if (trailing == null && count != null) Echelon.type.numSmall else Echelon.type.label, color = c.textFaint, maxLines = 1)
         action?.invoke(this)
     }
 }

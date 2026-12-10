@@ -17,7 +17,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -92,7 +97,8 @@ class CockpitActivity : ComponentActivity() {
                 EchelonTheme(theme, PilotColors.of(pilot?.id)) {
                     if (inPip) { KeepScreenOn(); CockpitPipRoute(pilot); return@EchelonTheme }
                     GridBackground(Modifier.fillMaxSize()) {
-                        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                        // No bottom bar here: the cockpit keeps clear of the navigation bar itself (CockpitScreen only handles a side one).
+                        Column(Modifier.fillMaxSize().statusBarsPadding().windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))) {
                             CockpitBar(pilot, onOpenApp = { openApp("Fly/cockpit") }, onClose = ::finish)
                             CompositionLocalProvider(LocalPipAnchor provides { r -> if (r != anchor) { anchor = r; updatePip() } }) {
                                 CockpitRoute(ScreenContext(pilot, null, open = { d, key, arg -> openApp(com.echelon.eve.nav.Routes.format(d, key, arg)) }, back = ::finish))

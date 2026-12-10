@@ -195,7 +195,7 @@ private fun Results(ui: BuildUi, r: BuildResult, actions: BuildActions) {
                 supporting = "${pct(p.margin)} margin · pays back in ${payback(p.payback)} · ${short(p.invest)} to start",
                 meta = listOfNotNull(p.cat, p.plan?.let { "$it’s plan" }, if (!p.affordable) "Over budget" else null, if (p.missing.isNotEmpty()) "Needs skills" else null, p.owned).joinToString(" · "),
                 trailing = { Text("+${short(p.profitDay)}", style = Echelon.type.num, color = if (p.affordable) c.ok else c.textFaint) },
-                onClick = { actions.open(if (open) null else p.bp) },
+                onClick = { actions.open(if (open) null else p.bp) }, supportingLines = 2,
             )
             AnimatedVisibility(open) { PickDetail(p, ui) }
         }
@@ -207,7 +207,7 @@ private fun Results(ui: BuildUi, r: BuildResult, actions: BuildActions) {
         if (all.isEmpty()) Text("No high-sec NPC station with these services within 10 jumps.", Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         all.forEachIndexed { i, (kind, f) ->
             if (i > 0) Hairline()
-            ListRow(f.station, supporting = "$kind · ${if (f.jumps > 0) plural(f.jumps, "jump") else "here"} · index ${pct(f.index)} · job tax ${pct(f.tax)}", leading = { SecurityBadge(f.system.sec) })
+            ListRow(f.station, supporting = "$kind · ${if (f.jumps > 0) plural(f.jumps, "jump") else "here"} · index ${pct(f.index)} · job tax ${pct(f.tax)}", leading = { SecurityBadge(f.system.sec) }, supportingLines = 2)
         }
     }
     SectionHeader("My blueprints", subtitle = "A blueprint that matches a pick skips its purchase and uses its own ME and TE")

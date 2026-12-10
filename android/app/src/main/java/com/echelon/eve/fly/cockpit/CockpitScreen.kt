@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -156,7 +160,9 @@ fun CockpitScreen(ui: CockpitUi, now: Long, actions: CockpitActions, modifier: M
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight && maxWidth >= 560.dp
-        if (wide) Row(Modifier.fillMaxSize().padding(horizontal = Spacing.gutter).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        // The bottom inset is the host's (the shell's Scaffold, or CockpitActivity); only a side navigation bar is kept clear here.
+        val side = WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal)
+        if (wide) Row(Modifier.fillMaxSize().windowInsetsPadding(side).padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Info(ui, now, actions, withMate = false, compact = true)
             }
@@ -165,7 +171,7 @@ fun CockpitScreen(ui: CockpitUi, now: Long, actions: CockpitActions, modifier: M
                 Box(Modifier.weight(1f))
                 Actions(ui, actions, buttonHeight = 60.dp)
             }
-        } else Column(Modifier.fillMaxSize().navigationBarsPadding()) {
+        } else Column(Modifier.fillMaxSize().windowInsetsPadding(side)) {
             val bgFade = Echelon.colors.bg.copy(alpha = .94f)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter, vertical = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Info(ui, now, actions, withMate = true)

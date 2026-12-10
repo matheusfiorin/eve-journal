@@ -68,8 +68,9 @@ object FlyFeature : Feature {
   that tab's hub. Moving a screen: keep its old route as an alias; `RouteCompatTest` checks every route in
   `src/test/resources/routes-v1.txt` (append-only) still opens a screen, and that every registered screen is listed.
 - The shell draws the top bar, the back bar with your title, the bottom bar and the insets. Your `content` fills the
-  rest; make it scrollable yourself, and leave `contentPadding`-style bottom space for the gesture bar if you draw to
-  the edge.
+  rest; make it scrollable yourself (`EchelonPage`, or your feature's `FlyPage`/`PlanPage`/`CorpPage`). The shell's
+  Scaffold already pads for the bottom bar and the navigation bar, so never add `navigationBarsPadding()` at a page's
+  bottom (only a side navigation bar, in landscape, is the page's to keep clear of).
 - The stubs registered today use `Placeholder(title, summary)`; replace each `content` lambda, keep the keys.
 
 ### Getting data
@@ -258,6 +259,16 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   Spacing, radii, type sizes, durations and easings are `Spacing` (`touch` 48 dp, `maxContent` 720 dp), `Radii`
   (`cut` is the motif), `TypeScale`, `Durations` (`stagger`, `celebrate`), `Easings` (`emphasized` for arrivals).
   Material components get the same palette through the mapped `ColorScheme`.
+- Layout tokens (`ui/theme/Tokens.kt`) name what a size means; screens use them rather than raw `Spacing` steps.
+  `Layout` is the page rhythm: sections `sectionGap` 24 dp apart, blocks of a section `blockGap` 12, a header
+  `headerGap` 8 above its content, `pageTop` 12, `pageBottom` 24, rows padded `rowPaddingH` 12 × `rowPaddingV` 8.
+  `Dimens` holds minimum sizes (`rowOneLine` 48, `rowTwoLine` 56, `sectionHeader` 32, `touch` 48, …), always applied
+  with `heightIn(min = …)` so they grow with the font scale. `Stagger` and `Press` are the entrance budget and the one
+  press scale. `Spacing.xl` (20) is deprecated: it is off the scale.
+- Page rhythm (`ui/components/Page.kt`): `EchelonPage` is the scrolling frame (gutter, top and bottom space, no
+  bottom inset); `PageSection(title, count, action) { … }` is a header, 8 dp, then blocks 12 dp apart, and enters as
+  one piece. `FlyPage`, `PlanPage` and `CorpPage` are `EchelonPage`s with a 12 dp gap until their screens move to
+  sections; meanwhile `SectionHeader` brings 12 dp above itself, so sections still read 24 dp apart.
 - Colours: ink grounds with a violet cast (`bg` `#090C18`, `surface1..3`); **Ion** violet `accent` `#A58CFF` is the UI
   accent; **Flare** `#FF7AC6` is brand-only (`colors.flare`, `colors.brand` = Ion → Flare: the beacon, celebrations,
   a progress bar's fill, never a state). Pilot colours are identity only (`PilotColors.Fiofka` `#F0BB5C`,
@@ -265,9 +276,10 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   palette (`secColor`, `secText`, `SecurityBadge`). Every text colour is WCAG AA on every surface, and the pilots stay
   far apart in hue: `ColorContrastTest` checks both.
 - Type (variable fonts, OFL, in `res/font`, licences in `assets/licenses`): **Oxanium** for display
-  (`Echelon.type.hero`, `screenTitle`, `overline` for spaced capitals, Material's display/headline slots), **Saira** at
-  90 % width for the UI (every body/title/label slot), **JetBrains Mono** for figures (`Echelon.type.num`, `numLarge`,
-  `numSmall`; tabular, slashed zero). `Michroma`/`Barlow`/`MartianMono` remain as deprecated aliases.
+  (`Echelon.type.hero`, `tabTitle`, `screenTitle`, `overline` for spaced capitals, Material's display/headline slots),
+  **Saira** at 90 % width for the UI (every body/title/label slot, and `bodyDense` 14/20 for compact detail rows),
+  **JetBrains Mono** for figures (`Echelon.type.numHero`, `numLarge`, `numStrip`, `num`, `numSmall`; tabular, slashed
+  zero). Nothing is smaller than 12 sp. `Michroma`/`Barlow`/`MartianMono` remain as deprecated aliases.
 - Shapes: `formationShape(cut, radius)` (top-end corner cut, RTL-aware) for primary panels, hub cards, the primary
   button and the tab pill; `cutCornerShape()` is its square-cornered form.
 - Brand (`ui.components`): `Emblem(size, highlight, animate)` (with `animate` the formation assembles: arc, leader,
@@ -276,8 +288,11 @@ that leads somewhere, and three stepped bars (`EchelonStripes`) in front of head
   silhouette `ic_stat_echelon` and the splash (`avd_splash`: the same assembly, then a lift-and-fade hand-off in
   `MainActivity`) share the emblem's geometry.
 - Components (`ui.components`): `EchelonCard` (`shape`, `onClickLabel`; sinks under the finger when clickable),
-  `PrimaryPanel` (tick ruler and lit cut edge: one per screen), `SectionHeader`, `Hairline`, `StatTile`/`StatRow`,
-  `Tag`, `ChoiceChip`, `SecurityBadge`, `PilotBadge`, `StatusDot` (`live` breathes), `ListRow`, `KeyValueRow`,
+  `PrimaryPanel` (tick ruler and lit cut edge: one per screen), `SectionHeader` (one line: title, a count or short note
+  on the right, an action), `Hairline`, `StatTile`/`StatRow`,
+  `Tag`, `ChoiceChip`, `SecurityBadge`, `PilotBadge`, `StatusDot` (`live` breathes), `ListRow` (48/56 dp, one
+  supporting line unless `supportingLines = 2`; in a card with `padding = false` its rows and hairlines sit flush),
+  `KeyValueRow`,
   `ProgressBar` (brand fill; a sheen when it reaches 100 %), `ProgressRing`, `SkeletonRows`/`Modifier.shimmer()`,
   `LoadingCrossfade(loading) { content }`, `EmptyState`, `ErrorState`, `Countdown` (bursts when it reaches zero;
   `celebrate = false` to opt out)/`RollingText`/`rememberNow`, `Portrait`, `TypeIcon`, `EveImages`,
@@ -300,7 +315,7 @@ mode and render end states, so goldens never catch an animation mid-way.
 
 | Moment | API | What it does |
 |---|---|---|
-| A screen opens | `StaggerRoot(key)` + `Modifier.entrance(index?)` | Cards, panels, headers, stat tiles, rows, empty and error states rise 16 dp and fade in, 40 ms apart, for the first 0.7 s of a screen; once per visit. The shell wraps every hub, sub-screen and Settings. `NoEntrance { }` stops it below a point (a card's content enters with the card). |
+| A screen opens | `StaggerRoot(key)` + `Modifier.entrance(index?)` | Cards, panels, headers, page sections, stat tiles, empty and error states rise 16 dp and fade in, 40 ms apart, for the first 0.7 s of a screen; once per visit. List rows never stagger on their own. The shell wraps every hub, sub-screen and Settings. `NoEntrance { }` stops it below a point (a card's content enters with the card). |
 | Hub → screen | `sharedContainer(key)`, `sharedText(key)`, `sharedHero(key)` | The hub card becomes the screen (container transform) and its title flies into the back bar. `sharedHero` is for an element that looks the same in both places (a portrait). |
 | Push / pop / back gesture | `NavMotion` | Slide a fifth of the width on a spring with a fade; predictive back scrubs the pop. Tabs fade through with a slight zoom. |
 | Press, hover | `Modifier.pressScale(interactionSource)` | Sinks to 97 % on a stiff spring, lifts a hair on hover. Built into cards, rows, buttons, chips and the tab bar. |

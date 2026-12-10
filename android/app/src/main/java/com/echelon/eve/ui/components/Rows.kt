@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -17,20 +17,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.EchelonIcons
-import com.echelon.eve.ui.motion.entrance
 import com.echelon.eve.ui.motion.pressScale
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.remember
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
+import com.echelon.eve.ui.theme.Press
 import com.echelon.eve.ui.theme.Spacing
 
 /**
- * A list row (the web's .opp): an optional leading slot (portrait, icon, security badge), a title and up to two
- * supporting lines, and a trailing slot (a figure, a tag). 56 dp minimum so it is a comfortable target. With
- * [onClick] it shows a chevron unless [trailing] is set; pair it with Modifier.sharedContainer for list → detail.
+ * A list row (the web's .opp): an optional leading slot (portrait, icon, security badge), a title, one supporting line
+ * ([supportingLines] lets a row that needs it wrap to two), an optional [meta] line in the small label face, and a
+ * trailing slot (a figure, a tag). Its minimum height follows its lines (48 dp for a title alone, 56 with more), set
+ * with heightIn so it grows with the font scale. With [onClick] it shows a chevron unless [trailing] is set; pair it
+ * with Modifier.sharedContainer for list → detail. Rows don't take part in the staggered entrance: the card or page
+ * section around them does.
  */
 @Composable
 fun ListRow(
@@ -41,24 +45,25 @@ fun ListRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    supportingLines: Int = 1,
 ) {
     val c = Echelon.colors
     val interaction = remember { MutableInteractionSource() }
     Row(
-        modifier.entrance().fillMaxWidth().defaultMinSize(minHeight = 56.dp)
-            .then(if (onClick != null) Modifier.pressScale(interaction, .985f).clickable(interaction, ripple(color = c.accent), onClick = onClick) else Modifier)
-            .padding(horizontal = Spacing.md, vertical = 10.dp),
+        modifier.fillMaxWidth().heightIn(min = if (supporting == null && meta == null) Dimens.rowOneLine else Dimens.rowTwoLine)
+            .then(if (onClick != null) Modifier.pressScale(interaction, Press.scale).clickable(interaction, ripple(color = c.accent), onClick = onClick) else Modifier)
+            .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) Box(contentAlignment = Alignment.Center) { leading() }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (supporting != null) Text(supporting, Modifier.padding(top = Spacing.xxs), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = supportingLines.coerceAtLeast(1), overflow = TextOverflow.Ellipsis)
             if (meta != null) Text(meta, style = Echelon.type.label, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         when {
             trailing != null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically, content = trailing)
-            onClick != null -> Icon(EchelonIcons.Chevron, null, Modifier.size(18.dp), tint = c.textFaint)
+            onClick != null -> Icon(EchelonIcons.Chevron, null, Modifier.size(Dimens.iconSmall), tint = c.textFaint)
         }
     }
 }
