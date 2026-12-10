@@ -184,6 +184,17 @@ class LogbookStoreTest {
         assertFalse(store().syncMeta().noticed)
     }
 
+    @Test fun theFirstOpenNoteIsClaimedOnceAndOnlyWithSyncOn() = runTest {
+        val s = store()
+        s.setSyncOn(false)
+        assertFalse(s.claimNotice()) // Sync off: nothing is said, and nothing is spent.
+        assertFalse(store().syncMeta().noticed)
+        s.setSyncOn(true)
+        assertTrue(s.claimNotice())
+        assertFalse(s.claimNotice()) // Once only, also from another list opening at the same time.
+        assertFalse(store().claimNotice())
+    }
+
     @Test fun lossEntryReadsLikeTheWebsite() {
         val loss = com.echelon.eve.fly.killmails.KillmailRef(id = 123456789, hash = "h", time = "2026-12-03T21:15:00Z",
             role = com.echelon.eve.fly.killmails.KillRole.Loss, shipTypeId = 605, systemId = 30002537, attackers = 3)

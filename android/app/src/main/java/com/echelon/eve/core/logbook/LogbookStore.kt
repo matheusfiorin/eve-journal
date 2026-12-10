@@ -95,6 +95,18 @@ class LogbookStore(
     suspend fun markNoticed() = mutex.withLock { ensure(); if (!sync.noticed) writeSync(sync.copy(noticed = true)) }
 
     /**
+     * True once: when sync is on, the Logbook can be read and the first-open line was never shown. The check and the
+     * write are one locked step, so two lists opening at once don't both show it. A sync file that can't be read starts
+     * over, so the line shows once more then.
+     */
+    suspend fun claimNotice(): Boolean = mutex.withLock {
+        ensure()
+        if (!sync.on || _state.value.locked || sync.noticed) return@withLock false
+        writeSync(sync.copy(noticed = true))
+        true
+    }
+
+    /**
      * Saves [fields] over [prior] (null for a new entry). The record is checked with the website's rules, so it is one
      * the website and the Worker accept.
      */

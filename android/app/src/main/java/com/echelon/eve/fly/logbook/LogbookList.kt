@@ -133,11 +133,7 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
         try { logbook.store.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
         // Sync is on by default: the first open says so once, and the store remembers it was said.
         try {
-            val meta = logbook.store.syncMeta()
-            if (LogbookNotice.firstOpen(meta.on, logbook.store.state.value.locked, meta.noticed)) {
-                notice = true
-                logbook.store.markNoticed()
-            }
+            if (!notice && logbook.store.claimNotice()) notice = true
         } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         // Opening the Logbook pulls what other devices wrote, unless a sync ran moments ago (journalsync.js). The sync
         // runs in the app's scope: leaving the list mid-sync doesn't cut it off between the server and the store.
@@ -158,6 +154,8 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
         if (pending == null) return@LaunchedEffect
         if (host.showSnackbar("Entry deleted.", actionLabel = "Undo", duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed) undo.undo()
     }
+    // Turning sync off closes the line for good on this visit; turning it back on doesn't bring it back.
+    LaunchedEffect(status.on) { if (!status.on) noticeClosed = true }
     val time = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     val ui = LogbookListUi(
         loaded = state.loaded,
