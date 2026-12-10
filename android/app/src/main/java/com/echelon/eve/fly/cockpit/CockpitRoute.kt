@@ -178,7 +178,8 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         gas = pilot?.let { com.echelon.eve.fly.timers.GasOps.live(it, timers.values, gasIn, ledger, now) },
         session = session,
         armed = armed?.first,
-        nextUp = cockpitNextUp(nextUpState),
+        // Right after a pilot switch the board still holds the last pilot's list until it reloads: show none of it.
+        nextUp = nextUpState.takeIf { it.pilot == pilot?.displayName }?.let(::cockpitNextUp),
         sessionLive = pilot?.let { p -> session?.ops.orEmpty().filter { op -> op.live && op.by == p.id }.sumOf { op ->
             timers.values.firstOrNull { it.id == op.id }?.let { t -> (com.echelon.eve.fly.timers.GasOps.estimate(t, gasIn, now)?.value ?: op.value) - op.value } ?: 0L } } ?: 0L,
     )
@@ -215,7 +216,8 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         autopilot = { plan -> val p = pilot; if (p != null) scope.launch { status = "Sending…"; status = CockpitControl.autopilot(c, p, plan.route.drop(1)); haptics.confirm() } },
         openTimers = { ctx.open(Destination.Fly, "timers", null) },
         openWing = { ctx.open(Destination.Fly, "wing", null) },
-        openNextUp = { step -> step.open?.let { o -> Destination.entries.firstOrNull { it.name == o.destination }?.let { d -> ctx.open(d, o.key, o.arg) } } },
+        // A row with no screen of its own (or one this version lacks) opens the whole list instead.
+        openNextUp = { step -> step.open?.let { o -> Destination.entries.firstOrNull { it.name == o.destination }?.let { d -> o to d } }?.let { (o, d) -> ctx.open(d, o.key, o.arg) } ?: ctx.open(Destination.Plan, "nextup", null) },
         seeAllNextUp = { ctx.open(Destination.Plan, "nextup", null) },
         sound = { sound = it; prefs.edit().putBoolean("sound", it).apply(); haptics.select() },
         startSuggestion = {
