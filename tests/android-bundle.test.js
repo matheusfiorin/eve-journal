@@ -35,4 +35,6 @@ test('the bundle gives the pilot title model.js gives', async () => {
     assert.deepEqual(out.roles, pilotRoles(skills, groupOf));
   }
   assert.deepEqual(JSON.parse(p.call('pilot.title', {})), {title:null, roles:[]});
+  // Without the groups the website shows no title yet (ui/state.js summary), and the bundle does the same.
+  assert.deepEqual(JSON.parse(p.call('pilot.title', {skills:{total_sp:30e6, skills:[{skill_id:3300, skillpoints_in_skill:6e6}]}, groups:null})), {title:null, roles:[]});
 });

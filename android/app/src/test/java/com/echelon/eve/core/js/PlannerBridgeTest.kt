@@ -45,7 +45,8 @@ class PlannerBridgeTest {
         assertNull(bridge.path(30000142, 31000005)) // not on the map
     }
 
-    // The four cases of tests/model.test.js ("pilot titles combine an SP rank with the strongest non-flight role").
+    // The cases of tests/model.test.js ("pilot titles combine an SP rank with the strongest non-flight role"), plus no title
+    // without skills or before the skill groups are known, as ui/state.js summary() shows it.
     @Test fun pilotTitleMatchesTheWebsite() = runTest {
         val groups = """[{"name":"Gunnery","types":[3300]},{"name":"Spaceship Command","types":[3327]},{"name":"Production","types":[3380]},{"name":"Science","types":[3402]}]"""
         suspend fun title(skills: String) = Json.parseToJsonElement(bridge.callRaw("pilot.title", """{"skills":$skills,"groups":$groups}""")).jsonObject
@@ -59,6 +60,8 @@ class PlannerBridgeTest {
         assertEquals("Seasoned Pilot", title("""{"total_sp":6000000,"skills":[{"skill_id":3327,"skillpoints_in_skill":6000000}]}""")["title"]!!.jsonPrimitive.content)
         assertEquals("Rookie Capsuleer", title("""{"total_sp":0,"skills":[]}""")["title"]!!.jsonPrimitive.content)
         assertEquals(JsonNull, title("null")["title"])
+        val noGroups = Json.parseToJsonElement(bridge.callRaw("pilot.title", """{"skills":{"total_sp":30000000,"skills":[{"skill_id":3300,"skillpoints_in_skill":6000000}]},"groups":[]}""")).jsonObject
+        assertEquals(JsonNull, noGroups["title"])
     }
 
     @Test fun aNewEdenSizedMapLoadsAndRoutesQuickly() = runTest {

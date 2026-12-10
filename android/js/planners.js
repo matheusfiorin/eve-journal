@@ -78,9 +78,11 @@ const api = {
   // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
   // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
   'pilot.title': ({skills = null, groups = []}) => {
-    const byType = new Map(); for (const gr of groups) for (const t of gr.types || []) byType.set(t, gr.name);
+    const byType = new Map(); for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
     const groupOf = id => byType.get(id);
-    return {title:pilotTitle(skills, groupOf), roles:skills ? pilotRoles(skills, groupOf) : []};
+    // As ui/state.js summary(): no title until the skills and the groups are known, so the badge never reads "Rookie" first.
+    const ready = Boolean(skills?.skills && byType.size);
+    return {title:ready ? pilotTitle(skills, groupOf) : null, roles:ready ? pilotRoles(skills, groupOf) : []};
   },
   'planets.colonies': ({planets:list = [], now = Date.now(), volumes = {}}) => planets.colonies(list, now, id => volumes[id]),
   ...planExplore.api(ctx),

@@ -3690,9 +3690,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
     "pilot.title": ({ skills = null, groups = [] }) => {
       const byType = /* @__PURE__ */ new Map();
-      for (const gr of groups) for (const t of gr.types || []) byType.set(t, gr.name);
+      for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
       const groupOf2 = (id) => byType.get(id);
-      return { title: pilotTitle(skills, groupOf2), roles: skills ? pilotRoles(skills, groupOf2) : [] };
+      const ready = Boolean(skills?.skills && byType.size);
+      return { title: ready ? pilotTitle(skills, groupOf2) : null, roles: ready ? pilotRoles(skills, groupOf2) : [] };
     },
     "planets.colonies": ({ planets: list2 = [], now = Date.now(), volumes = {} }) => colonies(list2, now, (id) => volumes[id]),
     ...api(ctx),
