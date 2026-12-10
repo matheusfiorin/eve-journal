@@ -104,11 +104,29 @@ class LogbookStoreTest {
         val s = store()
         s.save(null, fields("Kept here"))
         val backup = """{"version":1,"goals":[],"entries":[${entryJson("e-b", "From the website")}]}"""
-        assertEquals(JournalCalls.Checked.Ok(JournalCalls.Summary(added = 1, newer = 0, kept = 0)), s.importSummary(backup))
+        assertEquals(JournalCalls.Checked.Ok(LogbookStore.ImportPreview(entries = 1, goals = 0, merge = JournalCalls.Summary(added = 1, newer = 0, kept = 0), lost = 1)), s.importPreview(backup))
         assertTrue(s.import(backup) is LogbookStore.Outcome.Done)
         assertEquals(setOf("Kept here", "From the website"), s.state.value.entries.map { it.title }.toSet())
         assertEquals("This file is not a Flight Journal v1 backup.", (s.import("not json") as LogbookStore.Outcome.Refused).message)
         assertTrue(s.import("""{"version":2}""") is LogbookStore.Outcome.Refused)
+    }
+
+    @Test fun replacingMakesTheLogbookMatchTheBackup() = runTest {
+        val s = store()
+        s.save(null, fields("Only here"))
+        val before = s.changes.value
+        val backup = """{"version":1,"goals":[{"id":"g","title":"Goal","pilot":"Fiofka","done":false,"updatedAt":1}],"entries":[${entryJson("e-b", "From the website")}]}"""
+        val preview = (s.importPreview(backup) as JournalCalls.Checked.Ok).value
+        assertEquals(1, preview.entries)
+        assertEquals(1, preview.goals)
+        assertEquals(1, preview.lost)
+        assertTrue(s.replace(backup) is LogbookStore.Outcome.Done)
+        assertEquals(listOf("From the website"), s.state.value.entries.map { it.title })
+        assertEquals(before + 1, s.changes.value)
+        assertEquals(listOf("From the website"), store().also { it.load() }.state.value.entries.map { it.title })
+        assertTrue(s.importPreview("not json") is JournalCalls.Checked.Refused)
+        assertTrue(s.replace("""{"version":1,"goals":[],"entries":[{"id":"x"}]}""") is LogbookStore.Outcome.Refused)
+        assertEquals(listOf("From the website"), s.state.value.entries.map { it.title })
     }
 
     @Test fun theBackupFileIsOneTheWebsiteImports() = runTest {

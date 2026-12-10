@@ -1,24 +1,27 @@
 package com.echelon.eve.plan.mine
 
 import com.echelon.eve.ui.motion.RollingNumber
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import com.echelon.eve.core.model.Pilot
-import com.echelon.eve.plan.PlanPage
+import com.echelon.eve.plan.ChoiceGroup
+import com.echelon.eve.plan.CollapsibleSection
+import com.echelon.eve.plan.Param
+import com.echelon.eve.plan.PlanDetailSheet
+import com.echelon.eve.plan.PlannerScaffold
+import com.echelon.eve.plan.PlannerScope
 import com.echelon.eve.plan.Sys
+import com.echelon.eve.plan.ToggleRow
+import com.echelon.eve.plan.startLabel
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
@@ -33,12 +36,6 @@ import com.echelon.eve.ui.components.SecondaryButton
 import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SecurityBadge
 import com.echelon.eve.ui.components.SkeletonRows
-import com.echelon.eve.ui.components.Developed
-import com.echelon.eve.ui.components.rememberWasLoading
-import com.echelon.eve.ui.components.StatRow
-import com.echelon.eve.ui.components.StatTile
-import com.echelon.eve.ui.components.Tag
-import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.duration
@@ -66,8 +63,9 @@ data class Belt(
 @Serializable data class Ledgers(val me: Ledger? = null, val mate: Ledger? = null)
 @Serializable
 data class MineResult(
-    val ready: Boolean = false, val priced: Boolean = true, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
+    val ready: Boolean = false, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
     val ships: List<MineShip> = emptyList(), val train: List<MineTrain> = emptyList(), val ores: List<OreValue> = emptyList(), val ledgers: Ledgers = Ledgers(),
+    val priced: Boolean = true,
 )
 
 data class MineSettings(val from: Long = 30000142, val maxJumps: Int = 5, val lowsec: Boolean = false, val ship: Long? = null)
@@ -83,133 +81,199 @@ private val ROMAN = listOf("0", "I", "II", "III", "IV", "V")
 private val SHIPS = listOf(32880L to "Venture", 17480L to "Procurer", 17478L to "Retriever", 17476L to "Covetor")
 private fun short(isk: Double) = compactNumber(isk)
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The Ship pill and chip: the ship chosen, or "Current ship" (the one the pilot flies, the planner's default). */
+private fun shipLabel(id: Long?): String = SHIPS.firstOrNull { it.first == id }?.second ?: "Current ship"
+
+/**
+ * Mine as a planner: where from, how far and which ship on the bar (low-sec in Adjust), then the best belt, the belts
+ * in order, and ships, ore values, the ledger and the wingmate's spots folded away. A belt's details open in a sheet.
+ */
 @Composable
-fun MineScreen(ui: MineUi, actions: MineActions, modifier: Modifier = Modifier, scroll: Boolean = true) = PlanPage(modifier, scroll) {
-    val c = Echelon.colors
+fun MineScreen(ui: MineUi, actions: MineActions, modifier: Modifier = Modifier, scroll: Boolean = true) {
     val s = ui.settings
-    EchelonCard {
-        Text("From", style = Echelon.type.label, color = c.textMuted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.from, onClick = { actions.settings(s.copy(from = id)) }) }
-        }
-        Text("Within", style = Echelon.type.label, color = c.textMuted, modifier = Modifier.padding(top = Spacing.sm))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            listOf(0, 2, 5, 10).forEach { j -> ChoiceChip(if (j == 0) "Here" else "$j jumps", selected = j == s.maxJumps, onClick = { actions.settings(s.copy(maxJumps = j)) }) }
-        }
-        Text("Ship", style = Echelon.type.label, color = c.textMuted, modifier = Modifier.padding(top = Spacing.sm))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            ChoiceChip("Mine", selected = s.ship == null, onClick = { actions.settings(s.copy(ship = null)) })
-            SHIPS.forEach { (id, n) -> ChoiceChip(n, selected = s.ship == id, onClick = { actions.settings(s.copy(ship = id)) }) }
-        }
-        Row(Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Include low-sec", style = MaterialTheme.typography.titleSmall, color = c.text)
-                Text("Richer ore, no CONCORD", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-            }
-            Switch(s.lowsec, { actions.settings(s.copy(lowsec = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
-        }
-    }
     val r = ui.result
-    val developing = rememberWasLoading(r == null)
-    when {
-        ui.problem != null -> ErrorState("Couldn’t rank belts", ui.problem, action = { SecondaryButton("Try again", actions.retry) })
-        r == null -> SkeletonRows(rows = 5, label = "Pricing ore…")
-        !r.ready || r.me == null -> EmptyState("The hourly pipeline prices ore on its next run.", title = "No ore prices yet", icon = EchelonIcons.Search)
-        else -> Developed(developing) { Results(ui, r, r.me, actions) }
+    val home = ui.starts.firstOrNull()?.first ?: s.from
+    val me = r?.me
+    val openBelt = me?.sites?.firstOrNull { it.system.id == ui.open }
+    // Captured, so the null check smart-casts inside the item lambdas.
+    val problem = ui.problem
+    PlannerScaffold(
+        params = listOf(
+            Param("From", startLabel(ui.starts, s.from), changed = s.from != home),
+            Param("Within", if (s.maxJumps == 0) "Here" else "${s.maxJumps} jumps", changed = s.maxJumps != MineSettings().maxJumps),
+            Param("Ship", shipLabel(s.ship), changed = s.ship != null),
+        ),
+        modifier = modifier,
+        scroll = scroll,
+        adjustTitle = "Mining settings",
+        adjustChanged = if (s.lowsec) 1 else 0,
+        onReset = { actions.settings(MineSettings(from = home)) },
+        adjust = { MineControls(ui, actions) },
+        sheets = { if (me != null && openBelt != null) BeltDetail(openBelt, me, ui, actions) },
+    ) {
+        when {
+            problem != null -> item("state") { ErrorState("Couldn’t rank belts", problem, action = { SecondaryButton("Try again", actions.retry) }) }
+            r == null -> item("state") { SkeletonRows(rows = 5, label = "Pricing ore…") }
+            !r.ready || me == null -> item("state") { EmptyState("The hourly pipeline prices ore on its next run.", title = "No ore prices yet", icon = EchelonIcons.Search) }
+            else -> results(ui, r, me, actions)
+        }
     }
 }
 
 @Composable
-private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActions) {
+private fun MineControls(ui: MineUi, actions: MineActions) {
+    val s = ui.settings
+    ChoiceGroup("From") { ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.from, onClick = { actions.settings(s.copy(from = id)) }) } }
+    ChoiceGroup("Within") { listOf(0, 2, 5, 10).forEach { j -> ChoiceChip(if (j == 0) "Here" else "$j jumps", selected = j == s.maxJumps, onClick = { actions.settings(s.copy(maxJumps = j)) }) } }
+    ChoiceGroup("Ship") {
+        ChoiceChip(shipLabel(null), selected = s.ship == null, onClick = { actions.settings(s.copy(ship = null)) })
+        SHIPS.forEach { (id, n) -> ChoiceChip(n, selected = s.ship == id, onClick = { actions.settings(s.copy(ship = id)) }) }
+    }
+    ToggleRow("Include low-sec", s.lowsec, { actions.settings(s.copy(lowsec = it)) }, supporting = "Richer ore, no CONCORD")
+}
+
+private fun PlannerScope.results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActions) {
+    item("verdict") { Verdict(ui, r, me) }
+    item("belts-header") { SectionHeader("Belts for ${me.name}", count = me.sites.size.takeIf { it > 0 }) }
+    if (me.sites.isEmpty() && !r.priced) item("belts") {
+        EmptyState("The trade hubs have no buy orders loaded, so ore can’t be valued. They come back with the next market update.", title = "No ore prices right now", icon = EchelonIcons.Search)
+    }
+    else if (me.sites.isEmpty()) item("belts") {
+        EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
+            action = if (ui.settings.maxJumps < 10) ({ SecondaryButton("Search 10 jumps", { actions.settings(ui.settings.copy(maxJumps = 10)) }) }) else null)
+    }
+    else item("belts") {
+        val c = Echelon.colors
+        EchelonCard(padding = false) {
+            me.sites.forEachIndexed { i, b ->
+                if (i > 0) Hairline()
+                val open = ui.open == b.system.id
+                ListRow(
+                    title = b.system.name,
+                    supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "you are here"} · ${b.ores.firstOrNull()?.name ?: ""} · ${if (b.kills > 0) "${b.kills} killed last hour" else "no kills"}",
+                    meta = listOfNotNull(if (b.lowsec) "Low-sec" else null, if (b.lowsecRoute) "Low-sec route" else null, if (b.crowd) "Busy" else null).joinToString(" · ").ifEmpty { null },
+                    leading = { SecurityBadge(b.system.sec) },
+                    trailing = { IskHour(b.iskHour, c.ok) },
+                    onClick = { actions.open(if (open) null else b.system.id) },
+                )
+            }
+        }
+    }
+    ui.sent?.let { sent -> item("sent") { Text(sent, style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted) } }
+    val best = me.sites.firstOrNull()
+    item("ships") {
+        CollapsibleSection("Compare ships", count = r.ships.size) {
+            val c = Echelon.colors
+            Text("Two Miner I/II on the Venture, two Strip Miner I on barges, with ${me.name}’s skills${best?.let { "; ISK/h at ${it.system.name}" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            EchelonCard(padding = false) {
+                r.ships.forEachIndexed { i, sh ->
+                    if (i > 0) Hairline()
+                    ListRow(sh.name + if (sh.current) " · current" else "", supporting = "${Math.round(sh.rate)} m³/min · ${"%,d".format(Math.round(sh.hold))} m³ hold",
+                        meta = sh.needs?.let { "Train $it" }, trailing = { Text(sh.iskHour?.let { short(it) } ?: "—", style = Echelon.type.num, color = if (sh.flyable) c.text else c.textFaint) })
+                }
+            }
+            if (r.train.isNotEmpty()) EchelonCard {
+                Text("Train next", style = Echelon.type.label, color = c.textMuted)
+                r.train.forEach { t -> KeyValueRow("${t.name} ${ROMAN.getOrElse(t.level) { "${t.level}" }}", if (t.from > 0) "from ${ROMAN.getOrElse(t.from) { "${t.from}" }}" else "new"); Text(t.why, style = MaterialTheme.typography.bodySmall, color = c.textFaint) }
+            }
+        }
+    }
+    item("ores") {
+        CollapsibleSection("What ore is worth", count = r.ores.size) {
+            val c = Echelon.colors
+            Text("ISK per m³ after sales tax, into the best hub buy order", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            EchelonCard(padding = false) {
+                r.ores.forEachIndexed { i, o ->
+                    if (i > 0) Hairline()
+                    ListRow(o.name, supporting = "Raw ${format(o.raw, Kind.Isk)} · compressed ${format(o.compressed, Kind.Isk)} · minerals ${format(o.refined, Kind.Isk)} per unit",
+                        trailing = { Column(horizontalAlignment = Alignment.End) { RollingNumber(o.perM3, kind = Kind.Isk, style = Echelon.type.num, color = c.text); Text(o.how, style = Echelon.type.label, color = c.textMuted) } }, supportingLines = 2)
+                }
+            }
+        }
+    }
+    item("ledger") {
+        CollapsibleSection("Last 30 days") {
+            EchelonCard {
+                LedgerBlock(me.name, r.ledgers.me)
+                r.mate?.let { Hairline(Modifier.padding(vertical = Spacing.sm)); LedgerBlock(it.name, r.ledgers.mate) }
+            }
+        }
+    }
+    r.mate?.let { m ->
+        item("mate") {
+            CollapsibleSection("${m.name}’s best spots", count = m.sites.size) {
+                val c = Echelon.colors
+                Text("${m.ship.name} · from ${m.start?.name ?: "?"}${if (m.usesYourStart) " (their location isn’t shared, so this uses yours)" else ""}", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                EchelonCard(padding = m.sites.isEmpty()) {
+                    if (m.sites.isEmpty()) Text("No belts in range.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                    m.sites.forEachIndexed { i, b ->
+                        if (i > 0) Hairline()
+                        ListRow(b.system.name, supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "here"} · ${b.ores.firstOrNull()?.name ?: ""}${if (b.kills > 0) " · ${b.kills} killed last hour" else ""}",
+                            leading = { SecurityBadge(b.system.sec) }, trailing = { IskHour(b.iskHour, c.text) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A belt's ISK per hour: the figure, its unit under it. */
+@Composable
+private fun IskHour(isk: Double, color: androidx.compose.ui.graphics.Color) {
+    Column(horizontalAlignment = Alignment.End) {
+        Text(short(isk), style = Echelon.type.num, color = color)
+        Text("ISK/h", style = Echelon.type.label, color = Echelon.colors.textMuted)
+    }
+}
+
+/** The best belt for the pilot, the ship it assumes, and where the wingmate does best. */
+@Composable
+private fun Verdict(ui: MineUi, r: MineResult, me: MinerPlan) {
     val c = Echelon.colors
     val best = me.sites.firstOrNull()
-    PrimaryPanel {
-        StatRow {
-            StatTile("m³/min", Math.round(me.ship.rate).toDouble(), Modifier.weight(1f), note = me.ship.name)
-            StatTile("Best ISK/h", null, Modifier.weight(1f), display = best?.let { short(it.iskHour) } ?: "—", note = best?.system?.name, tone = Tone.Ok)
-            StatTile("Belts", me.sites.size.toDouble(), Modifier.weight(1f), note = "within ${ui.settings.maxJumps} jumps")
+    PrimaryPanel(Modifier.fillMaxWidth(), compact = true) {
+        Text("Best belt", style = Echelon.type.overline, color = c.textMuted)
+        if (best == null) Text("No belts in range with these settings.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SecurityBadge(best.system.sec)
+            Text(best.system.name, Modifier.weight(1f), style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(horizontalAlignment = Alignment.End) {
+                Text(short(best.iskHour), style = Echelon.type.numStrip, color = c.ok)
+                Text("ISK/h", style = Echelon.type.label, color = c.textMuted)
+            }
         }
-        Text(buildString {
-            append("${me.ship.name}${if (me.ship.current) " (current ship)" else if (!me.ship.flyable) " (not trained yet)" else ""} · ${Math.round(me.ship.rate)} m³/min · ${"%,d".format(Math.round(me.ship.hold))} m³ hold. ")
-            if (!me.known) append("Connect ${me.name} to use real skills, ship and location. ")
-            append("Ranked by ISK per hour at the belt, lowered by recent kills, heavy traffic and travel over a 2-hour session.")
-        }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        best?.let { b ->
+            Text(listOfNotNull(if (b.jumps > 0) plural(b.jumps, "jump") else "you are here", b.ores.firstOrNull()?.name, if (b.kills > 0) "${b.kills} killed last hour" else "no kills").joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        }
+        Text("${me.ship.name}${if (me.ship.current) " (current ship)" else if (!me.ship.flyable) " (not trained yet)" else ""} · ${Math.round(me.ship.rate)} m³/min · ${"%,d".format(Math.round(me.ship.hold))} m³ hold",
+            style = Echelon.type.num, color = c.text)
+        if (!me.known) Text("Connect ${me.name} to use real skills, ship and location.", style = MaterialTheme.typography.bodySmall, color = c.warn)
         r.together?.let { t ->
             val mate = r.mate?.name ?: ui.pilot.wingmate.displayName
             Text(when (t.kind) {
                 "same" -> "You and $mate both do best at ${t.system?.name}. Mine together and share one hauler trip."
                 "apart" -> "$mate does best at ${t.system?.name}${t.jumps?.let { if (it == 0) " (right here)" else " (${plural(it, "jump")} from you)" } ?: ""}."
                 else -> "$mate has no belts in range right now."
-            }, style = MaterialTheme.typography.bodyMedium, color = c.text)
+            }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
+        Text("Ranked by ISK per hour at the belt, lowered by recent kills, heavy traffic and travel over a 2-hour session.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
     }
-    SectionHeader("Belts for ${me.name}", subtitle = "Best first. Tap a belt for its ores, risk and route.")
-    if (me.sites.isEmpty() && !r.priced) EmptyState("The trade hubs have no buy orders loaded, so ore can’t be valued. They come back with the next market update.", title = "No ore prices right now", icon = EchelonIcons.Search)
-    else if (me.sites.isEmpty()) EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
-        action = if (ui.settings.maxJumps < 10) ({ SecondaryButton("Search 10 jumps", { actions.settings(ui.settings.copy(maxJumps = 10)) }) }) else null)
-    else EchelonCard(padding = false) {
-        me.sites.forEachIndexed { i, b ->
-            if (i > 0) Hairline()
-            val open = ui.open == b.system.id
-            ListRow(
-                title = b.system.name,
-                supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "you are here"} · ${b.ores.firstOrNull()?.name ?: ""} · ${if (b.kills > 0) "${b.kills} killed last hour" else "no kills"}",
-                meta = listOfNotNull(if (b.lowsec) "Low-sec" else null, if (b.lowsecRoute) "Low-sec route" else null, if (b.crowd) "Busy" else null).joinToString(" · ").ifEmpty { null },
-                leading = { SecurityBadge(b.system.sec) },
-                trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.ok) },
-                onClick = { actions.open(if (open) null else b.system.id) }, supportingLines = 2,
-            )
-            AnimatedVisibility(open) {
-                Column(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    b.ores.firstOrNull()?.let { o -> Text("Mine ${o.name}: ${format(o.perM3, Kind.Isk)}/m³, best sold ${o.how}${o.at?.let { " at $it" } ?: if (o.how == "reprocessed") " as minerals" else ""}.", style = MaterialTheme.typography.bodyMedium, color = c.text) }
-                    KeyValueRow("Hold fills in", duration(me.ship.hold / (me.ship.rate / 60)))
-                    KeyValueRow("Belts", plural(b.belts, "belt"))
-                    KeyValueRow("Last hour", if (b.kills > 0) plural(b.kills, "ship") + " killed" else "No kills")
-                    KeyValueRow("Traffic", "${"%,d".format(b.traffic)} jumps/h${if (b.crowd) " · busy, belts may be stripped" else ""}")
-                    b.ores.forEach { o -> KeyValueRow(o.name, "${format(o.perM3, Kind.Isk)}/m³ · ${o.how}") }
-                    if (ui.canSend && b.jumps > 0) LinkButton("Set autopilot here", { actions.sendTo(b.system.id) })
-                }
-            }
-        }
-    }
-    ui.sent?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.textMuted) }
-    // Ships, ore values, ledger, the wingmate's spots.
-    SectionHeader("Compare ships", subtitle = "Two Miner I/II on the Venture, two Strip Miner I on barges, with ${me.name}’s skills${best?.let { "; ISK/h at ${it.system.name}" } ?: ""}")
-    EchelonCard(padding = false) {
-        r.ships.forEachIndexed { i, sh ->
-            if (i > 0) Hairline()
-            ListRow(sh.name + if (sh.current) " · current" else "", supporting = "${Math.round(sh.rate)} m³/min · ${"%,d".format(Math.round(sh.hold))} m³ hold",
-                meta = sh.needs?.let { "Train $it" }, trailing = { Text(sh.iskHour?.let { short(it) } ?: "—", style = Echelon.type.num, color = if (sh.flyable) c.text else c.textFaint) }, supportingLines = 2)
-        }
-    }
-    if (r.train.isNotEmpty()) EchelonCard {
-        Text("Train next", style = Echelon.type.label, color = c.textMuted)
-        r.train.forEach { t -> KeyValueRow("${t.name} ${ROMAN.getOrElse(t.level) { "${t.level}" }}", if (t.from > 0) "from ${ROMAN.getOrElse(t.from) { "${t.from}" }}" else "new"); Text(t.why, style = MaterialTheme.typography.bodySmall, color = c.textFaint) }
-    }
-    SectionHeader("What ore is worth", subtitle = "ISK per m³ after sales tax, into the best hub buy order")
-    EchelonCard(padding = false) {
-        r.ores.forEachIndexed { i, o ->
-            if (i > 0) Hairline()
-            ListRow(o.name, supporting = "Raw ${format(o.raw, Kind.Isk)} · compressed ${format(o.compressed, Kind.Isk)} · minerals ${format(o.refined, Kind.Isk)} per unit",
-                trailing = { Column(horizontalAlignment = Alignment.End) { RollingNumber(o.perM3, kind = Kind.Isk, style = Echelon.type.num, color = c.text); Text(o.how, style = Echelon.type.label, color = c.textMuted) } }, supportingLines = 2)
-        }
-    }
-    SectionHeader("Last 30 days")
-    EchelonCard {
-        LedgerBlock(me.name, r.ledgers.me)
-        r.mate?.let { Hairline(Modifier.padding(vertical = Spacing.sm)); LedgerBlock(it.name, r.ledgers.mate) }
-    }
-    r.mate?.let { m ->
-        SectionHeader("${m.name}’s best spots", subtitle = "${m.ship.name} · from ${m.start?.name ?: "?"}${if (m.usesYourStart) " (their location isn’t shared, so this uses yours)" else ""}")
-        EchelonCard(padding = m.sites.isEmpty()) {
-            if (m.sites.isEmpty()) Text("No belts in range.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-            m.sites.forEachIndexed { i, b ->
-                if (i > 0) Hairline()
-                ListRow(b.system.name, supporting = "${if (b.jumps > 0) plural(b.jumps, "jump") else "here"} · ${b.ores.firstOrNull()?.name ?: ""}${if (b.kills > 0) " · ${b.kills} killed last hour" else ""}",
-                    leading = { SecurityBadge(b.system.sec) }, trailing = { Text(short(b.iskHour), style = Echelon.type.num, color = c.text) }, supportingLines = 2)
-            }
-        }
+}
+
+/** A belt's ores, risk and route. */
+@Composable
+private fun BeltDetail(b: Belt, me: MinerPlan, ui: MineUi, actions: MineActions) {
+    val c = Echelon.colors
+    PlanDetailSheet(b.system.name, onDismiss = { actions.open(null) },
+        subtitle = "${if (b.jumps > 0) plural(b.jumps, "jump") else "You are here"} · ${short(b.iskHour)} ISK/h") {
+        b.ores.firstOrNull()?.let { o -> Text("Mine ${o.name}: ${format(o.perM3, Kind.Isk)}/m³, best sold ${o.how}${o.at?.let { " at $it" } ?: if (o.how == "reprocessed") " as minerals" else ""}.", style = MaterialTheme.typography.bodyMedium, color = c.text) }
+        KeyValueRow("Hold fills in", duration(me.ship.hold / (me.ship.rate / 60)))
+        KeyValueRow("Belts", plural(b.belts, "belt"))
+        KeyValueRow("Last hour", if (b.kills > 0) plural(b.kills, "ship") + " killed" else "No kills")
+        KeyValueRow("Traffic", "${"%,d".format(b.traffic)} jumps/h${if (b.crowd) " · busy, belts may be stripped" else ""}")
+        b.ores.forEach { o -> KeyValueRow(o.name, "${format(o.perM3, Kind.Isk)}/m³ · ${o.how}") }
+        if (ui.canSend && b.jumps > 0) LinkButton("Set autopilot here", { actions.sendTo(b.system.id) })
     }
 }
 

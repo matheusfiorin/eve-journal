@@ -2,6 +2,7 @@ package com.echelon.eve.fly.fitting
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,63 @@ class FittingEditTest {
         listOf(-1, 3, 99).forEach { i ->
             assertSame(fit, fit.withState(i, "offline")); assertSame(fit, fit.without(i)); assertSame(fit, fit.replaced(i, 2873)); assertSame(fit, fit.withCharge(i, null))
         }
+    }
+
+    @Test fun aPickedModuleGoesInWithItsPlacement() {
+        assertEquals(FitSpec(587, listOf(FitModule(12052, "mid", "active"))), FitSpec(587).withModule(12052, Placement("mid", "active")))
+        assertEquals(listOf(gun, ab, plate, FitModule(11293, "low", "online")), fit.withModule(11293, Placement("low", "online")).modules)
+    }
+
+    @Test fun anEmptySlotTakesOnlyAModuleOfItsRack() {
+        assertNull(rackNote("mid", Placement("mid", "active")))
+        assertEquals("That module goes in a mid slot.", rackNote("high", Placement("mid", "active")))
+        assertEquals("That module goes in a subsystem slot.", rackNote("low", Placement("sub", "online")))
+        assertEquals("That isn’t a module that can be fitted.", rackNote("high", null))
+    }
+
+    @Test fun dronesAreSetByTypeAndFoldIntoOneStack() {
+        val bay = FitSpec(587, drones = listOf(FitDrone(2486, 2), FitDrone(2488, 1), FitDrone(2486, 1, active = false)))
+        // Two stacks of one type fold into the first, where it stood.
+        assertEquals(listOf(FitDrone(2486, 5), FitDrone(2488, 1)), bay.withDrones(2486, 5).drones)
+        assertEquals(listOf(FitDrone(2488, 1)), bay.withDrones(2486, 0).drones)
+        assertSame(bay, bay.withDrones(9999, 0))
+        // Picking a drone again adds to what is there; a new one goes at the end.
+        assertEquals(listOf(FitDrone(2486, 4), FitDrone(2488, 1)), bay.plusDrones(2486).drones)
+        assertEquals(FitDrone(2454, 2), bay.plusDrones(2454, 2).drones.last())
+        // Sent into space or kept in the bay, a type is one stack too.
+        assertEquals(listOf(FitDrone(2486, 3, active = false), FitDrone(2488, 1)), bay.withDronesActive(2486, false).drones)
+        assertEquals(listOf(FitDrone(2486, 3), FitDrone(2488, 1)), bay.withDronesActive(2486, true).drones)
+        assertSame(bay, bay.withDronesActive(9999, true))
+        assertEquals(listOf(FitDrone(2486, 1)), FitSpec(587).plusDrones(2486).drones)
+    }
+
+    @Test fun aDroneCountChangesByAStepFromEveryStackOfItsType() {
+        // 2 more of a type the bay holds 3 of: one stack of 5, never a second stack nor a count of 2.
+        val three = FitSpec(587, drones = listOf(FitDrone(2486, 3, active = false)))
+        assertEquals(listOf(FitDrone(2486, 5, active = false)), three.plusDrones(2486, 2).drones)
+        // Split over two stacks the step still counts both, whichever the screen's numbers showed first.
+        val split = FitSpec(587, drones = listOf(FitDrone(2488, 1), FitDrone(2486, 2), FitDrone(2486, 1, active = false)))
+        assertEquals(listOf(FitDrone(2488, 1), FitDrone(2486, 4)), split.plusDrones(2486, 1).drones)
+        assertEquals(listOf(FitDrone(2488, 1), FitDrone(2486, 2)), split.plusDrones(2486, -1).drones)
+        assertEquals(listOf(FitDrone(2488, 1)), split.plusDrones(2486, -3).drones)
+    }
+
+    @Test fun theNumbersDronesShowOneRowPerType() {
+        val rows = listOf(DroneStats(2486, "Warrior I", qty = 2, flying = 2), DroneStats(2488, "Hobgoblin I", qty = 1, flying = 1), DroneStats(2486, "Warrior I", qty = 1, active = false))
+        assertEquals(listOf(DroneStats(2486, "Warrior I", qty = 3, flying = 2), DroneStats(2488, "Hobgoblin I", qty = 1, flying = 1)), rows.byType())
+        assertEquals(emptyList<DroneStats>(), emptyList<DroneStats>().byType())
+    }
+
+    @Test fun aPickedSubsystemTakesThePlaceOfTheOneOfItsGroup() {
+        // A Tengu with a defensive (group 954) and an offensive (956) subsystem; 957 is propulsion.
+        val tengu = FitSpec(29984, listOf(FitModule(45625, "sub", "online"), FitModule(45629, "sub", "online"), FitModule(2048, "low", "online")))
+        val groups = mapOf(45625L to 954, 45629L to 956, 45626L to 954, 45631L to 957)
+        val sub = Placement("sub", "online")
+        assertEquals(listOf(FitModule(45626, "sub", "online"), FitModule(45629, "sub", "online"), FitModule(2048, "low", "online")), tengu.withPicked(45626, sub, 954, groups).modules)
+        // A group not yet fitted takes a free slot, as does anything that isn't a subsystem.
+        assertEquals(FitModule(45631, "sub", "online"), tengu.withPicked(45631, sub, 957, groups).modules.last())
+        assertEquals(4, tengu.withPicked(2048, Placement("low", "online"), 954, groups).modules.size)
+        assertEquals(4, tengu.withPicked(45626, sub, null, groups).modules.size)
     }
 
     @Test fun statesCycleSkippingTheOnesAModuleCannotTake() {
