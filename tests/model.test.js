@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateBackup,mergeBackups,mergeSummary,editedAt,EXTRA_MAX,remaining,escapeHTML,filterEntries,trainingProgress,localDate,queueState,pilotRoles,pilotTitle,assetHoldings,compactNumber} from '../model.js';
+import {validateBackup,mergeBackups,mergeSummary,editedAt,EXTRA_MAX,remaining,escapeHTML,filterEntries,trainingProgress,localDate,queueState,pilotRoles,pilotTitle,assetHoldings,compactNumber,wingWorth,milestones} from '../model.js';
 const goal={id:'goal-1',title:'Fly a cruiser',pilot:'Both pilots',done:false};
 const entry={id:'entry-1',title:'First flight',pilot:'Pilot',date:'2026-10-30',body:'We made it home.'};
 test('backup validation keeps fields a newer build added to records and drops unrelated top-level data',()=>{
@@ -113,4 +113,42 @@ test('goals keep optional notes, an ISK target, the result and checklist steps, 
  assert.deepEqual(validateBackup({version:1,goals:[g],entries:[]}).goals[0],g);
  assert.deepEqual(validateBackup({version:1,goals:[{id:'g2',title:'Old',pilot:'A',done:true}],entries:[]}).goals[0],{id:'g2',title:'Old',pilot:'A',done:true},'old goals still load');
  for(const bad of [{target:'lots'},{result:Infinity},{steps:[{text:'',done:false}]},{steps:'x'},{notes:'x'.repeat(4001)}])assert.throws(()=>validateBackup({version:1,goals:[{...g,...bad}],entries:[]}),/Invalid goal/);
+});
+test('wing worth sums both pilots, names who is missing and groups the top 10 holdings by category',()=>{
+  const row=(type,value)=>({type,quantity:1,value});
+  const fiofka={name:'Fiofka',title:'Veteran Trader',worth:300e6,sp:20e6,holdings:[34,35,36,37,38,39,40,41,42,43,44,45].map((t,i)=>row(t,(12-i)*1e6))};
+  const decxus={name:'Decxus',title:null,worth:undefined,sp:5e6,holdings:[row(587,50e6),row(605,11.5e6),row(1,0.5e6)]};
+  const cat=new Map([[587,'Ship'],[605,'Ship'],[34,'Material'],[35,'Material']]);
+  const w=wingWorth([fiofka,decxus],t=>cat.get(t));
+  assert.equal(w.total,300e6,'an unknown worth adds nothing');
+  assert.equal(w.sp,25e6);
+  assert.deepEqual(w.missing,['Decxus']);
+  assert.deepEqual(w.pilots,[{name:'Fiofka',title:'Veteran Trader',worth:300e6,sp:20e6},{name:'Decxus',title:null,worth:undefined,sp:5e6}]);
+  const rows=w.groups.flatMap(g=>g.rows);
+  assert.equal(rows.length,10,'top 10 overall');
+  assert.deepEqual(w.groups.map(g=>g.cat),['Ship','Material','Other'],'categories in the order they first appear, unknown ones as Other');
+  assert.deepEqual(w.groups[0].rows.map(r=>[r.type,r.owner]),[[587,'Decxus'],[605,'Decxus']]);
+  assert.deepEqual(rows.map(r=>r.value).sort((a,b)=>b-a),[50e6,12e6,11.5e6,11e6,10e6,9e6,8e6,7e6,6e6,5e6],'the 10 most valuable across both pilots');
+  for(const g of w.groups)assert.deepEqual(g.rows.map(r=>r.value),g.rows.map(r=>r.value).sort((a,b)=>b-a),`${g.cat} rows by value`);
+  assert.ok(!rows.some(r=>r.type===1),'the 0.5M row is cut');
+  // A pilot's own top 10 is taken by value even when the rows arrive unsorted.
+  const shuffled=wingWorth([{...fiofka,holdings:[...fiofka.holdings].reverse()}]);
+  assert.deepEqual(shuffled.groups,[{cat:'Other',rows:fiofka.holdings.slice(0,10).map(r=>({...r,owner:'Fiofka'}))}]);
+  assert.deepEqual(wingWorth([]),{total:0,sp:0,missing:[],groups:[],pilots:[]});
+  assert.deepEqual(wingWorth([{name:'Fiofka',worth:null,holdings:null}]).missing,['Fiofka'],'null from JSON counts as unknown');
+});
+test('milestones: the wing worth mark, each pilot\'s SP mark and first three level-V skills, the last four goals done',()=>{
+  const skillName=id=>({3300:'Gunnery',3327:'Spaceship Command',3380:'Industry',3386:'Mining'}[id]);
+  const goals=['A','B','C','D','E'].map((title,i)=>({title,done:i!==2})).concat({title:'F',done:false});
+  const ms=milestones({pilots:[{name:'Fiofka',sp:21e6,fives:[3300,3327,3380,3386]},{name:'Decxus',sp:4e5,fives:[]}],skillName,worth:260e6,goals});
+  assert.deepEqual(ms,[
+    {who:'wing',text:'The wing passed 250M ISK.'},
+    {who:'fiofka',pilot:'Fiofka',text:'Fiofka reached 20.0M skill points.'},
+    {who:'fiofka',pilot:'Fiofka',text:'Fiofka trained Gunnery V.'},
+    {who:'fiofka',pilot:'Fiofka',text:'Fiofka trained Spaceship Command V.'},
+    {who:'fiofka',pilot:'Fiofka',text:'Fiofka trained Industry V.'},
+    {who:'wing',text:'Goal done: E.'},{who:'wing',text:'Goal done: D.'},{who:'wing',text:'Goal done: B.'},{who:'wing',text:'Goal done: A.'}]);
+  assert.deepEqual(milestones({pilots:[{name:'Decxus',sp:5e5}],worth:9e6}),[{who:'decxus',pilot:'Decxus',text:'Decxus reached 500k skill points.'}],'under 10M ISK the wing has no mark');
+  assert.deepEqual(milestones({pilots:[{name:'Decxus'}],worth:undefined}),[],'unknown SP and worth give nothing');
+  assert.deepEqual(milestones(),[]);
 });

@@ -1,7 +1,7 @@
 // Where a website link opens in the Android app. The website's rows name a page with `go` ('training', 'mining', …);
 // the app opens a screen with {destination, key, arg}: destination is a tab (Destination's enum name), key a
-// sub-screen registered on it. One table for every adapter that hands the app rows to open (Next up now, the Crew
-// map next), so a moved screen changes here only.
+// sub-screen registered on it, by its canonical key (Pilot's skills, not the old Fly alias). Next up reads it; the Crew
+// map (crew.js TABS, resolved in Kotlin by crewTarget) can move onto it later so a moved screen changes in one place.
 export const ROUTES = {
   training:    {destination:'Pilot', key:'skills'},
   'earn/jobs': {destination:'Pilot', key:'jobs'},

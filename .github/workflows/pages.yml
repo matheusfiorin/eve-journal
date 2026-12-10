@@ -13,7 +13,8 @@ concurrency:
 jobs:
   verify:
     name: Check application and data protection
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps asks apt for font packages that Ubuntu 26.04 runners don't have, so the browser install fails there.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -87,7 +88,7 @@ jobs:
           BACKEND_URL: ${{ needs.deploy-backend.outputs.url }}
         run: node scripts/configure-frontend.mjs
       - name: Prepare public application files
-        run: mkdir _site && cp index.html app.js model.js nextup.js fit.js orders.js market.js industry.js blueprints.js colonies.js standings.js mining.js exploration.js hauling.js sell.js jobs.js capabilities.js map.js mapoverlay.js mapview.js route.js storage.js backend.js config.json manifest.webmanifest _site/ && cp -r ui styles icons _site/
+        run: mkdir _site && cp index.html app.js model.js nextup.js fit.js orders.js market.js industry.js blueprints.js colonies.js standings.js mining.js exploration.js hauling.js sell.js jobs.js capabilities.js opportunities.js map.js mapoverlay.js mapview.js route.js storage.js backend.js config.json manifest.webmanifest _site/ && cp -r ui styles icons _site/
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: _site
@@ -99,7 +100,8 @@ jobs:
     needs: [deploy, deploy-backend]
     env:
       EVE_BACKEND_URL: ${{ needs.deploy-backend.outputs.url }}
-    runs-on: ubuntu-latest
+    # Pinned for the same reason as the verify job (Playwright --with-deps on Ubuntu 26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
