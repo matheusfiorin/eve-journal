@@ -83,11 +83,11 @@ data class TradeSettings(val from: Long = 30000142, val maxJumps: Int = 5, val c
 
 data class TradeUi(
     val pilotName: String, val settings: TradeSettings, val starts: List<Pair<Long, String>>, val result: TradeResult? = null, val problem: String? = null,
-    val open: Int? = null, val canSend: Boolean = false, val sent: String? = null, val names: Map<Long, String> = emptyMap(), val regions: Int = 0,
+    val open: String? = null, val canSend: Boolean = false, val sent: String? = null, val names: Map<Long, String> = emptyMap(), val regions: Int = 0,
     val orders: OrdersState? = null,
 )
 
-class TradeActions(val settings: (TradeSettings) -> Unit = {}, val open: (Int?) -> Unit = {}, val send: (List<Long>) -> Unit = {}, val retry: () -> Unit = {})
+class TradeActions(val settings: (TradeSettings) -> Unit = {}, val open: (String?) -> Unit = {}, val send: (List<Long>) -> Unit = {}, val retry: () -> Unit = {})
 
 private val LISTS = listOf("haul" to "Haul & flip", "spread" to "Station spreads", "build" to "Build")
 private val SORTS = mapOf(
@@ -103,6 +103,13 @@ private fun jumpsText(j: Int?) = when (j) { null -> "—"; 0 -> "here"; else -> 
 internal fun sortedHauls(list: List<Haul>, sort: String) = when (sort) { "profit" -> list.sortedByDescending { it.profit }; "invest" -> list.sortedBy { it.invest }; "jumps" -> list.sortedBy { it.toA + it.ab }; else -> list }
 internal fun sortedSpreads(list: List<Spread>, sort: String) = when (sort) { "margin" -> list.sortedByDescending { it.margin }; "daily" -> list.sortedByDescending { it.daily }; "jumps" -> list.sortedBy { it.jumps ?: 999 }; else -> list }
 internal fun sortedBuilds(list: List<BuildMargin>, sort: String) = when (sort) { "profit" -> list.sortedByDescending { it.profit }; "margin" -> list.sortedByDescending { it.margin }; "materials" -> list.sortedBy { it.materials }; else -> list }
+
+/** Which row is open, by what the row is (item and stations) rather than where it sits, so sorting or a new scan keeps it. */
+internal val Haul.key get() = "haul:$type:${from.loc}:${to.loc}"
+internal val Spread.key get() = "spread:$type:${at.loc}"
+internal val BuildMargin.key get() = "build:$type:${at.loc}"
+/** Whether a row with [key] is still in the answer; an open row that is gone is closed. */
+internal fun TradeResult.hasRow(key: String) = hauls.any { it.key == key } || spreads.any { it.key == key } || builds.any { it.key == key }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -186,8 +193,8 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                     ListRow(name(h.type, h.name), supporting = "${h.from.systemName} ${jumpsText(h.toA)} → ${h.to.systemName} +${h.ab} j · ${"%,d".format(h.units)} units",
                         meta = "Invest ${short(h.invest)} · +${short(h.profit)}${if (h.whole) " · whole budget" else ""}",
                         trailing = { Column(horizontalAlignment = Alignment.End) { Text(short(h.perJump), style = Echelon.type.num, color = c.ok); Text("ISK/jump", style = Echelon.type.label, color = c.textMuted) } },
-                        onClick = { actions.open(if (ui.open == i) null else i) })
-                    AnimatedVisibility(ui.open == i) {
+                        onClick = { actions.open(if (ui.open == h.key) null else h.key) })
+                    AnimatedVisibility(ui.open == h.key) {
                         Detail {
                             KeyValueRow("Cargo", "${"%,d".format(h.units)} units · ${"%,d".format(Math.round(h.m3))} m³")
                             Fact("Buy", "${format(h.from.price, Kind.Isk)} each · ${h.from.station}")
@@ -208,8 +215,8 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                     if (i > 0) Hairline()
                     ListRow(name(t.type, t.name), supporting = "${t.at.systemName} ${jumpsText(t.jumps)} · ${short(t.buy)} → ${short(t.sell)} · ${pct(t.margin)} margin",
                         trailing = { Column(horizontalAlignment = Alignment.End) { Text("~${short(t.daily)}", style = Echelon.type.num, color = c.ok); Text("per day", style = Echelon.type.label, color = c.textMuted) } },
-                        onClick = { actions.open(if (ui.open == i) null else i) })
-                    AnimatedVisibility(ui.open == i) {
+                        onClick = { actions.open(if (ui.open == t.key) null else t.key) })
+                    AnimatedVisibility(ui.open == t.key) {
                         Detail {
                             Fact("Station", t.at.station)
                             KeyValueRow("Top bid", format(t.buy, Kind.Isk)); KeyValueRow("Lowest ask", format(t.sell, Kind.Isk))
@@ -232,8 +239,8 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
                         ListRow(name(b.type, b.name), supporting = "${pct(b.margin)} margin · sells at ${b.at.systemName}${b.jumps?.let { " ${jumpsText(it)}" } ?: ""}",
                             meta = "Materials ${short(b.materials)} · job ${short(b.job)}",
                             trailing = { Text("${if (b.profit > 0) "+" else ""}${short(b.profit)}", style = Echelon.type.num, color = if (b.profit > 0) c.ok else c.danger) },
-                            onClick = { actions.open(if (ui.open == i) null else i) })
-                        AnimatedVisibility(ui.open == i) {
+                            onClick = { actions.open(if (ui.open == b.key) null else b.key) })
+                        AnimatedVisibility(ui.open == b.key) {
                             Detail {
                                 KeyValueRow("Materials", format(b.materials, Kind.Isk)); KeyValueRow("Job cost", format(b.job, Kind.Isk)); KeyValueRow("Revenue", format(b.revenue, Kind.Isk))
                                 Fact("Sells at", b.at.station); KeyValueRow("Sold per day", "%,d".format(Math.round(b.daily)))

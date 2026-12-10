@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -472,6 +473,13 @@ private fun DrawScope.drawBurst(centre: Offset, r: Float, p: Float, color: Color
     }
 }
 
+/**
+ * What the Remove dialog asks, as (title, body): "Remove ‘Gas site’?" and, for a shared timer, that the wingmate loses it too.
+ * There is no undo (the store and the room have no restore), so the dialog is the safety.
+ */
+internal fun removePrompt(t: WingTimer): Pair<String, String> =
+    "Remove ‘${t.label.ifBlank { TimerKind.of(t.kind).title }}’?" to if (t.shared) "It is removed for your wingmate too." else "It is only on your devices. This can’t be undone."
+
 /** The opened ring's controls: the full title, and for your own timers pause/resume, restart, move, share and remove. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -480,6 +488,19 @@ private fun TimerControls(t: WingTimer, pilot: Pilot, now: Long, actions: TimerA
     val mine = t.ownedBy(pilot)
     val done = t.done(now)
     var editWarn by remember(t.id) { mutableStateOf(false) }
+    // Removing is one tap away from Share and Move, and a shared timer goes for the wingmate too, so it asks first.
+    var removing by remember(t.id) { mutableStateOf(false) }
+    if (removing && mine) {
+        val (title, body) = removePrompt(t)
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = { LinkButton("Remove", { removing = false; actions.remove(t.id) }, tone = Tone.Danger) },
+            dismissButton = { LinkButton("Keep it", { removing = false }, tone = Tone.Neutral) },
+            containerColor = c.surface2, titleContentColor = c.text, textContentColor = c.textMuted,
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(RoundedCornerShape(6.dp)).background(c.surface2).padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(ownerColor(t)))
@@ -505,7 +526,7 @@ private fun TimerControls(t: WingTimer, pilot: Pilot, now: Long, actions: TimerA
             if (!done) LinkButton(if (editWarn) "Done" else "Warnings", { editWarn = !editWarn }, tone = Tone.Neutral)
             LinkButton("Move", { onMove(t) }, tone = Tone.Neutral)
             LinkButton(if (t.shared) "Unshare" else "Share", { actions.share(t.id, !t.shared) }, tone = Tone.Neutral)
-            LinkButton("Remove", { actions.remove(t.id) }, tone = Tone.Danger)
+            LinkButton("Remove", { removing = true }, tone = Tone.Danger)
         }
     }
 }

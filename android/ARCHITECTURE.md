@@ -59,7 +59,14 @@ object FlyFeature : Feature {
 
 - The hub (`nav/Hub.kt`) lists a destination's entries sorted by `order`; a tap opens `SubRoute(destination, key, arg)`.
 - `ScreenContext` gives a screen the flying `pilot`, its `arg`, `open(destination, key, arg)` for any other registered
-  screen (also across destinations), and `back()`.
+  screen (also across destinations: a screen of another tab opens in that tab), and `back()`.
+- Routes (`nav/Routes.kt`): a screen is also reached by a string, `"Destination/key[/arg]"` (`MainActivity.open(context,
+  "Fly/mail/<id>")` from notifications, widgets and picture-in-picture). `Routes.parse`/`Routes.format` are the one
+  reader and writer, and `registry.resolve(...)` the one lookup: the screen registered under that key, else the one that
+  lists the route in `SubScreen(aliases = listOf("Fly/wallet"))`. An alias may not be a registered screen's route nor
+  belong to two screens (the registry fails to build). A route from outside the app opens in its tab, so Back goes to
+  that tab's hub. Moving a screen: keep its old route as an alias; `RouteCompatTest` checks every route in
+  `src/test/resources/routes-v1.txt` (append-only) still opens a screen, and that every registered screen is listed.
 - The shell draws the top bar, the back bar with your title, the bottom bar and the insets. Your `content` fills the
   rest; make it scrollable yourself, and leave `contentPadding`-style bottom space for the gesture bar if you draw to
   the edge.
@@ -167,7 +174,7 @@ type ids are in `android/FLY_TIMERS.md`.
   low/null), the next timer, the wingmate, and one-tap calls and timers. `CockpitLive` polls location; the same screen
   runs as `CockpitActivity` (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app
   on a screen through `MainActivity.open(context, "Destination/key")` (`EXTRA_OPEN`, handled by
-  `EchelonShell(openOnStart)`).
+  `EchelonShell(openOnStart)`, which opens it in its tab). Timer notifications open `Fly/cockpit`.
 - Follow mode: sending or sharing an Explore loop or a haul route calls `wingServices.follow(route)`, so (with status
   sharing on) the wingmate sees this pilot's destination and can set their own autopilot to it.
 - Fit and jobs reuse the web's `fit.js` and `jobs.js` through the bridge (`fit.groups`, `fit.eft`, `jobs.wing`). Encode

@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -58,6 +57,7 @@ import com.echelon.eve.ui.theme.EchelonTheme
 import com.echelon.eve.ui.theme.PilotColors
 import com.echelon.eve.ui.theme.Spacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 
 /** Which bottom-bar destination a back stack entry belongs to (a sub-screen belongs to its parent). */
@@ -86,7 +86,10 @@ fun EchelonShell(
     start: Any = PlanRoute,
     nav: NavHostController = rememberNavController(),
     zone: ZoneId = ZoneId.systemDefault(),
-    /** A sub-screen to open once ("Fly/cockpit"), from a widget, tile or notification; [onOpened] clears it. */
+    /**
+     * A route to open once ("Fly/cockpit", Routes.parse of MainActivity.EXTRA_OPEN), from a widget, picture-in-picture or
+     * a notification; resolved through the registry and opened in its own tab. [onOpened] clears it.
+     */
     openOnStart: SubRoute? = null,
     onOpened: () -> Unit = {},
 ) {
@@ -98,21 +101,20 @@ fun EchelonShell(
             val inSettings = entry?.destination?.hasRoute(SettingsRoute::class) == true
             val current = destinationOf(entry) ?: if (entry == null && !inSettings) Destination.entries.firstOrNull { it.route() == start } else null
             val motion = NavMotion(Echelon.reduceMotion)
-            val open = { d: Destination, key: String, arg: String? -> nav.navigate(SubRoute(d.name, key, arg)) }
-            androidx.compose.runtime.LaunchedEffect(openOnStart) { openOnStart?.let { nav.navigate(it) { launchSingleTop = true }; onOpened() } }
+            // Every route goes through the resolver (nav/Routes.kt): aliases of moved screens, and a screen of another tab opens in its tab.
+            val open = { d: Destination, key: String, arg: String? -> nav.openScreen(registry, d, key, arg) }
+            // From a widget, picture-in-picture or a notification: the screen's tab first, so Back leads to that tab's hub.
+            // On a cold start the NavHost (inside the Scaffold's content, composed at layout) may not have set its graph when
+            // this runs: wait for its first back stack entry before navigating.
+            androidx.compose.runtime.LaunchedEffect(openOnStart) { openOnStart?.let { nav.currentBackStackEntryFlow.first(); nav.openFromOutside(registry, it); onOpened() } }
             Scaffold(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0),
                 topBar = { if (!inSettings) TopBar(state, actions, onSettings = { nav.navigate(SettingsRoute) { launchSingleTop = true } }, zone = zone,
                     wing = { com.echelon.eve.wing.WingStatusIndicator(onClick = { open(Destination.Fly, "wing", null) }) }) },
                 bottomBar = {
-                    if (!inSettings) BottomBar(current, onSelect = { d ->
-                        nav.navigate(d.route()) {
-                            // Each tab keeps its own back stack: leaving saves it, coming back restores it.
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true; restoreState = true
-                        }
-                    })
+                    // Each tab keeps its own back stack: leaving saves it, coming back restores it.
+                    if (!inSettings) BottomBar(current, onSelect = { d -> nav.selectTab(d) })
                 },
             ) { padding ->
                 SharedElementsRoot {
@@ -137,8 +139,10 @@ fun EchelonShell(
                         }
                         composable<SubRoute> { e ->
                             val r = e.toRoute<SubRoute>()
-                            val d = runCatching { Destination.valueOf(r.destination) }.getOrDefault(Destination.Plan)
-                            ProvideNavScope(this) { SubScreenHost(d, registry.find(d, r.key), ScreenContext(state.selected, r.arg, open) { nav.popBackStack() }, padding) }
+                            // Resolved again here: a saved back stack may hold a route that is now an alias.
+                            val target = registry.resolve(r)
+                            val d = target?.destination ?: runCatching { Destination.valueOf(r.destination) }.getOrDefault(Destination.Plan)
+                            ProvideNavScope(this) { SubScreenHost(d, target?.screen, ScreenContext(state.selected, r.arg, open) { nav.popBackStack() }, padding) }
                         }
                         composable<SettingsRoute> { ProvideNavScope(this) { StaggerRoot("settings") { SettingsScreen(state, actions, onBack = { nav.popBackStack() }) } } }
                         registry.features.forEach { it.graph(this, nav) }
