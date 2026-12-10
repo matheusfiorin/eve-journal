@@ -452,7 +452,7 @@ fun TimerRing(t: WingTimer, pilot: Pilot, now: Long, selected: Boolean, onClick:
                 if (burst.value < 1f) drawBurst(centre, r, burst.value, if (warnTimer) c.danger else c.ok, rays = if (warnTimer) 18 else 10, reach = if (warnTimer) 1.6f else 1f)
                 if (pulse.value < 1f) drawCircle(c.warn.copy(alpha = (1f - pulse.value) * .85f), r * (1f + .45f * pulse.value), centre, style = Stroke((1f - pulse.value) * 5.dp.toPx() + 1f))
             }
-            if (done && warnTimer) Text("WARP OUT", style = Echelon.type.chip.copy(color = c.danger), maxLines = 1)
+            if (done && warnTimer) Text("Warp out", style = Echelon.type.chip.copy(color = c.danger), maxLines = 1)
             else if (done) Icon(EchelonIcons.Check, null, Modifier.size(26.dp), tint = c.ok)
             else RollingText(text, Echelon.type.num.copy(fontSize = if (text.length > 5) Echelon.type.numSmall.fontSize else Echelon.type.num.fontSize, color = if (paused) c.textMuted else if (t.remaining(now) <= MIN) c.warn else c.text))
         }

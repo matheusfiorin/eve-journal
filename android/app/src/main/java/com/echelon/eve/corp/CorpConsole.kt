@@ -37,8 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.theme.Durations
 import com.echelon.eve.ui.theme.Easings
@@ -161,7 +159,7 @@ fun HealthRing(count: HealthCount, label: String, modifier: Modifier = Modifier,
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val small = size < 84.dp
             com.echelon.eve.ui.motion.AnimatedNumber(count.total.toDouble(), style = if (small) Echelon.type.num else Echelon.type.numLarge, color = c.text)
-            if (!small) Text(label, style = Echelon.type.overline.copy(fontSize = 9.sp, letterSpacing = .08.em), color = c.textMuted)
+            if (!small) Text(label, style = Echelon.type.overline, color = c.textMuted)
         }
     }
 }
