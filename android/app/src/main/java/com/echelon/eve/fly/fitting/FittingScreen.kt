@@ -367,7 +367,7 @@ internal fun ModuleOptions(
                 charges.forEachIndexed { i, ch ->
                     if (i > 0) Hairline()
                     val loaded = ch.type == m.charge?.type
-                    ListRow(ch.name, leading = { TypeIcon(ch.type, size = 32.dp) }, trailing = if (loaded) ({ Tag("Loaded", tone = Tone.Accent) }) else null,
+                    ListRow(ch.name, leading = { TypeIcon(ch.type, size = 32.dp, name = ch.name) }, trailing = if (loaded) ({ Tag("Loaded", tone = Tone.Accent) }) else null,
                         onClick = if (loaded || open.busy) null else ({ onCharge(ch.type) }))
                 }
             }
@@ -449,7 +449,7 @@ internal fun PickerContent(p: PickerUi, edit: FitEditActions, modifier: Modifier
                     hits.isEmpty() -> Text("Nothing by that name in what has been read. Open a group first, or type the full name.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                     else -> PickList(hits) { h ->
                         if (h.kind == HitKind.Group) ListRow(h.name, supporting = "Group", onClick = { edit.onGroup(h.id.toInt(), h.name) })
-                        else ListRow(h.name, supporting = h.context, leading = { TypeIcon(h.id, size = 32.dp) }, onClick = { pick(h.id, h.name) })
+                        else ListRow(h.name, supporting = h.context, leading = { TypeIcon(h.id, size = 32.dp, name = h.name) }, onClick = { pick(h.id, h.name) })
                     }
                 }
             }
@@ -459,7 +459,7 @@ internal fun PickerContent(p: PickerUi, edit: FitEditActions, modifier: Modifier
                 when {
                     items == null -> SkeletonRows(rows = 4, label = "Reading the group…")
                     items.isEmpty() -> Text("This group has nothing EVE lists.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-                    else -> PickList(items) { t -> ListRow(t.name, leading = { TypeIcon(t.id, size = 32.dp) }, onClick = { pick(t.id, t.name) }) }
+                    else -> PickList(items) { t -> ListRow(t.name, leading = { TypeIcon(t.id, size = 32.dp, name = t.name) }, onClick = { pick(t.id, t.name) }) }
                 }
             }
             groups == null -> SkeletonRows(rows = 6, label = "Reading EVE’s groups…")
