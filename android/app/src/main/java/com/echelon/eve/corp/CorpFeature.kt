@@ -26,23 +26,28 @@ import kotlinx.coroutines.launch
 object CorpFeature : Feature {
     override val destination = Destination.Corp
     override fun install(registry: FeatureRegistry) {
-        // The overview leads the hub: its card is the console in miniature (mark, treasury, health rings); a tap opens the full one.
+        // The overview leads the hub: its card is the console in miniature (mark, treasury, health rings); a tap opens the
+        // full one. The rest are rows in two sections: what needs fuel and defending, then the corporation's books.
         registry.register(destination, SubScreen("overview", "Overview", "Health, fuel and treasury at a glance", EchelonIcons.Gauge, 0,
             card = { ctx, onOpen -> OverviewCardRoute(ctx, onOpen) }) { OverviewRoute(it) })
         // Starbases and structures take an item id as their argument (a notification's deep link, a tap in the fuel bay): it scrolls to and lights that one.
-        registry.register(destination, SubScreen("starbases", "Starbases", "Fuel, strontium and reinforcement", EchelonIcons.Alert, 10) { ctx -> CorpRoute(ctx) { load, names, now, retry -> StarbasesScreen(load, names, now, retry, focus = ctx.arg?.toLongOrNull()) } })
-        registry.register(destination, SubScreen("structures", "Structures", "Fuel expiry, services and state", EchelonIcons.Corp, 20) { ctx -> CorpRoute(ctx) { load, names, now, retry -> StructuresScreen(load, names, now, retry, focus = ctx.arg?.toLongOrNull()) } })
-        registry.register(destination, SubScreen("refuel", "Refuel planner", "Blocks, cargo and a shopping list for 7, 14 or 30 days", EchelonIcons.Timer, 25) { RefuelRoute(it) })
-        registry.register(destination, SubScreen("wallet", "Wallet", "Corporation wallet divisions", EchelonIcons.Corp, 30) { CorpRoute(it) { load, _, now, retry -> WalletScreen(load, now, retry) } })
-        registry.register(destination, SubScreen("members", "Members", "Who is in the corporation", EchelonIcons.Wing, 40) { CorpRoute(it) { load, _, now, retry -> MembersScreen(load, now, retry) } })
-        registry.register(destination, SubScreen("industry", "Corp jobs", "Corporation industry jobs", EchelonIcons.Check, 50) { CorpRoute(it) { load, names, now, retry -> CorpJobsScreen(load, names, now, retry) } })
-        registry.register(destination, SubScreen("customs", "Customs offices", "Planetary customs offices", EchelonIcons.Route, 60) { CorpRoute(it) { load, names, now, retry -> CustomsScreen(load, names, now, retry) } })
-        registry.register(destination, SubScreen("assets", "Assets", "Personal and corp assets by location", EchelonIcons.Search, 70) { AssetsRoute(it) })
+        registry.register(destination, SubScreen("starbases", "Starbases", "Fuel, strontium and reinforcement", EchelonIcons.Alert, 10, section = TOWERS) { ctx -> CorpRoute(ctx) { load, names, now, retry -> StarbasesScreen(load, names, now, retry, focus = ctx.arg?.toLongOrNull()) } })
+        registry.register(destination, SubScreen("structures", "Structures", "Fuel expiry, services and state", EchelonIcons.Corp, 20, section = TOWERS) { ctx -> CorpRoute(ctx) { load, names, now, retry -> StructuresScreen(load, names, now, retry, focus = ctx.arg?.toLongOrNull()) } })
+        registry.register(destination, SubScreen("refuel", "Refuel planner", "Blocks, cargo and a shopping list for 7, 14 or 30 days", EchelonIcons.Timer, 25, section = TOWERS) { RefuelRoute(it) })
+        registry.register(destination, SubScreen("wallet", "Wallet", "Corporation wallet divisions", EchelonIcons.Corp, 30, section = CORPORATION) { CorpRoute(it) { load, _, now, retry -> WalletScreen(load, now, retry) } })
+        registry.register(destination, SubScreen("members", "Members", "Who is in the corporation", EchelonIcons.Wing, 40, section = CORPORATION) { CorpRoute(it) { load, _, now, retry -> MembersScreen(load, now, retry) } })
+        registry.register(destination, SubScreen("industry", "Corp jobs", "Corporation industry jobs", EchelonIcons.Check, 50, section = CORPORATION) { CorpRoute(it) { load, names, now, retry -> CorpJobsScreen(load, names, now, retry) } })
+        registry.register(destination, SubScreen("customs", "Customs offices", "Planetary customs offices", EchelonIcons.Route, 60, section = CORPORATION) { CorpRoute(it) { load, names, now, retry -> CustomsScreen(load, names, now, retry) } })
+        registry.register(destination, SubScreen("assets", "Assets", "Personal and corp assets by location", EchelonIcons.Search, 70, section = CORPORATION) { AssetsRoute(it) })
     }
 
     /** The hourly alert job: unique work, so every app start keeps the one schedule (see CorpAlertWork.kt). */
     override fun start(container: AppContainer) { runCatching { CorpAlertScheduler.schedule(container.app) } }
 }
+
+// The Corp hub's sections (nav.SubScreen.section), in the order of their first rows.
+private const val TOWERS = "Towers and structures"
+private const val CORPORATION = "Corporation"
 
 @Composable
 private fun OverviewCardRoute(ctx: ScreenContext, onOpen: () -> Unit) {

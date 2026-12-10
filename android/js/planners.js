@@ -15,12 +15,14 @@ import * as sell from '../../sell.js';
 import * as fit from '../../fit.js';
 import * as jobs from '../../jobs.js';
 import * as orderRules from '../../orders.js';
+import * as planets from '../../colonies.js';
 import * as planExplore from './plan/explore.js';
 import * as planHaul from './plan/haul.js';
 import * as planMine from './plan/mine.js';
 import * as planBuild from './plan/build.js';
 import * as planTrade from './plan/trade.js';
 import * as planSell from './plan/sell.js';
+import * as planMap from './plan/map.js';
 
 // The gate map is about 1 MB: it is loaded once with universe.load and kept, with its graph.
 let universe = null, g = null, meta = null, orders = null, rawRegions = [];
@@ -53,16 +55,20 @@ const api = {
   'fit.eft': ({ship, title, items, names = {}, charges = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
   // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
+  // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
+  // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+  'planets.colonies': ({planets:list = [], now = Date.now(), volumes = {}}) => planets.colonies(list, now, id => volumes[id]),
   ...planExplore.api(ctx),
   ...planHaul.api(ctx),
   ...planMine.api(ctx),
   ...planBuild.api(ctx),
   ...planTrade.api(ctx),
   ...planSell.api(ctx),
+  ...planMap.api(ctx),
 };
 
 // Every planner module stays reachable for the Plan agent's adapters, and keeps esbuild from dropping it.
-const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules};
+const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules, planets};
 
 globalThis.EchelonPlanners = {
   version: 1,
