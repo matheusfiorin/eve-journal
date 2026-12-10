@@ -34,7 +34,7 @@ import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 
 /**
- * Settings, "Pilot alerts": one switch per kind. Stateful wrapper over [PilotAlertSettingsCard]; the Settings screen
+ * Settings, "Pilot alerts": one switch per kind, mail and calendar first, then colony extractors. Stateful wrapper over [PilotAlertSettingsCard]; the Settings screen
  * calls this one line. Turning a kind on asks for the notification permission on Android 13+.
  */
 @Composable
@@ -43,31 +43,48 @@ fun PilotAlertSettingsSection() {
     val inspecting = androidx.compose.ui.platform.LocalInspectionMode.current
     val prefs = remember { if (inspecting) InMemoryPilotAlertPrefs() else SharedPilotAlertPrefs(context) }
     var on by remember { mutableStateOf(InboxAlertKind.entries.associateWith { prefs.enabled(it) }) }
+    var extractor by remember { mutableStateOf(ExtractorAlertKind.entries.associateWith { prefs.enabled(it) }) }
     // No activity (previews, screenshots) means no permission launcher; the inspection flag never changes within a composition.
     val ask = if (inspecting) null else rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val haptics = rememberHaptics()
     SectionHeader("Pilot alerts", subtitle = "Checked every hour, with a network, even when the app is closed. Only on the phone the pilot signed in on: your wingmate never gets them.")
-    PilotAlertSettingsCard(on) { kind, value ->
-        on = on + (kind to value); prefs.setEnabled(kind, value); haptics.select()
+    fun askIfNeeded(value: Boolean) {
+        haptics.select()
         if (value && android.os.Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) ask?.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    PilotAlertSettingsCard(on, { kind, value -> on = on + (kind to value); prefs.setEnabled(kind, value); askIfNeeded(value) },
+        extractor, { kind, value -> extractor = extractor + (kind to value); prefs.setEnabled(kind, value); askIfNeeded(value) })
+}
+
+/** The pilot's alert switches: mail and calendar ([InboxAlertKind]), then colony extractors ([ExtractorAlertKind]). */
+@Composable
+fun PilotAlertSettingsCard(
+    on: Map<InboxAlertKind, Boolean>,
+    onSet: (InboxAlertKind, Boolean) -> Unit,
+    extractor: Map<ExtractorAlertKind, Boolean> = emptyMap(),
+    onExtractor: (ExtractorAlertKind, Boolean) -> Unit = { _, _ -> },
+) {
+    EchelonCard(padding = false) {
+        InboxAlertKind.entries.forEachIndexed { i, kind ->
+            if (i > 0) Hairline()
+            AlertSwitch(kind.label, kind.summary, on[kind] ?: true) { onSet(kind, it) }
+        }
+        ExtractorAlertKind.entries.filter { it in extractor }.forEach { kind ->
+            Hairline()
+            AlertSwitch(kind.label, kind.summary, extractor[kind] ?: kind.onByDefault) { onExtractor(kind, it) }
+        }
     }
 }
 
 @Composable
-fun PilotAlertSettingsCard(on: Map<InboxAlertKind, Boolean>, onSet: (InboxAlertKind, Boolean) -> Unit) {
+private fun AlertSwitch(label: String, summary: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = Echelon.colors
-    EchelonCard(padding = false) {
-        InboxAlertKind.entries.forEachIndexed { i, kind ->
-            if (i > 0) Hairline()
-            val checked = on[kind] ?: true
-            Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).toggleable(checked, role = Role.Switch, onValueChange = { onSet(kind, it) }).padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                Column(Modifier.weight(1f)) {
-                    Text(kind.label, style = MaterialTheme.typography.titleSmall, color = c.text)
-                    Text(kind.summary, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-                }
-                Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
-            }
+    Row(Modifier.fillMaxWidth().defaultMinSize(minHeight = 64.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = c.text)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
+        Switch(checked, null, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
     }
 }
