@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {OUT} from '../scripts/bundle-android.mjs';
 import {graph} from '../route.js';
-import {regionLayout, inRange, liveFrom, strengths, ownerColor} from '../map.js';
+import {regionLayout, inRange, liveFrom, strengths, ownerColor, frame} from '../map.js';
 import {overlayValues, valueText, listRows} from '../mapoverlay.js';
 import {sortRows, routeInRegion} from '../ui/mapstate.js';
 
@@ -46,6 +46,15 @@ test('region layout, exits and route runs match the web', async () => {
   assert.deepEqual(r.edges, [[30000142, 30000144, false], [30000144, 30002813, true]]);
   assert.deepEqual(r.exits, [{from:30000144, to:30003504, x:162.8, y:33.2, label:true, region:10000043}]);
   assert.deepEqual(r.runs, [routeInRegion([30002187, 30003504, 30000144, 30000142], id => g.systems.get(id).region === 10000002)]);
+});
+
+test('3D positions and framing come from the gate map', async () => {
+  const call = await engine(), g = graph(UNIVERSE);
+  assert.deepEqual(call('map.positions', {region:10000002}), [[30000142, 0, 0, 0], [30000144, 1, 0, 1], [30002813, 2, -1, -2]]);
+  assert.deepEqual(call('map.positions', {}).map(p => p[0]), [...g.systems.keys()]);
+  assert.deepEqual(call('map.positions', {region:1}), []);
+  const f = call('map.frame', {ids:[30000142, 30000144, 30002813]}), web = frame([30000142, 30000144, 30002813].map(id => g.systems.get(id)));
+  assert.deepEqual([f.center, f.radius], [web.center, web.radius]);
 });
 
 test('overlay values, halo strengths and words match the web', async () => {

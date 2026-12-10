@@ -93,6 +93,8 @@ return {
   },
   /** {ids} → where the 3D camera points and how far it sits (map.js frame), plus each pair's light-years for a route. */
   'map.frame': ({ids = []}) => { const g = graph(), list = ids.map(id => g.systems.get(id)).filter(Boolean); const f = frame(list); return {center:f.center, radius:f.radius, ly:list.slice(1).map((s, i) => round(lightYears(list[i], s), 2))}; },
+  /** {region} (null: all of New Eden) → each system's 3D position in light-years, for the 3D view: [[id, x, y, z]]. */
+  'map.positions': ({region = null} = {}) => [...graph().systems.values()].filter(s => s.pos && (region == null || s.region === region)).map(s => [s.id, ...s.pos.map(v => round(v, 3))]),
   // Layers keep the web's colours and limit (MAX_LAYERS), so a route sent from Plan looks the same on both.
   'map.layers.add': ({layers = [], layer = {}}) => addLayer(layers, layer),
   'map.layers.remove': ({layers = [], id}) => removeLayer(layers, id),

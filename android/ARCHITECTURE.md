@@ -266,6 +266,9 @@ type ids are in `android/FLY_TIMERS.md`.
   per-owner colours) and words the chip; `AppContainer.mapLive` (`MapData.kt`) is the one `MapLive` of the app.
   A Map / List switch sits under the search field: the List view (`MapList.kt`, `StarMapList`) is the region as
   `map.list` sorts it, five columns sized in sp; a header tap sorts (again flips), a row opens its system on the map.
+  The switch's third view, 3D (`Region3D.kt`, with the pure camera and projector in `Map3D.kt`), draws the region
+  from `map.positions` (loaded once per region) under the same search field, Locate me and Fit, with the same sheet;
+  overlays and the legend are left out there, and Back leaves it for the map once the search and selection are clear.
 - Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
@@ -273,7 +276,7 @@ type ids are in `android/FLY_TIMERS.md`.
   (`map.costIndices`); the gate map and region 0's meta come from `universe.load` and `market.meta` as for Plan, and
   the map works without the meta (security, gates, stations).
 - Calls: `map.region` (schematic layout, gates, exits, a route's runs inside the region), `map.overlay` (values, halo
-  strengths 0–1, words, legend, failed feed), `map.range`, `map.list`, `map.panel`, `map.frame`, `map.layers.add`
+  strengths 0–1, words, legend, failed feed), `map.range`, `map.list`, `map.panel`, `map.frame`, `map.positions` (3D positions for the 3D view), `map.layers.add`
   and `map.layers.remove` (at most four), `map.overlays`, `map.jumpShips`. Tests: `tests/android-map.test.js` pins
   them to the web modules, `core/js/MapBridgeTest.kt` to the Node output.
 - `core/map/MapLive` reads the live feeds and cost indices from ESI and loads them into the bridge with the web's
@@ -319,10 +322,15 @@ type ids are in `android/FLY_TIMERS.md`.
   pilot's in-game role can't read ("needs role Director"), one never read, then the content; the snapshot's age and
   source pilot sit on top. Fuel hours and days come computed from the Worker (worker/corp.js withHealth).
 - The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the Corp tab's home, so the tab opens on the full
-  console (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings) with the
-  tab's other screens under it in a "More" section. It has the fuel bay (`LiquidGauge`: the fill sloshes when its value
-  changes, a notch marks the alert line, reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game
-  role a section needs and who can fix it). `CorpOverviewCard` is the overview in miniature (unused by the app today).
+  console with the tab's other screens under it in a "More" section. Flat sections, no panel or card around a list: a
+  compact header (corporation logo, name, ticker from ESI `corporations/{id}`, members) over the treasury, the main
+  figure on a rolling counter; the systems check (towers, structures) and the fuel bay as 56 dp rows between hairlines,
+  each with its state as a shape and a word (`StateMark`: "Reinforced", "Low", "OK"; `Modifier.stateEdge`: an amber or
+  red leading edge, reinforced fuel rows pulse red); the fuel as a flat bar (`FuelBar`: 4 dp, a notch at the alert line,
+  the fill eases to a new level, still with reduced motion) beside the time left in tabular figures; "Plan a refuel";
+  and "Locked sections" as quiet rows (`roleNotes`: which in-game role a section needs and who can fix it).
+  `LiquidGauge` (the fill sloshes when its value changes) still draws the Starbases and Structures screens' gauges, and
+  `HealthRing` the overview in miniature, `CorpOverviewCard` (unused by the app today).
   One health (`Thresholds`, `Starbase.health()`, `Structure.health()`; `Health.color()`/`tone()`/`cardTone()`) drives the
   overview, the Starbases and Structures screens and the alerts alike: a structure in armor or hull reinforcement or in the
   armor/hull vulnerable window after it counts as reinforced (under attack), low power counts as low. The overview buzzes

@@ -69,6 +69,10 @@ fun StarMapRoute(ctx: ScreenContext) {
     // The open region's rows for the List view, and the region they are for; null until the first answer.
     var listRows by remember { mutableStateOf<Pair<Long, List<MapListRow>>?>(null) }
     var listFailed by remember { mutableStateOf<Long?>(null) }
+    // The open region's 3D positions, and the region they are for. Loaded once per region and kept as the same list,
+    // since a new list reframes the 3D camera.
+    var positions by remember { mutableStateOf<Pair<Long, List<Placed>>?>(null) }
+    var positionsFailed by remember { mutableStateOf<Long?>(null) }
 
     // Where to open: the argument, else the pilot's system, else Jita. Chosen once the systems are known.
     LaunchedEffect(systems.isNotEmpty()) {
@@ -141,11 +145,24 @@ fun StarMapRoute(ctx: ScreenContext) {
     // The List view's rows, again when the sort, the region or the live feeds change. Only while the list is shown.
     LaunchedEffect(view, region, listSort, listDir, live, data, tries) {
         if (view != MapView.LIST || region == null || data == null) return@LaunchedEffect
+        listFailed = null
         try {
             val bridge = c.plan.ready() ?: return@LaunchedEffect
             listRows = region to MapListRow.parseAll(EchelonJson.parseToJsonElement(bridge.callRaw("map.list", MapListSort.args(region, listSort, listDir))))
             listFailed = null
         } catch (e: CancellationException) { throw e } catch (_: Exception) { listFailed = region }
+    }
+
+    // The 3D view's positions, once per region. Only while the 3D view is shown.
+    LaunchedEffect(view, region, data, tries) {
+        if (view != MapView.THREE_D || region == null || data == null) return@LaunchedEffect
+        if (positions?.first == region) return@LaunchedEffect
+        positionsFailed = null
+        try {
+            val bridge = c.plan.ready() ?: return@LaunchedEffect
+            positions = region to Placed.parseAll(bridge.call("map.positions", buildJsonObject { put("region", region) }))
+            positionsFailed = null
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { positionsFailed = region }
     }
 
     val selected = place?.selected
@@ -179,7 +196,9 @@ fun StarMapRoute(ctx: ScreenContext) {
     val shown = ui.copy(systems = systems, regionNames = regionNames, selected = selected, here = here, hits = hits,
         overlays = overlays, overlay = overlay, frame = frame?.takeIf { it.overlay == overlay && frameRegion == region }, ships = ships, jump = jump, range = range, names = names, live = live,
         view = view, list = listRows?.takeIf { it.first == region }?.second, listSort = listSort, listDir = listDir,
-        listFailed = listFailed != null && listFailed == region)
+        listFailed = listFailed != null && listFailed == region,
+        positions = positions?.takeIf { it.first == region }?.second,
+        positionsFailed = positionsFailed != null && positionsFailed == region)
     StarMapScreen(shown, StarMapActions(
         select = { id -> place = place?.copy(selected = id) },
         openRegion = { r, s -> go(r, s) },

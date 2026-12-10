@@ -1674,6 +1674,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     REQUIRED_SKILLS: () => REQUIRED_SKILLS,
     SKILL_LEVEL: () => SKILL_LEVEL,
     canActivate: () => canActivate,
+    canLoad: () => canLoad,
     canOverload: () => canOverload,
     defaultState: () => defaultState,
     multiply: () => multiply,
@@ -1760,6 +1761,14 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var canActivate = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => [1, 2].includes(p.effects.get(id)?.category));
   var canOverload = (p, typeId) => (p.types.get(Number(typeId))?.effects || []).some((id) => p.effects.get(id)?.category === 5);
   var defaultState = (p, typeId) => canActivate(p, typeId) ? "active" : "online";
+  var CHARGE_GROUPS = [604, 605, 606, 609, 610, 2076, 2077, 2078];
+  var CHARGE_SIZE = 128;
+  function canLoad(p, moduleId, chargeId) {
+    const m = p.types.get(Number(moduleId)), c = p.types.get(Number(chargeId));
+    if (!m || !c || !CHARGE_GROUPS.some((a) => Number(m.attrs.get(a)) === c.group)) return false;
+    const size = m.attrs.get(CHARGE_SIZE);
+    return !(size > 0) || c.attrs.get(CHARGE_SIZE) === size;
+  }
   var requiredSkills = (p, typeId) => REQUIRED_SKILLS.map((a) => p.types.get(Number(typeId))?.attrs.get(a)).filter((v) => v > 0).map(Number);
   function simulate(p, fit2 = {}) {
     const missing = /* @__PURE__ */ new Set(), items = [];
@@ -3554,6 +3563,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const f = frame(list3);
         return { center: f.center, radius: f.radius, ly: list3.slice(1).map((s, i) => round2(lightYears(list3[i], s), 2)) };
       },
+      /** {region} (null: all of New Eden) → each system's 3D position in light-years, for the 3D view: [[id, x, y, z]]. */
+      "map.positions": ({ region = null } = {}) => [...graph2().systems.values()].filter((s) => s.pos && (region == null || s.region === region)).map((s) => [s.id, ...s.pos.map((v) => round2(v, 3))]),
       // Layers keep the web's colours and limit (MAX_LAYERS), so a route sent from Plan looks the same on both.
       "map.layers.add": ({ layers = [], layer = {} }) => addLayer(layers, layer),
       "map.layers.remove": ({ layers = [], id }) => removeLayer(layers, id)
@@ -3899,7 +3910,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * Out: {ready, live, start, partial, activities:[{key, label, score, word, tier, confidence, parts:[{key, label, value,
      *   note}], why, brings:[{pilot, kind, text, typeId, finish}], stronger:{kind, pilot, label, why, typeId, button, plan},
      *   plan}], tonight:[{key, label, score, tier, reason, plan}], plan:{sentence, roles, assign, session}|null,
-     *   worth:wingWorth (rows with plan), pilots:[{key, name, id, title, roles}], milestones}
+     *   worth:wingWorth (rows with plan), pilots:[{key, name, id, title, roles}], milestones, nextUp:{opportunities, caps:[{activity,
+     *   label, score, next:{kind, pilot, label, why}}]}} (nextUp is what nextup.steps takes as its opportunities and caps)
      * A plan is {destination:'Plan'|'Fly', key, arg} or null. stronger.button is the drawer's second button ("Open
      * training", "Go there") or null when the next step is on the activity's own screen.
      */
@@ -3997,7 +4009,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           groups: worth.groups.map((gr) => ({ cat: gr.cat, rows: gr.rows.map((r) => ({ ...r, plan: { destination: "Fly", key: "items", arg: String(r.type) } })) }))
         },
         pilots: sums.map((x, i) => ({ key: pilots[i].key, name: x.p.name, id: x.p.id ?? null, title: x.title, roles: x.roles })),
-        milestones: milestones({ pilots: sums.map((x) => ({ name: x.p.name, sp: x.sp, fives: fives(x) })), skillName: (id) => skillNames[id] || nameOf(id), worth: worth.total, goals })
+        milestones: milestones({ pilots: sums.map((x) => ({ name: x.p.name, sp: x.sp, fives: fives(x) })), skillName: (id) => skillNames[id] || nameOf(id), worth: worth.total, goals }),
+        // What Next up (nextup.steps) reads, as the Bridge hands nextUp its crew: the live picks and each activity's next step.
+        nextUp: { opportunities: o, caps: caps.map((c) => ({ activity: c.activity, label: c.label, score: c.score, next: { kind: c.next.kind, pilot: c.next.pilot, label: c.next.label, why: c.next.why } })) }
       };
     }
   });
@@ -4340,6 +4354,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     "fitting.fromEft": ({ parsed, ids = {} }) => fitFromEft(needPack(), parsed, ids),
     // What the module picker needs to place a type: its rack and the state it starts in (null when it is not a module).
     "fitting.place": ({ types = [] }) => Object.fromEntries(types.map((id) => [id, slotOf(needPack(), id) && { slot: slotOf(needPack(), id), state: defaultState(needPack(), id), canOverload: canOverload(needPack(), id) }])),
+    // Whether a module takes a charge (dogma.canLoad), so a swap drops the loaded charge the new module cannot hold.
+    "fitting.canLoad": ({ module, charge }) => canLoad(needPack(), module, charge),
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
