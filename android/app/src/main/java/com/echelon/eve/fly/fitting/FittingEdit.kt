@@ -55,3 +55,38 @@ fun FitSpec.sameAs(other: FitSpec, defaults: Map<Long, String>): Boolean {
     fun FitSpec.settled() = copy(modules = modules.map { m -> if (m.state == null) m.copy(state = defaults[m.type]) else m })
     return settled() == other.settled()
 }
+
+/** [type] fitted into a free slot, in the rack and state [placement] gives (the engine's place()). */
+fun FitSpec.withModule(type: Long, placement: Placement): FitSpec = copy(modules = modules + FitModule(type, placement.slot, placement.state))
+
+/*
+ * Drones are addressed by type, not by position: the engine drops a drone it cannot read from its list, so a position in
+ * the numbers can point past the fit's own list, and EFT gives one stack per type anyway. An edit folds every stack of
+ * the type into the first one.
+ */
+
+/** [qty] of [type] in the drone bay, where its first stack was (or at the end); 0 or less takes them out. */
+fun FitSpec.withDrones(type: Long, qty: Int): FitSpec {
+    val at = drones.indexOfFirst { it.type == type }
+    if (qty <= 0) return if (at < 0) this else copy(drones = drones.filter { it.type != type })
+    if (at < 0) return copy(drones = drones + FitDrone(type, qty))
+    val first = drones[at].copy(qty = qty)
+    return copy(drones = drones.mapIndexedNotNull { i, d -> if (i == at) first else d.takeIf { it.type != type } })
+}
+
+/** [qty] more of [type]: picked again, a drone already in the bay adds to its stack. */
+fun FitSpec.plusDrones(type: Long, qty: Int = 1): FitSpec = withDrones(type, drones.filter { it.type == type }.sumOf { it.qty } + qty)
+
+/** Every drone of [type] in space ([active]) or kept in the bay. */
+fun FitSpec.withDronesActive(type: Long, active: Boolean): FitSpec =
+    if (drones.none { it.type == type }) this else copy(drones = drones.map { if (it.type == type) it.copy(active = active) else it })
+
+/** Why a picked type can't go in the empty [rack] slot that was tapped, or null when it can ([placement] null: not a module). */
+fun rackNote(rack: String, placement: Placement?): String? = when {
+    placement == null -> "That isn’t a module that can be fitted."
+    placement.slot != rack -> "That module goes in a ${slotWord(placement.slot)}."
+    else -> null
+}
+
+/** A rack's one slot in words: "high slot", "subsystem slot". */
+fun slotWord(rack: String): String = when (rack) { "sub" -> "subsystem slot"; "high", "mid", "low", "rig" -> "$rack slot"; else -> "slot" }

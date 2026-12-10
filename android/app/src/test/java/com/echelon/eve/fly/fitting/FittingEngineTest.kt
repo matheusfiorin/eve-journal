@@ -121,6 +121,61 @@ class FittingEngineTest {
         assertEquals(0.0, stats.damage.dps, 1e-9)
     }
 
+    @Test fun aNewFitFillsFromEmpty() = runTest {
+        val e = engine()
+        val empty = FitSpec(RIFTER)
+        val bare = e.stats(empty)!!
+        // An empty hull: every slot free, nothing used, its own speed and tank.
+        assertEquals(Use(0.0, 4.0), bare.slots.high)
+        assertEquals(Use(0.0, 3.0), bare.slots.mid)
+        assertEquals(listOf(4, 3, 3), rackSections(bare).take(3).map { it.empty })
+        assertEquals(Use(0.0, 130.0), bare.resources.cpu)
+        assertEquals(350.0, bare.navigation.speed, 1e-9)
+        assertEquals(1890.8427212596023, bare.tank.ehp!!, 1e-6)
+        // A gun picked for an empty high slot: placed there, active, using CPU and grid, but with no charge no damage yet.
+        val placement = e.place(listOf(AUTOCANNON))[AUTOCANNON]!!
+        assertNull(rackNote("high", placement))
+        assertEquals("That module goes in a high slot.", rackNote("mid", placement))
+        val armed = empty.withModule(AUTOCANNON, placement)
+        val gun = e.stats(armed)!!
+        assertEquals(Use(1.0, 4.0), gun.slots.high)
+        assertEquals(Use(9.0, 130.0), gun.resources.cpu)
+        assertEquals(Use(4.0, 41.0), gun.resources.power)
+        assertEquals(0.0, gun.damage.dps, 1e-9)
+        assertEquals(3, rackSections(gun)[0].empty)
+        // Loading EMP S gives it its damage: the same number as the web engine for the same fit.
+        val loaded = e.stats(armed.withCharge(0, EMP_S))!!
+        assertEquals(24.36296296296296, loaded.damage.dps, 1e-9)
+        assertEquals(TypeRef(EMP_S, "EMP S"), loaded.modules[0].charge)
+        assertEquals(0.0, e.stats(armed.withCharge(0, EMP_S).withCharge(0, null))!!.damage.dps, 1e-9)
+    }
+
+    @Test fun dronesAddedInSpaceOrInTheBay() = runTest {
+        val e = engine()
+        val one = e.stats(FitSpec(RIFTER).plusDrones(WARRIOR))!!
+        assertEquals(4.5, one.damage.dps, 1e-9)
+        assertEquals(Use(5.0, 5.0), one.resources.bandwidth)
+        assertEquals(Use(5.0, 5.0), one.resources.droneBay)
+        val kept = e.stats(FitSpec(RIFTER).plusDrones(WARRIOR).withDronesActive(WARRIOR, false))!!
+        assertEquals(0.0, kept.damage.dps, 1e-9)
+        assertEquals(Use(0.0, 5.0), kept.resources.bandwidth)
+        assertEquals("Kept in the bay", droneText(kept.drones.single()))
+    }
+
+    @Test fun writesTheFitAsEft() = runTest {
+        val e = engine()
+        val fit = FitSpec(RIFTER, listOf(FitModule(AUTOCANNON, charge = EMP_S), FitModule(AB)), drones = listOf(FitDrone(WARRIOR, 2)))
+        val eft = e.eft(e.stats(fit)!!, "Brawler")
+        assertEquals("[Rifter, Brawler]\n1MN Afterburner I\n\n150mm Light AutoCannon I, EMP S\n\nWarrior I x2", eft)
+        // What it writes reads back as the same fit.
+        val back = e.importEft(eft!!) as EftResult.Read
+        // EFT lists mids before highs, so the afterburner now comes first.
+        assertEquals(listOf(AB, AUTOCANNON), back.fit.fit.modules.map { it.type })
+        assertEquals(EMP_S, back.fit.fit.modules[1].charge)
+        assertEquals(listOf(FitDrone(WARRIOR, 2)), back.fit.fit.drones)
+        assertEquals("[Rifter, Rifter]", e.eft(e.stats(FitSpec(RIFTER))!!))
+    }
+
     @Test fun readsAnEftFit() = runTest {
         val eft = "[Rifter, Brawler]\n150mm Light AutoCannon I, EMP S\n\n1MN Afterburner I\n\nWarrior I x2\nNot A Real Module x5"
         val read = engine().importEft(eft) as EftResult.Read

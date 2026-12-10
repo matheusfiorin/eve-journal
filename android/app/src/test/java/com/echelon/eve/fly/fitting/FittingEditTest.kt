@@ -2,6 +2,7 @@ package com.echelon.eve.fly.fitting
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,6 +51,32 @@ class FittingEditTest {
         listOf(-1, 3, 99).forEach { i ->
             assertSame(fit, fit.withState(i, "offline")); assertSame(fit, fit.without(i)); assertSame(fit, fit.replaced(i, 2873)); assertSame(fit, fit.withCharge(i, null))
         }
+    }
+
+    @Test fun aPickedModuleGoesInWithItsPlacement() {
+        assertEquals(FitSpec(587, listOf(FitModule(12052, "mid", "active"))), FitSpec(587).withModule(12052, Placement("mid", "active")))
+        assertEquals(listOf(gun, ab, plate, FitModule(11293, "low", "online")), fit.withModule(11293, Placement("low", "online")).modules)
+    }
+
+    @Test fun anEmptySlotTakesOnlyAModuleOfItsRack() {
+        assertNull(rackNote("mid", Placement("mid", "active")))
+        assertEquals("That module goes in a mid slot.", rackNote("high", Placement("mid", "active")))
+        assertEquals("That module goes in a subsystem slot.", rackNote("low", Placement("sub", "online")))
+        assertEquals("That isn’t a module that can be fitted.", rackNote("high", null))
+    }
+
+    @Test fun dronesAreSetByTypeAndFoldIntoOneStack() {
+        val bay = FitSpec(587, drones = listOf(FitDrone(2486, 2), FitDrone(2488, 1), FitDrone(2486, 1, active = false)))
+        // Two stacks of one type fold into the first, where it stood.
+        assertEquals(listOf(FitDrone(2486, 5), FitDrone(2488, 1)), bay.withDrones(2486, 5).drones)
+        assertEquals(listOf(FitDrone(2488, 1)), bay.withDrones(2486, 0).drones)
+        assertSame(bay, bay.withDrones(9999, 0))
+        // Picking a drone again adds to what is there; a new one goes at the end.
+        assertEquals(listOf(FitDrone(2486, 4), FitDrone(2488, 1)), bay.plusDrones(2486).drones)
+        assertEquals(FitDrone(2454, 2), bay.plusDrones(2454, 2).drones.last())
+        assertEquals(listOf(FitDrone(2486, 2, active = false), FitDrone(2488, 1), FitDrone(2486, 1, active = false)), bay.withDronesActive(2486, false).drones)
+        assertSame(bay, bay.withDronesActive(9999, true))
+        assertEquals(listOf(FitDrone(2486, 1)), FitSpec(587).plusDrones(2486).drones)
     }
 
     @Test fun statesCycleSkippingTheOnesAModuleCannotTake() {
