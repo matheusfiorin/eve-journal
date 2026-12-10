@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.echelon.eve.ui.motion.dangerShimmer
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.echelon.eve.ui.components.Tone
@@ -46,6 +44,7 @@ import com.echelon.eve.ui.theme.Durations
 import com.echelon.eve.ui.theme.Easings
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.LocalReduceMotion
+import com.echelon.eve.ui.theme.Radii
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -103,9 +102,8 @@ fun LiquidGauge(fraction: Float, color: Color, modifier: Modifier = Modifier, he
                     for (i in 0..steps) { val y = size.height * i / steps; lineTo(x0 + amp * sin(i * .9f + tide.value * 2f * PI.toFloat() + slosh.value * 3f), y) }
                     lineTo(0f, size.height); close()
                 }
-                drawPath(fill, Brush.horizontalGradient(listOf(color.copy(alpha = .75f), color), 0f, x0.coerceAtLeast(1f)))
-                // A meniscus line and a faint sheen along the top: light on the surface.
-                drawRect(Color.White.copy(alpha = .18f), Offset(0f, size.height * .12f), Size(x0, size.height * .16f))
+                drawPath(fill, color)
+                // A meniscus line at the surface.
                 drawRect(lerp(color, Color.White, .55f).copy(alpha = .5f), Offset((x0 - 2.dp.toPx()).coerceAtLeast(0f), 0f), Size(2.dp.toPx(), size.height))
             }
         }
@@ -169,7 +167,7 @@ fun HealthRing(count: HealthCount, label: String, modifier: Modifier = Modifier,
 }
 
 /**
- * A reinforced item's alarm: a red wash and border that breathe (static when motion is reduced or [active] is false).
+ * A reinforced item's alarm: a flat red wash and edge bar that breathe (static when motion is reduced or [active] is false).
  * Draw-phase only, so a list of them costs no recomposition.
  */
 @Composable
@@ -178,8 +176,8 @@ fun Modifier.reinforcedPulse(active: Boolean): Modifier {
     val still = rememberStill()
     val beat = if (still) null else rememberInfiniteTransition(label = "pulse").animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha")
     val red = Echelon.colors.danger
-    // The wash breathes and, every few seconds, the shared danger sheen crosses the row (ui.motion.dangerShimmer).
-    return dangerShimmer(true, red).drawBehind {
+    // The wash and the edge bar breathe; no sheen (flat hull: colour only for state).
+    return this.drawBehind {
         val alpha = beat?.value ?: .85f // read while drawing: the pulse never recomposes
         drawRect(red.copy(alpha = .10f * alpha))
         drawRect(red.copy(alpha = alpha), Offset.Zero, Size(3.dp.toPx(), size.height))
@@ -194,21 +192,22 @@ fun Health.cardTone() = if (this == Health.Ok) Tone.Neutral else tone()
 
 /**
  * A deep link's landing: scrolls this item into view and lights its outline for a couple of seconds, so a tap on a
- * notification shows which tower or structure it meant. Draws the outline while [active]; reduced motion keeps it lit.
+ * notification shows which tower or structure it meant: a 1 dp accent hairline that fades. Draws it while [active];
+ * reduced motion keeps it lit.
  */
 @Composable
 fun Modifier.deepLinkFocus(active: Boolean): Modifier {
     if (!active) return this
     val still = rememberStill()
     val request = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val glow = remember { Animatable(1f) }
+    val lit = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(350) // after the screen's entrance, so the scroll lands where the card ends up
         request.bringIntoView()
-        if (!still) glow.animateTo(0f, tween(2400, 700, LinearEasing)) else glow.snapTo(.9f)
+        if (!still) lit.animateTo(0f, tween(2400, 700, LinearEasing)) else lit.snapTo(.9f)
     }
     val accent = Echelon.colors.accent
     return this.bringIntoViewRequester(request).drawBehind {
-        if (glow.value > 0f) drawRoundRect(accent.copy(alpha = glow.value), cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(2.dp.toPx()))
+        if (lit.value > 0f) { val sw = 1.dp.toPx(); drawRoundRect(accent.copy(alpha = lit.value), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw), cornerRadius = CornerRadius(Radii.panel.toPx()), style = Stroke(sw)) }
     }
 }

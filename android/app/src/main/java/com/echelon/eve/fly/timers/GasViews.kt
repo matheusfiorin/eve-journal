@@ -38,7 +38,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -95,9 +95,9 @@ fun nextText(e: GasEstimate): String? = e.next?.let { (hold, ms) -> if (hold) "H
 private const val PARTICLES = 14
 
 /**
- * The hold gauge: a bar that fills with [fill] on a spring, brand gradient from Ion to Flare, quarter ticks, and (while [live]) a
- * stream of small particles drifting into the head of the fill. A batch completing ([batch] changes) flashes the head. Nothing
- * allocates per frame: the particle constants are arrays made once, the brush once per size.
+ * The hold gauge: a bar that fills with [fill] on a spring, a flat accent fill (caution amber past 85 %), quarter ticks, and
+ * (while [live]) a stream of small particles drifting into the head of the fill. A batch completing ([batch] changes) flashes
+ * the head. Nothing allocates per frame: the particle constants are arrays made once.
  */
 @Composable
 fun HoldGauge(fill: Float, live: Boolean, batch: Long, modifier: Modifier = Modifier, height: Dp = 18.dp) {
@@ -116,22 +116,18 @@ fun HoldGauge(fill: Float, live: Boolean, batch: Long, modifier: Modifier = Modi
     // Fixed, tiny particle set: where each starts (0..1 along the stream), its lane, and whether it runs once or twice a loop.
     val seeds = remember { FloatArray(PARTICLES) { (it * 0.6180339f) % 1f } }
     val lanes = remember { FloatArray(PARTICLES) { ((it * 0.3819660f) + 0.17f) % 1f } }
-    val track = c.surface3; val a = c.accent; val b = c.flare; val warn = c.warn; val bright = c.accentStrong
+    val track = c.surface3; val a = c.accent; val warn = c.warn; val bright = c.accentStrong
     Box(
         modifier.fillMaxWidth().height(height).semantics { contentDescription = "Hold ${(fill * 100).toInt()} percent full" }
             .drawWithCache {
                 val corner = CornerRadius(size.height / 2)
-                val brush = Brush.horizontalGradient(listOf(a, b), 0f, size.width)
-                val hot = Brush.horizontalGradient(listOf(a, warn), 0f, size.width)
                 val dot = size.height * .13f
                 onDrawBehind {
                     drawRoundRect(track, cornerRadius = corner)
                     val p = shown.value
                     val w = size.width * p
                     if (w > 0f) {
-                        val glow = a.copy(alpha = .22f)
-                        drawRoundRect(glow, topLeft = Offset(0f, -2f), size = Size(w, size.height + 4f), cornerRadius = CornerRadius(size.height))
-                        drawRoundRect(if (p > .85f) hot else brush, size = Size(w, size.height), cornerRadius = corner)
+                        drawRoundRect(if (p > .85f) warn else a, size = Size(w, size.height), cornerRadius = corner)
                         // The stream: particles start at the left edge of the fill and fall into its head.
                         val t = time.value
                         val head = w.coerceAtLeast(size.height)
@@ -230,7 +226,7 @@ fun GasHaptics(e: GasEstimate?) {
     LaunchedEffect(full) { if (first[0]) first[0] = false else if (full) haptics.play(HapticMoment.Warning) }
 }
 
-/** The lower-corner dot of a pilot's colour that breathes while live: used by the operation rows. */
+/** The lower-corner dot of a pilot's colour, ringed by a hairline that breathes while live: used by the operation rows. */
 @Composable
 fun LiveDot(color: Color, live: Boolean, modifier: Modifier = Modifier, size: Dp = 10.dp) {
     val moving = live && !Echelon.reduceMotion && !LocalInspectionMode.current
@@ -238,7 +234,7 @@ fun LiveDot(color: Color, live: Boolean, modifier: Modifier = Modifier, size: Dp
     Box(modifier.size(size * 2).drawBehind {
         val r = this.size.minDimension / 4
         val p = t.value
-        if (live) drawCircle(color.copy(alpha = (if (moving) .5f * (1f - p) else .28f)), r + r * 1.4f * (if (moving) p else .6f))
+        if (live) drawCircle(color.copy(alpha = (if (moving) .8f * (1f - p) else .6f)), r + r * 1.4f * (if (moving) p else .6f), style = Stroke(1.dp.toPx()))
         drawCircle(color, r)
     })
 }
