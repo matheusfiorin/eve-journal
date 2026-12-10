@@ -249,6 +249,9 @@ type ids are in `android/FLY_TIMERS.md`.
   per-owner colours) and words the chip; `AppContainer.mapLive` (`MapData.kt`) is the one `MapLive` of the app.
   A Map / List switch sits under the search field: the List view (`MapList.kt`, `StarMapList`) is the region as
   `map.list` sorts it, five columns sized in sp; a header tap sorts (again flips), a row opens its system on the map.
+  The switch's third view, 3D (`Region3D.kt`, with the pure camera and projector in `Map3D.kt`), draws the region
+  from `map.positions` (loaded once per region) under the same search field, Locate me and Fit, with the same sheet;
+  overlays and the legend are left out there, and Back leaves it for the map once the search and selection are clear.
 - Its data is in the bridge through
   `android/js/plan/map.js`, which reuses the web's `map.js`, `mapoverlay.js` and `ui/mapstate.js` (spec:
   the project's `specs/star-map.md`). The app hands in the five live ESI feeds (`map.live`: system kills and jumps,
