@@ -1,0 +1,75 @@
+# Every route string ("Destination/key[/arg]") the app has emitted or kept, one per line, with sample arguments.
+# Append only: a notification already posted, a home-screen widget, picture-in-picture or a saved back stack may still
+# hold any of these after a screen moves. RouteCompatTest checks that each still opens a registered screen (its own
+# key, or a SubScreen.aliases entry of the screen that took it over), with its argument kept.
+
+# Wing pushes (core/push/Push.kt PushText.OPEN_WING / OPEN_COCKPIT) and in-app wing alerts (wing/WingNotifier.kt)
+Fly/wing
+Fly/cockpit
+# Pilot pushes from the Worker (core/push/Push.kt)
+Fly/skills
+Fly/orders
+Fly/contracts
+Fly/jobs
+Fly/killmails
+# Mail and calendar alerts (fly/alerts/InboxAlerts.kt)
+Fly/mail
+Fly/mail/12
+Fly/calendar/4
+# Corp alerts (corp/CorpAlerts.kt): the argument is the tower's or structure's id
+Corp/starbases/1
+Corp/structures/10
+# Pilot widgets (fly/widgets): skill training, ISK, pilot summary
+Fly/skills
+Fly/wallet
+Fly/profile
+# Picture-in-picture and the Cockpit's own window (fly/cockpit/CockpitActivity.kt), and timer notifications and the
+# alarm clock (fly/timers/TimerNotifications.kt, TimerAlarms.kt)
+Fly/cockpit
+Fly/timers
+# Links between screens (ScreenContext.open): Cockpit, Killmails' items, the Corp overview, the top bar's wing indicator
+Fly/timers
+Fly/wing
+Fly/items/34
+Corp/starbases
+Corp/structures
+Corp/starbases/1
+Corp/structures/10
+Corp/refuel
+
+# Every screen registered in v1 (back stacks keep SubRoute(destination, key, arg))
+Plan/explore
+Plan/industry
+Plan/mining
+Plan/trade
+Plan/sell
+Plan/haul
+Plan/goals
+Fly/cockpit
+Fly/wing
+Fly/timers
+Fly/live
+Fly/fit
+Fly/skills
+Fly/jobs
+Fly/profile
+Fly/clones
+Fly/skillbrowser
+Fly/items
+Fly/wallet
+Fly/orders
+Fly/contracts
+Fly/mail
+Fly/calendar
+Fly/contacts
+Fly/killmails
+Fly/server
+Corp/overview
+Corp/starbases
+Corp/structures
+Corp/refuel
+Corp/wallet
+Corp/members
+Corp/industry
+Corp/customs
+Corp/assets
