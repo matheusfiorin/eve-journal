@@ -15,6 +15,7 @@ import * as sell from '../../sell.js';
 import * as fit from '../../fit.js';
 import * as jobs from '../../jobs.js';
 import * as orderRules from '../../orders.js';
+import * as planets from '../../colonies.js';
 import * as planExplore from './plan/explore.js';
 import * as planHaul from './plan/haul.js';
 import * as planMine from './plan/mine.js';
@@ -53,6 +54,9 @@ const api = {
   'fit.eft': ({ship, title, items, names = {}, charges = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
   // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
   'jobs.wing': ({pilots = [], now = Date.now()}) => jobs.wingJobs(pilots.map(p => ({name:p.name, jobs:p.jobs || [], levels:p.skills?.skills ? industry.skillLevels(p.skills, industry.SLOT_SKILLS) : null})), now),
+  // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
+  // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+  'planets.colonies': ({planets:list = [], now = Date.now(), volumes = {}}) => planets.colonies(list, now, id => volumes[id]),
   ...planExplore.api(ctx),
   ...planHaul.api(ctx),
   ...planMine.api(ctx),
@@ -62,7 +66,7 @@ const api = {
 };
 
 // Every planner module stays reachable for the Plan agent's adapters, and keeps esbuild from dropping it.
-const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules};
+const modules = {route, exploration, industry, mining, market, hauling, sell, fit, jobs, orders:orderRules, planets};
 
 globalThis.EchelonPlanners = {
   version: 1,
