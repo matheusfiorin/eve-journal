@@ -1,5 +1,8 @@
 package com.echelon.eve.plan.nextup
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.nextup.NextUpMarket
 import com.echelon.eve.core.nextup.NextUpState
 import com.echelon.eve.core.nextup.NextUpStep
+import com.echelon.eve.core.nextup.nextUpSentences
+import com.echelon.eve.core.nextup.nextUpSpokenFigure
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.EchelonCard
 import com.echelon.eve.ui.components.Hairline
@@ -37,6 +42,7 @@ import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.components.color
 import com.echelon.eve.ui.motion.pressScale
+import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Layout
@@ -76,27 +82,16 @@ internal fun nextUpSectionParts(state: NextUpState): NextUpParts {
     if (!state.loaded) return NextUpParts(loading = true)
     val rows = state.steps.take(NEXT_UP_MAX)
     val pricing = state.connected && !state.pricing && state.market == NextUpMarket.Loading
+    val marketFailed = state.connected && !state.pricing && state.market == NextUpMarket.Failed
     return NextUpParts(
         rows = rows,
         pricing = pricing,
-        marketFailed = state.connected && !state.pricing && state.market == NextUpMarket.Failed,
+        marketFailed = marketFailed,
         connect = if (state.connected) null else nextUpConnectText(state.pilot),
-        empty = state.connected && rows.isEmpty() && !pricing,
+        // With the market failed the hint says why the list is short; it doesn't also say there is nothing.
+        empty = state.connected && rows.isEmpty() && !pricing && !marketFailed,
     )
 }
-
-/** A row's number as said aloud: "1/2" reads "1 of 2", and a unit's slash "per" ("ISK/day" → "ISK per day"). */
-internal fun nextUpSpokenFigure(figure: String?, note: String?): String? {
-    val f = figure?.trim()?.takeIf { it.isNotEmpty() }?.let { FRACTION.replace(it) { m -> "${m.groupValues[1]} of ${m.groupValues[2]}" } }
-    val n = note?.trim()?.takeIf { it.isNotEmpty() }?.replace("/", " per ")
-    return listOfNotNull(f, n).joinToString(" ").takeIf { it.isNotEmpty() }
-}
-
-private val FRACTION = Regex("""^(\d+)/(\d+)$""")
-
-/** Sentences joined as TalkBack reads them: one full stop between each, none doubled, blanks dropped. */
-internal fun nextUpSentences(vararg parts: String?): String =
-    parts.mapNotNull { p -> p?.trim()?.trimEnd('.')?.trim()?.takeIf { it.isNotEmpty() } }.joinToString(". ")
 
 /**
  * One row as one spoken line: "Label. Title. Why. Figure note. Button", e.g. "Jobs. Deliver 1 finished job. Fiofka can
@@ -115,21 +110,23 @@ internal fun nextUpSpoken(step: NextUpStep): String =
 fun NextUpSection(state: NextUpState, onOpen: (NextUpStep) -> Unit, onConnect: () -> Unit, modifier: Modifier = Modifier) {
     val parts = nextUpSectionParts(state)
     val c = Echelon.colors
+    val haptics = rememberHaptics()
     PageSection("Next up", modifier, count = parts.rows.size.takeIf { it > 0 }) {
         LoadingCrossfade(parts.loading, Modifier.fillMaxWidth(), skeleton = { PricingSkeleton() }) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Layout.blockGap)) {
                 if (parts.rows.isNotEmpty() || parts.connect != null) EchelonCard(padding = false) {
                     parts.rows.forEachIndexed { i, step ->
                         if (i > 0) Hairline()
-                        NextUpRow(step) { onOpen(step) }
+                        NextUpRow(step) { haptics.select(); onOpen(step) }
                     }
                     parts.connect?.let { text ->
                         if (parts.rows.isNotEmpty()) Hairline()
-                        ConnectRow(text, onConnect)
+                        ConnectRow(text) { haptics.select(); onConnect() }
                     }
                 }
                 if (parts.empty) Text(NEXT_UP_EMPTY, style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
-                if (parts.pricing) PricingSkeleton()
+                // The two pricing rows fade out as the picks arrive, and the column eases to its new height.
+                AnimatedVisibility(parts.pricing, enter = fadeIn(), exit = fadeOut()) { PricingSkeleton() }
                 if (parts.marketFailed) Text(NEXT_UP_FAILED, style = Echelon.type.label, color = c.textMuted)
             }
         }
@@ -161,13 +158,13 @@ private fun NextUpRow(step: NextUpStep, onClick: () -> Unit) {
         Row(Modifier.weight(1f).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(step.label, style = Echelon.type.overline, color = if (step.kind == "alert") Tone.Warn.color() else c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(step.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(step.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(step.why, Modifier.padding(top = Spacing.xxs), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val figure = step.figure?.takeIf { it.isNotBlank() }
             val note = step.note?.takeIf { it.isNotBlank() }
             if (figure != null || note != null) Column(Modifier.widthIn(max = FigureMax), horizontalAlignment = Alignment.End) {
-                if (figure != null) Text(figure, style = Echelon.type.num, color = c.text, maxLines = 1, textAlign = TextAlign.End)
+                if (figure != null) Text(figure, style = Echelon.type.num, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
                 if (note != null) Text(note, style = Echelon.type.label, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             }
         }

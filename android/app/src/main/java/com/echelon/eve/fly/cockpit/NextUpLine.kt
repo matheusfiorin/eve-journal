@@ -30,7 +30,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.nextup.NextUpState
 import com.echelon.eve.core.nextup.NextUpStep
+import com.echelon.eve.core.nextup.nextUpSentences
+import com.echelon.eve.core.nextup.nextUpSpokenFigure
 import com.echelon.eve.ui.motion.pressScale
+import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Layout
@@ -49,15 +52,8 @@ internal fun cockpitNextUp(state: NextUpState): NextUpStep? =
     if (!state.loaded || !state.connected) null else state.steps.firstOrNull()
 
 /** The line as said aloud: "Next up. Title. Figure note. Button", the figure's slash read as "of" or "per". */
-internal fun nextUpLineSpoken(step: NextUpStep): String {
-    val figure = step.figure?.trim()?.takeIf { it.isNotEmpty() }?.let { FRACTION.replace(it) { m -> "${m.groupValues[1]} of ${m.groupValues[2]}" } }
-    val note = step.note?.trim()?.takeIf { it.isNotEmpty() }?.replace("/", " per ")
-    val number = listOfNotNull(figure, note).joinToString(" ")
-    return listOf("Next up", step.title, number, step.button)
-        .mapNotNull { p -> p.trim().trimEnd('.').trim().takeIf { it.isNotEmpty() } }.joinToString(". ")
-}
-
-private val FRACTION = Regex("""^(\d+)/(\d+)$""")
+internal fun nextUpLineSpoken(step: NextUpStep): String =
+    nextUpSentences("Next up", step.title, nextUpSpokenFigure(step.figure, step.note), step.button)
 
 /**
  * One 56 dp line (heightIn: it grows with the font): "Next up" over the step's title on the left, the figure over its
@@ -72,6 +68,7 @@ fun NextUpLine(step: NextUpStep, onOpen: () -> Unit, onSeeAll: () -> Unit, modif
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.panel)
     val interaction = remember { MutableInteractionSource() }
+    val haptics = rememberHaptics()
     Row(
         modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine)
             .pressScale(interaction, Press.scale)
@@ -79,8 +76,8 @@ fun NextUpLine(step: NextUpStep, onOpen: () -> Unit, onSeeAll: () -> Unit, modif
             .combinedClickable(
                 interactionSource = interaction, indication = ripple(color = c.text),
                 onClickLabel = step.button, role = Role.Button,
-                onLongClickLabel = "See all", onLongClick = onSeeAll,
-                onClick = onOpen,
+                onLongClickLabel = "See all", onLongClick = { haptics.select(); onSeeAll() },
+                onClick = { haptics.select(); onOpen() },
             )
             .semantics { contentDescription = nextUpLineSpoken(step) }
             .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
@@ -95,7 +92,7 @@ fun NextUpLine(step: NextUpStep, onOpen: () -> Unit, onSeeAll: () -> Unit, modif
             val figure = step.figure?.takeIf { it.isNotBlank() }
             val note = step.note?.takeIf { it.isNotBlank() }
             if (figure != null || note != null) Column(Modifier.widthIn(max = 132.dp), horizontalAlignment = Alignment.End) {
-                if (figure != null) Text(figure, style = Echelon.type.num, color = c.text, maxLines = 1, textAlign = TextAlign.End)
+                if (figure != null) Text(figure, style = Echelon.type.num, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
                 if (note != null) Text(note, style = Echelon.type.label, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             }
         }

@@ -4,6 +4,8 @@ import com.echelon.eve.core.nextup.NextUpMarket
 import com.echelon.eve.core.nextup.NextUpOpen
 import com.echelon.eve.core.nextup.NextUpState
 import com.echelon.eve.core.nextup.NextUpStep
+import com.echelon.eve.core.nextup.nextUpSentences
+import com.echelon.eve.core.nextup.nextUpSpokenFigure
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -86,7 +88,7 @@ class NextUpSectionTest {
         assertEquals(listOf(f.training, f.jobs), p.rows)
         assertTrue(p.marketFailed)
         assertFalse(p.pricing || p.empty)
-        assertEquals(NextUpParts(marketFailed = true, empty = true), nextUpSectionParts(f.marketFailed.copy(steps = emptyList())))
+        assertEquals(NextUpParts(marketFailed = true), nextUpSectionParts(f.marketFailed.copy(steps = emptyList())))
         assertFalse(nextUpSectionParts(f.marketFailed.copy(pricing = true)).marketFailed)
     }
 
