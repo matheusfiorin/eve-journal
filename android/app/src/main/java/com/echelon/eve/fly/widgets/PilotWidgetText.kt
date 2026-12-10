@@ -4,6 +4,7 @@ import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.SkillQueueItem
 import com.echelon.eve.fly.skills.QueueState
 import com.echelon.eve.ui.format.duration
+import com.echelon.eve.ui.format.iskShort
 
 // What the pilot widgets on the home screen say (Evanova port, spec 3.14), worked out from plain data so
 // PilotWidgetTextTest pins it. PilotWidgets.read fills [WidgetPilot] from the app's state; the providers only draw.
@@ -15,6 +16,10 @@ data class WidgetPilot(
     val queue: List<SkillQueueItem>? = null,
     /** Skill and type names known so far, by id. */
     val names: Map<Long, String> = emptyMap(),
+    /** The wallet balance in ISK: the pilot's own snapshot, else what they share with the wing. */
+    val wallet: Double? = null,
+    /** True when the pilot has not granted the wallet scope (they Reconnect to fix it). */
+    val walletDenied: Boolean = false,
 )
 
 private val ROMAN = listOf("0", "I", "II", "III", "IV", "V")
@@ -51,4 +56,17 @@ fun skillWidgetText(p: WidgetPilot?, now: Long): SkillWidgetText {
 fun skillWidgetNextChange(p: WidgetPilot?, now: Long): Long? {
     val finish = p?.queue?.let { QueueState.of(it, now).training?.finish } ?: return null
     return listOf(finish - WIDGET_DAY, finish).firstOrNull { it > now }
+}
+
+/** The ISK widget: the balance in short form ("1.3B"), the unit, and whose wallet it is (or why there is none). */
+data class IskWidgetText(val amount: String, val detail: String)
+
+fun iskWidgetText(p: WidgetPilot?): IskWidgetText {
+    if (p == null) return IskWidgetText("—", "No pilot flying")
+    val who = p.pilot.displayName
+    return when {
+        p.wallet != null -> IskWidgetText(iskShort(p.wallet), "ISK · $who")
+        p.walletDenied -> IskWidgetText("—", "$who · wallet not shared")
+        else -> IskWidgetText("—", "$who · not synced yet")
+    }
 }
