@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pack, simulate, multiply, penalty, slotOf, defaultState, canActivate, canOverload, requiredSkills, OP} from '../dogma.js';
-import {RAW, A, T, E, type, effect, mod} from './fixtures/dogma-pack.js';
+import {RAW, A, T, E, type, effect, mod, attr, extend} from './fixtures/dogma-pack.js';
 
 const P = pack(RAW);
 const close = (actual, expected, digits = 6) => assert.ok(Math.abs(actual - expected) < 10 ** -digits, `${actual} ≠ ${expected}`);
@@ -147,4 +147,77 @@ test('sources explain a number: which item gave which change', () => {
   const f = rifter([gun(), {type:T.gyro}]);
   const names = f.sources(f.modules[0], A.damageMultiplier).map(s => s.name).sort();
   assert.deepEqual(names, ['Gyrostabilizer I', 'Rifter', 'Rifter', 'Surgical Strike']);
+});
+
+test('a propulsion module’s boost is its own multiplier, not the first place in the overdrives’ penalty chain', () => {
+  const P2 = pack(extend({attributes:[attr(9050, 'velocityBonus')], effects:[effect(9150, 'overdriveVelocity', 0, [mod('ItemModifier', 'shipID', A.maxVelocity, 9050, OP.postPercent)])],
+    types:[type(9200, 'Overdrive', 764, 7, {9050:12.5}, [E.loPower, E.online, 9150])]}));
+  const od = {type:9200}, fit = modules => simulate(P2, {ship:T.rifter, modules});
+  const drives = 1.125 * (1 + 0.125 * penalty(1));
+  close(fit([od, od]).value(fit([od, od]).ship, A.maxVelocity), 350 * drives);
+  const f = fit([{type:T.ab}, od, od]);
+  close(f.value(f.ship, A.maxVelocity), 350 * (1 + 112.5 * 1500000 / 1500000 / 100) * drives);
+  assert.equal(f.sources(f.ship, A.maxVelocity).find(s => s.kind === 'module' && s.from === T.ab).op, OP.postMul);
+});
+
+// Hull and subsystem bonuses: a ship (category 6) and a subsystem (category 32) raising armor and hull HP.
+const hullPack = ({skills = [], ships = [], extra = []}) => pack(extend({
+  attributes:[attr(9060, 'shipBonusCC2'), attr(9061, 'shipBonusGC2'), attr(9062, 'miningBargeBonusArmor'), attr(9063, 'exhumersBonusHull'), attr(9064, 'eliteBonusBarge1'),
+    attr(9065, 'shipBonusNavyDestroyerCaldari1'), attr(9066, 'eliteBonusHeavyInterdictors3'), attr(9067, 'shipBonusATC1'), attr(9068, 'subsystemBonusCaldariDefensive'),
+    attr(9069, 'hiSlotModifier'), attr(9070, 'shipBonusSiegeSpeedMultiplier')],
+  effects:[effect(9160, 'bonusArmor', 0, [mod('ItemModifier', 'shipID', A.armor, 9060, OP.postPercent), mod('ItemModifier', 'shipID', A.hp, 9061, OP.postPercent)]),
+    effect(9161, 'bonusIndustrial', 0, [mod('ItemModifier', 'shipID', A.armor, 9062, OP.postPercent), mod('ItemModifier', 'shipID', A.hp, 9063, OP.postPercent), mod('ItemModifier', 'shipID', A.shield, 9064, OP.postPercent)]),
+    effect(9162, 'bonusFlat', 0, [mod('ItemModifier', 'shipID', A.armor, 9065, OP.postPercent), mod('ItemModifier', 'shipID', A.hp, 9066, OP.postPercent), mod('ItemModifier', 'shipID', A.shield, 9067, OP.postPercent),
+      mod('ItemModifier', 'shipID', A.maxVelocity, 9070, OP.postPercent)]),
+    effect(9163, 'subsystemArmor', 0, [mod('ItemModifier', 'shipID', A.armor, 9068, OP.postPercent), mod('ItemModifier', 'shipID', A.hiSlots, 9069, OP.modAdd)])],
+  types:[...skills.map(([id, name]) => type(id, name, 257, 16)), ...ships, ...extra]}));
+const hull = (id, attrs, effects, reqs) => type(id, `Hull ${id}`, 26, 6, {[A.armor]:1000, [A.hp]:1000, [A.shield]:1000, [A.maxVelocity]:100, [A.hiSlots]:4, ...Object.fromEntries(reqs.map((s, i) => [[A.req1, A.req2][i], s])), ...attrs}, effects);
+
+test('a pirate hull’s racial bonuses each count per level of the skill they name', () => {
+  const gila = hull(9300, {9060:10, 9061:10}, [9160], [9401, 9402]);
+  const named = hullPack({skills:[[9401, 'Caldari Cruiser'], [9402, 'Gallente Cruiser'], [9403, 'Caldari Battlecruiser']], ships:[gila]});
+  const f = simulate(named, {ship:9300, skills:{9401:2, 9402:4, 9403:5}});
+  close(f.value(f.ship, A.armor), 1000 * 1.2); // shipBonusCC2 × Caldari Cruiser 2
+  close(f.value(f.ship, A.hp), 1000 * 1.4); // shipBonusGC2 × Gallente Cruiser 4
+  // Skill names that say nothing: both fall back to the first required skill.
+  const nameless = hullPack({skills:[[9401, 'Skill A'], [9402, 'Skill B']], ships:[gila]});
+  const g = simulate(nameless, {ship:9300, skills:{9401:2, 9402:4}});
+  close(g.value(g.ship, A.hp), 1000 * 1.2);
+});
+
+test('industrial hull bonuses count per level, elite ones per level of the second skill, and a named family picks its skill', () => {
+  const hulk = hull(9301, {9062:10, 9063:10, 9064:10}, [9161], [9404, 9405]);
+  const named = hullPack({skills:[[9404, 'Mining Barge'], [9405, 'Exhumers']], ships:[hulk]});
+  const f = simulate(named, {ship:9301, skills:{9404:3, 9405:1}});
+  close(f.value(f.ship, A.armor), 1000 * 1.3); // miningBargeBonus × Mining Barge 3
+  close(f.value(f.ship, A.hp), 1000 * 1.1); // exhumersBonus × Exhumers 1
+  close(f.value(f.ship, A.shield), 1000 * 1.1); // eliteBonus × the second skill
+  const nameless = hullPack({skills:[[9404, 'Skill A'], [9405, 'Skill B']], ships:[hulk]});
+  const g = simulate(nameless, {ship:9301, skills:{9404:3, 9405:1}});
+  close(g.value(g.ship, A.hp), 1000 * 1.3); // no name to go by: the first skill
+});
+
+test('bonuses EVE gives flat stay flat though they are named like per-level ones', () => {
+  const navy = hull(9302, {9065:10, 9066:10, 9067:10, 9070:-50}, [9162], [9406, 9407]);
+  const f = simulate(hullPack({skills:[[9406, 'Caldari Destroyer'], [9407, 'Heavy Interdiction Cruisers']], ships:[navy]}), {ship:9302, skills:{9406:5, 9407:5}});
+  close(f.value(f.ship, A.armor), 1100);
+  close(f.value(f.ship, A.hp), 1100);
+  close(f.value(f.ship, A.shield), 1100);
+  close(f.value(f.ship, A.maxVelocity), 50);
+});
+
+test('a subsystem’s bonus counts per level of its own skill; its slot changes stay flat', () => {
+  const t3 = hull(9303, {}, [], [9408]);
+  const sub = type(9304, 'Defensive Subsystem', 954, 32, {9068:10, 9069:2, [A.req1]:9409}, [3772, 9163]);
+  const P2 = hullPack({skills:[[9408, 'Caldari Strategic Cruiser'], [9409, 'Caldari Defensive Systems']], ships:[t3], extra:[sub]});
+  const f = simulate(P2, {ship:9303, modules:[{type:9304, slot:'sub'}], skills:{9408:5, 9409:3}});
+  close(f.value(f.ship, A.armor), 1000 * 1.3);
+  assert.equal(f.value(f.ship, A.hiSlots), 6);
+  const flat = simulate(P2, {ship:9303, modules:[{type:9304, slot:'sub'}], skills:{9409:3}, hullLevels:false});
+  close(flat.value(flat.ship, A.armor), 1000 * 1.1);
+});
+
+test('a module with only a target effect (a remote repairer, a web) can be switched on', () => {
+  const P2 = pack(extend({effects:[effect(9170, 'remoteArmorRepair', 2, [], {duration_attribute_id:A.duration})], types:[type(9205, 'Remote Armor Repairer', 325, 7, {}, [E.medPower, 9170])]}));
+  assert.equal(defaultState(P2, 9205), 'active');
 });
