@@ -173,3 +173,20 @@ export function compactNumber(value) {
   for (const [n, unit] of [[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'k']]) if (abs >= n) return `${(value / n).toFixed(abs / n >= 100 ? 0 : 1)}${unit}`;
   return Math.round(value).toLocaleString('en-US');
 }
+
+// Text the website and the Android planners share (ui/shared.js re-exports these), so both print the same words.
+// One duration style everywhere ("1d 6h", "5h 20m", "40 min"), from seconds.
+export const duration = sec => {
+  const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d}d ${h % 24}h` : h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m} min`;
+};
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// Time until a date, in the shared duration style.
+export const left = (date, now = Date.now()) => { const ms = new Date(date).getTime() - now; return !Number.isFinite(ms) ? 'Not scheduled' : ms <= 0 ? 'Finished' : duration(ms / 1000); };
+export function format(value, kind) {
+  if (!Number.isFinite(value)) return '—';
+  if (kind === 'isk') return `${compactNumber(value)} ISK`;
+  if (kind === 'pct') return `${Math.round(value)}%`;
+  if (kind === 'h') return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
+  return Math.round(value).toLocaleString();
+}

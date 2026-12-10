@@ -36,8 +36,8 @@ Firebase, and a host fence that refuses any other host and logs `E2E-BLOCKED <ho
 
    ```yaml
    appId: com.echelon.eve.e2e
-   name: Open Fly as Decxus
-   tags: [fly]
+   name: Open Plan as Decxus
+   tags: [plan]
    # server-log: POST /api/mobile/redeem 200 pilot=2124815118
    ---
    - runFlow: common/launch.yaml
@@ -45,9 +45,11 @@ Firebase, and a host fence that refuses any other host and logs `E2E-BLOCKED <ho
        file: common/sign-in.yaml
        env:
          PILOT: Decxus
-   - tapOn: "Fly"
+   # The sign-in ends on Fly, the app's first tab (its root is the Cockpit): tap another tab's label from there, never
+   # the tab you are on.
+   - tapOn: "Plan"
    - extendedWaitUntil:
-       visible: "Cockpit"
+       visible: "Explore"
        timeout: 15000
    ```
 

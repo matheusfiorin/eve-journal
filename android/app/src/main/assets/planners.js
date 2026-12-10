@@ -480,6 +480,33 @@
     return entries3.filter((e) => (!pilot || e.pilot === pilot) && (!category || e.category === category) && (!needle || `${e.title} ${e.body}`.toLocaleLowerCase().includes(needle))).sort((a, b) => b.date.localeCompare(a.date));
   }
   var levelOf = (skills, id) => skills?.skills?.find((s) => s.skill_id === id)?.active_skill_level || 0;
+  var ROLES = {
+    combat: { noun: "Warrior", label: "Combat", groups: ["Gunnery", "Missiles", "Drones", "Targeting", "Shields", "Armor"] },
+    industry: { noun: "Industrialist", label: "Industry", groups: ["Production", "Resource Processing", "Science", "Planet Management", "Structure Management"] },
+    commerce: { noun: "Trader", label: "Commerce", groups: ["Trade", "Social", "Corporation Management"] },
+    exploration: { noun: "Explorer", label: "Exploration", groups: ["Scanning"] },
+    leadership: { noun: "Commander", label: "Leadership", groups: ["Leadership", "Fleet Support"] },
+    flight: { noun: "Pilot", label: "Flight", groups: ["Spaceship Command", "Navigation", "Engineering", "Rigging", "Subsystems", "Electronic Systems"] }
+  };
+  var RANKS = [[1e8, "Legendary"], [5e7, "Elite"], [2e7, "Veteran"], [5e6, "Seasoned"], [0, "Rookie"]];
+  function pilotRoles(skills, groupOf2) {
+    const totals = Object.fromEntries(Object.keys(ROLES).map((k) => [k, 0]));
+    let all = 0;
+    for (const s of skills?.skills || []) {
+      const sp = s.skillpoints_in_skill || 0, group = groupOf2(s.skill_id);
+      const role = Object.keys(ROLES).find((k) => ROLES[k].groups.includes(group));
+      all += sp;
+      if (role) totals[role] += sp;
+    }
+    return Object.entries(totals).map(([role, sp]) => ({ role, label: ROLES[role].label, sp, share: all ? sp / all : 0 })).sort((a, b) => b.sp - a.sp);
+  }
+  function pilotTitle(skills, groupOf2) {
+    if (!skills) return null;
+    const rank2 = RANKS.find(([min]) => (skills.total_sp || 0) >= min)[1];
+    const roles = pilotRoles(skills, groupOf2).filter((r) => r.sp > 0);
+    const lead = roles.find((r) => r.role !== "flight") || roles[0];
+    return `${rank2} ${lead ? ROLES[lead.role].noun : "Capsuleer"}`;
+  }
 
   // industry.js
   var SCC = { manufacturing: 0.04, research: 0.02 };
@@ -3024,6 +3051,19 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     return "#ffffff";
   }
   var SEC_TEXT = SEC.map((c) => readable(c));
+  function ownerColor(id) {
+    const h = Math.round(Number(id) * 0.618033988749895 % 1 * 360);
+    return hsl(h, 70, 62);
+  }
+  function hsl(h, s, l) {
+    s /= 100;
+    l /= 100;
+    const f = (n) => {
+      const k = (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  }
   var GRID = 2.05;
   function regionLayout(g2, region, { cell = 28, pad = 70 } = {}) {
     const inside = [...g2.systems.values()].filter((s) => s.region === region && s.p2);
@@ -3326,13 +3366,16 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       /**
        * {overlay, region (null: all of New Eden), camps:{id: campIntel}, names:{id: name}, now} → values, halo strengths and
        * words per system in scope (only systems with something to say), the legend's facts and which feed is down.
+       * For sov and fw, `owner` names each system's alliance or faction (to look its name up) and `color` gives sov's
+       * per-owner halo colour, as the web colours it (ownerColor); the legend's `ownerColors` colour its top owners.
        */
       "map.overlay": ({ overlay, region = null, camps = {}, names = {}, now }) => {
         const g2 = graph2(), m = asMap(camps), opts = { ...state(), meta: ctxMeta(), camps: m, now };
         const values = overlayValues(g2, overlay, opts);
         const scope = region == null ? [...g2.systems.keys()] : [...g2.systems.values()].filter((s) => s.region === region).map((s) => s.id);
         const k = overlay === "security" ? () => 0 : strengths(Object.fromEntries(scope.map((id) => [id, values[id]])));
-        const out4 = { value: {}, strength: {}, text: {} };
+        const out4 = { value: {}, strength: {}, text: {}, owner: {}, color: {} };
+        const ownerOf2 = overlay === "sov" ? (id) => sovOwner(live, id) : overlay === "fw" ? (id) => live.fw[id]?.occupier_faction_id : () => null;
         const name = (id) => names[id] ?? String(id);
         for (const id of scope) {
           const v = values[id];
@@ -3341,12 +3384,17 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           if (s) out4.strength[id] = s;
           const t = overlay === "security" ? "" : valueText(overlay, id, v, { live, name, camps: m });
           if (t) out4.text[id] = t;
+          const o = ownerOf2(id);
+          if (o) {
+            out4.owner[id] = o;
+            if (overlay === "sov") out4.color[id] = ownerColor(o);
+          }
         }
         const facts = legendFacts(overlay, scope, values, { live, camps: m });
         return {
           overlay,
           ...out4,
-          legend: { ...facts, maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
+          legend: { ...facts, ownerColors: Object.fromEntries(facts.owners.map(([o]) => [o, ownerColor(o)])), maxText: overlay === "security" || facts.empty ? "" : valueText(overlay, 0, facts.max, { live, name, camps: m }) },
           down: feedDown(OVERLAYS[overlay]?.feed, { live, meta: ctxMeta(), costIndices: costIndices2 })
         };
       },
@@ -3659,6 +3707,15 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     "jobs.wing": ({ pilots = [], now = Date.now() }) => wingJobs(pilots.map((p) => ({ name: p.name, jobs: p.jobs || [], levels: p.skills?.skills ? skillLevels(p.skills, SLOT_SKILLS) : null })), now),
     // Plan › Planets: the web's colonies.js over the planets the Worker keeps (operations.planets.value.planets, or a
     // wingmate's planets at consent level 3). volumes maps a stored type id to m³ per unit; storage fill needs them all.
+    // The pilot's title as the website shows it ("Veteran Industrialist"): model.js pilotTitle, with the skill groups the app
+    // fetched from ESI (category 16) as [{name, types}]. roles are the SP per role, strongest first, with each one's share.
+    "pilot.title": ({ skills = null, groups = [] }) => {
+      const byType = /* @__PURE__ */ new Map();
+      for (const gr of groups || []) for (const t of gr.types || []) byType.set(t, gr.name);
+      const groupOf2 = (id) => byType.get(id);
+      const ready = Boolean(skills?.skills && byType.size);
+      return { title: ready ? pilotTitle(skills, groupOf2) : null, roles: ready ? pilotRoles(skills, groupOf2) : [] };
+    },
     "planets.colonies": ({ planets: list2 = [], now = Date.now(), volumes = {} }) => colonies(list2, now, (id) => volumes[id]),
     ...api(ctx),
     ...api2(ctx),

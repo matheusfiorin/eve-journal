@@ -2,13 +2,15 @@ appId: com.echelon.eve.e2e
 ---
 # Signs ${PILOT} in through the app's real path (FR-005), from the pilot picker: Connect opens the fake /auth/start in a
 # Chrome Custom Tab, its 302 to echelon-e2e://auth/callback brings the code back to the app, and the app redeems it with
-# its PKCE verifier. Ends on the Plan hub, where the app goes once the sign-in lands (its first row is Explore).
+# its PKCE verifier. Ends on the Fly tab, where the app starts once the sign-in lands: its root is the Cockpit, whose
+# one-tap buttons are pinned at the bottom (whatever has been read of where the pilot is), "Need help" among them.
+# A flow that needs another tab taps it next.
 - tapOn: ${PILOT}
 - tapOn: "Connect with EVE"
 # The first time Chrome opens on this emulator it shows its welcome screen inside the Custom Tab (T001). Wait for
 # whichever comes first, the welcome screen or the app back from the callback.
 - extendedWaitUntil:
-    visible: "Use without an account|Explore"
+    visible: "Use without an account|Need help"
     timeout: 60000
 - runFlow:
     when:
@@ -18,6 +20,6 @@ appId: com.echelon.eve.e2e
 - extendedWaitUntil:
     visible:
       selected: true
-      containsChild: "Plan"
+      containsChild: "Fly"
     timeout: 60000
-- assertVisible: "Explore"
+- assertVisible: "Need help"

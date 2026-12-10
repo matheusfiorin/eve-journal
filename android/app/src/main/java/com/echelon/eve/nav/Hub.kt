@@ -53,20 +53,21 @@ fun subKey(destination: Destination, key: String) = "sub:${destination.name}:$ke
 private val HubMaxWidth = Spacing.maxContent
 
 /**
- * A destination's home: the tab's title on one line, any sign-in or outage banner, then its registered sub-screens as
- * sections of rows ([hubBlocks]: a SectionHeader over a flush card of NavRows, hairlines between them; a feature's own
- * card where it registered one). Sections enter in a stagger; pull down to refresh everything.
+ * A tab's root. With a home ([FeatureRegistry.home]: Fly's Cockpit, Corp's console) it is that screen
+ * ([DestinationHome]); otherwise the hub: the tab's title on one line, any sign-in or outage banner, then its
+ * registered sub-screens as sections of rows ([hubBlocks]: a SectionHeader over a flush card of NavRows, hairlines
+ * between them; a feature's own card where it registered one). Sections enter in a stagger; pull down to refresh
+ * everything.
  */
 @Composable
 fun DestinationHub(destination: Destination, state: ShellState, actions: ShellActions, registry: FeatureRegistry, open: (Destination, String, String?) -> Unit, contentPadding: PaddingValues = PaddingValues()) {
+    val home = registry.home(destination)
+    if (home != null) return DestinationHome(destination, home, state, actions, registry, open, contentPadding)
     val blocks = hubBlocks(registry.entries(destination, state.selected))
     val ctx = ScreenContext(state.selected, null, open, {})
-    // A pull you made gets its "sync done" tick when the sync lands (the background syncs stay silent).
-    val haptics = rememberHaptics()
-    val asked = remember { booleanArrayOf(false) }
-    LaunchedEffect(state.sync.syncing) { if (!state.sync.syncing && asked[0]) { asked[0] = false; haptics.play(HapticMoment.SyncDone) } }
+    val refresh = rememberRefresh(state, actions)
     StaggerRoot("hub:${destination.name}") {
-        EchelonRefreshBox(isRefreshing = state.sync.syncing, onRefresh = { asked[0] = true; actions.refresh() }, modifier = Modifier.fillMaxSize()) {
+        EchelonRefreshBox(isRefreshing = state.sync.syncing, onRefresh = refresh, modifier = Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = Layout.pageTop + contentPadding.calculateTopPadding(), bottom = Layout.pageBottom + contentPadding.calculateBottomPadding()),
                 verticalArrangement = Arrangement.spacedBy(Layout.blockGap), horizontalAlignment = Alignment.CenterHorizontally) {
                 val column = Modifier.widthIn(max = HubMaxWidth).fillMaxWidth().padding(horizontal = Layout.gutter)
@@ -91,6 +92,53 @@ fun DestinationHub(destination: Destination, state: ShellState, actions: ShellAc
             }
         }
     }
+}
+
+/**
+ * Pull-to-refresh as the tab roots share it: asks for a sync, and a pull you made gets its "sync done" tick when the
+ * sync lands (the background syncs stay silent).
+ */
+@Composable
+private fun rememberRefresh(state: ShellState, actions: ShellActions): () -> Unit {
+    val haptics = rememberHaptics()
+    val asked = remember { booleanArrayOf(false) }
+    LaunchedEffect(state.sync.syncing) { if (!state.sync.syncing && asked[0]) { asked[0] = false; haptics.play(HapticMoment.SyncDone) } }
+    return { asked[0] = true; actions.refresh() }
+}
+
+/**
+ * A tab whose root is its home ([SubScreen.home]): any sign-in or outage banner where the hub has it, then the home's
+ * own body ([SubScreen.homeBody], given the tab's other entries; else its content), as wide as a sub-screen. Pull down
+ * to refresh, as on a hub: the home's own scrolling column hands the pull to the refresh box. The tab's other screens
+ * open on top of it, so Back from them comes here.
+ */
+@Composable
+fun DestinationHome(destination: Destination, home: SubScreen, state: ShellState, actions: ShellActions, registry: FeatureRegistry, open: (Destination, String, String?) -> Unit, contentPadding: PaddingValues = PaddingValues()) {
+    val rest = registry.entries(destination, state.selected)
+    val ctx = ScreenContext(state.selected, null, open, {})
+    val refresh = rememberRefresh(state, actions)
+    StaggerRoot("home:${destination.name}") {
+        EchelonRefreshBox(isRefreshing = state.sync.syncing, onRefresh = refresh,
+            modifier = Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding())) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (hasBanner(state)) Banner(state, actions, Modifier.widthIn(max = HubMaxWidth).fillMaxWidth().padding(start = Layout.gutter, end = Layout.gutter, top = Layout.pageTop))
+                Box(Modifier.weight(1f).widthIn(max = HubMaxWidth).fillMaxWidth()) {
+                    val body = home.homeBody
+                    if (body != null) body(ctx, rest) else home.content(ctx)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A home's way to list the tab's other screens ([SubScreen.homeBody]'s rest): one section titled [title] of NavRows,
+ * the hub's rows (live values, the row's container morphing into the screen it opens).
+ */
+@Composable
+fun HomeRows(destination: Destination, screens: List<SubScreen>, ctx: ScreenContext, modifier: Modifier = Modifier, title: String? = "More") {
+    if (screens.isEmpty()) return
+    Box(modifier) { HubSection(destination, HubBlock.Section(title, screens), ctx, ctx.open) }
 }
 
 /** The tab's name in the display face with the formation's stripes: a heading, one line, no banner behind it. */

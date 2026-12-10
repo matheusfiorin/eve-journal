@@ -61,12 +61,16 @@ fun PollLive(live: CockpitLive, pilot: Pilot?) {
     }
 }
 
+/**
+ * The Cockpit, wired to the app. [awake] keeps the display on while it is composed: always in its own window
+ * (CockpitActivity); on the Fly tab's home only while something runs ([CockpitHome], [keepAwake]).
+ */
 @Composable
-fun CockpitRoute(ctx: ScreenContext) {
+fun CockpitRoute(ctx: ScreenContext, awake: Boolean = true) {
     val container = LocalAppContainer.current
     val now = rememberNow()
     if (container == null) { CockpitScreen(CockpitUi(ctx.pilot), now, CockpitActions()); return }
-    KeepScreenOn()
+    if (awake) KeepScreenOn()
     CockpitWired(container, ctx, now)
 }
 
