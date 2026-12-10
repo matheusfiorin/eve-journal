@@ -6,13 +6,14 @@ tags: [shell]
 - runFlow: common/launch.yaml
 - tapOn: "Fiofka"
 - tapOn: "Continue without connecting"
-# Each tab is checked by the bottom bar's selected cell and the hub's own line under its title.
+# Each tab is checked by the bottom bar's selected cell and the first row of its hub (Plan: Explore; Fly: Cockpit;
+# Corp: Starbases, under the corporation's card).
 - extendedWaitUntil:
     visible:
       selected: true
       containsChild: "Plan"
     timeout: 30000
-- assertVisible: "Decide what to do next"
+- assertVisible: "Explore"
 - tapOn: "Fly"
 - extendedWaitUntil:
     visible:
@@ -20,7 +21,7 @@ tags: [shell]
       containsChild: "Fly"
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Timers and help while you play"
+    visible: "Cockpit"
     timeout: 15000
 - tapOn: "Corp"
 - extendedWaitUntil:
@@ -29,7 +30,7 @@ tags: [shell]
       containsChild: "Corp"
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Structures, wallet and assets"
+    visible: "Starbases"
     timeout: 15000
 - tapOn: "Plan"
 - extendedWaitUntil:
@@ -38,6 +39,6 @@ tags: [shell]
       containsChild: "Plan"
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Decide what to do next"
+    visible: "Explore"
     timeout: 15000
 - takeScreenshot: navigation

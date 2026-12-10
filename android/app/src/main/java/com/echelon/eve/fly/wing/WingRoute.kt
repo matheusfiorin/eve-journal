@@ -20,12 +20,18 @@ import com.echelon.eve.core.wing.WingAck
 import com.echelon.eve.core.wing.WingChannel
 import com.echelon.eve.core.wing.WingMessage
 import com.echelon.eve.core.wing.WingPing
+import com.echelon.eve.core.wing.WingSession
+import com.echelon.eve.core.wing.activityLabel
+import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.wing.jumpsBetween
 import com.echelon.eve.fly.fly
 import com.echelon.eve.fly.timers.GasOps
 import com.echelon.eve.nav.LocalAppContainer
+import com.echelon.eve.nav.RowLive
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.ui.components.rememberNow
+import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.format.iskShort
 import com.echelon.eve.ui.format.parseIsk
 import com.echelon.eve.ui.format.plural
 import com.echelon.eve.ui.motion.rememberHaptics
@@ -156,12 +162,25 @@ fun WingRoute(ctx: ScreenContext) {
     )
 }
 
-/** The hub's Wing card: the compact session card while one runs, else the plain card. */
+/** The Wing row on the Fly hub, wired to the app: the running session's line and its ISK. */
 @Composable
-fun WingHubCard(ctx: ScreenContext, onOpen: () -> Unit) {
-    val c = LocalAppContainer.current
-    val session = c?.wingChannel?.session?.collectAsStateWithLifecycle()?.value
-    val pilot = ctx.pilot
-    if (c == null || session == null || pilot == null) { com.echelon.eve.nav.HubCard("Wing", "Calls, shared plans and who is online", com.echelon.eve.ui.EchelonIcons.Wing, onOpen); return }
-    SessionMini(session, pilot, onOpen)
+fun wingLive(ctx: ScreenContext): RowLive {
+    val session = LocalAppContainer.current?.wingChannel?.session?.collectAsStateWithLifecycle()?.value
+    return wingRow(session, ctx.pilot)
+}
+
+/**
+ * The Wing row's live line while a session runs: "Gas session · 3 sites · 1 running" and the session's ISK on the
+ * right, in the ok tone once it reaches its goal; the row's own summary otherwise. Pure, for tests.
+ */
+fun wingRow(session: WingSession?, pilot: Pilot?): RowLive {
+    val s = session?.takeIf { pilot != null } ?: return RowLive()
+    val running = s.ops.count { it.live }
+    val goal = s.goal?.takeIf { it > 0 }
+    val value = s.sum.value
+    return RowLive(
+        supporting = listOfNotNull(s.title ?: "${activityLabel(s.activity)} session", plural(s.ops.size, "site"), if (running > 0) "$running running" else null).joinToString(" · "),
+        value = "${iskShort(value.toDouble())} ISK",
+        tone = if (goal != null && value >= goal) Tone.Ok else Tone.Neutral,
+    )
 }

@@ -44,6 +44,8 @@ import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.HeroBackground
 import com.echelon.eve.ui.components.LinkButton
 import com.echelon.eve.ui.components.ListRow
+import com.echelon.eve.ui.components.NavRow
+import com.echelon.eve.ui.components.NavRowDividerInset
 import com.echelon.eve.ui.components.LoadingCrossfade
 import com.echelon.eve.ui.components.PilotBadge
 import com.echelon.eve.ui.components.PrimaryButton
@@ -120,11 +122,17 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
             StatusDot(Tone.Ok, live = true); StatusDot(Tone.Warn); StatusDot(Tone.Neutral)
         }
         WingChip("Decxus", PilotColors.Decxus, "started ‘Gas site’", now - 180_000, now)
-        SectionHeader("Rows and cards", count = 2)
+        SectionHeader("Rows and cards", count = 3)
         EchelonCard(padding = false) {
             ListRow("Jita", supporting = "The Forge · 3 jumps", meta = "Updated 4 min ago", leading = { SecurityBadge(0.946) }, onClick = {})
             Hairline()
             ListRow("Tritanium", supporting = "Sell in Amarr", trailing = { Text("+1.2M", style = Echelon.type.num, color = c.ok) })
+        }
+        // A hub's section: NavRows flush in a card, the icon tile cut like everything that opens, a live value on the right.
+        EchelonCard(padding = false) {
+            NavRow("Timers", EchelonIcons.Timer, {}, supporting = "Gas site in Tama · 2 running", value = "4:05", valueDescription = "4 min left")
+            Hairline(Modifier.padding(start = NavRowDividerInset))
+            NavRow("Wing", EchelonIcons.Wing, {}, supporting = "Gas huffing · 4 sites", value = "184M ISK", valueTone = Tone.Ok)
         }
         EchelonCard(onClick = {}, shape = formationShape()) {
             Text("A card that leads somewhere", style = MaterialTheme.typography.titleSmall, color = c.text)
