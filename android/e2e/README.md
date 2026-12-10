@@ -47,7 +47,7 @@ Firebase, and a host fence that refuses any other host and logs `E2E-BLOCKED <ho
          PILOT: Decxus
    - tapOn: "Fly"
    - extendedWaitUntil:
-       visible: "Timers and help while you play"
+       visible: "Cockpit"
        timeout: 15000
    ```
 

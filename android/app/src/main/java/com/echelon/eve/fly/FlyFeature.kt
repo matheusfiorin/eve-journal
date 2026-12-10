@@ -33,7 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.core.model.Pilot
-import com.echelon.eve.fly.cockpit.CockpitHubCard
+import com.echelon.eve.fly.cockpit.cockpitRow
 import com.echelon.eve.fly.cockpit.CockpitRoute
 import com.echelon.eve.fly.cockpit.PollLive
 import com.echelon.eve.fly.fit.FitScreen
@@ -72,6 +72,7 @@ import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.Feature
 import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.LocalAppContainer
+import com.echelon.eve.nav.RowLive
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.nav.SubScreen
 import com.echelon.eve.core.esi.eveNames
@@ -96,38 +97,50 @@ object FlyFeature : Feature {
         runCatching { com.echelon.eve.fly.alerts.PilotAlertScheduler.schedule(container.app) }
     }
     override fun install(registry: FeatureRegistry) {
-        registry.register(destination, SubScreen("cockpit", "Cockpit", "Where you are, the next timer and one-tap calls", EchelonIcons.Gauge, 1, card = { ctx, onOpen -> CockpitCard(ctx, onOpen) }) { CockpitRoute(it) })
-        registry.register(destination, SubScreen("wing", "Wing", "Calls, shared plans and who is online", EchelonIcons.Wing, 5, card = { ctx, onOpen -> com.echelon.eve.fly.wing.WingHubCard(ctx, onOpen) }) { com.echelon.eve.fly.wing.WingRoute(it) })
-        registry.register(destination, SubScreen("timers", "Timers", "Gas sites, mining cycles, despawn and cyno", EchelonIcons.Timer, 10, card = { ctx, onOpen -> com.echelon.eve.fly.timers.TimersHubCard(ctx, onOpen) }) { com.echelon.eve.fly.timers.TimersRoute(it) })
-        registry.register(destination, SubScreen("live", "Where I am", "Live location and ship from EVE", EchelonIcons.Route, 20) { LiveRoute(it) })
-        registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30) { FitRoute(it) })
-        registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 40) { SkillsRoute(it) })
-        registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 35) { JobsRoute(it) })
-        registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 50) { ProfileRoute(it) })
-        registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 55) { ClonesRoute(it) })
-        registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 60) { SkillBrowserRoute(it) })
-        registry.register(destination, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 62) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
-        registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 65) { WalletRoute(it) })
-        registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 70) { OrdersRoute(it) })
-        registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 75) { ContractsRoute(it) })
-        registry.register(destination, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 78) { com.echelon.eve.fly.mail.MailRoute(it) })
-        registry.register(destination, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 77) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
-        registry.register(destination, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 79) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
-        registry.register(destination, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 80) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
-        registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 90) { ServerStatusRoute(it) })
+        // In flight: the Cockpit first, fed live (where you are, the next timer), then the tools you keep open while you play.
+        registry.register(destination, SubScreen("cockpit", "Cockpit", "Where you are, the next timer and one-tap calls", EchelonIcons.Gauge, 1, section = IN_FLIGHT, live = { cockpitLive(it) }) { CockpitRoute(it) })
+        registry.register(destination, SubScreen("timers", "Timers", "Gas sites, mining cycles, despawn and cyno", EchelonIcons.Timer, 5, section = IN_FLIGHT, live = { com.echelon.eve.fly.timers.timersLive() }) { com.echelon.eve.fly.timers.TimersRoute(it) })
+        registry.register(destination, SubScreen("wing", "Wing", "Calls, shared plans and who is online", EchelonIcons.Wing, 10, section = IN_FLIGHT, live = { com.echelon.eve.fly.wing.wingLive(it) }) { com.echelon.eve.fly.wing.WingRoute(it) })
+        registry.register(destination, SubScreen("live", "Where I am", "Live location and ship from EVE", EchelonIcons.Route, 20, section = IN_FLIGHT) { LiveRoute(it) })
+        registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30, section = IN_FLIGHT) { FitRoute(it) })
+        // The pilot: who they are and what they train.
+        registry.register(destination, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 40, section = CHARACTER) { ProfileRoute(it) })
+        registry.register(destination, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 42, section = CHARACTER) { ClonesRoute(it) })
+        registry.register(destination, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 44, section = CHARACTER) { SkillsRoute(it) })
+        registry.register(destination, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 46, section = CHARACTER) { SkillBrowserRoute(it) })
+        // Their ISK and what earns it.
+        registry.register(destination, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 50, section = MONEY) { WalletRoute(it) })
+        registry.register(destination, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 52, section = MONEY) { OrdersRoute(it) })
+        registry.register(destination, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 54, section = MONEY) { ContractsRoute(it) })
+        registry.register(destination, SubScreen("jobs", "Jobs ready", "Industry jobs to deliver", EchelonIcons.Check, 56, section = MONEY) { JobsRoute(it) })
+        // Mail, events and people.
+        registry.register(destination, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 60, section = COMMUNICATION) { com.echelon.eve.fly.mail.MailRoute(it) })
+        registry.register(destination, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 62, section = COMMUNICATION) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
+        registry.register(destination, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 64, section = COMMUNICATION) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
+        // Looking things up.
+        registry.register(destination, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 70, section = REFERENCE) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
+        registry.register(destination, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 72, section = REFERENCE) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
+        registry.register(destination, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 74, section = REFERENCE) { ServerStatusRoute(it) })
     }
 }
 
 
-/** The cockpit's hub card: where the flying pilot was last read and the next timer, large enough to read at a glance. */
+// The Fly hub's sections (nav.SubScreen.section), in the order of their first rows.
+private const val IN_FLIGHT = "In flight"
+private const val CHARACTER = "Character"
+private const val MONEY = "Money and industry"
+private const val COMMUNICATION = "Communication"
+private const val REFERENCE = "Combat and reference"
+
+/** The Cockpit row's live line: where the flying pilot was last read and the next timer counting down. */
 @Composable
-private fun CockpitCard(ctx: ScreenContext, onOpen: () -> Unit) {
+private fun cockpitLive(ctx: ScreenContext): RowLive {
     val container = LocalAppContainer.current
     val now = rememberNow()
     val timers = container?.fly?.timers?.timers?.collectAsStateWithLifecycle()?.value?.values.orEmpty()
     val live = container?.fly?.cockpit?.state?.collectAsStateWithLifecycle()?.value
     val me = live?.ui?.me?.takeIf { live.pilot == ctx.pilot }
-    CockpitHubCard(me, TimerBoard.of(timers, now).next, now, onOpen)
+    return cockpitRow(me, TimerBoard.of(timers, now).next, now)
 }
 
 

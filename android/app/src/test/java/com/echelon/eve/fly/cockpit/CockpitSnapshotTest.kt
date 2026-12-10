@@ -1,6 +1,5 @@
 package com.echelon.eve.fly.cockpit
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
@@ -13,6 +12,11 @@ import com.echelon.eve.fly.live.Whereabouts
 import com.echelon.eve.fly.timers.MIN
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
+import com.echelon.eve.ui.EchelonIcons
+import com.echelon.eve.ui.components.EchelonCard
+import com.echelon.eve.ui.components.Hairline
+import com.echelon.eve.ui.components.NavRow
+import com.echelon.eve.ui.components.NavRowDividerInset
 import com.echelon.eve.ui.format.SecBand
 import com.echelon.eve.ui.theme.Spacing
 import org.junit.Rule
@@ -64,10 +68,14 @@ class CockpitSnapshotTest {
             mate = MateUi(Pilot.Fiofka, appOpen = false, note = "Fiofka shares their skills only, not where they are.")), now, CockpitActions())
     }
 
-    @Test fun hubCard() = paparazzi.echelon {
-        Column(Modifier.padding(Spacing.gutter)) {
-            CockpitHubCard(CockpitFixtures.me, CockpitFixtures.timers[0], now, {})
-            CockpitHubCard(null, null, now, {}, Modifier.padding(top = Spacing.md))
+    /** The Cockpit's row on the Fly hub: where Fiofka is and the next timer; then before anything is known. */
+    @Test fun hubRow() = paparazzi.echelon {
+        val summary = "Where you are, the next timer and one-tap calls"
+        EchelonCard(Modifier.padding(Spacing.gutter), padding = false) {
+            listOf(cockpitRow(CockpitFixtures.me, CockpitFixtures.timers[0], now), cockpitRow(null, null, now)).forEachIndexed { i, live ->
+                if (i > 0) Hairline(Modifier.padding(start = NavRowDividerInset))
+                NavRow("Cockpit", EchelonIcons.Gauge, {}, supporting = live.supporting ?: summary, value = live.value, valueTone = live.tone, valueDescription = live.spoken)
+            }
         }
     }
 }
