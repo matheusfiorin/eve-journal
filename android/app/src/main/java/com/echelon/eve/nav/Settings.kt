@@ -84,6 +84,8 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
 
             com.echelon.eve.corp.CorpAlertSettingsSection()
 
+            com.echelon.eve.fly.alerts.PilotAlertSettingsSection()
+
             SectionHeader("About")
             EchelonCard {
                 Wordmark(size = 40.dp, tagline = "THE WING CONSOLE")
