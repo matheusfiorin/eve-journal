@@ -1403,9 +1403,11 @@
   __export(fit_exports, {
     SLOTS: () => SLOTS,
     eft: () => eft,
+    eftNames: () => eftNames,
     fitCounts: () => fitCounts,
     fitGroups: () => fitGroups,
-    groupOf: () => groupOf
+    groupOf: () => groupOf,
+    parseEft: () => parseEft
   });
   var SLOT = [[/^HiSlot(\d+)$/, "high"], [/^MedSlot(\d+)$/, "mid"], [/^LoSlot(\d+)$/, "low"], [/^RigSlot(\d+)$/, "rig"], [/^SubSystemSlot(\d+)$/, "sub"]];
   var SLOTS = [["high", "High slots"], ["mid", "Mid slots"], ["low", "Low slots"], ["rig", "Rigs"], ["sub", "Subsystems"], ["drones", "Drone bay"], ["fighters", "Fighters"], ["special", "Special holds"], ["cargo", "Cargo"]];
@@ -1448,6 +1450,53 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   function fitCounts(items, catOf) {
     const g2 = fitGroups(items, catOf);
     return Object.fromEntries(SLOTS.map(([key]) => [key, FITTED.includes(key) ? g2[key].length : g2[key].reduce((t, m) => t + m.qty, 0)]));
+  }
+  var EMPTY = /^\[empty (high|med|low|rig|subsystem) slot\]$/i;
+  var STACK = /^(.+?) x(\d+)$/;
+  var OFFLINE = /\s*\/offline$/i;
+  var isName = (s) => /\p{L}/u.test(s) && !/[[\]{}<>|=;#\t]/.test(s);
+  function parseEft(text) {
+    const lines = String(text ?? "").replace(/^﻿/, "").split(/\r?\n/).map((l) => l.trim());
+    const start = lines.findIndex(Boolean), head = /^\[(.+)\]$/.exec(lines[start] ?? "");
+    if (!head || EMPTY.test(lines[start])) return null;
+    const comma = head[1].indexOf(","), ship = (comma < 0 ? head[1] : head[1].slice(0, comma)).trim();
+    if (!ship) return null;
+    const out4 = { ship, title: comma < 0 ? ship : head[1].slice(comma + 1).trim() || ship, modules: [], drones: [], cargo: [], problems: [] };
+    const add = (list, n, qty) => {
+      const same = list.find((s) => s.name === n);
+      if (same) same.qty += qty;
+      else list.push({ name: n, qty });
+    };
+    let block = -1, open = false, stackBlock = -1;
+    lines.slice(start + 1).forEach((line, i) => {
+      if (!line) {
+        open = false;
+        return;
+      }
+      if (!open) {
+        block++;
+        open = true;
+      }
+      const problem = (reason) => out4.problems.push({ line: start + i + 2, text: line, reason });
+      if (EMPTY.test(line)) return;
+      if (line.startsWith("[")) return problem("Not a module, drone or cargo line");
+      const stack = STACK.exec(line);
+      if (stack) {
+        const qty = Number(stack[2]);
+        if (qty < 1) return problem("Quantity must be at least 1");
+        if (!isName(stack[1])) return problem("Not an item name");
+        if (stackBlock < 0) stackBlock = block;
+        return add(block === stackBlock ? out4.drones : out4.cargo, stack[1].trim(), qty);
+      }
+      const offline = OFFLINE.test(line), [mod, ...rest] = line.replace(OFFLINE, "").split(","), charge = rest.join(",").trim();
+      if (!isName(mod.trim()) || rest.length && !isName(charge)) return problem(rest.length && isName(mod.trim()) ? "Not a charge name" : "Not an item name");
+      out4.modules.push({ name: mod.trim(), ...rest.length ? { charge } : {}, ...offline ? { offline: true } : {}, slotGroup: block });
+    });
+    return out4;
+  }
+  function eftNames(parsed) {
+    if (!parsed) return [];
+    return [.../* @__PURE__ */ new Set([parsed.ship, ...parsed.modules.flatMap((m) => m.charge ? [m.name, m.charge] : [m.name]), ...parsed.drones.map((s) => s.name), ...parsed.cargo.map((s) => s.name)])];
   }
 
   // jobs.js
