@@ -319,10 +319,15 @@ type ids are in `android/FLY_TIMERS.md`.
   pilot's in-game role can't read ("needs role Director"), one never read, then the content; the snapshot's age and
   source pilot sit on top. Fuel hours and days come computed from the Worker (worker/corp.js withHealth).
 - The console (`CorpOverview.kt`, `CorpConsole.kt`): `overview` is the Corp tab's home, so the tab opens on the full
-  console (corporation logo, ticker from ESI `corporations/{id}`, members, a rolling treasury, health rings) with the
-  tab's other screens under it in a "More" section. It has the fuel bay (`LiquidGauge`: the fill sloshes when its value
-  changes, a notch marks the alert line, reinforced rows pulse red) and "Locked sections" (`roleNotes`: which in-game
-  role a section needs and who can fix it). `CorpOverviewCard` is the overview in miniature (unused by the app today).
+  console with the tab's other screens under it in a "More" section. Flat sections, no panel or card around a list: a
+  compact header (corporation logo, name, ticker from ESI `corporations/{id}`, members) over the treasury, the main
+  figure on a rolling counter; the systems check (towers, structures) and the fuel bay as 56 dp rows between hairlines,
+  each with its state as a shape and a word (`StateMark`: "Reinforced", "Low", "OK"; `Modifier.stateEdge`: an amber or
+  red leading edge, reinforced fuel rows pulse red); the fuel as a flat bar (`FuelBar`: 4 dp, a notch at the alert line,
+  the fill eases to a new level, still with reduced motion) beside the time left in tabular figures; "Plan a refuel";
+  and "Locked sections" as quiet rows (`roleNotes`: which in-game role a section needs and who can fix it).
+  `LiquidGauge` (the fill sloshes when its value changes) still draws the Starbases and Structures screens' gauges, and
+  `HealthRing` the overview in miniature, `CorpOverviewCard` (unused by the app today).
   One health (`Thresholds`, `Starbase.health()`, `Structure.health()`; `Health.color()`/`tone()`/`cardTone()`) drives the
   overview, the Starbases and Structures screens and the alerts alike: a structure in armor or hull reinforcement or in the
   armor/hull vulnerable window after it counts as reinforced (under attack), low power counts as low. The overview buzzes
