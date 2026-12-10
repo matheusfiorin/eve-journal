@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -166,7 +167,7 @@ fun ErrorState(title: String, message: String, modifier: Modifier = Modifier, to
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.panel)
     val bar = tone.color()
-    Column(modifier.entrance().fillMaxWidth().clip(shape).background(tone.soft()).border(1.dp, tone.color().copy(alpha = .4f), shape)
+    Column(modifier.entrance().fillMaxWidth().clip(shape).background(tone.soft().compositeOver(Echelon.colors.bg)).border(1.dp, tone.color().copy(alpha = .4f), shape)
         .drawBehind { drawRect(bar, size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height)) }
         .padding(Spacing.xl).semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(10.dp)) {

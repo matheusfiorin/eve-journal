@@ -46,7 +46,7 @@ import com.echelon.eve.ui.theme.Radii
 
 /**
  * The standing badge's colours, AA on every card surface (ColorContrastTest): Excellent (+5 and above) is a solid blue
- * fill under dark text, so it reads strongest; Good (the theme's info cyan) and Bad (danger) are tinted outlines whose
+ * fill under dark text, so it reads strongest; Good (the theme's info blue) and Bad (danger) are tinted outlines whose
  * text is the band's colour over a [TINT_ALPHA] wash of it.
  */
 internal object StandingPalette {

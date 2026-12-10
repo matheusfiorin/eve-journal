@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.Shape
@@ -111,7 +112,7 @@ fun EchelonCard(
     Column(
         modifier.entrance()
             .then(if (onClick != null) Modifier.pressScale(interaction) else Modifier)
-            .clip(shape).background(if (tone == Tone.Neutral) c.surface1 else tone.soft()).border(1.dp, edge, shape)
+            .clip(shape).background(if (tone == Tone.Neutral) c.surface1 else tone.soft().compositeOver(c.bg)).border(1.dp, edge, shape)
             .then(if (onClick != null) Modifier.clickable(interaction, ripple(color = c.text), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else Modifier)
             .then(if (padding) Modifier.padding(Layout.cardPadding) else Modifier),
         verticalArrangement = Arrangement.spacedBy(gap),

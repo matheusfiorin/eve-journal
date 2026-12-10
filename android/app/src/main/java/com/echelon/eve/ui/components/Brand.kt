@@ -35,7 +35,7 @@ import com.echelon.eve.ui.theme.PilotColors
 
 /**
  * The Echelon emblem ("Formation"): Fiofka's dart leading and Decxus's stepped back to the right, in echelon, inside a
- * plotted arc that opens toward their heading, with a flat cyan beacon where the arc begins (no halo). The same geometry is
+ * plotted arc that opens toward their heading, with a flat beacon where the arc begins (no halo). The same geometry is
  * the launcher icon (res/drawable/ic_launcher_foreground.xml) and the splash. [highlight] dims the other pilot's dart,
  * so the emblem doubles as a "who's flying" mark. With [animate] the formation assembles on first composition: the
  * arc plots itself, the leader then the wingman slide into place, and the beacon lights (skipped with reduced motion

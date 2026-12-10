@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // Echelon design tokens: the "Hull instrument" identity. A gray hull ground; colour only for state, and always with a
-// shape or a word beside it, never colour alone (ISA-101 / FAA AC 25-11B). Cyan marks what is selected; green, amber
+// shape or a word beside it, never colour alone (ISA-101 / FAA AC 25-11B). Steel marks what is selected; green, amber
 // and red are normal, caution and warning. Every colour, size, radius and motion value of the app lives here; screens
 // read them through EchelonTheme, never as literals. Text colours pass WCAG AA (4.5:1) on every surface: the weakest
 // are textFaint on surface3 (4.6:1) and ok on surface3 (4.8:1). ColorContrastTest checks them all.
@@ -68,7 +68,7 @@ data class PilotColors(val color: Color, val soft: Color) {
     companion object {
         val Fiofka = PilotColors(Color(0xFFF0BB5C), Color(0x24F0BB5C))
         val Decxus = PilotColors(Color(0xFF5CD3DE), Color(0x245CD3DE))
-        /** No pilot chosen yet: the selected cyan stands in, as --pilot does on the web. */
+        /** No pilot chosen yet: the selected steel stands in, as --pilot does on the web. */
         val None = PilotColors(Color(0xFFD7DEE3), Color(0x1FD7DEE3))
         private val byId = mapOf(2124810474L to Fiofka, 2124815118L to Decxus)
         private val byName = mapOf("fiofka" to Fiofka, "decxus" to Decxus)
