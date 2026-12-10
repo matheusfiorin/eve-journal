@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -230,7 +231,11 @@ fun PilotSwitcher(state: ShellState, actions: ShellActions, compact: Boolean = f
     Box {
         // One phone, one pilot: the chip says who this phone flies as; tapping it shows the sign-in state, nothing more.
         Box(Modifier.height(Spacing.touch).widthIn(min = Spacing.touch).clip(RoundedCornerShape(Radii.control)).clickable(interaction, null, onClickLabel = "Sign-in state") { open = true }
-            .semantics { contentDescription = "This phone flies as ${current?.displayName ?: "nobody yet"}" }, contentAlignment = Alignment.Center) {
+            .semantics {
+                contentDescription = "This phone flies as ${current?.displayName ?: "nobody yet"}"
+                // The title is read after the name, as state, so the label stays the one the sign-in flow taps.
+                if (known != null) stateDescription = known
+            }, contentAlignment = Alignment.Center) {
             AnimatedContent(current, Modifier.pressScale(interaction, .95f).padding(horizontal = if (compact) 0.dp else Spacing.xs), transitionSpec = {
                 if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 else (slideInVertically(Springs.select()) { it } + fadeIn()) togetherWith (slideOutVertically(Springs.select()) { -it } + fadeOut())
