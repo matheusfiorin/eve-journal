@@ -17,6 +17,10 @@ echo "sdk.dir=$HOME/android-sdk" > local.properties   # or export ANDROID_HOME
 ./gradlew :app:recordPaparazziDebug                   # re-record the goldens after an intended UI change
 ```
 
+Without a local Android SDK: push the UI change in a pull request. When `verifyPaparazziDebug` fails there, CI records
+the new goldens and pushes them to the side branch `paparazzi/<your branch>`; look at the images there and take them
+into the pull request (`git checkout origin/paparazzi/<branch> -- android/app/src/test/snapshots`).
+
 The planner bundle in `app/src/main/assets/planners.js` is built from the web's root modules: run
 `npm run bundle:android` at the repository root after changing any planner, and commit the result (CI checks it is
 current).
