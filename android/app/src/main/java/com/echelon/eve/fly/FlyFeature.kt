@@ -33,15 +33,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.core.model.Pilot
-import com.echelon.eve.fly.cockpit.cockpitRow
+import com.echelon.eve.fly.cockpit.CockpitHome
 import com.echelon.eve.fly.cockpit.CockpitRoute
-import com.echelon.eve.fly.cockpit.PollLive
 import com.echelon.eve.fly.fit.FitScreen
 import com.echelon.eve.fly.fit.FitUi
 import com.echelon.eve.fly.jobs.JobsScreen
 import com.echelon.eve.fly.jobs.JobsUi
-import com.echelon.eve.fly.live.LiveScreen
-import com.echelon.eve.fly.live.LiveUi
 import com.echelon.eve.fly.clones.ClonesLoader
 import com.echelon.eve.fly.clones.ClonesScreen
 import com.echelon.eve.fly.clones.ClonesUi
@@ -66,13 +63,11 @@ import com.echelon.eve.fly.profile.ProfileUi
 import com.echelon.eve.fly.skills.SkillQueueScreen
 import com.echelon.eve.fly.skills.SkillsUi
 import com.echelon.eve.fly.timers.TimerActions
-import com.echelon.eve.fly.timers.TimerBoard
 import com.echelon.eve.fly.timers.TimersScreen
 import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.Feature
 import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.LocalAppContainer
-import com.echelon.eve.nav.RowLive
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.nav.SubScreen
 import com.echelon.eve.core.esi.eveNames
@@ -84,7 +79,7 @@ import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 
 /**
- * FLY: help during play (the Cockpit, timers shared with the wingmate, the wing, where you are, your fit), and the
+ * FLY: help during play (the Cockpit, the tab's home; timers shared with the wingmate, the wing, your fit), and the
  * Pilot tab's screens (profile, skills, wallet, mail, killmails …), which this feature registers in Destination.Pilot.
  */
 object FlyFeature : Feature {
@@ -100,11 +95,12 @@ object FlyFeature : Feature {
         runCatching { com.echelon.eve.fly.alerts.PilotAlertScheduler.schedule(container.app) }
     }
     override fun install(registry: FeatureRegistry) {
-        // In flight: the Cockpit first, fed live (where you are, the next timer), then the tools you keep open while you play.
-        registry.register(destination, SubScreen("cockpit", "Cockpit", "Where you are, the next timer and one-tap calls", EchelonIcons.Gauge, 1, section = IN_FLIGHT, live = { cockpitLive(it) }) { CockpitRoute(it) })
+        // The Cockpit is the Fly tab's home (and the app's first screen): its root shows it under a strip of shortcuts to
+        // the tools you keep open while you play. "Where I am" was a subset of it: its old route opens the Cockpit.
+        registry.register(destination, SubScreen("cockpit", "Cockpit", "Where you are, the next timer and one-tap calls", EchelonIcons.Gauge, 1, section = IN_FLIGHT,
+            aliases = listOf("Fly/live"), home = true, homeBody = { ctx, rest -> CockpitHome(ctx, rest) }) { CockpitRoute(it) })
         registry.register(destination, SubScreen("timers", "Timers", "Gas sites, mining cycles, despawn and cyno", EchelonIcons.Timer, 5, section = IN_FLIGHT, live = { com.echelon.eve.fly.timers.timersLive() }) { com.echelon.eve.fly.timers.TimersRoute(it) })
         registry.register(destination, SubScreen("wing", "Wing", "Calls, shared plans and who is online", EchelonIcons.Wing, 10, section = IN_FLIGHT, live = { com.echelon.eve.fly.wing.wingLive(it) }) { com.echelon.eve.fly.wing.WingRoute(it) })
-        registry.register(destination, SubScreen("live", "Where I am", "Live location and ship from EVE", EchelonIcons.Route, 20, section = IN_FLIGHT) { LiveRoute(it) })
         registry.register(destination, SubScreen("fit", "Current fit", "Copy as EFT", EchelonIcons.Fly, 30, section = IN_FLIGHT) { FitRoute(it) })
 
         // The Pilot tab: the pilot's own reference, looked up rather than used while playing. The screens stay in this
@@ -141,30 +137,6 @@ private const val MONEY = "Money and industry"
 private const val COMMUNICATION = "Communication"
 private const val REFERENCE = "Combat and reference"
 
-/** The Cockpit row's live line: where the flying pilot was last read and the next timer counting down. */
-@Composable
-private fun cockpitLive(ctx: ScreenContext): RowLive {
-    val container = LocalAppContainer.current
-    val now = rememberNow()
-    val timers = container?.fly?.timers?.timers?.collectAsStateWithLifecycle()?.value?.values.orEmpty()
-    val live = container?.fly?.cockpit?.state?.collectAsStateWithLifecycle()?.value
-    val me = live?.ui?.me?.takeIf { live.pilot == ctx.pilot }
-    return cockpitRow(me, TimerBoard.of(timers, now).next, now)
-}
-
-
-@Composable
-private fun LiveRoute(ctx: ScreenContext) {
-    val container = LocalAppContainer.current
-    val now = rememberNow(periodMillis = 1_000)
-    if (container == null) { LiveScreen(ctx.pilot, LiveUi(), now, onRefresh = {}); return }
-    // The cockpit's schedule: one read a minute or so while this is open, shared with the cockpit (no double reads).
-    val live = container.fly.cockpit
-    PollLive(live, ctx.pilot)
-    val state by live.state.collectAsStateWithLifecycle()
-    val ui = if (state.pilot == ctx.pilot) state.ui.copy(loading = state.reading && state.ui.me == null) else LiveUi(loading = true)
-    LiveScreen(ctx.pilot, ui, now, onRefresh = live::refresh, nextAt = state.nextAt.takeIf { state.pilot == ctx.pilot && !state.reading })
-}
 
 @Composable
 private fun FitRoute(ctx: ScreenContext) {
