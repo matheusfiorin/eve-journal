@@ -27,6 +27,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # write: only the step that pushes recorded goldens to a paparazzi/<branch> side branch uses it (same-repo pull requests).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -59,6 +62,24 @@ jobs:
           # The run number keeps every build newer than the last, so a push build and a tagged release install over each other.
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-configuration-cache :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:verifyPaparazziDebug
+      # An intended UI change fails verifyPaparazziDebug. For a pull request from this repository, record the new goldens and
+      # push them to paparazzi/<branch> (never to the pull request itself), so they can be looked at and taken into the PR.
+      - name: Record new goldens on a side branch (pull requests from this repository)
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        working-directory: android
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # Only when a screenshot itself failed: another failing test is no reason to record.
+          if ! ls app/build/paparazzi/failures/delta-* >/dev/null 2>&1; then echo "No screenshot failed."; exit 0; fi
+          ./gradlew --no-configuration-cache :app:recordPaparazziDebug || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A app/src/test/snapshots
+          if git diff --cached --quiet; then echo "No golden changed."; exit 0; fi
+          git commit -q -m "Paparazzi goldens recorded by CI for $HEAD_REF"
+          git push -f origin "HEAD:refs/heads/paparazzi/$HEAD_REF"
+          echo "Recorded goldens: branch paparazzi/$HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the screenshot diffs when a test fails
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
