@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -24,7 +23,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.wing.Presence
 import com.echelon.eve.core.wing.SharedPlan
@@ -55,6 +53,7 @@ import com.echelon.eve.ui.motion.pingRipple
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.components.WingChip
+import com.echelon.eve.ui.format.IskKeyboard
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.ago
 import com.echelon.eve.ui.format.duration
@@ -277,7 +276,7 @@ private fun ColumnScope.SessionSection(ui: WingUi, now: Long, actions: WingActio
             style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         OutlinedTextField(ui.goal, { actions.goal(it.take(20)) }, Modifier.fillMaxWidth().padding(top = Spacing.sm), singleLine = true, label = { Text("ISK goal (optional), e.g. 500m") },
             supportingText = { Text(ui.suggestedGoal?.let { "About ${iskShort(it.toDouble())} for three sites like your last fit and gas." } ?: "Gas and ISK you add by hand count toward it.") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            keyboardOptions = IskKeyboard,
             colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             listOfNotNull(ui.suggestedGoal).plus(listOf(100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L)).distinct().forEach { g ->
