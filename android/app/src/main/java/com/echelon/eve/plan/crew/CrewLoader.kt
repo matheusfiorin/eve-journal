@@ -158,7 +158,10 @@ data class CrewData(val plan: CrewPlan, val pricesMissing: Boolean)
  * the flying pilot's live picks are priced; without it the wing is scored on skills, ships, materials and wallets.
  */
 class CrewLoader(private val c: AppContainer) {
-    suspend fun load(me: Pilot?): CrewData {
+    /** Off the main thread: the price list (~15k rows), the asset decodes and the plan's answer are all parsed here. */
+    suspend fun load(me: Pilot?): CrewData = withContext(Dispatchers.Default) { gather(me) }
+
+    private suspend fun gather(me: Pilot?): CrewData {
         val sources = Pilot.entries.mapNotNull { p -> crewSource(c.pilots.state(p), c.wing.of(p)) }
             // The flying pilot first, as crew.js orders them (it sorts by `me` too).
             .sortedByDescending { it.pilot == me }

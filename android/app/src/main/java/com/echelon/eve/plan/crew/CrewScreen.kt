@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -160,7 +161,8 @@ private fun Tonight(plan: CrewPlan, status: String?, actions: CrewActions) {
                 Text(group.sentence, style = MaterialTheme.typography.bodyMedium, color = c.text)
             }
             val badges = plan.pilots.mapNotNull { p -> group.roles[p.key]?.takeIf { it.isNotEmpty() }?.let { p to it.joinToString(", ") } }
-            if (badges.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            // Wraps on a narrow phone: two pilots with roles don't fit one line.
+            if (badges.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Layout.itemGap), verticalArrangement = Arrangement.spacedBy(Layout.itemGap)) {
                 badges.forEach { (p, roles) -> PilotBadge("${p.name} · $roles", PilotColors.of(p.name)) }
             }
             group.session?.let { s -> PrimaryButton("Plan this session", { actions.go(s) }, Modifier.fillMaxWidth()) }
@@ -214,10 +216,13 @@ private fun ReadinessRow(a: CrewActivity, tiers: Boolean, onClick: () -> Unit) {
     ) {
         // The row reads as one line (readinessDescription); its pieces stay silent.
         Row(Modifier.weight(1f).clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            Text(a.label, Modifier.width(92.dp), style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The tier sits under the label, not in a column of its own, so the meter keeps its width on a 360dp phone.
+            Column(Modifier.width(104.dp)) {
+                Text(a.label, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (tiers) Text(a.tier, style = Echelon.type.label, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             ProgressBar(a.score / 100f, Modifier.weight(1f), height = Dimens.gauge)
             Text(a.score.toString(), Modifier.width(28.dp), style = Echelon.type.num, color = c.text, maxLines = 1, textAlign = TextAlign.End)
-            if (tiers) Text(a.tier, Modifier.width(84.dp), style = Echelon.type.label, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(EchelonIcons.Chevron, null, Modifier.size(Dimens.iconSmall), tint = c.textFaint)
     }
