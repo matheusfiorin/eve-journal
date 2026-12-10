@@ -66,7 +66,7 @@ data class Belt(
 @Serializable data class Ledgers(val me: Ledger? = null, val mate: Ledger? = null)
 @Serializable
 data class MineResult(
-    val ready: Boolean = false, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
+    val ready: Boolean = false, val priced: Boolean = true, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
     val ships: List<MineShip> = emptyList(), val train: List<MineTrain> = emptyList(), val ores: List<OreValue> = emptyList(), val ledgers: Ledgers = Ledgers(),
 )
 
@@ -145,7 +145,8 @@ private fun Results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActio
         }
     }
     SectionHeader("Belts for ${me.name}", subtitle = "Best first. Tap a belt for its ores, risk and route.")
-    if (me.sites.isEmpty()) EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
+    if (me.sites.isEmpty() && !r.priced) EmptyState("The trade hubs have no buy orders loaded, so ore can’t be valued. They come back with the next market update.", title = "No ore prices right now", icon = EchelonIcons.Search)
+    else if (me.sites.isEmpty()) EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
         action = if (ui.settings.maxJumps < 10) ({ SecondaryButton("Search 10 jumps", { actions.settings(ui.settings.copy(maxJumps = 10)) }) }) else null)
     else EchelonCard(padding = false) {
         me.sites.forEachIndexed { i, b ->

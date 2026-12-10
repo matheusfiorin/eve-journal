@@ -2588,7 +2588,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var api3 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
     /**
      * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
-     * → {ready, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ledgers, together}
+     * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ledgers, together}
      */
     "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null }) => {
       const g2 = graph2(), m = meta2(), b = book2();
@@ -2643,6 +2643,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const apart = mateTop && from && g2.systems.has(from) ? paths(g2, from, { safe: !lowsec }).path(mateTop.system.id) : null;
       return {
         ready: true,
+        // No hub buy order for any ore or mineral: nothing can be valued, so an empty belt list means missing prices.
+        priced: [...mine1.values.values()].some((v) => v.perM3 > 0),
         me: { name: me.name, known: me.known, ship: shipOut(mine1), start: out3(g2.systems.get(from)), sites: mine1.list.map(siteOut) },
         mate: mate1 ? { name: mate.name, ship: shipOut(mate1), start: out3(g2.systems.get(mate1.start)), usesYourStart: !mate.location, sites: mate1.list.map(siteOut) } : null,
         together: !mate ? null : !mateTop ? { kind: "none" } : best && mateTop.system.id === best.system.id ? { kind: "same", system: out3(best.system) } : { kind: "apart", system: out3(mateTop.system), jumps: apart ? apart.length - 1 : null },
