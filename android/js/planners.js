@@ -63,7 +63,7 @@ const api = {
   // The Fly feature. A fit's rows are [type_id, location_flag, quantity]; `charges` lists the type ids whose category is
   // Charge (the app looks them up), and `names` maps type id to name for the EFT text.
   'fit.groups': ({items, charges = []}) => { const c = new Set(charges), catOf = id => c.has(id) ? 'Charge' : null; return {groups:fit.fitGroups(items, catOf), counts:fit.fitCounts(items, catOf), slots:fit.SLOTS}; },
-  'fit.eft': ({ship, title, items, names = {}, charges = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
+  'fit.eft': ({ship, title, items, names = {}, charges = [], offline = []}) => { const c = new Set(charges); return fit.eft({ship, title, items, offline, nameOf:id => names[id] ?? `#${id}`, catOf:id => c.has(id) ? 'Charge' : null}); },
   // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
   // The fitting simulator. load merges {types, effects, attributes} (ESI objects); a fit is {ship, modules:[{type, slot,
   // state, charge}], drones:[{type, qty, active}], implants, skills}; stats answers fitstats.stats' JSON.

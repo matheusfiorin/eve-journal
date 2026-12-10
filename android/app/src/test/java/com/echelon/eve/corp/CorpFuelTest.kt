@@ -117,6 +117,14 @@ class CorpFuelTest {
         assertTrue(roleNotes(AlertFixture.snap(towers = null)).first().text.contains("Director or Station Manager"))
     }
 
+    @Test fun theSystemsCheckSaysEachStateInWordsWorstFirst() {
+        assertEquals("1 reinforced · 1 low · 2 OK", healthBreakdown(HealthCount(ok = 2, low = 1, reinforced = 1), "No towers"))
+        assertEquals("3 OK", healthBreakdown(HealthCount(ok = 3), "No towers"))
+        assertEquals("No towers", healthBreakdown(HealthCount(), "No towers"))
+        assertEquals("Locked: needs a role", healthBreakdown(null, "No towers"))
+        assertEquals(listOf("OK", "Low", "Reinforced"), listOf(Health.Ok, Health.Low, Health.Reinforced).map { it.word() })
+    }
+
     @Test fun theFuelBayListsReinforcedThenLowThenTheRest() {
         val snap = AlertFixture.snap(listOf(AlertFixture.tower(1, 300.0), AlertFixture.tower(2, 9.0)), listOf(AlertFixture.structure(10, 20.0, "armor_reinforce"), AlertFixture.structure(11, 5.0)))
         assertEquals(listOf(10L, 2L, 11L, 1L), fuelBay(snap, CorpNames()).map { it.id })

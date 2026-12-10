@@ -12,6 +12,7 @@ test('the Android journal fixture matches what the bundle answers', async () => 
 
 test('the journal calls behave like the website', () => {
   const by = Object.fromEntries(calls().map(c => [c.label, c.expected]));
+  assert.equal(by['a file the website would refuse for its goals is refused here too'].error, 'Invalid goal.');
   const valid = by['a valid entry keeps extras and gets the stored key order'].entry;
   assert.deepEqual(Object.keys(valid), ['id', 'title', 'pilot', 'date', 'body', 'updatedAt', 'mood']);
   assert.match(by['a title over 160 characters is refused'].error, /Invalid record/);

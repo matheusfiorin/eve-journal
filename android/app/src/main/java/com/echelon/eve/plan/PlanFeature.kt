@@ -10,6 +10,7 @@ import com.echelon.eve.plan.goals.GoalsRoute
 import com.echelon.eve.plan.haul.HaulRoute
 import com.echelon.eve.plan.mine.MineRoute
 import com.echelon.eve.plan.sell.SellRoute
+import com.echelon.eve.plan.starmap.StarMapRoute
 import com.echelon.eve.plan.trade.TradeRoute
 import com.echelon.eve.ui.EchelonIcons
 
@@ -24,13 +25,16 @@ object PlanFeature : Feature {
     override fun install(registry: FeatureRegistry) {
         // Next up first: the website's Bridge list as a card at the top of the hub (and a page the Cockpit's line opens).
         registry.register(destination, SubScreen("nextup", "Next up", "What to do next, for both pilots", EchelonIcons.Sparkle, 0, card = { ctx, _ -> com.echelon.eve.plan.nextup.NextUpCard(ctx) }) { com.echelon.eve.plan.nextup.NextUpRoute(it) })
-        // What to go and do, then what to do with what you bring back, then the wing's own goals.
+        // What to go and do, then what to do with what you bring back, then where it all is, then the wing's own goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
         registry.register(destination, SubScreen("trade", "Trade", "Trade and haul opportunities", EchelonIcons.Swap, 40, section = MARKET) { TradeRoute(it) })
         registry.register(destination, SubScreen("sell", "Sell", "The best markets for a cargo", EchelonIcons.Plan, 50, section = MARKET) { SellRoute(it) })
         registry.register(destination, SubScreen("haul", "Haul routes", "Safest, balanced and shortest routes", EchelonIcons.Route, 60, section = MARKET) { HaulRoute(it) })
+        // The Star map, right under Haul routes, in a section of its own: it is no market tool. Its arg is where it
+        // opens (the site's "r=…&s=…", or a system id: MapPlace.parse), else the pilot's system, else Jita.
+        registry.register(destination, SubScreen("map", "Star map", "Regions, live kills, sovereignty and jump range", EchelonIcons.Waypoint, 65, section = NAVIGATION) { StarMapRoute(it) })
         registry.register(destination, SubScreen("goals", "Wing goals", "Shared goals and their progress", EchelonIcons.Wing, 70, section = WING) { GoalsRoute(it) })
     }
 }
@@ -38,4 +42,5 @@ object PlanFeature : Feature {
 // The Plan hub's sections (nav.SubScreen.section), in the order of their first rows.
 private const val ACTIVITIES = "Activities"
 private const val MARKET = "Market"
+private const val NAVIGATION = "Navigation"
 private const val WING = "Wing"

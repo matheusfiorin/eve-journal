@@ -119,12 +119,28 @@ class LogbookStore(
         Outcome.Done("Entry deleted.")
     }
 
-    /** What importing a backup file would do, or why the file can't be used. */
-    suspend fun importSummary(text: String): JournalCalls.Checked<JournalCalls.Summary> = mutex.withLock {
+    /**
+     * What restoring a backup file would do, or why the file can't be used: [Merge][import] adds and updates entries,
+     * [Replace everything][replace] also deletes the entries the file doesn't have ([lost]). Wing goals in the file are
+     * only counted: they are restored on the website, where the goals are kept.
+     */
+    data class ImportPreview(val entries: Int, val goals: Int, val merge: JournalCalls.Summary, val lost: Int)
+
+    suspend fun importPreview(text: String): JournalCalls.Checked<ImportPreview> = mutex.withLock {
         ensure()
         if (_state.value.locked) return@withLock JournalCalls.Checked.Refused(LOCKED)
         val incoming = parse(text) ?: return@withLock JournalCalls.Checked.Refused(NOT_A_BACKUP)
-        calls.mergeSummary(entries, incoming)
+        val theirs = when (val c = calls.merge(JsonArray(emptyList()), incoming)) {
+            is JournalCalls.Checked.Refused -> return@withLock c
+            is JournalCalls.Checked.Ok -> c.value
+        }
+        val summary = when (val c = calls.mergeSummary(entries, incoming)) {
+            is JournalCalls.Checked.Refused -> return@withLock c
+            is JournalCalls.Checked.Ok -> c.value
+        }
+        val ids = theirs.mapNotNull(::idOf).toSet()
+        val goals = ((incoming as? JsonObject)?.get("goals") as? JsonArray)?.size ?: 0
+        JournalCalls.Checked.Ok(ImportPreview(theirs.size, goals, summary, entries.count { idOf(it) !in ids }))
     }
 
     /** Merges a backup file's entries in: the newer copy of each entry wins and nothing is deleted. */
@@ -137,6 +153,23 @@ class LogbookStore(
             is JournalCalls.Checked.Ok -> {
                 if (merged.value != entries) { writeJournal(merged.value); _changes.value++ }
                 Outcome.Done("Backup merged.")
+            }
+        }
+    }
+
+    /**
+     * Makes the Logbook match the backup file exactly: entries it doesn't have are deleted and newer edits go back to
+     * the file's copies. With sync on, the deletes and edits sync like any other change.
+     */
+    suspend fun replace(text: String): Outcome = mutex.withLock {
+        ensure()
+        if (_state.value.locked) return@withLock Outcome.Refused(LOCKED)
+        val incoming = parse(text) ?: return@withLock Outcome.Refused(NOT_A_BACKUP)
+        when (val theirs = calls.merge(JsonArray(emptyList()), incoming)) {
+            is JournalCalls.Checked.Refused -> Outcome.Refused(theirs.message)
+            is JournalCalls.Checked.Ok -> {
+                if (theirs.value != entries) { writeJournal(theirs.value); _changes.value++ }
+                Outcome.Done("Logbook replaced with the backup.")
             }
         }
     }
