@@ -9,6 +9,7 @@ import com.echelon.eve.plan.explore.ExploreRoute
 import com.echelon.eve.plan.goals.GoalsRoute
 import com.echelon.eve.plan.haul.HaulRoute
 import com.echelon.eve.plan.mine.MineRoute
+import com.echelon.eve.plan.planets.PlanetsRoute
 import com.echelon.eve.plan.sell.SellRoute
 import com.echelon.eve.plan.trade.TradeRoute
 import com.echelon.eve.ui.EchelonIcons
@@ -23,6 +24,7 @@ object PlanFeature : Feature {
         // What to go and do, then what to do with what you bring back, then the wing's own goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
+        registry.register(destination, SubScreen("planets", "Planets", "Colonies, extractors and storage", EchelonIcons.Gauge, 25, section = ACTIVITIES) { PlanetsRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
         registry.register(destination, SubScreen("trade", "Trade", "Trade and haul opportunities", EchelonIcons.Swap, 40, section = MARKET) { TradeRoute(it) })
         registry.register(destination, SubScreen("sell", "Sell", "The best markets for a cargo", EchelonIcons.Plan, 50, section = MARKET) { SellRoute(it) })

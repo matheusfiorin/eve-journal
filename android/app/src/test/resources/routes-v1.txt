@@ -103,3 +103,7 @@ Pilot/contacts
 Pilot/killmails
 Pilot/items
 Pilot/server
+
+# Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
+Plan/planets
+Plan/planets/40009081
