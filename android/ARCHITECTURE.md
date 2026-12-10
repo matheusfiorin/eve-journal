@@ -104,6 +104,11 @@ it needs WebView, is async-only with string messages, and cannot run in JVM test
   inputs, and its result back into JSON), run `npm run bundle:android`, commit the bundle, and test the call in
   `PlannerBridgeTest` against values the web's function prints under Node. `tests/android-bundle.test.js` and CI fail
   if the bundle is stale. Every module is already in the bundle (`planners.modules()` lists their exports).
+- The Logbook's journal rules ride the same bundle: `android/js/journal.js` exposes `journal.*` calls over `model.js`
+  (validation, filter, merge) and `ui/syncplan.js` (what to send, folding the server's records, conflict copies). The
+  app passes `now` and fresh ids in, so every call is deterministic; `JournalBridgeTest` replays
+  `src/test/resources/journal-fixture.json` (written by `node scripts/android-journal-fixture.mjs`, kept current by
+  `tests/android-journal-fixture.test.js`).
 
 ### Wing sharing (core.wing, core.push)
 
