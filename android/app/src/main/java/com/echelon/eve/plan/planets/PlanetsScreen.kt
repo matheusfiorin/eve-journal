@@ -133,8 +133,8 @@ private fun Summary(s: PlanetsSummary) = PageSection {
     PrimaryPanel {
         StatRow {
             StatTile("Colonies", s.colonies.toDouble(), Modifier.weight(1f))
-            StatTile("Expired", s.expired.toDouble(), Modifier.weight(1f), note = "an extractor stopped", tone = if (s.expired > 0) Tone.Danger else Tone.Neutral)
-            StatTile("Within 24 h", s.soon.toDouble(), Modifier.weight(1f), note = "an extractor stops", tone = if (s.soon > 0) Tone.Warn else Tone.Neutral)
+            StatTile("Expired", s.expired.toDouble(), Modifier.weight(1f), note = "an extractor stopped".takeIf { s.expired > 0 }, tone = if (s.expired > 0) Tone.Danger else Tone.Neutral)
+            StatTile("Within 24 h", s.soon.toDouble(), Modifier.weight(1f), note = "an extractor stops".takeIf { s.soon > 0 }, tone = if (s.soon > 0) Tone.Warn else Tone.Neutral)
         }
         Text("EVE updates a colony only when you view it in game, so these figures are as of your last visit. Open the colony there to refresh them.",
             style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted)
@@ -157,7 +157,7 @@ private fun PilotSection(p: PilotColonies, state: PlanetsUi, names: PlanetsNames
     val shown = filterColonies(p.colonies, state.query, state.attentionOnly, names)
     PageSection("${p.pilot.displayName}’s colonies", count = p.colonies.size.takeIf { it > 0 }) {
         when {
-            p.colonies.isEmpty() -> EchelonCard(tone = if (p.note?.contains("Reconnect") == true) Tone.Warn else Tone.Neutral) {
+            p.colonies.isEmpty() -> EchelonCard(Modifier.fillMaxWidth(), tone = if (p.note?.contains("Reconnect") == true) Tone.Warn else Tone.Neutral) {
                 Text(p.note ?: "No colonies found.", style = MaterialTheme.typography.bodyMedium, color = Echelon.colors.textMuted)
             }
             shown.isEmpty() -> Text("No colonies match this filter.", style = MaterialTheme.typography.bodyMedium, color = Echelon.colors.textMuted)
