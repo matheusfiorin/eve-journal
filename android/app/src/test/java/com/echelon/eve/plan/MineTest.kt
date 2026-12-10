@@ -27,6 +27,7 @@ class MineTest {
         val r = EchelonJson.decodeFromString(MineResult.serializer(), bridge.callRaw("mine.plan", args))
         val me = r.me!!
         assertTrue(r.priced)
+        assertFalse(r.ice.ready); assertTrue(r.gas.fields.isEmpty()) // the fixture's metadata lists no ice or gas
         assertEquals("Venture", me.ship.name); assertTrue(me.ship.current); assertEquals(302.4, me.ship.rate, 1e-9)
         assertEquals(listOf("Tama", "Perimeter", "Niarja"), me.sites.map { it.system.name })
         assertEquals(5630797.47, me.sites[0].iskHour, 0.01)

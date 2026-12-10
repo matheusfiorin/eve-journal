@@ -65,6 +65,9 @@ object PlanFixtures {
         ores = listOf(com.echelon.eve.plan.mine.OreValue("Kernite", 385.4, "raw", 462.5, 195.3, 150.1)),
         ledgers = com.echelon.eve.plan.mine.Ledgers(com.echelon.eve.plan.mine.Ledger("ok", 52_000.0, 4_800_000.0, 6, listOf(com.echelon.eve.plan.mine.LedgerSystem("Hirtamon", 40_000.0, 3_700_000.0, 4))),
             com.echelon.eve.plan.mine.Ledger("no-permission")),
+        ice = com.echelon.eve.plan.mine.Harvest(true, needs = "Ice Harvesting I and a mining barge"),
+        gas = com.echelon.eve.plan.mine.Harvest(true, com.echelon.eve.plan.mine.HarvestShip(32880, "Venture", 40.0, 5000.0), fields = listOf(
+            com.echelon.eve.plan.mine.HarvestField("Amber Mykoserocin", 1_950.0, 19_500.0, "raw", "Jita IV - Moon 4", 4_380_000.0, "The Forge", sys(30000142, "Jita", 0.946, 10000002), 0))),
     )
     val build = com.echelon.eve.plan.build.BuildResult(
         ready = true, categories = listOf("Drone", "Frigate", "Charge"),
