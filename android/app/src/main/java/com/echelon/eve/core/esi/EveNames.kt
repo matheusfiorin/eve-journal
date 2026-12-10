@@ -21,7 +21,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -45,19 +44,19 @@ import java.util.WeakHashMap
  * (POST universe/names/) and whether a type is a Charge (types → groups → category 8), so a loaded charge hangs on its
  * module instead of taking a slot. No token: these are public routes, pinned to the web's compatibility date
  * (ui/esi.js ESI_COMPAT). Results live for the process; names never change and the misses are retried next time. Type
- * categories and skill groups are also kept in `esi-groups.json` under [dir], so a restart doesn't walk types → groups →
- * categories again.
+ * categories are also kept in `esi-categories.json` under [dir], so a restart doesn't walk types → groups → categories
+ * again. Skill groups are [SkillGroups]'s, with their own file.
  */
-class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.toHttpUrl(), dir: File? = null, private val clock: () -> Long = System::currentTimeMillis) {
+class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.toHttpUrl(), dir: File? = null) {
     private val _names = MutableStateFlow<Map<Long, String>>(emptyMap())
     /** Every name resolved so far; screens collect it so a row fills in when its name arrives. */
     val names: StateFlow<Map<Long, String>> = _names.asStateFlow()
     private val typeCategory = mutableMapOf<Long, Int>()
     private val groupCategory = mutableMapOf<Int, Int>()
     private val categoryNames = mutableMapOf<Int, String>()
-    private var skillGroupOf: Map<Long, String> = emptyMap()
-    private var skillGroupsAt = 0L
-    private val file = dir?.let { File(it, "esi-groups.json") }
+    // Only type → group → category lookups (with category names) go here; the name says so, since skill groups are
+    // cached apart by SkillGroups.
+    private val file = dir?.let { File(it, "esi-categories.json") }
     private var diskRead = false
     private val volumeOf = mutableMapOf<Long, Double>()
     private val mutex = Mutex()
@@ -128,29 +127,6 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         types.mapNotNull { t -> categoryOf(t)?.let { t to it } }.toMap()
     }
 
-    /**
-     * Skill type id → its skill group's name ("Gunnery", "Navigation"…), from the published groups of category 16, as the
-     * website's loadSkillGroups; kept a week. When ESI fails, the last list (maybe empty) is returned.
-     */
-    suspend fun skillGroups(): Map<Long, String> = mutex.withLock {
-        readDisk()
-        if (skillGroupOf.isNotEmpty() && clock() - skillGroupsAt < WEEK) return@withLock skillGroupOf
-        val ids = (getJson("universe/categories/$SKILLS/")?.get("groups") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull } ?: return@withLock skillGroupOf
-        val groups = fetchAll(ids) { g -> getJson("universe/groups/$g/") }
-        // One missing group would hide its skills for a week: keep the last list and ask again next time.
-        if (groups.size < ids.distinct().size) return@withLock skillGroupOf
-        val got = HashMap<Long, String>()
-        for (o in groups.values) {
-            if ((o["published"] as? JsonPrimitive)?.booleanOrNull == false) continue
-            val name = (o["name"] as? JsonPrimitive)?.contentOrNull ?: continue
-            (o["types"] as? JsonArray)?.forEach { t -> (t as? JsonPrimitive)?.longOrNull?.let { got[it] = name } }
-        }
-        skillGroupOf = got
-        skillGroupsAt = clock()
-        writeDisk()
-        skillGroupOf
-    }
-
     private fun categoryOf(type: Long): String? = typeCategory[type]?.let { categoryNames[it] }
 
     /** [fetch] for every key, [LOOKUPS] at a time; keys that fail or answer null are left out. */
@@ -169,12 +145,9 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         (root["typeCategory"] as? JsonObject)?.forEach { (k, v) -> val t = k.toLongOrNull(); val c = (v as? JsonPrimitive)?.intOrNull; if (t != null && c != null) typeCategory.getOrPut(t) { c } }
         (root["groupCategory"] as? JsonObject)?.forEach { (k, v) -> val g = k.toIntOrNull(); val c = (v as? JsonPrimitive)?.intOrNull; if (g != null && c != null) groupCategory.getOrPut(g) { c } }
         (root["categoryNames"] as? JsonObject)?.forEach { (k, v) -> val c = k.toIntOrNull(); val n = (v as? JsonPrimitive)?.contentOrNull; if (c != null && n != null) categoryNames.getOrPut(c) { n } }
-        val skills = root["skills"] as? JsonObject
-        val byType = (skills?.get("types") as? JsonObject)?.mapNotNull { (k, v) -> k.toLongOrNull()?.let { t -> (v as? JsonPrimitive)?.contentOrNull?.let { t to it } } }?.toMap().orEmpty()
-        if (skillGroupOf.isEmpty() && byType.isNotEmpty()) { skillGroupOf = byType; skillGroupsAt = (skills?.get("at") as? JsonPrimitive)?.longOrNull ?: 0L }
     }
 
-    /** Writes every cache whole (tens of kB); a failed write only costs a refetch after a restart. */
+    /** Writes the category caches whole (tens of kB); a failed write only costs a refetch after a restart. */
     private suspend fun writeDisk() {
         val f = file ?: return
         val body = buildJsonObject {
@@ -182,7 +155,6 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
             put("typeCategory", buildJsonObject { typeCategory.forEach { (t, c) -> put(t.toString(), c) } })
             put("groupCategory", buildJsonObject { groupCategory.forEach { (g, c) -> put(g.toString(), c) } })
             put("categoryNames", buildJsonObject { categoryNames.forEach { (c, n) -> put(c.toString(), n) } })
-            put("skills", buildJsonObject { put("at", skillGroupsAt); put("types", buildJsonObject { skillGroupOf.forEach { (t, n) -> put(t.toString(), n) } }) })
         }.toString()
         withContext(Dispatchers.IO) { runCatching { f.parentFile?.mkdirs(); atomicWrite(f, body) } }
     }
@@ -214,11 +186,8 @@ class EveNames(private val http: OkHttpClient, private val base: HttpUrl = ESI.t
         /** The same pin as the web (ui/esi.js ESI_COMPAT); see the note there before moving it. */
         const val COMPAT = "2025-09-26"
         const val CHARGE = 8
-        /** The Skill category. */
-        const val SKILLS = 16
-        /** ESI lookups in flight at once for categories and skill groups, as the website. */
+        /** ESI lookups in flight at once for categories, as the website. */
         const val LOOKUPS = 4
-        const val WEEK = 7 * 86_400_000L
         private val JSON = "application/json".toMediaType()
     }
 }

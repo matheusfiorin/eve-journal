@@ -39,8 +39,8 @@ private class FakeEsi(private val delayMs: Long = 0) : Dispatcher() {
     }
 }
 
-/** Type categories (types → groups → categories) and skill groups, with their in-memory and on-disk caches. */
-class EveNamesGroupsTest {
+/** Type categories (types → groups → categories), with their in-memory and on-disk caches. */
+class EveNamesCategoriesTest {
     @get:Rule val tmp = TemporaryFolder()
     private lateinit var server: MockWebServer
     private lateinit var esi: FakeEsi
@@ -54,10 +54,6 @@ class EveNamesGroupsTest {
         }
         mapOf(25 to 6, 18 to 4, 100 to 18).forEach { (group, category) -> esi.routes["/universe/groups/$group/"] = """{"group_id":$group,"category_id":$category}""" }
         mapOf(6 to "Ship", 4 to "Material", 18 to "Drone").forEach { (category, name) -> esi.routes["/universe/categories/$category/"] = """{"category_id":$category,"name":"$name"}""" }
-        esi.routes["/universe/categories/16/"] = """{"category_id":16,"name":"Skill","groups":[255,266,505]}"""
-        esi.routes["/universe/groups/255/"] = """{"group_id":255,"name":"Gunnery","published":true,"types":[3300,3301]}"""
-        esi.routes["/universe/groups/266/"] = """{"group_id":266,"name":"Corporation Management","types":[3363]}"""
-        esi.routes["/universe/groups/505/"] = """{"group_id":505,"name":"Fake Skills","published":false,"types":[1]}"""
     }
 
     @After fun stop() = server.close()
@@ -90,49 +86,20 @@ class EveNamesGroupsTest {
         assertEquals(listOf("/universe/categories/6/"), esi.paths.drop(2))
     }
 
-    @Test fun skillGroupsArePublishedGroupsOfCategory16KeptAWeek() = runBlocking {
-        serve()
-        var now = 1_000_000L
-        val names = EveNames(OkHttpClient(), server.url("/"), clock = { now })
-        val groups = mapOf(3300L to "Gunnery", 3301L to "Gunnery", 3363L to "Corporation Management")
-        assertEquals(groups, names.skillGroups())
-        assertEquals(4, esi.paths.size)
-        assertEquals("/universe/categories/16/", esi.paths.first())
-        now += EveNames.WEEK - 1
-        assertEquals(groups, names.skillGroups())
-        assertEquals(4, esi.paths.size)
-        now += 1
-        esi.routes["/universe/groups/266/"] = """{"group_id":266,"name":"Corporation Management","types":[3363,3368]}"""
-        assertEquals(groups + (3368L to "Corporation Management"), names.skillGroups())
-        assertEquals(8, esi.paths.size)
-    }
-
-    @Test fun aMissingSkillGroupKeepsTheLastListAndAsksAgain() = runBlocking {
-        serve()
-        esi.routes.remove("/universe/groups/266/")
-        val names = EveNames(OkHttpClient(), server.url("/"))
-        assertTrue(names.skillGroups().isEmpty())
-        esi.routes["/universe/groups/266/"] = """{"group_id":266,"name":"Corporation Management","types":[3363]}"""
-        assertEquals("Corporation Management", names.skillGroups()[3363L])
-        assertEquals(8, esi.paths.size)
-    }
-
-    @Test fun categoriesAndSkillGroupsSurviveARestart() = runBlocking {
+    @Test fun categoriesSurviveARestart() = runBlocking {
         serve()
         val dir = File(tmp.root, "esi")
         val first = EveNames(OkHttpClient(), server.url("/"), dir = dir)
         assertEquals(expected, first.categories(all))
-        val skills = first.skillGroups()
-        assertTrue(File(dir, "esi-groups.json").exists())
+        assertTrue(File(dir, "esi-categories.json").exists())
         val asked = esi.paths.size
         // A new process reads the file instead of asking ESI.
         val second = EveNames(OkHttpClient(), server.url("/"), dir = dir)
         assertEquals(mapOf(587L to "Ship", 2203L to "Drone"), second.categories(listOf(587L, 2203L)))
-        assertEquals(skills, second.skillGroups())
         assertTrue(second.charges(listOf(587L, 34L)).isEmpty())
         assertEquals(asked, esi.paths.size)
         // A broken file is ignored, not fatal.
-        File(dir, "esi-groups.json").writeText("{not json")
+        File(dir, "esi-categories.json").writeText("{not json")
         val third = EveNames(OkHttpClient(), server.url("/"), dir = dir)
         assertEquals(mapOf(587L to "Ship"), third.categories(listOf(587L)))
         assertEquals(asked + 3, esi.paths.size)
