@@ -90,6 +90,8 @@ object FlyFeature : Feature {
         container.fly.timers
         // The home-screen widget follows the timers and the last place for the life of the process.
         com.echelon.eve.fly.cockpit.CockpitWidget.watch(container.app, container.scope)
+        // The pilot widgets (skill training, ISK, summary) follow the flying pilot's snapshot (fly/widgets/PilotWidgets.kt).
+        com.echelon.eve.fly.widgets.PilotWidgets.watch(container.app, container.scope)
         // New EVE mail and events within a day, from each signed-in pilot's own snapshot, every hour (fly/alerts/PilotAlertWork.kt).
         runCatching { com.echelon.eve.fly.alerts.PilotAlertScheduler.schedule(container.app) }
     }

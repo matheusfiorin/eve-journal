@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_widget_name">Skill training</string>
+    <string name="skill_widget_description">The skill the flying pilot is training and the time left.</string>
+    <string name="skill_widget_idle">Skill training</string>
+</resources>
