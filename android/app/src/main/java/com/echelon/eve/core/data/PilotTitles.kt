@@ -33,12 +33,18 @@ sealed interface PilotTitle {
  * Each pilot's title from their [Skills]: model.js `pilotTitle` / `pilotRoles` through the planner bridge's
  * `pilot.title`, with the published skill groups from [groups]. Answers are kept per skills content (a few pilots, so a
  * small LRU), so re-reads and recomposition don't call QuickJS again; [PilotTitle.Loading] is never kept, so the title
- * shows once the groups arrive. A failing bridge gives [PilotTitle.None] (kept too: the same input fails the same way).
+ * shows once the groups arrive. Unknown groups are asked for again after [RETRY_MS]; a failing bridge is Loading, not
+ * kept, so a passing hiccup doesn't hide a title for the rest of the process.
  */
-class PilotTitles(private val groups: suspend () -> JsonArray?, private val bridge: suspend () -> PlannerBridge) {
+class PilotTitles(
+    private val groups: suspend () -> JsonArray?,
+    private val bridge: suspend () -> PlannerBridge,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     @Serializable private data class Out(val title: String? = null, val roles: List<PilotRole> = emptyList())
 
     private val mutex = Mutex()
+    private var groupsRetryAt = 0L
     private val codec = Json { ignoreUnknownKeys = true }
     // Access-ordered: the least recently read skills go first. Skills is a data class over lists, so it keys by content.
     private val memo = object : LinkedHashMap<Skills, PilotTitle>(16, 0.75f, true) {
@@ -50,26 +56,31 @@ class PilotTitles(private val groups: suspend () -> JsonArray?, private val brid
         if (skills == null) return PilotTitle.None
         mutex.withLock { memo[skills] }?.let { return it }
         // A failing groups source is the same as groups not known yet: Loading, and the next call tries again.
+        // Groups unknown a moment ago: wait before asking again, so a screen redrawn while ESI is down sends nothing.
+        if (mutex.withLock { now() < groupsRetryAt }) return PilotTitle.Loading
         val known = try { groups() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        if (known.isNullOrEmpty()) return PilotTitle.Loading
+        if (known.isNullOrEmpty()) { mutex.withLock { groupsRetryAt = now() + RETRY_MS }; return PilotTitle.Loading }
         // Computed outside the lock so one pilot's ESI wait doesn't hold up another's cached title; two concurrent
         // misses for the same skills both ask the bridge, which serialises them and answers the same.
-        val title = compute(skills, known)
+        val title = compute(skills, known) ?: return PilotTitle.Loading
         mutex.withLock { memo[skills] = title }
         return title
     }
 
-    private suspend fun compute(skills: Skills, known: JsonArray): PilotTitle = try {
+    /** The title, or null when it can't be told yet (a bridge failure, or groups that list no skills): not kept, asked again. */
+    private suspend fun compute(skills: Skills, known: JsonArray): PilotTitle? = try {
         val out = codec.decodeFromJsonElement(Out.serializer(), bridge().call("pilot.title", buildJsonObject { put("skills", esi(skills)); put("groups", known) }))
-        // The groups were given, so a null title means the skills were missing: no title, not "still loading".
-        out.title?.let { PilotTitle.Known(it, out.roles) } ?: PilotTitle.None
+        // The skills are always sent, so a null title means the groups listed no skill types: not known yet.
+        out.title?.let { PilotTitle.Known(it, out.roles) }
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
-        PilotTitle.None
+        null
     }
 
     companion object {
         /** Distinct skill sets kept: the pilots on this device and the wing, with room for a sync's newer totals. */
         const val MAX = 16
+        /** How long to wait after the groups were unavailable before asking for them again. */
+        const val RETRY_MS = 60_000L
 
         /**
          * ESI's own shape, built by hand so every field model.js reads is there whatever the app's Json drops as a
@@ -92,4 +103,4 @@ class PilotTitles(private val groups: suspend () -> JsonArray?, private val brid
 
 private val titles = WeakHashMap<AppContainer, PilotTitles>()
 /** One PilotTitles per app, over the shared skill groups and the planner bridge. */
-val AppContainer.pilotTitles: PilotTitles get() = synchronized(titles) { titles.getOrPut(this) { PilotTitles(skillGroups::json) { planners } } }
+val AppContainer.pilotTitles: PilotTitles get() = synchronized(titles) { titles.getOrPut(this) { PilotTitles(groups = skillGroups::json, bridge = { planners }) } }

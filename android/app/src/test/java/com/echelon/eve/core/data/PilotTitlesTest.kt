@@ -28,7 +28,9 @@ class PilotTitlesTest {
     private val veteran = Skills(totalSp = 30_000_000, skills = listOf(Skill(3380, skillpoints = 5_000_000), Skill(3402, skillpoints = 4_000_000), Skill(3300, skillpoints = 6_000_000)))
     private var bridgeCalls = 0
     private var groupCalls = 0
-    private fun titles(groups: suspend () -> JsonArray? = { GROUPS }) = PilotTitles({ groupCalls++; groups() }) { bridgeCalls++; real }
+    private var clock = 0L
+    private fun later() { clock += PilotTitles.RETRY_MS }
+    private fun titles(groups: suspend () -> JsonArray? = { GROUPS }) = PilotTitles({ groupCalls++; groups() }, { bridgeCalls++; real }, { clock })
 
     @Test fun veteranIndustrialistLikeTheWebsite() = runTest {
         val title = titles().of(veteran) as PilotTitle.Known
@@ -48,8 +50,13 @@ class PilotTitlesTest {
         val titles = titles { groups }
         assertEquals(PilotTitle.Loading, titles.of(veteran))
         assertEquals(0, bridgeCalls) // never a provisional "Rookie"
+        groups = GROUPS
+        assertEquals(PilotTitle.Loading, titles.of(veteran)) // still waiting before asking again
+        assertEquals(1, groupCalls)
+        later()
         groups = JsonArray(emptyList())
         assertEquals(PilotTitle.Loading, titles.of(veteran))
+        later()
         groups = GROUPS
         assertEquals("Veteran Industrialist", (titles.of(veteran) as PilotTitle.Known).title)
     }
@@ -75,19 +82,20 @@ class PilotTitlesTest {
         assertEquals(2, bridgeCalls)
     }
 
-    // Decision: a throwing groups source counts as groups not known yet (Loading, retried next call); a throwing bridge is
-    // None (no title rather than a crash), kept like any answer.
+    // A throwing groups source counts as groups not known yet, and a throwing bridge as a title not known yet: Loading,
+    // never kept, asked again (the groups after RETRY_MS).
     @Test fun failuresNeverCrash() = runTest {
         val noGroups = titles { error("ESI down") }
         assertEquals(PilotTitle.Loading, noGroups.of(veteran))
+        later()
         assertEquals(PilotTitle.Loading, noGroups.of(veteran))
         assertEquals(2, groupCalls)
 
         var brokenCalls = 0
-        val broken = PilotTitles({ GROUPS }) { brokenCalls++; error("QuickJS failed") }
-        assertEquals(PilotTitle.None, broken.of(veteran))
-        assertEquals(PilotTitle.None, broken.of(veteran))
-        assertEquals(1, brokenCalls)
+        val broken = PilotTitles({ GROUPS }, { brokenCalls++; error("QuickJS failed") }, { clock })
+        assertEquals(PilotTitle.Loading, broken.of(veteran))
+        assertEquals(PilotTitle.Loading, broken.of(veteran))
+        assertEquals(2, brokenCalls)
     }
 
     @Test fun esiShapeKeepsEveryField() {
