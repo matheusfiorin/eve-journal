@@ -1,68 +1,46 @@
 package com.echelon.eve.fly.contracts
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.echelon.eve.core.model.Pilot
-import com.echelon.eve.fly.FlyPage
+import com.echelon.eve.fly.PilotRefresh
 import com.echelon.eve.ui.EchelonIcons
-import com.echelon.eve.ui.components.EchelonCard
-import com.echelon.eve.ui.components.EmptyState
-import com.echelon.eve.ui.components.ErrorState
-import com.echelon.eve.ui.components.Hairline
-import com.echelon.eve.ui.components.KeyValueRow
+import com.echelon.eve.ui.components.CollectionGroup
+import com.echelon.eve.ui.components.CollectionScreen
+import com.echelon.eve.ui.components.CollectionStatus
 import com.echelon.eve.ui.components.ListRow
-import com.echelon.eve.ui.components.SectionHeader
-import com.echelon.eve.ui.components.SkeletonRows
-import com.echelon.eve.ui.components.StatRow
-import com.echelon.eve.ui.components.StatTile
+import com.echelon.eve.ui.components.SummaryLine
 import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
 
+/** The pilot's contracts: a summary line over a lazy list of the outstanding ones, then the recent completed ones. Pull down to sync. */
 @Composable
-fun ContractsScreen(pilot: Pilot?, ui: ContractsUi, modifier: Modifier = Modifier) = FlyPage(modifier) {
-    if (pilot == null) {
-        EmptyState("Choose who is flying at the top of the screen.", title = "No pilot", icon = EchelonIcons.Pilot)
-        return@FlyPage
+fun ContractsScreen(pilot: Pilot?, ui: ContractsUi, modifier: Modifier = Modifier, refresh: PilotRefresh? = null) {
+    val any = ui.outstanding.isNotEmpty() || ui.completed.isNotEmpty()
+    val status = when {
+        pilot == null -> CollectionStatus.Empty("No pilot", "Choose who is flying at the top of the screen.", EchelonIcons.Pilot)
+        ui.loading -> CollectionStatus.Loading("Loading ${pilot.displayName}'s contracts…", rows = 5)
+        ui.note != null && !any -> CollectionStatus.Failed("Contracts unavailable", ui.note, onRetry = refresh?.refresh)
+        !any -> CollectionStatus.Empty("No contracts", "No contracts found.", EchelonIcons.Logbook)
+        else -> CollectionStatus.Ready
     }
-    when {
-        ui.loading -> SkeletonRows(rows = 5, label = "Loading ${pilot.displayName}'s contracts…")
-        ui.note != null && ui.outstanding.isEmpty() && ui.completed.isEmpty() -> ErrorState("Contracts unavailable", ui.note)
-        else -> {
-            if (ui.outstanding.isNotEmpty() || ui.completed.isNotEmpty()) {
-                StatRow(Modifier.fillMaxWidth()) {
-                    StatTile("Active", ui.outstanding.size.toDouble(), Modifier.weight(1f))
-                    StatTile("Completed", ui.completed.size.toDouble(), Modifier.weight(1f))
-                }
-            }
-            if (ui.outstanding.isNotEmpty()) {
-                SectionHeader("Outstanding", subtitle = "${ui.outstanding.size} active")
-                EchelonCard(padding = false) {
-                    ui.outstanding.forEachIndexed { i, contract ->
-                        if (i > 0) Hairline()
-                        ContractRow(contract)
-                    }
-                }
-            }
-            if (ui.completed.isNotEmpty()) {
-                SectionHeader("Completed", subtitle = "${ui.completed.size} recent")
-                EchelonCard(padding = false) {
-                    ui.completed.forEachIndexed { i, contract ->
-                        if (i > 0) Hairline()
-                        ContractRow(contract)
-                    }
-                }
-            }
-            if (ui.outstanding.isEmpty() && ui.completed.isEmpty()) {
-                EmptyState("No contracts found.", title = "No contracts", icon = EchelonIcons.Logbook)
-            }
-        }
+    val groups = remember(ui.outstanding, ui.completed) {
+        listOf(CollectionGroup("outstanding", "Outstanding", ui.outstanding), CollectionGroup("completed", "Completed", ui.completed))
     }
+    CollectionScreen(
+        status = status,
+        groups = groups,
+        modifier = modifier,
+        summary = if (status == CollectionStatus.Ready) { { SummaryLine("${ui.outstanding.size} active · ${ui.completed.size} completed") } } else null,
+        refreshing = refresh?.refreshing == true,
+        onRefresh = refresh?.refresh,
+    ) { contract -> ContractRow(contract) }
 }
 
 @Composable
