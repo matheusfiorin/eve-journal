@@ -500,6 +500,38 @@
   }
  ],
  "incursions": [],
+ "sovereignty": [
+  {
+   "system_id": 30000142,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30000144,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30002813,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30003504,
+   "faction_id": 500003
+  },
+  {
+   "system_id": 30002187,
+   "faction_id": 500003
+  }
+ ],
+ "fwSystems": [
+  {
+   "solar_system_id": 30002813,
+   "owner_faction_id": 500001,
+   "occupier_faction_id": 500001,
+   "contested": "contested",
+   "victory_points": 1200,
+   "victory_points_threshold": 3000
+  }
+ ],
  "killmails": {
   "9100001": {
    "hash": "e2ekill1",

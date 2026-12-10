@@ -357,6 +357,22 @@ test('/_esi/ serves the item database walk: categories, groups, types, dogma att
   assert.equal(await s.log('unknown-paths.log'), '');
 });
 
+// The Star map (plan/starmap) loads every live feed MapLive lists, and the cost indices, as soon as it opens: each one
+// answers a list here, so a flow that opens the map logs no unknown path. The paths are read from MapLive.kt itself.
+test('/_esi/ serves every live feed the Star map reads, in the shapes map.js liveFrom reads', async t => {
+  const s = await fake(t), get = async path => { const r = await fetch(`${s.url}/_esi/${path}/?compatibility_date=2025-09-26`); assert.equal(r.status, 200, path); return r.json(); };
+  const live = await readFile(new URL('../android/app/src/main/java/com/echelon/eve/core/map/MapLive.kt', import.meta.url), 'utf8');
+  const feeds = [...live.match(/val FEEDS = listOf\((.*)\)/)[1].matchAll(/"(\w+)" to "([\w/]+)"/g)].map(([, key, path]) => [key, path]);
+  assert.deepEqual(feeds.map(([key]) => key), ['kills', 'jumps', 'sov', 'fw', 'incursions']);
+  for (const [key, path] of [...feeds, ['indices', live.match(/const val INDICES = "([\w/]+)"/)[1]]]) assert.ok(Array.isArray(await get(path)), `${key}: ${path}`);
+  const sov = await get('sovereignty/map');
+  assert.ok(sov.length > 0 && sov.every(x => Number.isInteger(x.system_id) && Number.isInteger(x.alliance_id || x.faction_id)));
+  const fw = await get('fw/systems');
+  assert.ok(fw.length > 0 && fw.every(x => Number.isInteger(x.solar_system_id) && Number.isInteger(x.occupier_faction_id) && x.victory_points < x.victory_points_threshold));
+  assert.ok(fw.every(x => ['captured', 'contested', 'uncontested', 'vulnerable'].includes(x.contested)));
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
 test('/_images/ answers every image with a placeholder PNG', async t => {
   const s = await fake(t);
   for (const path of ['/_images/characters/2124810474/portrait?size=128', '/_images/types/34/icon?size=64', '/_images/types/605/render?size=256', '/_images/corporations/98999901/logo?size=64']) {
