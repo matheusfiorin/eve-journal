@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import com.echelon.eve.plan.Fact
 import com.echelon.eve.plan.PlanPage
@@ -171,7 +172,7 @@ private fun Results(ui: TradeUi, r: TradeResult, actions: TradeActions) {
     }
     val counts = mapOf("haul" to r.hauls.size, "spread" to r.spreads.size, "build" to r.builds.size)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        LISTS.forEach { (k, l) -> ChoiceChip("$l · ${counts[k]}", selected = s.list == k, onClick = { actions.settings(s.copy(list = k, sort = "")); actions.open(null) }) }
+        LISTS.forEach { (k, l) -> ChoiceChip("$l · ${counts[k]}", selected = s.list == k, onClick = { actions.settings(s.copy(list = k, sort = "")); actions.open(null) }, role = Role.Tab) }
     }
     Text(when (s.list) {
         "haul" -> "Buy from a sell order, fly, sell into a buy order. Ranked by profit per jump."

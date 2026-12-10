@@ -1,7 +1,9 @@
 package com.echelon.eve.ui
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import com.echelon.eve.fly.contacts.StandingPalette
 import com.echelon.eve.ui.motion.StaggerClock
 import com.echelon.eve.ui.theme.Durations
 import com.echelon.eve.ui.theme.EchelonColors
@@ -29,6 +31,20 @@ class ColorContrastTest {
     }
 
     @Test fun primaryButtonLabelIsAa() = assertTrue(contrast(EchelonColors.Space.textOnAccent, EchelonColors.Space.accent) >= 4.5)
+
+    @Test fun standingBadgesAreAaOnEveryCardSurface() {
+        for (palette in listOf(EchelonColors.Space, EchelonColors.Oled)) {
+            // Excellent: dark text on a solid fill
+            assertTrue("Excellent label is ${contrast(palette.textOnAccent, StandingPalette.Excellent)}", contrast(palette.textOnAccent, StandingPalette.Excellent) >= 4.5)
+            // Good and Bad: the band's colour over its own wash, on each card surface
+            for (g in listOf(palette.surface1, palette.surface2, palette.surface3)) for ((name, t) in mapOf("Good" to palette.info, "Bad" to palette.danger)) {
+                val wash = t.copy(alpha = StandingPalette.TINT_ALPHA).compositeOver(g)
+                assertTrue("$name on $g is ${contrast(t, wash)}", contrast(t, wash) >= 4.5)
+            }
+        }
+        // Excellent still outshines Good: its fill is brighter than Good's wash on any surface
+        assertTrue(StandingPalette.Excellent.luminance() > EchelonColors.Space.info.copy(alpha = StandingPalette.TINT_ALPHA).compositeOver(EchelonColors.Space.surface3).luminance())
+    }
 
     @Test fun pilotsAreFarApartInHue() {
         val hue = { c: Color -> hsv(c) }

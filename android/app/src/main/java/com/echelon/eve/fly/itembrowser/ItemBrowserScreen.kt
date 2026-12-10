@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.fly.FlyPage
 import com.echelon.eve.fly.skillbrowser.romanLevel
@@ -114,10 +116,13 @@ private fun Breadcrumb(stack: List<ItemPage>, onCrumb: (Int) -> Unit) {
         stack.forEachIndexed { i, page ->
             if (i > 0) Icon(EchelonIcons.Chevron, null, Modifier.size(14.dp), tint = c.textFaint)
             val last = i == stack.lastIndex
-            Text(
-                page.title, style = MaterialTheme.typography.labelLarge, color = if (last) c.text else c.accent, maxLines = 1,
-                modifier = if (last) Modifier else Modifier.clip(CircleShape).clickable { onCrumb(i) }.padding(horizontal = 4.dp, vertical = 2.dp),
-            )
+            // A crumb draws as a label but takes a 48 dp target, so a thumb can step back without hunting.
+            if (last) Text(page.title, style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1)
+            else Box(
+                Modifier.clip(CircleShape).clickable(role = Role.Button) { onCrumb(i) }
+                    .defaultMinSize(minWidth = Spacing.touch, minHeight = Spacing.touch).padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(page.title, style = MaterialTheme.typography.labelLarge, color = c.accent, maxLines = 1) }
         }
     }
 }
