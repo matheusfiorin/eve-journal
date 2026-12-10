@@ -3481,6 +3481,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const f = frame(list3);
         return { center: f.center, radius: f.radius, ly: list3.slice(1).map((s, i) => round2(lightYears(list3[i], s), 2)) };
       },
+      /** {region} (null: all of New Eden) → each system's 3D position in light-years, for the 3D view: [[id, x, y, z]]. */
+      "map.positions": ({ region = null } = {}) => [...graph2().systems.values()].filter((s) => s.pos && (region == null || s.region === region)).map((s) => [s.id, ...s.pos.map((v) => round2(v, 3))]),
       // Layers keep the web's colours and limit (MAX_LAYERS), so a route sent from Plan looks the same on both.
       "map.layers.add": ({ layers = [], layer = {} }) => addLayer(layers, layer),
       "map.layers.remove": ({ layers = [], id }) => removeLayer(layers, id)
