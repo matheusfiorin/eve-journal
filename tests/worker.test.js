@@ -320,9 +320,7 @@ test('market pipeline must authenticate, stores snapshots per region and the pub
  const market=await(await app.request('/api/market')).json();assert.equal(market.meta.data.types[34].n,'Tritanium');assert.equal(market.regions.length,1);assert.deepEqual(market.regions[0].data.types,{});
  assert.equal((await ingest(token,{region:10000043,data:{name:'Domain',types:{}}})).status,200);
  app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-7*3600000} WHERE region_id IN (0, 10000043)`);
- const fresh=await(await app.request('/api/market')).json();assert.deepEqual(fresh.regions.map(r=>r.region),[10000002],'a region not scanned for 6 hours is dropped');assert.ok(fresh.meta,'meta is kept however old');
- app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-15*3600000} WHERE region_id > 2`);
- const between=await(await app.request('/api/market')).json();assert.deepEqual(between.regions.map(r=>r.region),[10000002,10000043],'between pipeline runs the last scan is still served');
+ const fresh=await(await app.request('/api/market')).json();assert.deepEqual(fresh.regions.map(r=>r.region),[10000002,10000043],'a trade hub is served however old');assert.ok(fresh.meta,'meta is kept however old');
  assert.equal((await app.request('/api/market/regions')).status,401);
  const regions=await(await app.request('/api/market/regions',{headers:{Authorization:`Bearer ${token}`}})).json();assert.deepEqual(regions.systems,[30000142]);
 });
@@ -337,6 +335,13 @@ test('the public market read serves only trade hubs; a signed-in session also se
  const forged=await(await app.request('/api/market',{headers:{Authorization:`Bearer ${'x'.repeat(43)}`}})).json();assert.deepEqual(forged.regions.map(r=>r.region),[10000002],'an invalid session gets the public view');
  const signed=await app.request('/api/market',{headers:{Authorization:`Bearer ${bearer}`}});
  assert.deepEqual((await signed.json()).regions.map(r=>r.region).sort(),[10000002,10000020]);assert.match(signed.headers.get('Cache-Control'),/^private/);
+ const signedRegions=async()=>(await(await app.request('/api/market',{headers:{Authorization:`Bearer ${bearer}`}})).json()).regions.map(r=>r.region).sort();
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-15*3600000} WHERE region_id > 2`);
+ assert.deepEqual(await signedRegions(),[10000002,10000020],'between pipeline runs the last scan is still served');
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-22*3600000} WHERE region_id = 10000020`);
+ assert.deepEqual(await signedRegions(),[10000002],'a pilot region 6 hours older than the newest scan is dropped');
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-30*3600000} WHERE region_id = 10000002`);
+ assert.deepEqual(await signedRegions(),[10000002,10000020],'the cutoff counts from the newest scan, and a hub is always served');
 });
 test('the Worker and the pipeline agree on the trade hubs',()=>{assert.deepEqual([...HUB_REGIONS].sort(),[...HUBS].sort());});
 test('active sessions slide forward at most once a day and expire after 30 idle days',async()=>{

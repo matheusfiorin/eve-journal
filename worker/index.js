@@ -975,12 +975,12 @@ async function route(request,env,ctx,fetchImpl){
   if(request.headers.has('Authorization'))try{await session(request,env);signedIn=true;}catch{/* Serve the public view. */}
   // Region 0 holds item names, recipes and the starter blueprints; region 1 the gate map and NPC stations; region 2
   // (the pipeline's blueprint survey) is not served. Region rows the pipeline stopped scanning (a pilot flew home) go
-  // stale; serve only those scanned within 6 hours of the newest scan. The cutoff counts from that scan, not from now:
-  // GitHub runs the pipeline only a few times a day, and a cutoff from now hid every region (hubs too) between runs,
-  // which left Mine, Trade, Build and Sell with no prices. ?v=2 clients take the static parts from
-  // /api/market/universe; older ones get everything inline, as before.
+  // stale; serve only those scanned within 6 hours of the newest scan. The cutoff counts from that scan, not from now,
+  // and trade hubs are always served: GitHub runs the pipeline only a few times a day, and a cutoff from now hid every
+  // region (hubs too) between runs, which left Mine, Trade, Build and Sell with no prices. ?v=2 clients take the static
+  // parts from /api/market/universe; older ones get everything inline, as before.
   const split=url.searchParams.get('v')==='2';
-  const heads=(await env.DB.prepare('SELECT region_id, updated_at FROM market_snapshots WHERE region_id < 2 OR (region_id > 2 AND updated_at > (SELECT MAX(updated_at) FROM market_snapshots WHERE region_id > 2) - ?)').bind(6*3600000).all()).results;
+  const heads=(await env.DB.prepare(`SELECT region_id, updated_at FROM market_snapshots WHERE region_id < 2 OR region_id IN (${[...HUB_REGIONS].join(',')}) OR (region_id > 2 AND updated_at > (SELECT MAX(updated_at) FROM market_snapshots WHERE region_id > 2) - ?)`).bind(6*3600000).all()).results;
   const docs=(await env.DB.prepare('SELECT name, version, updated_at FROM market_docs').all()).results,universe=docs.find(d=>d.name==='universe');
   const shown=heads.filter(r=>r.region_id===0||(r.region_id===1&&!(split&&universe))||(r.region_id>2&&(signedIn||HUB_REGIONS.has(r.region_id))));
   // Answer from the row timestamps alone when the browser already has this exact view, before reading megabytes.
