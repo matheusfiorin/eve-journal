@@ -1,6 +1,8 @@
 package com.echelon.eve.corp
 
+import com.echelon.eve.ui.components.Tone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +69,45 @@ class CorpFuelTest {
         assertEquals(HealthCount(1, 1, 1), snap.towerHealth()); assertEquals(HealthCount(1, 1, 0), snap.structureHealth())
         assertNull(AlertFixture.snap(towers = null).towerHealth())
         assertEquals(1_750_000_000.0, CorpFixture.snap.walletTotal()!!, 1e-6)
+    }
+
+    @Test fun underAttackCountsInTheTalliesAndTheSummary() {
+        val snap = AlertFixture.snap(structures = listOf(AlertFixture.structure(10, 20.0, "armor_vulnerable"), AlertFixture.structure(11, 20.0, "hull_vulnerable"), AlertFixture.structure(12, 20.0)))
+        assertEquals(HealthCount(ok = 1, low = 0, reinforced = 2), snap.structureHealth())
+        assertEquals(Health.Reinforced, attentionHealth(snap.towerHealth(), snap.structureHealth()))
+        assertTrue(attentionLine(snap, snap.towerHealth(), snap.structureHealth(), snap.updatedAt).startsWith("2 reinforced"))
+        val bay = fuelBay(snap, CorpNames())
+        assertEquals(listOf(10L, 11L, 12L), bay.map { it.id })
+        assertEquals("a vulnerable structure keeps its own label", listOf("Armor vulnerable", "Hull vulnerable"), bay.take(2).map { it.readout })
+    }
+
+    @Test fun everyScreenSharesOneHealth() {
+        // Towers: low only under the alert line while burning; no second, earlier tier.
+        assertEquals(Health.Low, AlertFixture.tower(hours = 23.9).health())
+        assertEquals(Health.Ok, AlertFixture.tower(hours = Thresholds.TOWER_HOURS).health())
+        assertEquals("three days is not a warning of its own", Health.Ok, AlertFixture.tower(hours = 48.0).health())
+        assertEquals("an offline tower keeps its fuel", Health.Ok, AlertFixture.tower(hours = 5.0, state = "offline").health())
+        // Structures: under three days, or low power whatever the expiry says.
+        assertEquals(Health.Low, AlertFixture.structure(days = 2.9).health())
+        assertEquals(Health.Ok, AlertFixture.structure(days = Thresholds.STRUCTURE_DAYS).health())
+        assertEquals(Health.Low, AlertFixture.structure(days = 20.0, state = "low_power").health())
+        assertEquals(Health.Low, AlertFixture.structure(days = null, state = "low_power").health())
+        // One tone per state, so a low tile is amber on every screen and a healthy card stays neutral.
+        assertEquals(listOf(Tone.Ok, Tone.Warn, Tone.Danger), listOf(Health.Ok, Health.Low, Health.Reinforced).map { it.tone() })
+        assertEquals(listOf(Tone.Neutral, Tone.Warn, Tone.Danger), listOf(Health.Ok, Health.Low, Health.Reinforced).map { it.cardTone() })
+        assertEquals(Health.Low, attentionHealth(HealthCount(low = 1), null))
+        assertEquals(Health.Ok, attentionHealth(HealthCount(ok = 3), HealthCount(ok = 1)))
+    }
+
+    @Test fun theOverviewBuzzesOnlyForSomethingNewlyUnderAttack() {
+        val snap = AlertFixture.snap(listOf(AlertFixture.tower(1, 9.0), AlertFixture.tower(2, 5.0, "reinforced")), listOf(AlertFixture.structure(10, 20.0, "armor_vulnerable"), AlertFixture.structure(11, 1.0)))
+        assertEquals(setOf("tower:2", "structure:10"), snap.underAttack())
+        assertTrue(AlertFixture.snap(towers = null, structures = null).underAttack().isEmpty())
+        val memory = UnderAttackMemory()
+        assertTrue("first sight buzzes", memory.add(snap.underAttack()))
+        assertFalse("opening the overview again does not", memory.add(snap.underAttack()))
+        assertFalse("nothing under attack: silent", memory.add(emptySet()))
+        assertTrue("another structure comes under attack", memory.add(snap.underAttack() + "structure:11"))
     }
 
     @Test fun rolesBecomeInstructions() {

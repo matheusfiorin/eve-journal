@@ -186,8 +186,11 @@ fun Modifier.reinforcedPulse(active: Boolean): Modifier {
     }
 }
 
-/** A tone for a health state, for tags and cards. */
+/** A tone for a health state, for tags and tiles. */
 fun Health.tone() = when (this) { Health.Ok -> Tone.Ok; Health.Low -> Tone.Warn; Health.Reinforced -> Tone.Danger }
+
+/** A list card's tone for a health state: a healthy card stays neutral, a low one amber, a reinforced one red. */
+fun Health.cardTone() = if (this == Health.Ok) Tone.Neutral else tone()
 
 /**
  * A deep link's landing: scrolls this item into view and lights its outline for a couple of seconds, so a tap on a
