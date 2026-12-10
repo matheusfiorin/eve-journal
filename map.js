@@ -104,6 +104,14 @@ export function inRange(g, from, ly) {
   return out.sort((a, b) => a.ly - b.ly);
 }
 
+// The live ESI feeds the overlays read, from the raw answers of universe/system_kills, universe/system_jumps,
+// sovereignty/map, fw/systems and incursions (each an array, [] when it failed); `failed` names the feeds that did.
+export function liveFrom({kills = [], jumps = [], sov = [], fw = [], incursions = [], failed = [], at = Date.now()} = {}) {
+  return {at, failed, kills:Object.fromEntries(kills.map(k => [k.system_id, k])), jumps:Object.fromEntries(jumps.map(j => [j.system_id, j.ship_jumps])),
+    sov:Object.fromEntries(sov.filter(x => x.alliance_id || x.faction_id).map(x => [x.system_id, x])), fw:Object.fromEntries(fw.map(x => [x.solar_system_id, x])),
+    incursions:new Map(incursions.flatMap(i => i.infested_solar_systems.map(id => [id, i])))};
+}
+
 // Overlay values to a 0–1 strength: square root so one busy system doesn't wash out the rest.
 export function strengths(values) {
   const max = Math.max(0, ...Object.values(values).filter(Number.isFinite));
