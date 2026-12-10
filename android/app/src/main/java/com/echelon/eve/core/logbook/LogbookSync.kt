@@ -116,8 +116,11 @@ class LogbookSync(
         soon?.cancel()
         soon = scope.launch {
             delay(delayMillis)
-            val meta = store.syncMeta()
-            if (meta.on && pending(meta) > 0) sync() else refresh()
+            // Runs in the app's scope, which has no handler: a failure here is left for the next sync, never a crash.
+            try {
+                val meta = store.syncMeta()
+                if (meta.on && pending(meta) > 0) sync() else refresh()
+            } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         }
     }
 

@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 object CorpFeature : Feature {
     override val destination = Destination.Corp
     override fun install(registry: FeatureRegistry) {
-        // The console is the Corp tab's home: its root is the overview (mark, treasury, health rings, fuel bay), with the
+        // The console is the Corp tab's home: its root is the overview (mark, treasury, systems check, fuel bay), with the
         // tab's other screens under it as a "More" section of rows. Corp/overview opens the tab's root.
         registry.register(destination, SubScreen("overview", "Overview", "Health, fuel and treasury at a glance", EchelonIcons.Gauge, 0,
             home = true, homeBody = { ctx, rest -> CorpHome(ctx, rest) }) { OverviewRoute(it) })

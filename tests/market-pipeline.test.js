@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,combatTypes} from '../scripts/market-pipeline.mjs';
+import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,combatTypes} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -100,6 +100,14 @@ test('belts are counted per system and belt ores carry compressed form, grades a
  assert.deepEqual(list.map(o=>o.n),['Veldspar','Scordite']);
  assert.deepEqual(list[0],{n:'Veldspar',ore:1230,comp:62516,vol:0.1,portion:100,m:[[34,400]],grades:{1230:0,17470:0.05}});
  assert.equal(list[1].comp,undefined);
+});
+test('ice and gas carry their compressed form and reprocessing output, and an unknown or unpublished name is skipped',()=>{
+ const t=(k,name,extra={})=>[k,{_key:k,name:{en:name},published:true,volume:1000,portionSize:1,...extra}];
+ const types=new Map([t(16262,'Clear Icicle'),t(28434,'Compressed Clear Icicle',{volume:100}),t(25275,'Amber Mykoserocin',{volume:10}),t(16263,'Glacial Mass',{published:false})]);
+ const ice=harvestables(ICE,types,[{_key:16262,materials:[{materialTypeID:16274,quantity:69}]}]);
+ assert.deepEqual(ice,[{n:'Clear Icicle',ore:16262,comp:28434,vol:1000,portion:1,m:[[16274,69]],grades:{16262:0}}]);
+ assert.deepEqual(harvestables(GAS,types,[]),[{n:'Amber Mykoserocin',ore:25275,comp:undefined,vol:10,portion:1,m:[],grades:{25275:0}}]);
+ assert.equal(GAS.length,16);assert.ok(GAS.includes('Vermillion Cytoserocin'));
 });
 test('kill history decays over a day and a week and fills missed hours',()=>{
  const t0=Date.UTC(2026,10,1);
