@@ -746,7 +746,7 @@ export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
  return env.DB.prepare('SELECT * FROM pilots WHERE character_id = ?').bind(id).first();
 }
 // The parts of the pipeline's meta (region 0) that only change with CCP's static data: served in the universe document.
-export const STATIC_META=['ores','combat','skills'];
+export const STATIC_META=['ores','ice','gas','combat','skills'];
 // The parts the cron keeps (market_docs 'activity'): last hour's kills and jumps, and their decayed history.
 const LIVE_META=['risk','traffic','activity'];
 // Splice JSON object texts into one object without parsing them. A key in a later part wins when the result is read.
