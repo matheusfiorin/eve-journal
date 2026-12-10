@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -244,7 +245,7 @@ private fun Place(ui: CockpitUi, now: Long, actions: CockpitActions, compact: Bo
             val online = me?.online
             StatusDot(if (online == true) Tone.Ok else Tone.Neutral, live = online == true)
             Text(readLine(ui, now), style = MaterialTheme.typography.bodySmall, color = c.textMuted, modifier = Modifier.weight(1f), maxLines = 1)
-            ChoiceChip("Sound", selected = ui.sound, onClick = { actions.sound(!ui.sound) })
+            ChoiceChip("Sound", selected = ui.sound, onClick = { actions.sound(!ui.sound) }, role = Role.Switch)
             IconButton(actions.refresh, enabled = !ui.reading, modifier = Modifier.size(48.dp)) { Icon(EchelonIcons.Refresh, "Read location now", Modifier.size(22.dp), tint = c.accent) }
         }
     }
