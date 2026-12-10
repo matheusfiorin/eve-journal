@@ -1,7 +1,7 @@
 package com.echelon.eve.plan.nextup
 
 import com.echelon.eve.core.js.PlannerBridge
-import kotlinx.serialization.Serializable
+import com.echelon.eve.core.nextup.NextUp
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -10,30 +10,8 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-// Next up: the website Bridge's list of what to do now (nextup.js), run in the planner bundle as nextup.steps. The rows,
-// their order and their words come from the website; the app only draws them and opens [NextUpOpen].
-
-/** The app screen a row opens: [destination] is a [com.echelon.eve.nav.Destination] name, [key] a sub-screen on it, [arg] as a SubRoute takes it. */
-@Serializable
-data class NextUpOpen(val destination: String, val key: String, val arg: String? = null)
-
-/** One row as nextup.js builds it; [kind] is alert, passive, active, training or together; [figure] with [note] is its number. */
-@Serializable
-data class NextUpStep(
-    val kind: String,
-    val act: String? = null,
-    val label: String,
-    val title: String,
-    val why: String,
-    val figure: String? = null,
-    val note: String? = null,
-    val button: String,
-    val open: NextUpOpen? = null,
-)
-
-/** [pricing] is false while the market picks are not in yet: those rows are missing, not empty. */
-@Serializable
-data class NextUp(val steps: List<NextUpStep> = emptyList(), val pricing: Boolean = false)
+// The bridge call behind Next up (models and the shared board: core.nextup). The rows, their order and their words come
+// from the website's nextup.js; NextUpLoader gathers the inputs.
 
 /** One connected pilot as nextup.steps reads it: [queue] and [jobs] are the ESI arrays the Worker keeps. */
 data class NextUpPilot(val key: String, val name: String, val queue: JsonArray? = null, val jobs: JsonArray? = null)
