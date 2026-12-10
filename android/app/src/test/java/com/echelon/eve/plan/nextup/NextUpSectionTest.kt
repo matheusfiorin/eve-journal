@@ -54,6 +54,8 @@ class NextUpSectionTest {
 
     @Test fun sentencesNeverDoubleTheirStops() {
         assertEquals("A. B. C", nextUpSentences("A.", " B ", null, "", "C"))
+        assertEquals("Ready? Next", nextUpSentences("Ready?", "Next"))
+        assertEquals("ISK per hour", nextUpSpokenFigure(null, "ISK / hour"))
     }
 
     @Test fun notLoadedShowsTheSkeletonAlone() {

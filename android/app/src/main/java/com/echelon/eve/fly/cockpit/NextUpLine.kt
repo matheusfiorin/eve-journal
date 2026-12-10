@@ -1,6 +1,5 @@
 package com.echelon.eve.fly.cockpit
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -59,10 +58,8 @@ internal fun nextUpLineSpoken(step: NextUpStep): String =
  * One 56 dp line (heightIn: it grows with the font): "Next up" over the step's title on the left, the figure over its
  * note on the right, on a flat panel like the Cockpit's cards. A tap opens the step ([onOpen], the website's button
  * words as its click label); a long press opens the whole list on the Plan tab ([onSeeAll], "See all"). One node for
- * TalkBack ([nextUpLineSpoken]). Nothing on it animates: on the Cockpit only the most urgent thing moves.
+ * TalkBack ([nextUpLineSpoken]). Only the press scale moves it: on the Cockpit only the most urgent thing animates.
  */
-// combinedClickable is stable in today's Compose; the opt-in keeps an older foundation compiling too.
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NextUpLine(step: NextUpStep, onOpen: () -> Unit, onSeeAll: () -> Unit, modifier: Modifier = Modifier) {
     val c = Echelon.colors
@@ -76,7 +73,7 @@ fun NextUpLine(step: NextUpStep, onOpen: () -> Unit, onSeeAll: () -> Unit, modif
             .combinedClickable(
                 interactionSource = interaction, indication = ripple(color = c.text),
                 onClickLabel = step.button, role = Role.Button,
-                onLongClickLabel = "See all", onLongClick = { haptics.select(); onSeeAll() },
+                onLongClickLabel = "See all", onLongClick = onSeeAll,
                 onClick = { haptics.select(); onOpen() },
             )
             .semantics { contentDescription = nextUpLineSpoken(step) }

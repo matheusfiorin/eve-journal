@@ -112,7 +112,7 @@ fun NextUpSection(state: NextUpState, onOpen: (NextUpStep) -> Unit, onConnect: (
     val c = Echelon.colors
     val haptics = rememberHaptics()
     PageSection("Next up", modifier, count = parts.rows.size.takeIf { it > 0 }) {
-        LoadingCrossfade(parts.loading, Modifier.fillMaxWidth(), skeleton = { PricingSkeleton() }) {
+        LoadingCrossfade(parts.loading, Modifier.fillMaxWidth(), skeleton = { SkeletonRows(rows = 2, height = 56.dp) }) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Layout.blockGap)) {
                 if (parts.rows.isNotEmpty() || parts.connect != null) EchelonCard(padding = false) {
                     parts.rows.forEachIndexed { i, step ->
