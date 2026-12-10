@@ -105,23 +105,24 @@ object FlyFeature : Feature {
 
         // The Pilot tab: the pilot's own reference, looked up rather than used while playing. The screens stay in this
         // package; each keeps its old "Fly/<key>" route as an alias, so posted notifications, widgets and links still open it.
+        // Rows with `live` read what the app already holds for the flying pilot (PilotHubLive.kt); the rest stay static.
         val pilot = Destination.Pilot
         // Who they are and what they train.
         registry.register(pilot, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 10, section = CHARACTER, aliases = fromFly("profile")) { ProfileRoute(it) })
-        registry.register(pilot, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 12, section = CHARACTER, aliases = fromFly("clones")) { ClonesRoute(it) })
-        registry.register(pilot, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 14, section = CHARACTER, aliases = fromFly("skills")) { SkillsRoute(it) })
-        registry.register(pilot, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 16, section = CHARACTER, aliases = fromFly("skillbrowser")) { SkillBrowserRoute(it) })
+        registry.register(pilot, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 12, section = CHARACTER, live = { clonesLive(it) }, aliases = fromFly("clones")) { ClonesRoute(it) })
+        registry.register(pilot, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 14, section = CHARACTER, live = { skillQueueLive(it) }, aliases = fromFly("skills")) { SkillsRoute(it) })
+        registry.register(pilot, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 16, section = CHARACTER, live = { allSkillsLive(it) }, aliases = fromFly("skillbrowser")) { SkillBrowserRoute(it) })
         // Their ISK and what earns it.
-        registry.register(pilot, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 20, section = MONEY, aliases = fromFly("wallet")) { WalletRoute(it) })
-        registry.register(pilot, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 22, section = MONEY, aliases = fromFly("orders")) { OrdersRoute(it) })
-        registry.register(pilot, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 24, section = MONEY, aliases = fromFly("contracts")) { ContractsRoute(it) })
-        registry.register(pilot, SubScreen("jobs", "Industry jobs", "Ready to deliver and in progress", EchelonIcons.Check, 26, section = MONEY, aliases = fromFly("jobs")) { JobsRoute(it) })
+        registry.register(pilot, SubScreen("wallet", "Wallet", "ISK balance, journal, transactions", EchelonIcons.Logbook, 20, section = MONEY, live = { walletLive(it) }, aliases = fromFly("wallet")) { WalletRoute(it) })
+        registry.register(pilot, SubScreen("orders", "Market Orders", "Open orders and history", EchelonIcons.Logbook, 22, section = MONEY, live = { ordersLive(it) }, aliases = fromFly("orders")) { OrdersRoute(it) })
+        registry.register(pilot, SubScreen("contracts", "Contracts", "Item exchange, courier, auction", EchelonIcons.Logbook, 24, section = MONEY, live = { contractsLive(it) }, aliases = fromFly("contracts")) { ContractsRoute(it) })
+        registry.register(pilot, SubScreen("jobs", "Industry jobs", "Ready to deliver and in progress", EchelonIcons.Check, 26, section = MONEY, live = { jobsLive(it) }, aliases = fromFly("jobs")) { JobsRoute(it) })
         // Mail, events and people.
-        registry.register(pilot, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 30, section = COMMUNICATION, aliases = fromFly("mail")) { com.echelon.eve.fly.mail.MailRoute(it) })
-        registry.register(pilot, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 32, section = COMMUNICATION, aliases = fromFly("calendar")) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
+        registry.register(pilot, SubScreen("mail", "EVE Mail", "Inbox by label, read mails", EchelonIcons.Logbook, 30, section = COMMUNICATION, live = { mailLive(it) }, aliases = fromFly("mail")) { com.echelon.eve.fly.mail.MailRoute(it) })
+        registry.register(pilot, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 32, section = COMMUNICATION, live = { calendarLive(it) }, aliases = fromFly("calendar")) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
         registry.register(pilot, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 34, section = COMMUNICATION, aliases = fromFly("contacts")) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
         // Looking things up. Server status stays the last row here until the sync sheet carries it.
-        registry.register(pilot, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 40, section = REFERENCE, aliases = fromFly("killmails")) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
+        registry.register(pilot, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 40, section = REFERENCE, live = { killmailsLive(it) }, aliases = fromFly("killmails")) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
         registry.register(pilot, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 42, section = REFERENCE, aliases = fromFly("items")) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
         registry.register(pilot, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 49, section = REFERENCE, aliases = fromFly("server")) { ServerStatusRoute(it) })
     }

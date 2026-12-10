@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {OUT} from '../scripts/bundle-android.mjs';
 import {graph} from '../route.js';
-import {regionLayout, inRange, liveFrom, strengths} from '../map.js';
+import {regionLayout, inRange, liveFrom, strengths, ownerColor} from '../map.js';
 import {overlayValues, valueText, listRows} from '../mapoverlay.js';
 import {sortRows, routeInRegion} from '../ui/mapstate.js';
 
@@ -67,6 +67,15 @@ test('overlay values, halo strengths and words match the web', async () => {
   assert.match(danger.text[30003504], /live gate camp/);
   assert.equal(danger.legend.campCount, 1);
   assert.equal(call('map.overlay', {overlay:'fw', region:10000002, now:NOW}).down, 'fw');
+
+  // Sovereignty names each owner and colours it as the web does.
+  const sov = call('map.overlay', {overlay:'sov', region:10000002, names:{99000001:'Test Alliance'}, now:NOW});
+  assert.deepEqual(sov.owner, {30002813:99000001});
+  assert.deepEqual(sov.color, {30002813:ownerColor(99000001)});
+  assert.equal(sov.text[30002813], 'Test Alliance');
+  assert.deepEqual(sov.legend.owners, [[99000001, 1]]);
+  assert.deepEqual(sov.legend.ownerColors, {99000001:ownerColor(99000001)});
+  assert.deepEqual(kills.owner, {});
 });
 
 test('jump range, list rows and the system panel match the web', async () => {
