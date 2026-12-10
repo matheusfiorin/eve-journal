@@ -51,12 +51,13 @@ private const val FRAME_MS = 1000f / 60f
 /** Animation bookkeeping that never needs a redraw by itself: what is left of the slow turn, and until when a touch holds it. */
 private class Turn(var left: Float, var idleUntil: Long = 0L)
 
-/** Per-frame scratch, reused so a frame allocates no arrays: projected x, y and scale per system, and the label boxes drawn so far. */
+/** Per-frame scratch, reused so a frame allocates no arrays: projected x, y and scale per system, the label boxes drawn so far, and the order names are tried in. */
 private class Scratch(n: Int) {
     val x = FloatArray(n)
     val y = FloatArray(n)
     val s = FloatArray(n)
     val boxes = FloatArray(n * 4)
+    val order = IntArray(n)
 }
 
 /**
@@ -97,9 +98,12 @@ fun Region3D(
     val current by rememberUpdatedState(selected)
     val select by rememberUpdatedState(onSelect)
 
-    LaunchedEffect(fits) { if (fits > 0) goal = home }
+    // Only later changes move the camera: counts already above zero when the view first shows are old taps.
+    val fitsAtStart = remember { fits }
+    val focusAtStart = remember { focus }
+    LaunchedEffect(fits) { if (fits != fitsAtStart) goal = home }
     LaunchedEffect(focus) {
-        if (focus == 0) return@LaunchedEffect
+        if (focus == focusAtStart) return@LaunchedEffect
         val p = selected?.let { id -> systems.firstOrNull { it.id == id } } ?: return@LaunchedEffect
         val from = goal ?: cam
         goal = from.copy(x = p.x, y = p.y, z = p.z, distance = min(from.distance, home.distance * FOCUS_SHARE).coerceAtLeast(Camera3D.MIN_DISTANCE))
@@ -138,7 +142,7 @@ fun Region3D(
         out.toIntArray()
     }
     val dots: List<Color> = remember(systems, known) { systems.map { secColor(known[it.id]?.sec ?: 0.0) } }
-    val names: List<TextLayoutResult> = remember(systems, known, nameStyle) { systems.map { measurer.measure(known[it.id]?.name ?: "${it.id}", nameStyle) } }
+    val names: List<TextLayoutResult> = remember(systems, known, nameStyle, measurer, density.density, density.fontScale) { systems.map { measurer.measure(known[it.id]?.name ?: "${it.id}", nameStyle) } }
     val scratch = remember(systems) { Scratch(systems.size) }
     val dotMin = with(density) { 2.dp.toPx() }
     val dotMax = with(density) { 5.dp.toPx() }
@@ -160,33 +164,37 @@ fun Region3D(
                     var multi = false
                     var travel = Offset.Zero
                     var stretch = 1f
-                    do {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.count { it.pressed }
-                        if (pressed >= 2) multi = true
-                        val pan = event.calculatePan()
-                        val zoom = event.calculateZoom()
-                        if (!moving) {
-                            travel += pan
-                            stretch *= zoom
-                            val slop = viewConfiguration.touchSlop
-                            if (travel.getDistance() > slop || abs(1f - stretch) * event.calculateCentroidSize(useCurrent = false) > slop) {
-                                moving = true
-                                goal = null
-                                turn.idleUntil = Long.MAX_VALUE
-                                touches++
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.count { it.pressed }
+                            if (pressed >= 2) multi = true
+                            val pan = event.calculatePan()
+                            val zoom = event.calculateZoom()
+                            if (!moving) {
+                                travel += pan
+                                stretch *= zoom
+                                val slop = viewConfiguration.touchSlop
+                                if (travel.getDistance() > slop || abs(1f - stretch) * event.calculateCentroidSize(useCurrent = false) > slop) {
+                                    moving = true
+                                    goal = null
+                                    turn.idleUntil = Long.MAX_VALUE
+                                    touches++
+                                }
                             }
-                        }
-                        if (moving) {
-                            val fov = min(size.width, size.height) * Camera3D.FOV_SHARE
-                            // Once two fingers were down, the one left after a lift doesn't start turning the map. Orbit is per dp
-                            // (this.density: the gesture scope's, not the composable's Density above).
-                            if (pressed >= 2) cam = cam.zoomBy(1f / zoom).pan(pan.x, pan.y, fov)
-                            else if (!multi) cam = cam.orbit(pan.x / this.density, pan.y / this.density)
-                            event.changes.forEach { if (it.positionChanged()) it.consume() }
-                        }
-                    } while (event.changes.any { it.pressed })
-                    if (moving) { turn.idleUntil = SystemClock.uptimeMillis() + Camera3D.IDLE_MS; touches++ }
+                            if (moving) {
+                                val fov = min(size.width, size.height) * Camera3D.FOV_SHARE
+                                // Once two fingers were down, the one left after a lift doesn't start turning the map. Orbit is per dp
+                                // (this.density: the gesture scope's, not the composable's Density above).
+                                if (pressed >= 2) cam = cam.zoomBy(1f / zoom).pan(pan.x, pan.y, fov)
+                                else if (!multi) cam = cam.orbit(pan.x / this.density, pan.y / this.density)
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        // Also when the gesture is cancelled mid-drag (pointerInput restarting), or the turn would stay held.
+                        if (moving) { turn.idleUntil = SystemClock.uptimeMillis() + Camera3D.IDLE_MS; touches++ }
+                    }
                 }
             }
             .pointerInput(systems) {
@@ -242,7 +250,16 @@ fun Region3D(
         }
         if (selAt != null && onScreen(selAt, 0f)) place(selAt, true, c.text)
         if (hereAt != null && hereAt != selAt && onScreen(hereAt, 0f)) place(hereAt, true, c.text)
-        val order = (0 until n).filter { it != selAt && it != hereAt && ss[it] >= labelMin && onScreen(it, 0f) }.sortedByDescending { ss[it] }
-        for (i in order) place(i, false, Color.Unspecified)
+        // The rest, nearest (largest scale) first: an insertion sort of indices in the scratch array, so no list per frame.
+        val order = scratch.order
+        var m = 0
+        for (i in 0 until n) {
+            if (i == selAt || i == hereAt || ss[i] < labelMin || !onScreen(i, 0f)) continue
+            var j = m
+            while (j > 0 && ss[order[j - 1]] < ss[i]) { order[j] = order[j - 1]; j-- }
+            order[j] = i
+            m++
+        }
+        for (k in 0 until m) place(order[k], false, Color.Unspecified)
     }
 }
