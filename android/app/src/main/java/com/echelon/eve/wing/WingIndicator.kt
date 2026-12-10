@@ -90,7 +90,7 @@ data class WingIndicatorState(
 }
 
 /**
- * The compact wing status for a top bar: a dot (green: both in the room; amber: reconnecting; red: sign-in refused;
+ * The compact wing status (once in the top bar; now for any screen that wants it): a dot (green: both in the room; amber: reconnecting; red: sign-in refused;
  * grey: offline or the wingmate away), the wingmate's name with jumps apart, and messages still queued.
  * Reads the container itself; renders nothing in previews. [onClick] typically opens Fly → Wing.
  */

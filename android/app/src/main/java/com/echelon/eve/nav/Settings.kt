@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +56,8 @@ import java.time.format.FormatStyle
 fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit, zone: ZoneId = ZoneId.systemDefault()) {
     val c = Echelon.colors
     var confirm by remember { mutableStateOf<Pilot?>(null) }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize()) {
+        // The bar pads for the status bar itself and draws its ground under it.
         BackBar("Settings", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().wrapContentWidth().widthIn(max = Spacing.maxContent).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
