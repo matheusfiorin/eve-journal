@@ -29,7 +29,10 @@ tags: [plan]
 - extendedWaitUntil:
     visible: "Tonight we.re best at"
     timeout: 60000
-- assertVisible: "Readiness from .*"
+- scrollUntilVisible:
+    element: "Readiness from .*"
+    direction: DOWN
+    timeout: 15000
 # Readiness: one row per activity, best first; a tap opens its sheet, and system back closes it.
 - scrollUntilVisible:
     element: "Readiness"

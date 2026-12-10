@@ -103,3 +103,5 @@ Pilot/contacts
 Pilot/killmails
 Pilot/items
 Pilot/server
+# Plan › Wing › Crew (PlanFeature)
+Plan/crew
