@@ -72,6 +72,9 @@ fun stateLabel(state: String): String = when (state.lowercase()) {
     else -> "Online"
 }
 
+/** A state as the module sheet offers it: a choice to make ("Overheat"), where the row's tag says what it is ("Overheated"). */
+fun stateChoice(state: String): String = if (stateLabel(state) == "Overheated") "Overheat" else stateLabel(state)
+
 private val RACKS = listOf("high" to "High slots", "mid" to "Mid slots", "low" to "Low slots", "rig" to "Rigs", "sub" to "Subsystems")
 fun rackTitle(slot: String?): String = RACKS.firstOrNull { it.first == slot }?.second ?: "Other"
 
