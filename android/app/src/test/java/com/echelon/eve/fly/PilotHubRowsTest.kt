@@ -33,7 +33,7 @@ class PilotHubRowsTest {
 
     @Test fun thePilotRowsThatGoLive() {
         val live = FeatureRegistry().all(Destination.Pilot).filter { it.live != null }.map { it.key }.toSet()
-        assertEquals(setOf("clones", "skills", "skillbrowser", "wallet", "orders", "contracts", "jobs", "mail", "calendar", "killmails"), live)
+        assertEquals(setOf("clones", "skills", "skillbrowser", "wallet", "orders", "contracts", "jobs", "mail", "calendar", "killmails", "logbook"), live)
     }
 
     @Test fun theSkillQueueNamesWhatTrainsAndTheTimeLeft() {
