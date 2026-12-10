@@ -209,10 +209,11 @@ fun statusOf(p: PilotState): String = when {
 }
 
 /**
- * The bottom navigation: three destinations under a Formation pill (cut at its top-end corner) that travels like a
+ * The bottom navigation: the four destinations under a Formation pill (cut at its top-end corner) that travels like a
  * worm: its leading edge springs ahead, the trailing edge catches up. The selected icon swaps to its filled twin and
  * pops; the label brightens. One-handed: the whole cell is the target. Pads for the gesture bar itself, and keeps its
- * cells together (480 dp at most) on tablets and in landscape.
+ * cells together (480 dp at most) on tablets and in landscape. Four cells are 90 dp each at 360 dp, room for the
+ * 64 dp pill and a one-word label.
  */
 @Composable
 fun BottomBar(selected: Destination?, onSelect: (Destination) -> Unit, modifier: Modifier = Modifier) {

@@ -31,7 +31,7 @@ fun MailRoute(ctx: ScreenContext) {
     val pilots = container?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
     var ui by remember(pilot) { mutableStateOf(MailUi(pilot = pilot, loading = container != null)) }
     var groupKey by rememberSaveable(pilot) { mutableStateOf<String?>(null) }
-    var openId by rememberSaveable(pilot) { mutableStateOf(ctx.arg?.toLongOrNull()) } // "Fly/mail/<id>" from a notification opens that mail
+    var openId by rememberSaveable(pilot) { mutableStateOf(ctx.arg?.toLongOrNull()) } // "Pilot/mail/<id>" from a notification opens that mail
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(pilot, pilots) {
         if (pilot == null || container == null) return@LaunchedEffect

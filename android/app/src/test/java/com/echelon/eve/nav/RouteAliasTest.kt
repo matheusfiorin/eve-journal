@@ -53,6 +53,21 @@ class RouteAliasTest {
         for (bad in listOf("wallet", "Fly/", "/wallet", "Fly/wallet/1", "Fly/wallet/", "")) failsToBuild(Destination.Corp to screen("wallet", bad))
     }
 
+    @Test fun everyScreenThatLeftFlyOpensInThePilotTabUnderItsOldRoute() {
+        val app = FeatureRegistry() // the app's own features
+        val moved = listOf("profile", "clones", "skills", "skillbrowser", "wallet", "orders", "contracts", "jobs", "mail", "calendar", "contacts", "killmails", "items", "server")
+        for (key in moved) {
+            assertNull("Fly no longer registers '$key'", app.find(Destination.Fly, key))
+            assertEquals("Fly/$key", SubRoute("Pilot", key), app.resolve("Fly/$key")?.route)
+            assertEquals("Fly/$key/12 keeps its argument", SubRoute("Pilot", key, "12"), app.resolve("Fly/$key/12")?.route)
+            assertEquals("a link built as (Fly, $key)", Destination.Pilot, app.resolve(Destination.Fly, key)?.destination)
+        }
+        assertEquals("the Pilot tab holds exactly the moved screens", moved.toSet(), app.all(Destination.Pilot).map { it.key }.toSet())
+        assertEquals("Fly keeps what you use while playing", listOf("cockpit", "timers", "wing", "live", "fit"), app.entries(Destination.Fly).map { it.key })
+        // Corp keeps its own wallet: the same key in another tab, and the old Fly/wallet goes to the pilot's.
+        assertEquals(SubRoute("Corp", "wallet"), app.resolve("Corp/wallet")?.route)
+    }
+
     @Test fun keysStayUniqueWithinADestination() {
         failsToBuild(Destination.Fly to screen("wallet"), Destination.Fly to screen("wallet"))
         registry(Destination.Fly to screen("wallet"), Destination.Corp to screen("wallet")) // the same key in two destinations is fine

@@ -22,6 +22,8 @@ class SummaryWidget : PilotWidgetProvider() {
 
     companion object {
         private const val OPEN_CODE = 72
+        /** The screen a tap opens (the Pilot tab; "Fly/profile" still resolves for widgets placed before it moved). */
+        internal const val OPEN = "Pilot/profile"
 
         fun refresh(context: Context) {
             val ids = PilotWidgets.ids(context, SummaryWidget::class.java)
@@ -63,7 +65,7 @@ class SummaryWidget : PilotWidgetProvider() {
                     setTextViewText(R.id.summary_widget_left, if (s.left.isNotEmpty()) TIME_FORMAT.format(s.left) else "")
                 }
                 setTextViewText(R.id.summary_widget_isk, t.isk)
-                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, "Fly/profile", OPEN_CODE))
+                setOnClickPendingIntent(android.R.id.background, PilotWidgets.open(context, OPEN, OPEN_CODE))
             }
             runCatching { manager.updateAppWidget(ids, views) }
         }

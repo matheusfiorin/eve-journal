@@ -44,6 +44,22 @@ class HubTest {
         assertEquals("cockpit", registry.entries(Destination.Fly).first().key)
     }
 
+    @Test fun thePilotHubReadsCharacterMoneyCommunicationThenReference() {
+        val registry = FeatureRegistry()
+        assertEquals(listOf(
+            "In flight: cockpit, timers, wing, live, fit",
+        ), shape(hubBlocks(registry.entries(Destination.Fly))))
+        assertEquals(listOf(
+            "Character: profile, clones, skills, skillbrowser",
+            "Money and industry: wallet, orders, contracts, jobs",
+            "Communication: mail, calendar, contacts",
+            "Combat and reference: killmails, items, server",
+        ), shape(hubBlocks(registry.entries(Destination.Pilot))))
+    }
+
+    @Test fun theBottomBarReadsPlanFlyPilotCorp() =
+        assertEquals(listOf("Plan", "Fly", "Pilot", "Corp"), Destination.entries.map { it.label })
+
     @Test fun aCountdownReadsLikeTheCountdown() {
         val now = 1_000_000L
         assertEquals(RowLive("Tama", "4:05", Tone.Neutral, "4 min left"), RowLive.countdown(now + 245_000, now, "Tama"))

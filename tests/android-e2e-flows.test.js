@@ -34,10 +34,18 @@ test('every flow and shared step drives the e2e app and waits on elements, not o
   }
 });
 
-test('navigation visits Plan, Fly and Corp through the bottom bar and checks each one is selected', async () => {
+test('navigation visits Plan, Fly, Pilot and Corp through the bottom bar and checks each one is selected', async () => {
   const text = await readFile(join(DIR, 'navigation.yaml'), 'utf8');
   // The bar's cell is the selected node; its label is a child (the hub's title shows the same word, never selected).
-  for (const tab of ['Plan', 'Fly', 'Corp']) assert.match(text, new RegExp(`selected: true\\n\\s+containsChild: "${tab}"`), `${tab} selected`);
+  for (const tab of ['Plan', 'Fly', 'Pilot', 'Corp']) assert.match(text, new RegExp(`selected: true\\n\\s+containsChild: "${tab}"`), `${tab} selected`);
+  // A tab's label is tapped only from another tab: on its own hub the title shows the same word too.
+  let on = null;
+  for (const line of text.split('\n')) {
+    const tap = line.match(/^- tapOn: "(Plan|Fly|Pilot|Corp)"$/);
+    if (tap) { assert.notEqual(tap[1], on, `taps "${tap[1]}" while on the ${tap[1]} hub`); on = tap[1]; }
+    const sel = line.match(/containsChild: "(\w+)"/);
+    if (sel) on = sel[1];
+  }
 });
 
 test('sign-in goes through the real path: /auth/start, then a 200 redeem for the same pilot, then connected', async () => {
