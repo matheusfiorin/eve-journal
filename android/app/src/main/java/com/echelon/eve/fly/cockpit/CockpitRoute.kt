@@ -26,6 +26,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.core.nextup.nextUp
 import com.echelon.eve.core.wing.WingMessage
 import com.echelon.eve.core.wing.WingPing
 import com.echelon.eve.fly.fly
@@ -95,6 +96,8 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
     val gasIn by c.fly.gasOps.inputs.collectAsStateWithLifecycle()
     val ledger by c.fly.gasOps.ledger.collectAsStateWithLifecycle()
     val session by c.wingChannel.session.collectAsStateWithLifecycle()
+    // Watching the board is what makes it load (NextUpBoard): the Cockpit asks for it only while it is on screen.
+    val nextUpState by c.nextUp.state.collectAsStateWithLifecycle()
     val prefs = remember { cockpitPrefs(context) }
     var sound by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -175,6 +178,8 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         gas = pilot?.let { com.echelon.eve.fly.timers.GasOps.live(it, timers.values, gasIn, ledger, now) },
         session = session,
         armed = armed?.first,
+        // Right after a pilot switch the board still holds the last pilot's list until it reloads: show none of it.
+        nextUp = nextUpState.takeIf { it.pilot == pilot?.displayName }?.let(::cockpitNextUp),
         sessionLive = pilot?.let { p -> session?.ops.orEmpty().filter { op -> op.live && op.by == p.id }.sumOf { op ->
             timers.values.firstOrNull { it.id == op.id }?.let { t -> (com.echelon.eve.fly.timers.GasOps.estimate(t, gasIn, now)?.value ?: op.value) - op.value } ?: 0L } } ?: 0L,
     )
@@ -211,6 +216,9 @@ private fun CockpitWired(c: AppContainer, ctx: ScreenContext, now: Long) {
         autopilot = { plan -> val p = pilot; if (p != null) scope.launch { status = "Sending…"; status = CockpitControl.autopilot(c, p, plan.route.drop(1)); haptics.confirm() } },
         openTimers = { ctx.open(Destination.Fly, "timers", null) },
         openWing = { ctx.open(Destination.Fly, "wing", null) },
+        // A row with no screen of its own (or one this version lacks) opens the whole list instead.
+        openNextUp = { step -> step.open?.let { o -> Destination.entries.firstOrNull { it.name == o.destination }?.let { d -> o to d } }?.let { (o, d) -> ctx.open(d, o.key, o.arg) } ?: ctx.open(Destination.Plan, "nextup", null) },
+        seeAllNextUp = { ctx.open(Destination.Plan, "nextup", null) },
         sound = { sound = it; prefs.edit().putBoolean("sound", it).apply(); haptics.select() },
         startSuggestion = {
             val p = pilot; val s = ui.suggestion
