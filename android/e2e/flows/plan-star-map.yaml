@@ -19,6 +19,14 @@ tags: [plan]
       selected: true
       containsChild: "Plan"
     timeout: 15000
+# Next up sits at the top of Plan and grows once its answer (and then its prices) arrive, which moves the entries under
+# it; wait for it to settle so the tap lands on the entry the scroll found.
+- extendedWaitUntil:
+    notVisible: "Loading…"
+    timeout: 30000
+- extendedWaitUntil:
+    notVisible: "Pricing tonight’s options…"
+    timeout: 30000
 - scrollUntilVisible:
     element: "Star map"
     direction: DOWN
