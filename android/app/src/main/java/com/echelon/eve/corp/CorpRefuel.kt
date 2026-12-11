@@ -62,7 +62,7 @@ fun RefuelScreen(
     CorpFrame(load, onRetry) { snap ->
         val c = Echelon.colors
         if (snap.starbases.value == null && snap.structures.value == null) {
-            EmptyState(roleNotes(snap).firstOrNull { it.section == "Starbases" || it.section == "Structures" }?.let { "${it.section} ${it.text}" } ?: "Towers and structures are read on the next corporation sync, about once an hour.", title = "Nothing to plan yet", icon = EchelonIcons.Gauge)
+            EmptyState(roleNotes(snap).firstOrNull { "Starbases" in it.sections || "Structures" in it.sections }?.let { "${it.section} ${it.text}" } ?: "Towers and structures are read on the next corporation sync, about once an hour.", title = "Nothing to plan yet", icon = EchelonIcons.Gauge)
             return@CorpFrame
         }
         val haptics = rememberHaptics()
