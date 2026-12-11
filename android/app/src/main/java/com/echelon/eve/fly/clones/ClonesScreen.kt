@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,24 +17,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.FlyPage
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.EchelonCard
 import com.echelon.eve.ui.components.EmptyState
 import com.echelon.eve.ui.components.ErrorState
-import com.echelon.eve.ui.components.EveImages
 import com.echelon.eve.ui.components.KeyValueRow
 import com.echelon.eve.ui.components.ListRow
 import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
+import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.format.ago
 import com.echelon.eve.ui.theme.Echelon
-import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import java.time.Instant
 import java.time.ZoneId
@@ -102,12 +96,7 @@ private fun ActiveImplantsSection(implants: List<ImplantUi>) {
             ListRow(
                 title = implant.name,
                 leading = {
-                    AsyncImage(
-                        EveImages.typeIcon(implant.typeId.toLong(), 32.dp),
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp).clip(RoundedCornerShape(Radii.control)),
-                        contentScale = ContentScale.Fit,
-                    )
+                    TypeIcon(implant.typeId.toLong(), size = 32.dp, name = implant.name)
                 },
             )
         }
@@ -152,12 +141,7 @@ private fun JumpCloneCard(clone: JumpCloneUi, names: Map<Long, String>) {
                     ListRow(
                         title = implantName,
                         leading = {
-                            AsyncImage(
-                                EveImages.typeIcon(typeId.toLong(), 24.dp),
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp).clip(RoundedCornerShape(Radii.control)),
-                                contentScale = ContentScale.Fit,
-                            )
+                            TypeIcon(typeId.toLong(), size = 24.dp, name = implantName)
                         },
                     )
                 }

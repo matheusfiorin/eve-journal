@@ -1,6 +1,8 @@
 package com.echelon.eve.plan.nextup
 
 import com.echelon.eve.core.js.PlannerBridge
+import com.echelon.eve.core.nextup.NextUp
+import com.echelon.eve.core.nextup.NextUpOpen
 import com.echelon.eve.nav.Destination
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json

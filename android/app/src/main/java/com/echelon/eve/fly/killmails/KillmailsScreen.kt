@@ -243,7 +243,7 @@ private fun ItemRow(item: ItemUi, onClick: () -> Unit) {
         title = item.name,
         supporting = if (i.inContainer) "Inside a container" else null,
         onClick = onClick,
-        leading = { TypeIcon(i.typeId, size = 32.dp) },
+        leading = { TypeIcon(i.typeId, size = 32.dp, name = item.name) },
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (i.destroyed > 0) Text("${count(i.destroyed)} destroyed", style = MaterialTheme.typography.bodySmall, color = c.danger)

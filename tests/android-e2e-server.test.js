@@ -375,7 +375,7 @@ test('/_esi/ serves every live feed the Star map reads, in the shapes map.js liv
 
 test('/_images/ answers every image with a placeholder PNG', async t => {
   const s = await fake(t);
-  for (const path of ['/_images/characters/2124810474/portrait?size=128', '/_images/types/34/icon?size=64', '/_images/types/605/render?size=256', '/_images/corporations/98999901/logo?size=64']) {
+  for (const path of ['/_images/characters/2124810474/portrait?size=128', '/_images/types/34/icon?size=64', '/_images/types/1234/bp?size=64', '/_images/types/1234/bpc?size=64', '/_images/types/605/render?size=256', '/_images/corporations/98999901/logo?size=64']) {
     const r = await fetch(`${s.url}${path}`);
     assert.equal(r.status, 200, path);
     assert.equal(r.headers.get('content-type'), 'image/png');

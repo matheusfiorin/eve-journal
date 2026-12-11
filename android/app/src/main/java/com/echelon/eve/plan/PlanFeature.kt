@@ -5,6 +5,7 @@ import com.echelon.eve.nav.Feature
 import com.echelon.eve.nav.FeatureRegistry
 import com.echelon.eve.nav.SubScreen
 import com.echelon.eve.plan.build.BuildRoute
+import com.echelon.eve.plan.crew.CrewRoute
 import com.echelon.eve.plan.explore.ExploreRoute
 import com.echelon.eve.plan.goals.GoalsRoute
 import com.echelon.eve.plan.haul.HaulRoute
@@ -20,8 +21,11 @@ import com.echelon.eve.ui.EchelonIcons
  */
 object PlanFeature : Feature {
     override val destination = Destination.Plan
+    /** Next up (core.nextup) is built here, from the planners, and drawn by the Plan tab and the Cockpit. */
+    override fun start(container: com.echelon.eve.AppContainer) = com.echelon.eve.plan.nextup.startNextUp(container)
     override fun install(registry: FeatureRegistry) {
-        // What to go and do, then what to do with what you bring back, then where it all is, then the wing's own goals.
+        // What to go and do, then what to do with what you bring back, then where it all is, then the wing: who is best
+        // at what, then its goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
@@ -31,6 +35,7 @@ object PlanFeature : Feature {
         // The Star map, right under Haul routes, in a section of its own: it is no market tool. Its arg is where it
         // opens (the site's "r=…&s=…", or a system id: MapPlace.parse), else the pilot's system, else Jita.
         registry.register(destination, SubScreen("map", "Star map", "Regions, live kills, sovereignty and jump range", EchelonIcons.Waypoint, 65, section = NAVIGATION) { StarMapRoute(it) })
+        registry.register(destination, SubScreen("crew", "Crew", "Who is best at what, and what the wing owns", EchelonIcons.Wing, 67, section = WING) { CrewRoute(it) })
         registry.register(destination, SubScreen("goals", "Wing goals", "Shared goals and their progress", EchelonIcons.Wing, 70, section = WING) { GoalsRoute(it) })
     }
 }

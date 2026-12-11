@@ -2,7 +2,7 @@
 // Spawn rules follow EVE University's ore table (Oct 2026). Belt contents aren't in ESI, so this is what *can* spawn.
 import {paths, secShown, secClass} from './route.js';
 
-export const SKILL = {mining:3386, astrogeology:3410, miningFrigate:32918, miningBarge:17940, reprocessing:3385, reprocessingEfficiency:3389, simpleOre:60377, coherentOre:60378};
+export const SKILL = {mining:3386, astrogeology:3410, miningFrigate:32918, miningBarge:17940, reprocessing:3385, reprocessingEfficiency:3389, simpleOre:60377, coherentOre:60378, iceHarvesting:16281, gasHarvesting:25544, iceProcessing:18025};
 const FACTION = {
   amarr:[10000043, 10000052, 10000020, 10000065, 10000054, 10000036, 10000038, 10000049, 10000001],
   caldari:[10000002, 10000016, 10000033, 10000069],
@@ -45,10 +45,97 @@ export function yieldRate(shipId, level) {
   return 2 * 150 / 45 * ship.bonus(hull) * skills;
 }
 export const holdOf = (shipId, level) => SHIPS[shipId].hold * (SHIPS[shipId].holdBonus?.(level(SHIPS[shipId].skill) || 0) || 1);
-// NPC station reprocessing: 50% base, raised by Reprocessing, Reprocessing Efficiency and the ore's processing skill.
+// Ice and gas: what each ship harvests and where each can appear. Neither is in ESI or the static data by system: ice
+// fields are cosmic anomalies in some systems only, gas clouds are signatures to probe down. So a region is the place.
+// shortcut: module and hull figures from EVE University's ice, gas and barge pages (Dec 2026); verify against your ledger.
+// Faction ice is mined in its own empire's high- and low-sec, Glare Crust at 0.4 and below, Dark Glitter at 0.1 and below.
+const ICE = {'Clear Icicle':'amarr', 'White Glaze':'caldari', 'Blue Ice':'gallente', 'Glacial Mass':'minmatar'};
+export function iceAt(sec, region) {
+  const s = secShown(sec), f = faction(region);
+  if (s <= 0) return [];
+  return [...Object.keys(ICE).filter(n => f && ICE[n] === f), ...(s <= 0.4 ? ['Glare Crust'] : []), ...(s <= 0.1 ? ['Dark Glitter'] : [])];
+}
+// Mykoserocin flavours by region (EVE University's gas page; the list is not exhaustive), and the one low-sec region
+// each Cytoserocin flavour is listed in. Gas sites are only in known space outside wormholes.
+const MYKO = {
+  Lime:['Aridia', 'Curse', 'Derelik', 'Kador', 'Khanid', 'Kor-Azor', 'Omist', 'Solitude', 'Wicked Creek'],
+  Malachite:['Aridia', 'Insmother', 'Kor-Azor', 'Curse', 'Omist', 'Solitude', 'Tash-Murkon', 'Khanid', 'Scalding Pass'],
+  Amber:['Black Rise', 'Lonetrek', 'Outer Passage', 'Sinq Laison', 'The Citadel', 'The Forge', 'The Spire', 'Everyshore', 'Vale of the Silent'],
+  Golden:['Black Rise', 'Etherium Reach', 'Everyshore', 'Lonetrek', 'Outer Passage', 'Perrigen Falls', 'Sinq Laison', 'The Citadel', 'The Spire', 'Malpais'],
+  Celadon:['Domain', 'Genesis', 'Placid', 'Solitude', 'Fountain', 'Essence', 'Pure Blind'],
+  Viridian:['Essence', 'Fountain', 'Placid', 'Tenal', 'Venal', 'Domain', 'Genesis', 'Pure Blind'],
+  Azure:['Curse', 'Derelik', 'Devoid', 'The Bleak Lands', 'Heimatar', 'Molden Heath', 'Insmother', 'Metropolis', 'Tenerifis'],
+  Vermillion:['Curse', 'Derelik', 'Devoid', 'The Bleak Lands', 'Great Wildlands', 'Detorid', 'Heimatar', 'Insmother', 'Metropolis', 'Omist', 'Tenerifis', 'Immensea']
+};
+const CYTO = {Lime:'Derelik', Malachite:'Aridia', Amber:'The Forge', Golden:'Lonetrek', Celadon:'Solitude', Viridian:'Placid', Azure:'Molden Heath', Vermillion:'Heimatar'};
+export function gasAt(sec, regionName) {
+  const s = secShown(sec);
+  if (s <= 0) return [];
+  return [...Object.keys(MYKO).filter(f => MYKO[f].includes(regionName)).map(f => `${f} Mykoserocin`),
+    ...(s < 0.5 ? Object.keys(CYTO).filter(f => CYTO[f] === regionName).map(f => `${f} Cytoserocin`) : [])];
+}
+// Harvest cycle time on each hull, as a share of the module's: Procurer -2%/level, Retriever -2%/level and -12.5% role,
+// Covetor -3%/level and -30% role (Mining Barge); the Venture's Mining Frigate -5%/level is for gas scoops only.
+const HARVEST = {17480:l => 1 - 0.02 * l, 17478:l => (1 - 0.02 * l) * 0.875, 17476:l => (1 - 0.03 * l) * 0.70};
+// m³ harvested per second. Ice: two Ice Harvester I on a barge, one 1,000 m³ block per 240 s cycle, -5% per Ice
+// Harvesting level; no frigate fits one. Gas: one Gas Cloud Scoop (Venture, 10 m³ per 30 s, doubled by its role bonus)
+// or Gas Cloud Harvester I (barge, 100 m³ per 200 s) per Gas Cloud Harvesting level, two at most.
+export function harvestRate(shipId, level, kind) {
+  const ship = SHIPS[shipId], hull = level(ship.skill) || 0;
+  if (kind === 'ice') {
+    const skill = level(SKILL.iceHarvesting) || 0;
+    return ship.frigate || !skill ? 0 : 2 * 1000 / (240 * (1 - 0.05 * skill) * HARVEST[shipId](hull));
+  }
+  const count = Math.min(2, level(SKILL.gasHarvesting) || 0);
+  if (!count) return 0;
+  return ship.frigate ? count * 10 * 2 / (30 * (1 - 0.05 * hull)) : count * 100 / (200 * HARVEST[shipId](hull));
+}
+// Where to harvest each ice or gas within reach: the nearest system in a region where it can appear, best ISK per hour
+// first (one value per resource, as a site's ores are). As in sites(), ISK per hour is at the field, and travel over a
+// session only lowers the score that ranks them.
+export function fields(g, from, {kind, values, rate, hold, maxJumps = 10, lowsec = false, session = 7200}) {
+  if (!rate) return [];
+  const route = paths(g, from, {safe:!lowsec}), near = new Map();
+  for (const system of g.systems.values()) {
+    const cls = secClass(system.sec);
+    if (cls === 'null' || (!lowsec && cls !== 'hi')) continue;
+    const list = route.path(system.id);
+    if (!list || list.length - 1 > maxJumps) continue;
+    if (!lowsec && list.some(id => secClass(g.systems.get(id).sec) !== 'hi')) continue;
+    const here = kind === 'ice' ? iceAt(system.sec, system.region) : gasAt(system.sec, g.regions[system.region]);
+    for (const n of here) {
+      const was = near.get(n);
+      if (!was || list.length - 1 < was.jumps) near.set(n, {system, jumps:list.length - 1, lowsec:list.slice(1).some(id => secClass(g.systems.get(id).sec) !== 'hi') || cls !== 'hi'});
+    }
+  }
+  const fill = hold / rate, efficiency = fill / (fill + DOCK_SECONDS);
+  return [...near].map(([n, at]) => ({...at, region:g.regions[at.system.region] || null, value:values.get(n)})).filter(f => f.value?.perM3 > 0)
+    .map(f => { const iskHour = rate * 3600 * efficiency * f.value.perM3; return {...f, iskHour, score:iskHour * Math.max(0, session - f.jumps * 60) / session}; })
+    .sort((a, b) => b.score - a.score || a.jumps - b.jumps);
+}
+
+// Ice or gas for one pilot: their chosen ship if it harvests that kind, else the best ship they fly that does, and the
+// fields in reach for it. A pilot whose skills are private is taken to have level I of the harvesting skills and of
+// Mining Frigate and Mining Barge, so a barge for ice. Returns {ship, rate, hold, needs, list}; ship is null and needs
+// names what to train when no ship of theirs harvests it.
+function harvestNeeds(kind, level) {
+  const missing = kind === 'ice' ? [[SKILL.iceHarvesting, 'Ice Harvesting I'], [SKILL.miningBarge, 'Mining Barge I']].filter(([id]) => !level(id)).map(([, n]) => n)
+    : !level(SKILL.gasHarvesting) ? ['Gas Cloud Harvesting I'] : ['Mining Frigate I or Mining Barge I'];
+  return missing.join(' and ');
+}
+export function harvestPlan(g, from, {kind, values, level, known = true, ship: chosen = null, maxJumps, lowsec}) {
+  const assumed = id => known ? level(id) || 0 : Math.max(level(id) || 0, [SKILL.iceHarvesting, SKILL.gasHarvesting, SKILL.miningBarge, SKILL.miningFrigate].includes(id) ? 1 : 0);
+  const ids = Object.keys(SHIPS).map(Number).filter(id => canFly(id, assumed) && harvestRate(id, assumed, kind) > 0);
+  const ship = ids.includes(chosen) ? chosen : ids.sort((a, b) => harvestRate(b, assumed, kind) - harvestRate(a, assumed, kind))[0];
+  if (!ship) return {ship:null, rate:0, hold:0, needs:harvestNeeds(kind, assumed), list:[]};
+  const rate = harvestRate(ship, assumed, kind), hold = holdOf(ship, assumed);
+  return {ship, rate, hold, needs:null, list:from && g.systems.has(from) ? fields(g, from, {kind, values, rate, hold, maxJumps, lowsec}) : []};
+}
+
+// NPC station reprocessing: 50% base, raised by Reprocessing, Reprocessing Efficiency and the ore's (or ice's) processing skill.
 const SIMPLE = new Set(['Veldspar', 'Scordite', 'Pyroxeres', 'Plagioclase']);
 export function refineYield(ore, level) {
-  const special = SIMPLE.has(ore) ? SKILL.simpleOre : SKILL.coherentOre;
+  const special = SIMPLE.has(ore) ? SKILL.simpleOre : ICE[ore] || ore === 'Glare Crust' || ore === 'Dark Glitter' ? SKILL.iceProcessing : SKILL.coherentOre;
   return 0.5 * (1 + 0.03 * (level(SKILL.reprocessing) || 0)) * (1 + 0.02 * (level(SKILL.reprocessingEfficiency) || 0)) * (1 + 0.02 * (level(special) || 0));
 }
 // ISK per m³ of an ore: the best of selling it raw, compressed, or reprocessed into minerals, all into hub buy orders.

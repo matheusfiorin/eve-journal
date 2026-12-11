@@ -2,13 +2,15 @@
 // by ISK per hour for the pilot's ship and skills, compares ships, values ore and sums the 30-day mining ledger.
 import {levelOf} from '../../../model.js';
 import {fees} from '../../../market.js';
-import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger} from '../../../mining.js';
+import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan} from '../../../mining.js';
 import {paths, secClass} from '../../../route.js';
 
 const out = s => s && {id:s.id, name:s.name, sec:s.sec, region:s.region};
 const NEXT = [[SKILL.miningFrigate, 1, 'Fly the Venture: a free-to-replace starter miner'], [SKILL.mining, 4, 'Miner II: +50% laser yield, and +5% per level'], [SKILL.astrogeology, 3, '+5% yield per level'],
-  [SKILL.miningBarge, 1, 'Fly the Procurer, Retriever or Covetor: about 3× a Venture'], [SKILL.reprocessing, 4, 'Better mineral yield when ore sells for less than its minerals'], [SKILL.miningFrigate, 3, '+5% Venture yield per level']];
-const SKILL_NAME = {[SKILL.mining]:'Mining', [SKILL.astrogeology]:'Astrogeology', [SKILL.miningFrigate]:'Mining Frigate', [SKILL.miningBarge]:'Mining Barge', [SKILL.reprocessing]:'Reprocessing'};
+  [SKILL.miningBarge, 1, 'Fly the Procurer, Retriever or Covetor: about 3× a Venture'], [SKILL.reprocessing, 4, 'Better mineral yield when ore sells for less than its minerals'], [SKILL.miningFrigate, 3, '+5% Venture yield per level'],
+  [SKILL.gasHarvesting, 2, 'One gas scoop or harvester per level: booster gas from signatures'], [SKILL.iceHarvesting, 1, 'Ice Harvesters on a barge: ice fields, -5% cycle per level']];
+const SKILL_NAME = {[SKILL.mining]:'Mining', [SKILL.astrogeology]:'Astrogeology', [SKILL.miningFrigate]:'Mining Frigate', [SKILL.miningBarge]:'Mining Barge', [SKILL.reprocessing]:'Reprocessing',
+  [SKILL.gasHarvesting]:'Gas Cloud Harvesting', [SKILL.iceHarvesting]:'Ice Harvesting'};
 const DOCK = 240;
 
 // A pilot as the web's minerOf sees them: skills, sales tax, location, ship and ledger.
@@ -27,14 +29,16 @@ function shipFor(me, choice) {
 export const api = ({graph, meta, book}) => ({
   /**
    * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
-   * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ledgers, together}
+   * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, ledgers, together}; ice and gas are
+   *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
    */
   'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null}) => {
     const g = graph(), m = meta(), b = book();
     if (!m.ores?.length) return {ready:false};
     const stationName = id => id ? b.stations.get(id)?.name ?? null : null;
     const me = miner(meIn, m), mate = miner(mateIn, m);
-    const valuesFor = x => new Map(m.ores.map(o => [o.n, oreValue(o, b, {salesTax:x.salesTax, level:x.level})]));
+    const resources = [...m.ores, ...(m.ice || []), ...(m.gas || [])];
+    const valuesFor = x => new Map(resources.map(o => [o.n, oreValue(o, b, {salesTax:x.salesTax, level:x.level})]));
     const activity = m.activity || {};
     const plan = (x, start, shipChoice, limit) => {
       const ship = shipFor(x, shipChoice), values = valuesFor(x), rate = yieldRate(ship, x.level), hold = holdOf(ship, x.level);
@@ -52,12 +56,22 @@ export const api = ({graph, meta, book}) => ({
         rate:rate * 60, hold, iskHour:perM3 ? rate * 3600 * fill / (fill + DOCK) * perM3 : null};
     });
     const train = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why]) => ({name:SKILL_NAME[id], level, from:me.level(id), why})) : [];
-    const ores = [...mine1.values.values()].sort((a, b2) => b2.perM3 - a.perM3).map(v => ({name:v.n, perM3:v.perM3, how:v.how, raw:v.raw, compressed:v.compressed, refined:v.refined}));
+    // Ice and gas for the chosen ship if it harvests them, otherwise for the best ship the pilot flies that does.
+    const harvest = kind => {
+      const names = new Set(((kind === 'ice' ? m.ice : m.gas) || []).map(o => o.n)), values = new Map([...mine1.values].filter(([n]) => names.has(n)));
+      if (!names.size) return {ready:false, ship:null, needs:null, fields:[]};
+      const h = harvestPlan(g, from, {kind, values, level:me.level, known:me.known, ship:mine1.ship, maxJumps, lowsec});
+      return {ready:true, ship:h.ship ? {id:h.ship, name:SHIPS[h.ship].name, rate:h.rate * 60, hold:h.hold} : null, needs:h.needs,
+        fields:h.list.slice(0, 8).map(f => ({name:f.value.n, perM3:f.value.perM3, perUnit:f.value.perUnit, how:f.value.how, at:stationName(f.value.at), iskHour:f.iskHour,
+          region:f.region, system:out(f.system), jumps:f.jumps, lowsec:f.lowsec}))};
+    };
+    const oreNames = new Set(m.ores.map(o => o.n));
+    const ores = [...mine1.values.values()].filter(v => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map(v => ({name:v.n, perM3:v.perM3, how:v.how, raw:v.raw, compressed:v.compressed, refined:v.refined}));
     const sysName = id => g.systems.get(id)?.name || `System ${id}`;
     const ledgerOf = x => {
       if (!x?.ledger) return {state:'not-shared'};
       if (x.ledger.permission === false) return {state:'no-permission'};
-      const r = ledger(x.ledger.value || [], m.ores, valuesFor(x), sysName);
+      const r = ledger(x.ledger.value || [], resources, valuesFor(x), sysName);
       return r.units ? {state:'ok', m3:r.m3, isk:r.isk, days:r.days, systems:r.systems.slice(0, 4).map(s => ({name:s.name, m3:s.m3, isk:s.isk, days:s.days}))} : {state:'none'};
     };
     const mateTop = mate1?.list[0];
@@ -65,11 +79,11 @@ export const api = ({graph, meta, book}) => ({
     return {
       ready:true,
       // No hub buy order for any ore or mineral: nothing can be valued, so an empty belt list means missing prices.
-      priced:[...mine1.values.values()].some(v => v.perM3 > 0),
+      priced:ores.some(v => v.perM3 > 0),
       me:{name:me.name, known:me.known, ship:shipOut(mine1), start:out(g.systems.get(from)), sites:mine1.list.map(siteOut)},
       mate:mate1 ? {name:mate.name, ship:shipOut(mate1), start:out(g.systems.get(mate1.start)), usesYourStart:!mate.location, sites:mate1.list.map(siteOut)} : null,
       together:!mate ? null : !mateTop ? {kind:'none'} : best && mateTop.system.id === best.system.id ? {kind:'same', system:out(best.system)} : {kind:'apart', system:out(mateTop.system), jumps:apart ? apart.length - 1 : null},
-      ships, train, ores,
+      ships, train, ores, ice:harvest('ice'), gas:harvest('gas'),
       ledgers:{me:ledgerOf(me), mate:mate ? ledgerOf(mate) : null},
     };
   },

@@ -91,7 +91,7 @@ class HubTest {
             "Activities: explore, mining, industry",
             "Market: trade, sell, haul",
             "Navigation: map",
-            "Wing: goals",
+            "Wing: crew, goals",
         ), shape(hubBlocks(registry.entries(Destination.Plan))))
         assertEquals("Star map", registry.find(Destination.Plan, "map")?.title)
     }
