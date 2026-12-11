@@ -1,13 +1,23 @@
 package com.echelon.eve.nav
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.echelon.eve.core.api.Problem
 import com.echelon.eve.core.auth.AuthManager
 import com.echelon.eve.core.data.PilotState
+import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.data.SyncState
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.PrivatePilot
 import com.echelon.eve.testing.echelonPaparazzi
 import com.echelon.eve.testing.echelon
+import com.echelon.eve.ui.theme.Spacing
+import com.echelon.eve.wing.WingBadge
+import com.echelon.eve.wing.WingIndicatorState
 import org.junit.Rule
 import org.junit.Test
 import java.time.ZoneOffset
@@ -42,6 +52,23 @@ class ShellSnapshotTest {
     }
 
     @Test fun subScreen() = paparazzi.echelon { EchelonShell(s, ShellActions(), start = SubRoute(Destination.Fly.name, "timers"), zone = ShellFixtures.zone) }
+
+    /**
+     * The pilot chip, boxless: beside the wing badge with the avatar alone (a phone's tab root), with the name (a
+     * sub-screen's bar, wider phones) and with the title under the name (a tab root on a tablet or in landscape).
+     */
+    @Test fun pilotChip() = paparazzi.echelon {
+        val title = PilotTitle.Known("Veteran Industrialist", emptyList())
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                WingBadge(WingIndicatorState(WingIndicatorState.Link.Live, Pilot.Decxus, mateOnline = true, jumps = 3))
+                PilotSwitcher(s, ShellActions(), compact = true, title = title)
+            }
+            PilotSwitcher(s, ShellActions(), title = title)
+            PilotSwitcher(s, ShellActions(), titled = true, title = title)
+            PilotSwitcher(s, ShellActions(), titled = true, title = PilotTitle.Loading)
+        }
+    }
 }
 
 /** Landscape and tablet sanity: hub rows, Welcome and the tab bar keep a readable width instead of stretching. */
