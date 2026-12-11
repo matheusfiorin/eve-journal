@@ -50,6 +50,8 @@ async function loadPrivate(p, force, shared) {
       if (!S.backend.has(p.id)) return;
       Object.assign(p, {skills:record.skills, queue:record.queue, ops:record.operations || {}, sellStation:record.sellStation || null, synced:record.fetchedAt, private:true});
       if (record.lastError) p.error = record.lastError;
+      // The Worker could not open the stored EVE login (worker UNREADABLE): Reconnect is the fix, so it is a problem.
+      if (/Connect this pilot again/.test(record.lastError || '')) p.problem = problemOf({message:record.lastError});
       return;
     } catch (error) { p.error = error.message; p.problem = problemOf(error); }
   }

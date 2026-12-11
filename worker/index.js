@@ -117,6 +117,13 @@ export async function decrypt(value,secret,context){
  return JSON.parse(new TextDecoder().decode(bytes));
 }
 const REVOKED='EVE authorization expired or was revoked. Reconnect the pilot.',LIMITED='EVE rate limit reached. Try again later.';
+// A stored EVE login the current key cannot open (the key was replaced, or the row was copied from another pilot): only
+// connecting again helps. The words match what the site and the app treat as "connect again" (ui/pilots.js problemOf).
+export const UNREADABLE='Stored EVE authorization could not be read. Connect this pilot again.';
+async function pilotLogin(sealed,env,id){
+ try{return await decrypt(sealed,env.TOKEN_ENCRYPTION_KEY,`pilot:${id}`);}
+ catch{throw new ServiceError(UNREADABLE,502);}
+}
 // Retry-After is seconds or an HTTP date; returns when to try again, capped at an hour, or 0 if absent or garbled.
 export function retryAt(header,now=Date.now()){
  if(!header)return 0;const s=Number(header),at=Number.isFinite(s)?now+s*1000:Date.parse(header);
@@ -207,7 +214,7 @@ function privatePayload(row,sessionRow){
 // Call only while holding the pilot's sync lock (lockUntil): refresh tokens rotate and must not race.
 async function freshCredentials(row,env,fetchImpl,lockUntil){
  const context=`pilot:${row.character_id}`;
- let credentials=await decrypt(row.credentials,env.TOKEN_ENCRYPTION_KEY,context);
+ let credentials=await pilotLogin(row.credentials,env,row.character_id);
  if(credentials.expires<Date.now()+60000){
   // A refresh token EVE refused stays refused, and asking again every cycle only spends EVE's patience: wait for the
   // pilot to reconnect (the callback clears both holds). The same for a 429 until its Retry-After has passed.
@@ -380,7 +387,7 @@ async function live(id,env,fetchImpl){
 async function pilotCredentials(id,env,fetchImpl){
  const row=await env.DB.prepare('SELECT * FROM pilots WHERE character_id = ?').bind(id).first();
  if(!row)throw new ServiceError('This pilot is no longer connected.',401);
- let credentials=await decrypt(row.credentials,env.TOKEN_ENCRYPTION_KEY,`pilot:${id}`);
+ let credentials=await pilotLogin(row.credentials,env,id);
  if(credentials.expires<Date.now()+60000){
   const lock=Date.now()+30000;
   const locked=await env.DB.prepare('UPDATE pilots SET sync_lock_until = ? WHERE character_id = ? AND sync_lock_until < ? RETURNING *').bind(lock,id,Date.now()).first();
