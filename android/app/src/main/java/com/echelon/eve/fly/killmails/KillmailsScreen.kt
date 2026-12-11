@@ -136,15 +136,25 @@ private fun Avatar(characterId: Long?, fallbackTypeId: Long?, size: androidx.com
     AsyncImage(url, contentDescription = null, modifier = Modifier.size(size).clip(shape).background(Echelon.colors.surfaceSunk), contentScale = ContentScale.Crop)
 }
 
-/** One killmail: the victim, the attackers by damage with the final blow marked, and the items destroyed or dropped. */
+/**
+ * One killmail: the victim, the attackers by damage with the final blow marked, and the items destroyed or dropped. On a
+ * loss, [onAddToJournal] (when given) adds an "Add to journal" button that starts a Logbook entry from it.
+ */
 @Composable
-fun KillmailDetailScreen(ui: KillmailDetailUi, onRetry: () -> Unit, onItem: (Long) -> Unit, modifier: Modifier = Modifier) = FlyPage(modifier) {
+fun KillmailDetailScreen(ui: KillmailDetailUi, onRetry: () -> Unit, onItem: (Long) -> Unit, modifier: Modifier = Modifier, onAddToJournal: ((KillmailRef) -> Unit)? = null) = FlyPage(modifier) {
     val km = ui.killmail
+    val addToJournal: @Composable () -> Unit = {
+        if (onAddToJournal != null && ui.ref.role == KillRole.Loss) SecondaryButton("Add to journal", { onAddToJournal(ui.ref) }, Modifier.fillMaxWidth())
+    }
     when {
         ui.loading -> SkeletonRows(rows = 6, label = "Reading the killmail…")
-        km == null -> ErrorState("Killmail not loaded", ui.note ?: "ESI did not answer.") { SecondaryButton("Try again", onRetry) }
+        km == null -> {
+            ErrorState("Killmail not loaded", ui.note ?: "ESI did not answer.") { SecondaryButton("Try again", onRetry) }
+            addToJournal()
+        }
         else -> {
             VictimCard(ui, km)
+            addToJournal()
             StatRow(Modifier) {
                 StatTile("Attackers", km.attackers.size.toDouble(), Modifier.weight(1f))
                 StatTile("Destroyed", km.destroyedCount.toDouble(), Modifier.weight(1f), tone = Tone.Danger)
