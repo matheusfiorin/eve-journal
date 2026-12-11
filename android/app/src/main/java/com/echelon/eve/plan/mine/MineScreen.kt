@@ -65,6 +65,7 @@ data class Belt(
 data class MineResult(
     val ready: Boolean = false, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
     val ships: List<MineShip> = emptyList(), val train: List<MineTrain> = emptyList(), val ores: List<OreValue> = emptyList(), val ledgers: Ledgers = Ledgers(),
+    val priced: Boolean = true,
 )
 
 data class MineSettings(val from: Long = 30000142, val maxJumps: Int = 5, val lowsec: Boolean = false, val ship: Long? = null)
@@ -134,7 +135,10 @@ private fun MineControls(ui: MineUi, actions: MineActions) {
 private fun PlannerScope.results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActions) {
     item("verdict") { Verdict(ui, r, me) }
     item("belts-header") { SectionHeader("Belts for ${me.name}", count = me.sites.size.takeIf { it > 0 }) }
-    if (me.sites.isEmpty()) item("belts") {
+    if (me.sites.isEmpty() && !r.priced) item("belts") {
+        EmptyState("The trade hubs have no buy orders loaded, so ore can’t be valued. They come back with the next market update.", title = "No ore prices right now", icon = EchelonIcons.Search)
+    }
+    else if (me.sites.isEmpty()) item("belts") {
         EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
             action = if (ui.settings.maxJumps < 10) ({ SecondaryButton("Search 10 jumps", { actions.settings(ui.settings.copy(maxJumps = 10)) }) }) else null)
     }

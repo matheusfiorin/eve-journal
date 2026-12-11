@@ -45,6 +45,7 @@ import com.echelon.eve.ui.components.SectionHeader
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.components.TypeArt
 import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
@@ -155,7 +156,7 @@ private fun Groups(list: List<Group>, actions: ItemBrowserActions) =
 @Composable
 private fun Items(list: List<ItemRow>, actions: ItemBrowserActions) =
     RowList(list, "This group has no published items.") { item ->
-        ListRow(item.name, leading = { TypeIcon(item.id, size = 32.dp) }, onClick = { actions.onItem(item.id, item.name) })
+        ListRow(item.name, leading = { TypeIcon(item.id, size = 32.dp, name = item.name) }, onClick = { actions.onItem(item.id, item.name) })
     }
 
 @Composable
@@ -167,7 +168,7 @@ private fun SearchResults(ui: ItemBrowserUi, actions: ItemBrowserActions) {
             title = "No match for “${ui.query.trim()}”", icon = EchelonIcons.Search,
         )
         else -> RowList(ui.hits, "") { hit ->
-            val icon: (@Composable () -> Unit)? = if (hit.kind == HitKind.Item) { { TypeIcon(hit.id, size = 32.dp) } } else null
+            val icon: (@Composable () -> Unit)? = if (hit.kind == HitKind.Item) { { TypeIcon(hit.id, size = 32.dp, name = hit.name) } } else null
             ListRow(
                 hit.name, supporting = hit.context,
                 leading = icon,
@@ -183,7 +184,7 @@ private fun Detail(d: ItemDetail, trained: Map<Long, Int>, actions: ItemBrowserA
     val c = Echelon.colors
     EchelonCard {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-            TypeIcon(d.id, size = 64.dp, contentDescription = d.name)
+            TypeIcon(d.id, size = 64.dp, contentDescription = d.name, art = d.category?.let { TypeArt.ofCategory(it.id) } ?: TypeArt.guess(d.name))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(d.name, style = MaterialTheme.typography.titleMedium, color = c.text)
                 val where = listOfNotNull(d.group?.name, d.category?.name).joinToString(" · ")

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {faction,oresAt,yieldRate,holdOf,refineYield,oreValue,sites,ledger,canFly,SKILL} from '../mining.js';
+import {faction,oresAt,yieldRate,holdOf,refineYield,oreValue,sites,ledger,canFly,SKILL,iceAt,gasAt,harvestRate,fields,harvestPlan} from '../mining.js';
 import {graph} from '../route.js';
 import {book} from '../market.js';
 const lv=map=>id=>map[id]||0;
@@ -46,4 +46,38 @@ test('the ledger sums 30 days per system at today’s prices, with grade bonuses
  const r=ledger([{date:'2026-10-01',solar_system_id:1,type_id:1230,quantity:1000},{date:'2026-10-02',solar_system_id:1,type_id:17470,quantity:100},{date:'2026-10-02',solar_system_id:2,type_id:99,quantity:5}],[veld],values,id=>`S${id}`);
  assert.equal(r.units,1100);assert.ok(Math.abs(r.m3-110)<1e-9);assert.ok(Math.abs(r.isk-(10000+1050))<1e-9);assert.equal(r.days,2);
  assert.deepEqual(r.systems.map(s=>[s.name,s.days]),[['S1',2]]);
+});
+test('ice follows empire and security band, gas follows the region',()=>{
+ assert.deepEqual(iceAt(0.9,10000002),['White Glaze']);assert.deepEqual(iceAt(0.3,10000043),['Clear Icicle','Glare Crust']);
+ assert.deepEqual(iceAt(0.1,10000030),['Glacial Mass','Glare Crust','Dark Glitter']);assert.deepEqual(iceAt(-0.1,10000030),[]);
+ assert.deepEqual(gasAt(0.9,'The Forge'),['Amber Mykoserocin']);assert.deepEqual(gasAt(0.4,'The Forge'),['Amber Mykoserocin','Amber Cytoserocin']);
+ assert.deepEqual(gasAt(0.4,'Heimatar'),['Azure Mykoserocin','Vermillion Mykoserocin','Vermillion Cytoserocin']);assert.deepEqual(gasAt(0.9,'Nowhere'),[]);
+});
+test('ice needs a barge and Ice Harvesting; gas needs a scoop or harvester per Gas Cloud Harvesting level',()=>{
+ assert.equal(harvestRate(32880,lv({[SKILL.iceHarvesting]:5}),'ice'),0,'no frigate fits an ice harvester');
+ assert.equal(harvestRate(17476,lv({[SKILL.miningBarge]:1}),'ice'),0,'no Ice Harvesting, no ice');
+ assert.ok(Math.abs(harvestRate(17476,lv({[SKILL.miningBarge]:1,[SKILL.iceHarvesting]:1}),'ice')-2000/(240*0.95*0.97*0.70))<1e-9);
+ assert.ok(Math.abs(harvestRate(32880,lv({[SKILL.gasHarvesting]:1}),'gas')-20/30)<1e-9,'one scoop, doubled by the Venture');
+ assert.ok(Math.abs(harvestRate(32880,lv({[SKILL.gasHarvesting]:4,[SKILL.miningFrigate]:2}),'gas')-2*20/(30*0.9))<1e-9,'two scoops at most');
+ assert.ok(Math.abs(harvestRate(17480,lv({[SKILL.gasHarvesting]:2}),'gas')-1)<1e-9);assert.equal(harvestRate(17480,lv({}),'gas'),0);
+});
+test('fields give the nearest system for each ice or gas in reach, best ISK per hour first',()=>{
+ const g=graph({...universe,regions:{10000002:'The Forge'}});
+ const values=new Map([['White Glaze',{n:'White Glaze',perM3:300,perUnit:300000}],['Glare Crust',{n:'Glare Crust',perM3:900}],['Amber Mykoserocin',{n:'Amber Mykoserocin',perM3:2000}],['Amber Cytoserocin',{n:'Amber Cytoserocin',perM3:5000}]]);
+ const ice=fields(g,1,{kind:'ice',values,rate:10,hold:20000});
+ assert.deepEqual(ice.map(f=>[f.value.n,f.system.name,f.jumps,f.region]),[['White Glaze','Home',0,'The Forge']],'Glare Crust is low-sec, left out unless asked');
+ const fill=2000;assert.ok(Math.abs(ice[0].iskHour-10*3600*fill/(fill+240)*300)<1e-6);
+ const low=fields(g,1,{kind:'ice',values,rate:10,hold:20000,lowsec:true});assert.deepEqual(low.map(f=>[f.value.n,f.system.name,f.lowsec]),[['Glare Crust','Low',true],['White Glaze','Home',false]]);
+ assert.deepEqual(fields(g,1,{kind:'gas',values,rate:1,hold:5000,lowsec:true}).map(f=>f.value.n),['Amber Cytoserocin','Amber Mykoserocin']);
+ assert.deepEqual(fields(g,1,{kind:'gas',values,rate:0,hold:5000}),[],'a ship that cannot harvest gets nothing');
+ const far=fields(g,1,{kind:'ice',values,rate:10,hold:20000,lowsec:true});assert.ok(Math.abs(far[0].iskHour-10*3600*fill/(fill+240)*900)<1e-6,'ISK per hour is at the field; travel only lowers the score');
+ assert.ok(far[0].score<far[0].iskHour);
+});
+test('a pilot no ship of theirs harvests with is told what is missing',()=>{
+ const g=graph({...universe,regions:{10000002:'The Forge'}}),values=new Map();
+ assert.equal(harvestPlan(g,1,{kind:'gas',values,level:lv({})}).needs,'Gas Cloud Harvesting I');
+ assert.equal(harvestPlan(g,1,{kind:'gas',values,level:lv({[SKILL.gasHarvesting]:1})}).needs,'Mining Frigate I or Mining Barge I');
+ assert.equal(harvestPlan(g,1,{kind:'ice',values,level:lv({[SKILL.iceHarvesting]:1,[SKILL.miningFrigate]:5})}).needs,'Mining Barge I');
+ assert.equal(harvestPlan(g,1,{kind:'ice',values,level:lv({})}).needs,'Ice Harvesting I and Mining Barge I');
+ assert.equal(harvestPlan(g,1,{kind:'ice',values,level:lv({}),known:false}).ship,17476,'private skills: a barge is assumed');
 });
