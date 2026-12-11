@@ -223,21 +223,22 @@ private val PillIcon = 14.dp
 @Composable
 fun AdjustSheet(title: String, onDismiss: () -> Unit, onReset: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     if (LocalInspectionMode.current) {
-        Box(Modifier.fillMaxWidth().background(Echelon.colors.surface1).padding(top = Spacing.lg)) { AdjustBody(title, onReset, onDismiss, content) }
+        Box(Modifier.fillMaxWidth().background(Echelon.colors.surface1).padding(top = Spacing.lg)) { AdjustBody(title, onReset, onDismiss, scroll = false, content = content) }
         return
     }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Echelon.colors.surface1) {
-        AdjustBody(title, onReset, close, content)
+        AdjustBody(title, onReset, close, scroll = true, content = content)
     }
 }
 
 @Composable
-private fun AdjustBody(title: String, onReset: (() -> Unit)?, onDone: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun AdjustBody(title: String, onReset: (() -> Unit)?, onDone: () -> Unit, scroll: Boolean, content: @Composable ColumnScope.() -> Unit) {
+    // A screenshot lays it out at full height, where a scroll would have no bound.
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl),
+        Modifier.fillMaxWidth().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl),
         verticalArrangement = Arrangement.spacedBy(Layout.blockGap),
     ) {
         SheetTitle(title) { if (onReset != null) LinkButton("Reset", onReset, tone = Tone.Neutral) }
