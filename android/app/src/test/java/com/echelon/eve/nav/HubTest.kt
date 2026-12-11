@@ -87,9 +87,10 @@ class HubTest {
         ), shape(hubBlocks(registry.entries(Destination.Pilot))))
     }
 
-    @Test fun thePlanHubReadsActivitiesMarketNavigationThenWing() {
+    @Test fun thePlanHubReadsNextUpActivitiesMarketNavigationThenWing() {
         val registry = FeatureRegistry()
         assertEquals(listOf(
+            "card nextup",
             "Activities: explore, mining, planets, industry",
             "Market: trade, sell, haul",
             "Navigation: map",
