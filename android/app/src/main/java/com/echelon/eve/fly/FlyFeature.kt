@@ -109,8 +109,10 @@ object FlyFeature : Feature {
         // package; each keeps its old "Fly/<key>" route as an alias, so posted notifications, widgets and links still open it.
         // Rows with `live` read what the app already holds for the flying pilot (PilotHubLive.kt); the rest stay static.
         val pilot = Destination.Pilot
-        // Who they are and what they train.
-        registry.register(pilot, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 10, section = CHARACTER, aliases = fromFly("profile")) { ProfileRoute(it) })
+        // Who they are and what they train. The profile is the tab's top: a card with the pilot's portrait, name and
+        // title (fly/profile/ProfileCard.kt) in place of its row, so the title shows where the pilot is named.
+        registry.register(pilot, SubScreen("profile", "Pilot profile", "Race, attributes, corp history", EchelonIcons.Pilot, 10, section = CHARACTER, aliases = fromFly("profile"),
+            card = { ctx, onOpen -> com.echelon.eve.fly.profile.ProfileHubCard(ctx, onOpen) }) { ProfileRoute(it) })
         registry.register(pilot, SubScreen("clones", "Clones", "Jump clones, implants, cooldown timer", EchelonIcons.Pilot, 12, section = CHARACTER, live = { clonesLive(it) }, aliases = fromFly("clones")) { ClonesRoute(it) })
         registry.register(pilot, SubScreen("skills", "Skill queue", "What is training and when it ends", EchelonIcons.Pilot, 14, section = CHARACTER, live = { skillQueueLive(it) }, aliases = fromFly("skills")) { SkillsRoute(it) })
         registry.register(pilot, SubScreen("skillbrowser", "All skills", "Browse every skill by group", EchelonIcons.Sparkle, 16, section = CHARACTER, live = { allSkillsLive(it) }, aliases = fromFly("skillbrowser")) { SkillBrowserRoute(it) })
