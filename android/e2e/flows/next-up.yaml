@@ -1,0 +1,44 @@
+appId: com.echelon.eve.e2e
+name: Next up on Plan and in the Cockpit as Fiofka
+tags: [plan]
+# Next up (nextup.steps over both pilots' jobs, the flying pilot's queue, haul and goals) puts "Deliver N finished
+# jobs" first: each pilot's copy job in the fixtures ended a few minutes ago (Fiofka's own snapshot, Decxus's from the
+# wing summary, so N is 1 until the wing arrives, then 2). Each row reads as one line (label, title, why, figure,
+# button), its pieces silent, so it is matched by that line. Plan lists the rows on top of its hub; the Cockpit shows
+# only the first, under the next timer. Both open Pilot › Industry jobs.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Plan"
+    timeout: 15000
+- assertVisible: "Next up"
+- extendedWaitUntil:
+    visible: "Jobs\\. Deliver \\d+ finished jobs?\\. .*Open jobs"
+    timeout: 30000
+- takeScreenshot: next-up-plan
+- tapOn: "Jobs\\. Deliver \\d+ finished jobs?\\. .*Open jobs"
+- extendedWaitUntil:
+    visible: "Copying · 4 runs · Fiofka"
+    timeout: 30000
+# The Cockpit, Fly's root: the same first row, in one line.
+- tapOn: "Fly"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Fly"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Next up\\. Deliver \\d+ finished jobs?\\. .*Open jobs"
+    timeout: 30000
+- takeScreenshot: next-up-cockpit
+- tapOn: "Next up\\. Deliver \\d+ finished jobs?\\. .*Open jobs"
+- extendedWaitUntil:
+    visible: "Copying · 4 runs · Fiofka"
+    timeout: 30000
