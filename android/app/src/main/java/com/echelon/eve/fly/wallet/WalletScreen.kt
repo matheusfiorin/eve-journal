@@ -1,31 +1,25 @@
 package com.echelon.eve.fly.wallet
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.fly.PilotRefresh
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.CollectionGroup
 import com.echelon.eve.ui.components.CollectionScreen
 import com.echelon.eve.ui.components.CollectionStatus
-import com.echelon.eve.ui.components.EveImages
 import com.echelon.eve.ui.components.ListRow
+import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.components.PrimaryPanel
 import com.echelon.eve.ui.format.formatDate
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
-import com.echelon.eve.ui.theme.Radii
 
 /** One row of the wallet's list: a journal entry or a market transaction. */
 private sealed interface WalletLine {
@@ -103,12 +97,7 @@ private fun TransactionRow(tx: TransactionUi) {
         title = "$action ${tx.quantity}× ${tx.typeName}",
         supporting = "${isk(tx.unitPrice)} each · ${tx.clientName}",
         leading = {
-            AsyncImage(
-                EveImages.typeIcon(tx.typeId, 32.dp),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(Radii.control)),
-                contentScale = ContentScale.Fit,
-            )
+            TypeIcon(tx.typeId, size = 32.dp, name = tx.typeName)
         },
         trailing = {
             Column(horizontalAlignment = Alignment.End) {
