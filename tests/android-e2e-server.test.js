@@ -226,6 +226,34 @@ test('the calendar comes in the pilot\'s own snapshot, in the Worker\'s shape, w
   assert.deepEqual((await (await api(s, '/api/session', decxus)).json()).operations.calendar, {permission:false});
 });
 
+// Plan › Planets (plan/planets/PlanetsData.kt): the signed-in pilot's colonies come in their snapshot, the wingmate's from
+// GET /api/wing at share level 3, in the Worker's summarizePins shape. The screen names each system and extractor product
+// through universe/names/ and reads each stored good's volume from universe/types/{id}/ for the storage fill.
+test('colonies come in the pilot\'s own snapshot and the wing, with every system, product and stored good known to the fake ESI', async t => {
+  const s = await fake(t), fiofka = (await signIn(s)).session, now = Date.now();
+  const op = (await (await api(s, '/api/session', fiofka)).json()).operations.planets;
+  assert.equal(op.permission, true);
+  const mine = op.value.planets, wingmate = (await (await api(s, '/api/wing', fiofka)).json()).pilots.find(p => p.characterId === DECXUS);
+  assert.ok(wingmate.sharing && wingmate.shareLevel >= 3, 'Decxus shares planets');
+  const theirs = wingmate.planets.planets, all = [...mine, ...theirs];
+  assert.ok(mine.length >= 2 && theirs.length >= 1);
+  for (const p of all) {
+    assert.ok(Number.isSafeInteger(p.id) && typeof p.type === 'string' && Number.isFinite(Date.parse(p.updated)), String(p.id));
+    for (const x of p.pins.ext) { assert.equal(x.length, 5, 'product, expiry, heads, quantity, cycle'); assert.ok(Date.parse(x[1]) > now, 'no extractor has run out'); }
+    if (p.pins.vault) assert.ok(p.pins.cap > 0, 'stored goods come with a hold');
+  }
+  // One colony needs attention (an extractor ends within a day, so it starts open), another runs on (it starts closed).
+  const ends = mine.flatMap(p => p.pins.ext.map(x => Date.parse(x[1]) - now));
+  assert.ok(ends.some(ms => ms < 86400000) && ends.some(ms => ms > 2 * 86400000));
+  const ids = [...new Set(all.flatMap(p => [p.system, ...p.pins.ext.map(x => x[0])]))];
+  const names = await (await fetch(`${s.url}/_esi/universe/names/${ESI_Q}`, {method:'POST', body:JSON.stringify(ids)})).json();
+  assert.deepEqual(names.map(n => n.id).sort(), [...ids].sort(), 'every system and product has a name');
+  const stored = [...new Set(all.flatMap(p => (p.pins.vault || []).map(v => v[0])))];
+  assert.ok(stored.length > 0, 'one colony holds goods');
+  for (const type of stored) assert.equal(typeof (await (await fetch(`${s.url}/_esi/universe/types/${type}/${ESI_Q}`)).json()).volume, 'number', `type ${type}`);
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
 test('POST /_e2e/reset forgets every session, sign-in code and journal row', async t => {
   const s = await fake(t), {session} = await signIn(s), p = pkce();
   const code = new URL((await start(s, {pilot:FIOFKA, client:'android', challenge:p.challenge})).headers.get('location')).searchParams.get('code');
