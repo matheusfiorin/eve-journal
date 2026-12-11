@@ -75,8 +75,10 @@ object FlyFeature : Feature {
   Wing; the two pilots fly together, so every tab root keeps it), the sync dot (48 dp; its whole line, "Synced 09:46",
   is its description and shows on a tap, with Reconnect or Retry when there is a fix; an amber warning sign, not colour
   alone, when a sign-in expired or EVE isn't answering), a `search` slot (48 dp, right before the pilot; null today,
-  so nothing is drawn), the pilot chip (avatar and name; the avatar alone under `compactBelow`: 360 dp plus 48 per
-  slot in use, so 408 dp with the wing) and Settings. A sub-screen has
+  so nothing is drawn), the pilot chip (the pilot's `Portrait` and name, no box of its own, so the square avatar sits
+  level with the wing badge; the avatar alone under `compactBelow`: 360 dp plus 48 per slot in use, so 408 dp with
+  the wing; the pilot's title under the name from `TitledExtra` more, tablets and landscape; the title also heads its
+  menu) and Settings. A sub-screen has
   `BackBar`: back arrow and its title (`screenTitle`, a heading, flown in from the hub row), then only the screen's
   own `SubScreen.actions` and the pilot chip (avatar alone under 480 dp). Settings has the back bar alone.
 - The hub (`nav/Hub.kt`) shows, under its top bar, any sign-in or outage banner, then the destination's entries sorted by `order` and grouped by `section` (`hubBlocks`): each section is a `SectionHeader` over
@@ -84,7 +86,8 @@ object FlyFeature : Feature {
   row while it is on screen: `RowLive(supporting, value, tone, spoken)`, e.g. `RowLive.countdown(endsAt, now)` for the
   next timer. The Pilot tab's rows read only what the app already holds for the flying pilot (snapshot, public
   snapshot, wing summary; `fly/PilotHubLive.kt`) and keep their summary when it is missing. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
-  miniature (no tab uses it today). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
+  miniature, or a tab's own subject (the Pilot tab's `profile` is a card on top: the flying pilot's portrait, name and
+  title, `nav.rememberPilotTitle` over `core/data/PilotTitles.kt`, opening the profile). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
   title flies into the sub-screen's top bar.
 - Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
   most one per destination; the registry fails to build on a second). The shell keeps the hub's banner on top and its
