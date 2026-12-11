@@ -91,12 +91,13 @@ class HubTest {
         val registry = FeatureRegistry()
         assertEquals(listOf(
             "card nextup",
-            "Activities: explore, mining, industry",
+            "Activities: explore, mining, planets, industry",
             "Market: trade, sell, haul",
             "Navigation: map",
             "Wing: crew, goals",
         ), shape(hubBlocks(registry.entries(Destination.Plan))))
         assertEquals("Star map", registry.find(Destination.Plan, "map")?.title)
+        assertEquals("Planets", registry.find(Destination.Plan, "planets")?.title)
     }
 
     @Test fun theBottomBarReadsFlyPlanPilotCorp() =
