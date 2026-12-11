@@ -119,12 +119,13 @@ class CorpFuelTest {
 
     @Test fun sectionsLockedForTheSameReasonShareOneNote() {
         val snap = AlertFixture.snap(towers = null).copy(structures = Section(null, null, false, "needs role Director or Station Manager"))
-        val note = roleNotes(snap).single()
+        // The fixture's customs offices are locked too, for another role.
+        val note = roleNotes(snap).first()
         assertEquals(listOf("Starbases", "Structures"), note.sections)
         assertEquals("Starbases and Structures", note.section)
         assertTrue(note.text.startsWith("need the in-game role Director or Station Manager."))
         // Different roles stay apart.
-        assertEquals(2, roleNotes(AlertFixture.snap(towers = null, structures = null)).size)
+        assertEquals(listOf(listOf("Starbases"), listOf("Structures"), listOf("Customs offices")), roleNotes(AlertFixture.snap(towers = null, structures = null)).map { it.sections })
     }
 
     @Test fun theSystemsCheckSaysEachStateInWordsWorstFirst() {
