@@ -150,8 +150,11 @@ internal fun crewArgs(me: Pilot?, sources: List<CrewSource>, prices: Map<Long, D
     put("goals", JsonArray(look.goals))
 }
 
-/** The screen's data: the plan, and whether ESI's prices were missing (every holding then reads 0 ISK). */
-data class CrewData(val plan: CrewPlan, val pricesMissing: Boolean)
+/**
+ * The screen's data: the plan, and whether ESI's prices were missing (every holding then reads 0 ISK). [nextUp] is
+ * crew.plan's `nextUp` as it came ({opportunities, caps}), what Next up's market and training rows are built from.
+ */
+data class CrewData(val plan: CrewPlan, val pricesMissing: Boolean, val nextUp: JsonObject? = null)
 
 /**
  * Gathers both pilots and what ESI knows of their things, then runs crew.plan. With the market loaded (PlanEngine)
@@ -184,7 +187,8 @@ class CrewLoader(private val c: AppContainer) {
             adjusted = if (engine != null) c.esiPrices.adjusted.value else emptyMap(),
             costIndices = if (engine != null) runCatching { costIndices(sources.firstOrNull()?.location) }.getOrDefault(emptyMap()) else emptyMap())
         val args = withContext(Dispatchers.Default) { crewArgs(me, sources, prices, look) }
-        return CrewData(crewPlan(bridge.call("crew.plan", args)), pricesMissing = prices.isEmpty())
+        val answer = bridge.call("crew.plan", args)
+        return CrewData(crewPlan(answer), pricesMissing = prices.isEmpty(), nextUp = (answer as? JsonObject)?.get("nextUp") as? JsonObject)
     }
 
     /** The industry cost indices of the flying pilot's system and Jita (the live pick falls back to Jita), read hourly. */
