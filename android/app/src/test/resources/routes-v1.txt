@@ -118,3 +118,7 @@ Pilot/killmails/123456789
 Plan/crew
 # Plan › Next up (PlanFeature): the hub card, and the page the Cockpit line opens
 Plan/nextup
+
+# Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
+Plan/planets
+Plan/planets/40009081
