@@ -67,7 +67,7 @@ class RouteAliasTest {
             assertEquals("Fly/$key/12 keeps its argument", SubRoute("Pilot", key, "12"), app.resolve("Fly/$key/12")?.route)
             assertEquals("a link built as (Fly, $key)", Destination.Pilot, app.resolve(Destination.Fly, key)?.destination)
         }
-        assertEquals("the Pilot tab holds exactly the moved screens", moved.toSet(), app.all(Destination.Pilot).map { it.key }.toSet())
+        assertEquals("the Pilot tab holds exactly the moved screens and the Logbook", moved.toSet() + "logbook", app.all(Destination.Pilot).map { it.key }.toSet())
         assertEquals("Fly keeps what you use while playing: the Cockpit at its root, these as its shortcuts", listOf("timers", "wing", "fit"), app.entries(Destination.Fly).map { it.key })
         assertEquals("cockpit", app.home(Destination.Fly)?.key)
         // Corp keeps its own wallet: the same key in another tab, and the old Fly/wallet goes to the pilot's.
