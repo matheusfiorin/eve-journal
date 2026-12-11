@@ -91,7 +91,7 @@ class HubTest {
         val registry = FeatureRegistry()
         assertEquals(listOf(
             "card nextup",
-            "Activities: explore, mining, planets, industry",
+            "Activities: explore, mining, planets, industry, fitting",
             "Market: trade, sell, haul",
             "Navigation: map",
             "Wing: crew, goals",
