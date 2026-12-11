@@ -66,10 +66,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.data.PilotState
+import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.data.SyncState
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.ui.EchelonIcons
@@ -137,7 +139,8 @@ private fun BarFrame(scrolled: Boolean, modifier: Modifier = Modifier, start: Dp
  * pilots fly together, so every tab root keeps it in sight), the sync dot (its whole line as its description and on a
  * tap), the [search] slot (48 dp, right before the pilot; nothing is drawn there while it is null), the pilot chip and
  * Settings. The chip keeps only the avatar under [compactBelow] of width: 360 dp, plus 48 for each slot in use, so
- * the title keeps about 120 dp (on a 360 dp phone with the wing: avatar only).
+ * the title keeps about 120 dp (on a 360 dp phone with the wing: avatar only). With [TitledExtra] more than that
+ * (tablets, landscape) the chip also gives the pilot's title under the name.
  */
 @Composable
 fun TopBar(
@@ -157,13 +160,20 @@ fun TopBar(
         wing?.invoke()
         SyncDot(state, actions, zone)
         if (search != null) Box(Modifier.size(Spacing.touch), contentAlignment = Alignment.Center) { search() }
-        PilotSwitcher(state, actions, compact = width < compactBelow(wing != null, search != null))
+        val below = compactBelow(wing != null, search != null)
+        PilotSwitcher(state, actions, compact = width < below, titled = width >= below + TitledExtra)
         IconButton(onSettings) { Icon(EchelonIcons.Settings, "Settings", tint = c.textMuted) }
     }
 }
 
 /** The width under which a tab root's pilot chip keeps only its avatar: 360 dp, plus a target's width per optional slot. */
 fun compactBelow(wing: Boolean, search: Boolean): Dp = 360.dp + Spacing.touch * ((if (wing) 1 else 0) + (if (search) 1 else 0))
+
+/** The room past [compactBelow] a tab root's bar needs before the pilot chip adds the pilot's title under the name. */
+val TitledExtra = 160.dp
+
+/** The widest the chip's name and title grow; a longer title ends in an ellipsis. */
+private val ChipTextMax = 160.dp
 
 /**
  * The sync status as one 48 dp dot: green with the online breath when synced, a heartbeat while a sync runs, grey when
@@ -203,32 +213,39 @@ private fun SyncDot(state: ShellState, actions: ShellActions, zone: ZoneId) {
 
 /**
  * The pilot chip: who this phone flies as (each pilot has their own phone; the wingmate is seen through the wing),
- * with its sign-in state in a small menu. Drawn 40 dp tall inside a 48 dp target, flat (surface, hairline border): the
- * avatar ringed in the pilot's colour and the name; [compact] keeps only the avatar. Switching pilots rolls it over.
+ * with its sign-in state and title in a small menu. No box of its own: the avatar is the pilot's [Portrait] (32 dp,
+ * square, ringed in the pilot's colour), as in every list, beside the name, so it sits level with the wing badge and
+ * there is one frame, not a frame inside a frame. [compact] keeps only the avatar; [titled] puts the pilot's [title]
+ * under the name when it is known (nothing while it loads or when there is none). One 48 dp target; switching pilots
+ * rolls it over.
  */
 @Composable
-fun PilotSwitcher(state: ShellState, actions: ShellActions, compact: Boolean = false) {
+fun PilotSwitcher(state: ShellState, actions: ShellActions, compact: Boolean = false, titled: Boolean = false, title: PilotTitle = rememberPilotTitle(state.current)) {
     val c = Echelon.colors
     val haptics = rememberHaptics()
     var open by remember { mutableStateOf(false) }
     val current = state.selected
     val interaction = remember { MutableInteractionSource() }
     val reduced = Echelon.reduceMotion
-    val shape = RoundedCornerShape(Radii.control)
+    val known = (title as? PilotTitle.Known)?.title
     Box {
         // One phone, one pilot: the chip says who this phone flies as; tapping it shows the sign-in state, nothing more.
-        Box(Modifier.height(Spacing.touch).widthIn(min = Spacing.touch).clickable(interaction, null, onClickLabel = "Sign-in state") { open = true }
-            .semantics { contentDescription = "This phone flies as ${current?.displayName ?: "nobody yet"}" }, contentAlignment = Alignment.Center) {
-            Row(Modifier.pressScale(interaction, .95f).height(40.dp).clip(shape).background(c.surface1).border(1.dp, c.line, shape)
-                .padding(start = 4.dp, end = if (compact) 4.dp else 10.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                AnimatedContent(current, transitionSpec = {
-                    if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                    else (slideInVertically(Springs.select()) { it } + fadeIn()) togetherWith (slideOutVertically(Springs.select()) { -it } + fadeOut())
-                }, label = "pilot") { p ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Portrait(p?.id, PilotColors.of(p?.id), size = 32.dp)
-                        if (!compact) Text(p?.displayName ?: "Choose pilot", style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1)
+        Box(Modifier.height(Spacing.touch).widthIn(min = Spacing.touch).clip(RoundedCornerShape(Radii.control)).clickable(interaction, null, onClickLabel = "Sign-in state") { open = true }
+            .semantics {
+                contentDescription = "This phone flies as ${current?.displayName ?: "nobody yet"}"
+                // The title is read after the name, as state, so the label stays the one the sign-in flow taps.
+                if (known != null) stateDescription = known
+            }, contentAlignment = Alignment.Center) {
+            AnimatedContent(current, Modifier.pressScale(interaction, .95f).padding(horizontal = if (compact) 0.dp else Spacing.xs), transitionSpec = {
+                if (reduced) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                else (slideInVertically(Springs.select()) { it } + fadeIn()) togetherWith (slideOutVertically(Springs.select()) { -it } + fadeOut())
+            }, label = "pilot") { p ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Portrait(p?.id, PilotColors.of(p?.id), size = 32.dp)
+                    if (!compact) Column(Modifier.widthIn(max = ChipTextMax)) {
+                        Text(p?.displayName ?: "Choose pilot", style = MaterialTheme.typography.labelLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The title is the flying pilot's: the pilot rolling out keeps only their name.
+                        if (titled && known != null && p == current) Text(known, style = Echelon.type.label, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -236,7 +253,13 @@ fun PilotSwitcher(state: ShellState, actions: ShellActions, compact: Boolean = f
         DropdownMenu(open, { open = false }, containerColor = c.surface2) {
             state.current?.let { p ->
                 DropdownMenuItem(
-                    text = { Column { Text(p.name, style = MaterialTheme.typography.titleSmall, color = PilotColors.of(p.id).color); Text(statusOf(p), style = MaterialTheme.typography.bodySmall, color = c.textMuted) } },
+                    text = {
+                        Column {
+                            Text(p.name, style = MaterialTheme.typography.titleSmall, color = PilotColors.of(p.id).color)
+                            if (known != null) Text(known, style = MaterialTheme.typography.bodySmall, color = c.text)
+                            Text(statusOf(p), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                        }
+                    },
                     leadingIcon = { Portrait(p.id, PilotColors.of(p.id), size = 32.dp) },
                     onClick = { open = false; haptics.select() },
                 )
