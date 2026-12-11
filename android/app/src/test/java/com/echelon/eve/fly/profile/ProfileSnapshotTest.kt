@@ -1,10 +1,15 @@
 package com.echelon.eve.fly.profile
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import com.echelon.eve.core.data.PilotRole
 import com.echelon.eve.core.data.PilotTitle
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
+import com.echelon.eve.ui.theme.Spacing
 import org.junit.Rule
 import org.junit.Test
 
@@ -24,4 +29,16 @@ class ProfileSnapshotTest {
     )
 
     @Test fun profileWithTitle() = paparazzi.echelon { ProfileScreen(Pilot.Fiofka, ui, mapOf(98000001L to "Echelon Industries"), scroll = false) }
+
+    /**
+     * The Pilot tab's top card: Fiofka with a title; Decxus while the title is still loading (the name alone, no
+     * placeholder); and no pilot.
+     */
+    @Test fun hubCard() = paparazzi.echelon {
+        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+            PilotIdentityCard(Pilot.Fiofka, ui.pilotTitle, onOpen = {})
+            PilotIdentityCard(Pilot.Decxus, PilotTitle.Loading, onOpen = {})
+            PilotIdentityCard(null, PilotTitle.None, onOpen = {})
+        }
+    }
 }
