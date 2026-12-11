@@ -27,10 +27,12 @@ tags: [plan]
 - extendedWaitUntil:
     notVisible: "Pricing tonight’s options…"
     timeout: 30000
+# Centred, because a row that is just in view can sit under the bottom bar, where a tap lands on the bar.
 - scrollUntilVisible:
     element: "Crew"
     direction: DOWN
     timeout: 20000
+    centerElement: true
 - tapOn: "Crew"
 # Tonight: the top three and the line that says what the readiness rests on (live market data or skills, ships and
 # wallets).

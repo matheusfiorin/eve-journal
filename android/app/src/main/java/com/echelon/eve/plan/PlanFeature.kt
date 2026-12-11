@@ -1,5 +1,6 @@
 package com.echelon.eve.plan
 
+import com.echelon.eve.fly.fitting.FittingRoute
 import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.Feature
 import com.echelon.eve.nav.FeatureRegistry
@@ -33,6 +34,7 @@ object PlanFeature : Feature {
         registry.register(destination, SubScreen("mining", "Mine", "What to mine and where", EchelonIcons.Plan, 20, section = ACTIVITIES) { MineRoute(it) })
         registry.register(destination, SubScreen("planets", "Planets", "Colonies, extractors and storage", EchelonIcons.Gauge, 25, section = ACTIVITIES) { PlanetsRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
+        registry.register(destination, SubScreen("fitting", "Fitting", "EHP, DPS, capacitor and speed of a fit", EchelonIcons.Fly, 35, section = ACTIVITIES) { FittingRoute(it) })
         registry.register(destination, SubScreen("trade", "Trade", "Trade and haul opportunities", EchelonIcons.Swap, 40, section = MARKET) { TradeRoute(it) })
         registry.register(destination, SubScreen("sell", "Sell", "The best markets for a cargo", EchelonIcons.Plan, 50, section = MARKET) { SellRoute(it) })
         registry.register(destination, SubScreen("haul", "Haul routes", "Safest, balanced and shortest routes", EchelonIcons.Route, 60, section = MARKET) { HaulRoute(it) })
