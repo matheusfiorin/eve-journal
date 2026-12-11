@@ -95,11 +95,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         // Paparazzi loads layoutlib's android classes into its JVM, which makes OkHttp in a later test class pick its
-        // Android platform: one JVM per test class keeps the two apart. Those JVMs run side by side, up to 3 at a time
-        // (one core is left for Gradle): 3 x 2 GB heap still fits a 16 GB CI runner next to Gradle's own 4 GB.
+        // Android platform: one JVM per test class keeps the two apart. Two of those JVMs run side by side (on 4+ cores):
+        // each takes ~3 GB with layoutlib's native memory, which fits a 16 GB CI runner next to Gradle's and Kotlin's 4 GB.
         unitTests.all {
             it.maxHeapSize = "2g"; it.forkEvery = 1
-            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 3)
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 2)
             // Golden fixtures use en-US dates, times and number grouping (Locale.getDefault(FORMAT)),
             // whatever the developer machine's locale.
             it.systemProperty("user.language", "en")
