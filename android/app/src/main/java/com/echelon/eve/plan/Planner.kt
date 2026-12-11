@@ -217,22 +217,32 @@ private val PillIcon = 14.dp
 
 /**
  * The planner's full set of controls in a bottom sheet: [title], an optional Reset, the controls, and Done. Opens
- * fully (a form is no use half shown). Two actions at most: Reset and Done.
+ * fully (a form is no use half shown). Two actions at most: Reset and Done. In previews and screenshots (no window for
+ * a sheet) it draws its body on the sheet's surface where it is called.
  */
 @Composable
 fun AdjustSheet(title: String, onDismiss: () -> Unit, onReset: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalInspectionMode.current) {
+        Box(Modifier.fillMaxWidth().background(Echelon.colors.surface1).padding(top = Spacing.lg)) { AdjustBody(title, onReset, onDismiss, content) }
+        return
+    }
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, containerColor = Echelon.colors.surface1) {
-        Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl),
-            verticalArrangement = Arrangement.spacedBy(Layout.blockGap),
-        ) {
-            SheetTitle(title) { if (onReset != null) LinkButton("Reset", onReset, tone = Tone.Neutral) }
-            content()
-            PrimaryButton("Done", close, Modifier.fillMaxWidth().padding(top = Spacing.sm))
-        }
+        AdjustBody(title, onReset, close, content)
+    }
+}
+
+@Composable
+private fun AdjustBody(title: String, onReset: (() -> Unit)?, onDone: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Layout.gutter).padding(bottom = Spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(Layout.blockGap),
+    ) {
+        SheetTitle(title) { if (onReset != null) LinkButton("Reset", onReset, tone = Tone.Neutral) }
+        content()
+        PrimaryButton("Done", onDone, Modifier.fillMaxWidth().padding(top = Spacing.sm))
     }
 }
 
