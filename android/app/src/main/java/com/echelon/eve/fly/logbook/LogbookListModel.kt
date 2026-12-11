@@ -169,3 +169,21 @@ object LogbookList {
         else -> null
     }
 }
+
+/**
+ * The one discreet line at the top of the Logbook about sync (spec §5): sync is on by default, so instead of a choice
+ * the first open says once where entries go and where to turn it off. It shows on the first open with sync on and a
+ * journal that can be read, stays for that visit, and never comes back once shown (the store remembers it in
+ * `logbook-sync.json`) or dismissed.
+ */
+object LogbookNotice {
+    const val TEXT = "Entries sync to the wing backend, stored encrypted and readable only by the pilot they belong to. Turn off in Settings → Logbook sync."
+    const val DISMISS = "Dismiss the note about Logbook sync"
+
+    /** Whether this open of the list is the one that shows the line: sync on, the journal readable, never shown before. */
+    fun firstOpen(syncOn: Boolean, locked: Boolean, noticed: Boolean): Boolean = syncOn && !locked && !noticed
+
+    /** Whether the line is drawn now: shown on this visit, not dismissed, and sync still on (turning it off hides it). */
+    fun visible(shownThisVisit: Boolean, dismissed: Boolean, syncOn: Boolean, locked: Boolean): Boolean =
+        shownThisVisit && !dismissed && syncOn && !locked
+}
