@@ -213,7 +213,7 @@ export async function tab(page,name){
  // A lazy screen draws its sub-view tabs only once its code loads, so look for the sub-view tab again until the view shows.
  const sub=page.locator(`#viewbar [data-go="${id}"]`),view=page.locator(`#${id}`);
  await expect(async()=>{
-  if(await sub.count()&&await sub.getAttribute('aria-selected')!=='true')await sub.click();
+  if(await sub.count()&&await sub.getAttribute('aria-selected',{timeout:1000})!=='true')await sub.click({timeout:1000});
   await expect(view).toBeVisible({timeout:1000});
  }).toPass({timeout:15000});
 }
