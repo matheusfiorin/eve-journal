@@ -70,24 +70,34 @@ import com.echelon.eve.ui.theme.Layout
 // its treasury on a rolling counter, a systems check of towers and structures, every fuel tank as a dense row with a flat
 // bar, and what to do about the sections a role is missing for.
 
-/** A section the source pilot's in-game role can't read, and what to do about it. */
-data class RoleNote(val section: String, val text: String)
+/**
+ * What a missing role or scope locks: the sections ([sections], in screen order) and one sentence for all of them, so
+ * five sections that all need Director read as one note, not the same advice five times.
+ */
+data class RoleNote(val sections: List<String>, val text: String) {
+    /** The sections as a phrase: "Starbases", "Starbases and Assets", "Starbases, Structures and Assets". */
+    val section: String get() = if (sections.size == 1) sections[0] else sections.dropLast(1).joinToString(", ") + " and " + sections.last()
+}
 
 private val SECTION_LABELS = listOf<Pair<String, (CorpSnapshot) -> Section<*>>>(
     "Starbases" to { it.starbases }, "Structures" to { it.structures }, "Wallet" to { it.wallets }, "Division names" to { it.divisions },
     "Members" to { it.members }, "Corp jobs" to { it.jobs }, "Customs offices" to { it.customs }, "Assets" to { it.assets },
 )
 
-/** One note per section that has no data because of a missing role or scope: it says which role and who can fix it. */
-fun roleNotes(snap: CorpSnapshot): List<RoleNote> = SECTION_LABELS.mapNotNull { (label, pick) ->
-    val s = pick(snap)
-    val e = s.error ?: return@mapNotNull null
-    val stale = if (s.value != null) " Showing the last copy that could be read." else ""
-    RoleNote(label, when {
-        e.startsWith("needs role") -> "needs the in-game role ${e.removePrefix("needs role ")}. Ask a director to give ${snap.source ?: "the pilot"} that role, or connect a pilot who has it.$stale"
-        e.startsWith("needs permission") -> "needs the corporation permission. Reconnect a pilot in Settings and allow it.$stale"
-        else -> "could not be read: $e.$stale"
-    })
+/** One note per cause of missing data (a role, the scope, an error): which sections it locks, which role, and who can fix it. */
+fun roleNotes(snap: CorpSnapshot): List<RoleNote> {
+    // (section, error, whether an older copy still shows) for every section with an error, in screen order.
+    val locked = SECTION_LABELS.mapNotNull { (label, pick) -> pick(snap).let { s -> s.error?.let { Triple(label, it, s.value != null) } } }
+    return locked.groupBy { it.second to it.third }.map { (key, group) ->
+        val (e, stale) = key
+        val many = group.size > 1
+        val tail = if (stale) " Showing the last copy that could be read." else ""
+        RoleNote(group.map { it.first }, when {
+            e.startsWith("needs role") -> "${if (many) "need" else "needs"} the in-game role ${e.removePrefix("needs role ")}. Ask a director to give ${snap.source ?: "the pilot"} that role, or connect a pilot who has it.$tail"
+            e.startsWith("needs permission") -> "${if (many) "need" else "needs"} the corporation permission. Reconnect a pilot in Settings and allow it.$tail"
+            else -> "could not be read: $e.$tail"
+        })
+    }
 }
 
 /** What is under attack now, as "tower:<id>" and "structure:<id>"; an unread section adds nothing. */
@@ -205,7 +215,7 @@ fun CorpOverviewScreen(
                     key(row.id, row.tower) { FuelRow(row, names) { open(if (row.tower) "starbases" else "structures", row.id.toString()) } }
                 }
             }
-            Text("The notch on each bar is the alert line: under it, the tower or structure is low.", style = Echelon.type.label, color = c.textFaint)
+            Text("The notch on a bar marks low fuel.", style = Echelon.type.label, color = c.textFaint)
             PrimaryButton("Plan a refuel", { open("refuel", null) }, Modifier.fillMaxWidth())
         }
 
@@ -316,7 +326,7 @@ private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
         TypeIcon(row.type, size = Dimens.navTile, name = names.types[row.type])
         Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(place, Modifier.weight(1f), style = Echelon.type.bodyDense, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(place, Modifier.weight(1f), style = Echelon.type.bodyDense, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (marked) StateMark(row.health)
                 Text(row.readout, style = Echelon.type.num, color = if (row.health == Health.Ok) c.text else stateColor, maxLines = 1)
             }
@@ -335,7 +345,7 @@ private fun LockedRow(note: RoleNote) {
     ) {
         Icon(EchelonIcons.Lock, null, Modifier.padding(top = 2.dp).size(Dimens.iconSmall), tint = c.textFaint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(note.section, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
+            Text(note.section, style = MaterialTheme.typography.titleSmall, color = c.text)
             Text(note.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
     }
