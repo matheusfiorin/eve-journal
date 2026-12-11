@@ -133,6 +133,13 @@ class PlanSnapshotTest {
         ExploreScreen(ExploreUi(Pilot.Fiofka, ExploreSettings(from = 30000142), PlanFixtures.starts, PlanFixtures.explore, shortcuts = PlanFixtures.shortcuts, regionName = PlanFixtures.region, open = 30041407),
             now, ExploreActions(), canSend = true, scroll = false)
     }
+    /** The Adjust sheet as it opens over Explore: the title, Reset, every control and Done. */
+    @Test fun exploreAdjust() = paparazzi.echelon {
+        AdjustSheet("Explore settings", onDismiss = {}, onReset = {}) {
+            com.echelon.eve.plan.explore.ExploreControls(ExploreUi(Pilot.Fiofka, ExploreSettings(from = 30000142), PlanFixtures.starts, PlanFixtures.explore), ExploreActions())
+        }
+    }
+
     @Test fun haul() = paparazzi.echelon {
         com.echelon.eve.plan.haul.HaulScreen(com.echelon.eve.plan.haul.HaulUi(com.echelon.eve.plan.haul.HaulForm(value = "500m", volume = "20000"), PlanFixtures.haul,
             liveNote = "Live: 23 kills in the last hour across 6 regions from zKillboard.", names = mapOf(24690L to "Catalyst"), canSend = true, pilotName = "Fiofka"),

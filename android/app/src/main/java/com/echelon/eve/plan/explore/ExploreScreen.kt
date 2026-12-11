@@ -160,7 +160,7 @@ fun ExploreScreen(ui: ExploreUi, now: Long, actions: ExploreActions, canSend: Bo
 
 /** The settings the web's Explore toolbar has: where from, how far, which space, how careful, how many stops. */
 @Composable
-private fun ExploreControls(ui: ExploreUi, actions: ExploreActions) {
+internal fun ExploreControls(ui: ExploreUi, actions: ExploreActions) {
     val s = ui.settings
     ChoiceGroup("From") { ui.starts.forEach { (id, label) -> ChoiceChip(label, selected = id == s.from, onClick = { actions.settings(s.copy(from = id)) }) } }
     ChoiceGroup("Within") { listOf(5, 10, 15, 20).forEach { j -> ChoiceChip("$j jumps", selected = j == s.maxJumps, onClick = { actions.settings(s.copy(maxJumps = j)) }) } }
