@@ -313,7 +313,7 @@ private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
             .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        TypeIcon(row.type, size = Dimens.navTile)
+        TypeIcon(row.type, size = Dimens.navTile, name = names.types[row.type])
         Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(place, Modifier.weight(1f), style = Echelon.type.bodyDense, maxLines = 1, overflow = TextOverflow.Ellipsis)
