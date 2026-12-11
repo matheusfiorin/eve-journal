@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,6 +96,8 @@ data class LogbookListUi(
     val syncLine: String? = null,
     val syncTone: Tone = Tone.Neutral,
     val appPilots: List<String> = Pilot.entries.map { it.displayName },
+    /** The one-time line about sync at the top (LogbookNotice). */
+    val notice: Boolean = false,
 )
 
 class LogbookListActions(
@@ -104,6 +107,7 @@ class LogbookListActions(
     val addLoss: (LossLine) -> Unit = {},
     val new: () -> Unit = {},
     val sync: () -> Unit = {},
+    val dismissNotice: () -> Unit = {},
 )
 
 /** Pilot › Logbook's list: entries and losses by date, with search and filters, and Undo after a delete. */
@@ -121,10 +125,17 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
     var category by rememberSaveable { mutableStateOf("") }
     var show by rememberSaveable { mutableStateOf(LogbookShow.All.name) }
     var sheet by rememberSaveable { mutableStateOf(false) }
+    // The first-open line about sync: decided once when the list opens, then kept for this visit (rotation included).
+    var notice by rememberSaveable { mutableStateOf(false) }
+    var noticeClosed by rememberSaveable { mutableStateOf(false) }
     var losses by remember { mutableStateOf(emptyList<LossLine>()) }
     val pilots = c?.pilots?.pilots?.collectAsStateWithLifecycle()?.value
     LaunchedEffect(logbook) {
         try { logbook.store.load() } catch (e: CancellationException) { throw e } catch (_: Exception) { return@LaunchedEffect }
+        // Sync is on by default: the first open says so once, and the store remembers it was said.
+        try {
+            if (!notice && logbook.store.claimNotice()) notice = true
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         // Opening the Logbook pulls what other devices wrote, unless a sync ran moments ago (journalsync.js). The sync
         // runs in the app's scope: leaving the list mid-sync doesn't cut it off between the server and the store.
         (c?.scope ?: this).launch {
@@ -144,6 +155,8 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
         if (pending == null) return@LaunchedEffect
         if (host.showSnackbar("Entry deleted.", actionLabel = "Undo", duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed) undo.undo()
     }
+    // Turning sync off closes the line for good on this visit; turning it back on doesn't bring it back.
+    LaunchedEffect(status.on) { if (!status.on) noticeClosed = true }
     val time = remember(context) { android.text.format.DateFormat.getTimeFormat(context) }
     val ui = LogbookListUi(
         loaded = state.loaded,
@@ -155,6 +168,7 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
         syncOn = status.on,
         syncLine = status.text { time.format(Date(it)) },
         syncTone = listSyncTone(status),
+        notice = LogbookNotice.visible(notice, noticeClosed, status.on, state.locked),
     )
     LogbookListScreen(ui, LogbookListActions(
         filter = { f -> query = f.query; pilot = f.pilot; category = f.category; show = f.show.name },
@@ -164,6 +178,7 @@ fun LogbookListRoute(ctx: ScreenContext, logbook: Logbook) {
         addLoss = { l -> openOwn(ctx, LogbookPlace.New(l.id)) },
         new = { openOwn(ctx, LogbookPlace.New()) },
         sync = { sheet = true },
+        dismissNotice = { noticeClosed = true },
     ), snackbar = host)
     if (sheet) LogbookSyncSheet(logbook) { sheet = false }
 }
@@ -202,6 +217,7 @@ fun LogbookListScreen(ui: LogbookListUi, actions: LogbookListActions, modifier: 
     val c = Echelon.colors
     Box(modifier.fillMaxSize()) {
         EchelonPage(scroll = scroll, gap = Layout.blockGap) {
+            if (ui.notice) SyncNotice(actions.dismissNotice)
             ui.syncLine?.let { SyncLine(it, ui.syncTone, actions.sync) }
             when {
                 ui.problem != null -> ErrorState("The Logbook can’t be read", ui.problem, action = { SecondaryButton("Sync & backup", actions.sync) })
@@ -296,6 +312,20 @@ private fun SyncLine(text: String, tone: Tone, onClick: () -> Unit) {
     }
 }
 
+/** The one-time line about sync (LogbookNotice): quiet text with a lock, and a close button. */
+@Composable
+private fun SyncNotice(onDismiss: () -> Unit) {
+    val c = Echelon.colors
+    Row(
+        Modifier.fillMaxWidth().padding(start = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(EchelonIcons.Lock, null, Modifier.size(Dimens.iconSmall), tint = c.textMuted)
+        Text(LogbookNotice.TEXT, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        IconButton(onDismiss) { Icon(EchelonIcons.Close, LogbookNotice.DISMISS, Modifier.size(Dimens.iconSmall), tint = c.textMuted) }
+    }
+}
+
 @Composable
 private fun DateText(date: String) {
     Text(date, Modifier.widthIn(min = 76.dp), style = Echelon.type.numSmall, color = Echelon.colors.textMuted, maxLines = 1)
@@ -320,20 +350,28 @@ private fun EntryRow(e: Entry, onClick: () -> Unit) {
 @Composable
 private fun LossRow(l: LossLine, open: () -> Unit, add: () -> Unit) {
     val c = Echelon.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open the killmail", onClick = open)
-            .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DateText(l.date)
-        Column(Modifier.weight(1f)) {
-            Text(l.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Tag("Loss", tone = Tone.Danger)
-                Text(l.line, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // On a narrow screen or with large text the button goes under the loss, so the ship and system stay readable.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < LOSS_ROW_SIDE_BY_SIDE
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open the killmail", onClick = open)
+                .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            DateText(l.date)
+            Column(Modifier.weight(1f)) {
+                Text(l.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Tag("Loss", tone = Tone.Danger)
+                    Text(l.line, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
+                if (stacked) LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
             }
+            if (!stacked) LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
         }
-        // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
-        LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
     }
 }
+
+/** Below this width the loss row puts Add to journal under the loss instead of beside it. */
+private val LOSS_ROW_SIDE_BY_SIDE = 400.dp

@@ -1,12 +1,15 @@
 package com.echelon.eve.fly.logbook
 
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.ide.common.rendering.api.SessionParams.RenderingMode
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
 import com.echelon.eve.ui.components.Tone
 import org.junit.Rule
 import org.junit.Test
 
-/** Pilot › Logbook goldens: the list (full, filtered, empty, with losses, locked) and the reading screen. */
+/** Pilot › Logbook goldens: the list (full, filtered, empty, with losses, locked, first open) and the reading screen. */
 class LogbookSnapshotTest {
     @get:Rule val paparazzi = echelonPaparazzi(tall = true)
     private val f = LogbookListFixtures
@@ -37,7 +40,41 @@ class LogbookSnapshotTest {
         LogbookListScreen(LogbookListUi(problem = "logbook.json is not valid JSON. Nothing is written over it until it is restored.", syncLine = synced, syncTone = Tone.Ok), LogbookListActions(), scroll = false)
     }
 
+    /** The first open with sync on: the one-time line about sync above the sync line (spec §5). */
+    @Test fun listFirstOpenNotice() = paparazzi.echelon {
+        LogbookListScreen(LogbookListUi(today = f.TODAY, syncLine = "On. Waiting for the first sync…", appPilots = f.pilots, notice = true), LogbookListActions(), scroll = false)
+    }
+
     @Test fun reading() = paparazzi.echelon { LogbookReadingScreen(LogbookReadingUi(f.lesson), LogbookReadingActions(), scroll = false) }
 
     @Test fun readingGone() = paparazzi.echelon { LogbookReadingScreen(LogbookReadingUi(null), LogbookReadingActions(), scroll = false) }
+}
+
+/** A small phone at a large font (spec §9): 360 dp wide (Nexus 5) with the font at 1.3×. [tall] renders the whole height. */
+private fun smallScreenPaparazzi(tall: Boolean) = Paparazzi(
+    deviceConfig = DeviceConfig.NEXUS_5.copy(fontScale = 1.3f),
+    theme = "android:Theme.Material.NoActionBar",
+    renderingMode = if (tall) RenderingMode.V_SCROLL else RenderingMode.NORMAL,
+    maxPercentDifference = 0.1,
+)
+
+/** The full list, with losses, on a small phone at 1.3× font: rows, stats and chips still fit. */
+class LogbookListSmallScreenSnapshotTest {
+    @get:Rule val paparazzi = smallScreenPaparazzi(tall = true)
+    private val f = LogbookListFixtures
+
+    @Test fun listSmallLargeFont() = paparazzi.echelon {
+        LogbookListScreen(
+            LogbookListUi(entries = f.entries, losses = f.losses, today = f.TODAY, syncLine = "Synced at 14:32. 2 changes waiting.", syncTone = Tone.Ok, appPilots = f.pilots),
+            LogbookListActions(), scroll = false,
+        )
+    }
+}
+
+/** The editor on a small phone at 1.3× font: filled, and with an error. */
+class LogbookEditorSmallScreenSnapshotTest {
+    @get:Rule val paparazzi = smallScreenPaparazzi(tall = false)
+
+    @Test fun editorSmallLargeFont() = paparazzi.echelon { LogbookEditorScreen(LogbookEditorFixtures.filled) }
+    @Test fun editorErrorSmallLargeFont() = paparazzi.echelon { LogbookEditorScreen(LogbookEditorFixtures.error) }
 }

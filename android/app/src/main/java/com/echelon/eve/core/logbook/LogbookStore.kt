@@ -29,8 +29,11 @@ data class LogbookState(
     val problem: String? = null,
 )
 
-/** The sync bookkeeping: the switch and the syncplan meta (`{cursor, known}`). The switch is on by default. */
-data class SyncMeta(val on: Boolean = true, val meta: JsonObject = EMPTY_META) {
+/**
+ * The sync bookkeeping: the switch and the syncplan meta (`{cursor, known}`). The switch is on by default. [noticed]
+ * says the Logbook has already shown its one-time line about sync (spec §5), so it never shows again.
+ */
+data class SyncMeta(val on: Boolean = true, val meta: JsonObject = EMPTY_META, val noticed: Boolean = false) {
     companion object {
         val EMPTY_META = buildJsonObject { put("cursor", JsonObject(emptyMap())); put("known", JsonObject(emptyMap())) }
     }
@@ -43,10 +46,11 @@ data class Draft(val fields: EntryFields, val editingId: String? = null)
  * The Logbook on this phone (ui/store.js and the Logbook screen's draft, for the app). Three files in the app's own
  * storage, each written whole to a temporary file and renamed, so a crash never leaves half a journal:
  * - `logbook.json`: `{version:1, goals:[], entries:[…]}`, the website's backup format, so the file is a valid backup;
- * - `logbook-sync.json`: `{on, cursor, known}`, the sync bookkeeping ([LogbookSync]);
+ * - `logbook-sync.json`: `{on, noticed, cursor, known}`, the sync bookkeeping ([LogbookSync]) and whether the
+ *   first-open line about sync was shown;
  * - `logbook-draft.json`: the writing form, until it is saved or discarded.
  *
- * A journal that can't be read is never written over: the store locks, says why, and [rawText] gives the file as it is
+ * A journal that can't be read is never written over: the store locks, says why, and [rawBytes] gives the file as it is
  * for a recovery copy (the website's "Download raw recovery file"). One mutex covers every change, and [fold] lets the
  * sync merge the server's answer into the latest saved journal in one step, so an edit saved while a request was out is
  * never lost.
@@ -86,6 +90,21 @@ class LogbookStore(
 
     /** Turns sync on or off. Off keeps the bookkeeping, so turning it back on doesn't send everything again. */
     suspend fun setSyncOn(on: Boolean) = mutex.withLock { ensure(); writeSync(sync.copy(on = on)) }
+
+    /** Remembers that the Logbook showed its first-open line about sync, so it doesn't show again. */
+    suspend fun markNoticed() = mutex.withLock { ensure(); if (!sync.noticed) writeSync(sync.copy(noticed = true)) }
+
+    /**
+     * True once: when sync is on, the Logbook can be read and the first-open line was never shown. The check and the
+     * write are one locked step, so two lists opening at once don't both show it. A sync file that can't be read starts
+     * over, so the line shows once more then.
+     */
+    suspend fun claimNotice(): Boolean = mutex.withLock {
+        ensure()
+        if (!sync.on || _state.value.locked || sync.noticed) return@withLock false
+        writeSync(sync.copy(noticed = true))
+        true
+    }
 
     /**
      * Saves [fields] over [prior] (null for a new entry). The record is checked with the website's rules, so it is one
@@ -181,6 +200,13 @@ class LogbookStore(
     suspend fun rawText(): String? = mutex.withLock { withContext(Dispatchers.IO) { journalFile.takeIf { it.exists() }?.readText() } }
 
     /**
+     * The saved journal file's bytes exactly as they are on disk, for a byte-for-byte recovery copy: bytes that aren't
+     * valid UTF-8 (a likely reason the journal can't be read) are kept as they are, where [rawText] would replace them.
+     * Null when there is no saved file.
+     */
+    suspend fun rawBytes(): ByteArray? = mutex.withLock { withContext(Dispatchers.IO) { journalFile.takeIf { it.exists() }?.readBytes() } }
+
+    /**
      * Runs [step] on the latest saved entries and bookkeeping and saves what it returns, all under the store's lock. The
      * sync folds the server's answers in with this; [step] returns null to change nothing. Skipped while locked.
      */
@@ -243,7 +269,10 @@ class LogbookStore(
     }
 
     private suspend fun writeSync(next: SyncMeta) {
-        val text = buildJsonObject { put("on", next.on); next.meta.forEach { (k, v) -> if (k != "on") put(k, v) } }.toString()
+        val text = buildJsonObject {
+            put("on", next.on); put("noticed", next.noticed)
+            next.meta.forEach { (k, v) -> if (k != "on" && k != "noticed") put(k, v) }
+        }.toString()
         withContext(Dispatchers.IO) { dir.mkdirs(); atomicWrite(syncFile, text) }
         sync = next
     }
@@ -268,7 +297,8 @@ class LogbookStore(
             val cursor = o["cursor"] as? JsonObject ?: return null
             val known = o["known"] as? JsonObject ?: return null
             val on = (o["on"] as? JsonPrimitive)?.booleanOrNull ?: true
-            return SyncMeta(on, buildJsonObject { put("cursor", cursor); put("known", known) })
+            val noticed = (o["noticed"] as? JsonPrimitive)?.booleanOrNull ?: false
+            return SyncMeta(on, buildJsonObject { put("cursor", cursor); put("known", known) }, noticed)
         }
 
         internal fun readDraft(text: String): Draft? {
