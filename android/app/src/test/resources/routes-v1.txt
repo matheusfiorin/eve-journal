@@ -116,3 +116,7 @@ Pilot/logbook/0b7c2f4e-1a2b-4c3d-8e9f-001122334455/edit
 Pilot/killmails/123456789
 # Plan › Wing › Crew (PlanFeature)
 Plan/crew
+
+# Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
+Plan/planets
+Plan/planets/40009081

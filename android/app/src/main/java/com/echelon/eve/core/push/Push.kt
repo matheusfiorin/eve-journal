@@ -91,7 +91,7 @@ data class PushText(val title: String, val body: String, val updates: Boolean = 
                 "contract-expiring" -> PushText("Contract expiring", data["text"] ?: "$who's contract expires soon", open = "Pilot/contracts")
                 "job-ready" -> PushText("Job ready", data["text"] ?: "$who's industry job is ready", open = "Pilot/jobs")
                 "loss" -> PushText("Ship lost", data["text"] ?: "$who lost a ship", open = "Pilot/killmails")
-                "extractor-expired" -> PushText("Extractor expired", data["text"] ?: "$who's extractor ran out", open = "Fly/cockpit")
+                "extractor-expired" -> PushText("Extractor expired", data["text"] ?: "$who's extractor ran out", open = "Plan/planets")
                 else -> null
             }
         }
