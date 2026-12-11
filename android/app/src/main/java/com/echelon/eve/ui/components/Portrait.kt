@@ -135,10 +135,20 @@ fun TypeIcon(
     }
 }
 
-/** What a type tile shows without its picture: the name's initial, or a line cube when the name isn't known yet or starts with a figure ("150mm …" would read as a count). */
+/**
+ * The letter a type tile shows without its picture: the name's initial, or null for a line cube when the name isn't
+ * known yet, is only the "Type 123" placeholder screens use for an unresolved name, or starts with a figure ("150mm …"
+ * would read as a count).
+ */
+internal fun typeGlyphInitial(name: String?): Char? =
+    name?.trim()?.takeUnless { PLACEHOLDER.matches(it) }?.firstOrNull()?.takeIf { it.isLetter() }?.uppercaseChar()
+
+private val PLACEHOLDER = Regex("""Type \d+""")
+
+/** What a type tile shows without its picture: [typeGlyphInitial], or a line cube. */
 @Composable
 private fun TypeGlyph(name: String?, size: Dp, color: Color) {
-    val initial = name?.trim()?.firstOrNull()?.takeIf { it.isLetter() }?.uppercaseChar()
+    val initial = typeGlyphInitial(name)
     if (initial != null) {
         Text(initial.toString(), style = Echelon.type.label.copy(fontSize = TextUnit(size.value * .4f, TextUnitType.Sp), lineHeight = TextUnit.Unspecified), color = color)
     } else {

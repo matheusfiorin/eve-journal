@@ -129,7 +129,7 @@ fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRet
             val health = t.health()
             EchelonCard(Modifier.deepLinkFocus(t.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(t.isReinforced()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(t.type, size = 40.dp, contentDescription = names.type(t.type))
+                    TypeIcon(t.type, size = 40.dp, contentDescription = names.type(t.type), name = names.types[t.type])
                     Column(Modifier.weight(1f)) {
                         Text(names.type(t.type), style = MaterialTheme.typography.titleSmall, color = c.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +179,7 @@ fun StructuresScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRe
             val health = s.health()
             EchelonCard(Modifier.deepLinkFocus(s.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(reinforced), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(s.type, size = 40.dp, contentDescription = names.type(s.type))
+                    TypeIcon(s.type, size = 40.dp, contentDescription = names.type(s.type), name = names.types[s.type])
                     Column(Modifier.weight(1f)) {
                         Text(s.name ?: names.type(s.type), style = MaterialTheme.typography.titleSmall, color = c.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -268,7 +268,7 @@ fun CorpJobsScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetr
             val type = j.productTypeId ?: j.blueprintTypeId
             EchelonCard(tone = if (s.ready) Tone.Ok else Tone.Neutral) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(type, size = 40.dp, contentDescription = names.type(type))
+                    TypeIcon(type, size = 40.dp, contentDescription = names.type(type), name = names.types[type])
                     Column(Modifier.weight(1f)) {
                         Text(names.type(type), style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
                         Text("${ACTIVITIES[j.activityId] ?: "Industry"} · ${plural(j.runs, "run")}${j.installerId?.let { id -> " · ${members[id] ?: "a member"}" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1)

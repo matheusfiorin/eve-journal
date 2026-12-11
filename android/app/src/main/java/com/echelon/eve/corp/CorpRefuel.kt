@@ -125,7 +125,7 @@ private fun RefuelRow(l: RefuelLine, names: CorpNames, snap: CorpSnapshot, days:
     val c = Echelon.colors
     val type = if (l.tower) snap.starbases.value.orEmpty().firstOrNull { it.id == l.id }?.type else snap.structures.value.orEmpty().firstOrNull { it.id == l.id }?.type
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        if (type != null) TypeIcon(type, size = 36.dp, contentDescription = names.type(type))
+        if (type != null) TypeIcon(type, size = 36.dp, contentDescription = names.type(type), name = names.types[type])
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(l.label, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
             Text(when {
