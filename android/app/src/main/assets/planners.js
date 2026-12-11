@@ -1605,9 +1605,9 @@
     }
     return out4;
   }
-  function eft({ ship, title, items, nameOf, catOf }) {
-    const g2 = fitGroups(items, catOf), n = (id) => nameOf(id);
-    const slots2 = (key) => g2[key].map((m) => m.charge ? `${n(m.type)}, ${n(m.charge)}` : n(m.type));
+  function eft({ ship, title, items, nameOf, catOf, offline = [] }) {
+    const g2 = fitGroups(items, catOf), n = (id) => nameOf(id), off = new Set(offline);
+    const slots2 = (key) => g2[key].map((m) => (m.charge ? `${n(m.type)}, ${n(m.charge)}` : n(m.type)) + (off.has(m.flag) ? " /OFFLINE" : ""));
     const stacks = (key) => g2[key].map((m) => `${n(m.type)} x${m.qty}`);
     const blocks = [slots2("low"), slots2("mid"), slots2("high"), slots2("rig"), slots2("sub"), stacks("drones"), stacks("fighters"), stacks("cargo")].filter((b) => b.length);
     return `[${n(ship)}, ${title || n(ship)}]
@@ -4333,9 +4333,9 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
       const c = new Set(charges), catOf = (id) => c.has(id) ? "Charge" : null;
       return { groups: fitGroups(items, catOf), counts: fitCounts(items, catOf), slots: SLOTS };
     },
-    "fit.eft": ({ ship, title, items, names = {}, charges = [] }) => {
+    "fit.eft": ({ ship, title, items, names = {}, charges = [], offline = [] }) => {
       const c = new Set(charges);
-      return eft({ ship, title, items, nameOf: (id) => names[id] ?? `#${id}`, catOf: (id) => c.has(id) ? "Charge" : null });
+      return eft({ ship, title, items, offline, nameOf: (id) => names[id] ?? `#${id}`, catOf: (id) => c.has(id) ? "Charge" : null });
     },
     // Every pilot's industry jobs in one list (ready first), with slot use: pilots are [{name, jobs, skills}], skills as ESI sends them.
     // The fitting simulator. load merges {types, effects, attributes} (ESI objects); a fit is {ship, modules:[{type, slot,

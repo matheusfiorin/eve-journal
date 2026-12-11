@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.core.data.PilotState
 import com.echelon.eve.core.model.Operation
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.theme.Spacing
 
@@ -20,6 +23,22 @@ import com.echelon.eve.ui.theme.Spacing
 @Composable
 fun FlyPage(modifier: Modifier = Modifier, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
     EchelonPage(modifier, scroll, gap = Layout.blockGap, content = content)
+
+/** Pull-to-refresh for a pilot's list screen: whether a sync runs, and how to ask for one. */
+@Immutable
+data class PilotRefresh(val refreshing: Boolean, val refresh: () -> Unit)
+
+/**
+ * Pull-to-refresh as the hubs have it: asks the shell's sync (the Worker reads ESI again). A route that reloads when
+ * the pilots change (they all key their LaunchedEffect on them) then shows the new data by itself. Null without the
+ * app container (previews, screenshots).
+ */
+@Composable
+fun rememberPilotRefresh(): PilotRefresh? {
+    val container = LocalAppContainer.current ?: return null
+    val syncing = container.sync.state.collectAsStateWithLifecycle().value.syncing
+    return PilotRefresh(syncing) { container.sync.refresh(force = true) }
+}
 
 /** Whose data the screen shows: the two wing pilots as chips. */
 @Composable

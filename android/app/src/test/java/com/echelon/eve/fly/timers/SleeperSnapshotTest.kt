@@ -84,7 +84,7 @@ class SleeperSnapshotTest {
         }
     }
 
-    /** The cockpit in a wormhole: the suggestion card on top, and the line from the fit under the next timer. */
+    /** The cockpit in a wormhole: the suggestion card over the next timer, and the line from the fit under it. */
     @Test fun cockpitSleeper() = paparazzi.echelon {
         val sleeper = newTimer("s", TimerKind.Sleeper, GasSleepers.DEFAULT_MS, me, now - 11 * MIN - 30 * SEC, label = "Sleeper gas", system = TimerSystem(jSystem, "J123456"))
         CockpitScreen(

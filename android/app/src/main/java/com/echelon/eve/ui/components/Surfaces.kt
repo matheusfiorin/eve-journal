@@ -122,10 +122,11 @@ fun EchelonCard(
 /**
  * The screen's main panel: the one bold element. A flat surface-1 plate with the top-end corner chamfered at 45° (the
  * chamfer is kept as a cue, not decoration), a 1 dp line border, and an instrument's tick ruler along the top (major
- * every 64 dp, minor every 8 dp). No gradient, no lit edge.
+ * every 64 dp, minor every 8 dp). No gradient, no lit edge. [compact] (a planner's verdict) pads 16 dp on the sides
+ * and bottom, [Layout.panelPaddingTop] under the ruler, and sets its blocks 8 dp apart.
  */
 @Composable
-fun PrimaryPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun PrimaryPanel(modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = Echelon.colors
     val shape = formationShape(Radii.cut, Radii.panel)
     Column(
@@ -135,8 +136,9 @@ fun PrimaryPanel(modifier: Modifier = Modifier, content: @Composable ColumnScope
                 val cut = Radii.cut.toPx(); val inset = Radii.panel.toPx(); val w = size.width - cut
                 val minor = 8.dp.toPx()
                 for (i in 1..((w - inset) / minor).toInt()) { val tall = i % 8 == 0; val x = inset + i * minor; drawLine(if (tall) c.tick else c.line, Offset(x, 0f), Offset(x, (if (tall) 8 else 4).dp.toPx()), 1f) }
-            }.padding(start = Spacing.xl, end = Spacing.xl, top = 24.dp, bottom = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.md),
+            }.then(if (compact) Modifier.padding(start = Layout.panelPadding, end = Layout.panelPadding, top = Layout.panelPaddingTop, bottom = Layout.panelPadding)
+                else Modifier.padding(start = Spacing.xl, end = Spacing.xl, top = 24.dp, bottom = Spacing.xl)),
+        verticalArrangement = Arrangement.spacedBy(if (compact) Spacing.sm else Spacing.md),
     ) { NoEntrance { content() } }
 }
 

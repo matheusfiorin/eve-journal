@@ -27,7 +27,7 @@ com.echelon.eve
 ├── nav            the shell: Destination, routes, FeatureRegistry, top/bottom bars, hubs, Settings, Welcome
 ├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit; and the Pilot
 │                tab's screens (profile, skills, wallet, orders, contracts, jobs, mail, calendar, contacts, killmails, items)
-├── plan         explore, build, mine, trade, sell, haul routes, wing goals (the web's planners via the bridge)
+├── plan         explore, build, mine, trade, sell, haul routes, star map, wing goals (the web's planners via the bridge)
 ├── corp         starbases, structures, wallet, members, corp jobs, customs offices, assets (GET /api/corp, /api/assets)
 ```
 
@@ -241,9 +241,12 @@ type ids are in `android/FLY_TIMERS.md`.
   time axis), a Jump radar (systems by jumps from here) and one card per system with ring countdowns, here first.
   Notifications name the system ("Gas site in Tama").
 - Cockpit (`fly/cockpit`): the screen to keep open while playing — where you are (security warnings on entering
-  low/null), the next timer, the wingmate, and one-tap calls and timers. It is the Fly tab's root (`CockpitHome`: a
-  strip of shortcuts to Timers with how many run, Wing with a dot while a session runs, and Current fit, over
-  `CockpitRoute`), so the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
+  low/null), the next timer, the wingmate, and one-tap calls and timers. Flat sections with a hairline under each, no
+  panels: the latest change as a strip, the security as a solid block beside the system, the ship's row, the next
+  timer's countdown as the main figure (`numHero`), the wingmate's row; the 2-column grid of 64 dp buttons pinned at
+  the bottom. Empty states are one quiet line. It is the Fly tab's root (`CockpitHome`: a strip of shortcuts in equal
+  cells to Timers with how many run, Wing with a dot while a session runs, and Current fit, over `CockpitRoute`), so
+  the app opens on it. There it keeps the screen on only while a timer counts down or a wing session
   runs (`keepAwake`); `CockpitActivity` always does. `CockpitLive` polls `GET /api/live` while the Cockpit is started
   (so on every app start with a connected pilot; the e2e backend serves it). The same screen runs as `CockpitActivity`
   (picture-in-picture / overlay) and the `CockpitWidget` home-screen widget. Both open the app on a screen through
@@ -256,7 +259,8 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Star map's data (map.*)
 
-- The screen is `plan/starmap/` (`StarMapRoute`), not in the navigation yet. The region view draws on one Canvas:
+- The screen is `plan/starmap/` (`StarMapRoute`), the Plan hub's `map` row ("Star map", section Navigation, right
+  under Haul routes; route `Plan/map[/arg]`, the arg is where it opens). The region view draws on one Canvas:
   `MapCamera` (pure: fit, pinch around the fingers, centre, hit tests, the web's label levels) holds pan and zoom,
   `StarMapModel` reads `map.region` and `map.panel`, and search and the opening place (`r=…&s=…` like the site, or a
   bare system id) are plain functions; `plan/starmap/StarMapLogicTest.kt` covers them. A tap opens the system sheet
@@ -285,9 +289,10 @@ type ids are in `android/FLY_TIMERS.md`.
 
 ## The Plan feature (plan)
 
-- Seven screens, each a package under `plan/`: `explore`, `build`, `mine`, `trade`, `sell`, `haul`, `goals`. Every
-  screen but Wing goals runs the web's own planner through one adapter file in `android/js/plan/` (the web's
-  render function minus the HTML: inputs in as JSON, the screen's rows out), so the numbers match the website.
+- Eight screens on the hub, each a package under `plan/`: Activities (`explore`, `mine`, `build`), Market (`trade`,
+  `sell`, `haul`), Navigation (`starmap`, key `map`: the Star map, above) and Wing (`goals`). Every screen but Wing
+  goals runs the web's own planner through one adapter file in `android/js/plan/` (the web's render function minus the
+  HTML: inputs in as JSON, the screen's rows out), so the numbers match the website.
 - `PlanEngine.ready()` (`container.plan`) loads into the bridge, once per market update: the gate map
   (`universe.load`), region 0's meta (`market.meta`: traffic, risk, skill ids, ores, starters) and the scanned
   regions' order book (`market.book`). Adapters read them through the `ctx` in `android/js/planners.js`.

@@ -269,7 +269,7 @@ private fun WalletRoute(ctx: ScreenContext) {
             WalletUi(pilot = pilot, note = "Wallet could not be read: ${it.message}")
         }
     }
-    WalletScreen(pilot, ui)
+    WalletScreen(pilot, ui, refresh = rememberPilotRefresh())
 }
 
 @Composable
@@ -302,7 +302,7 @@ private fun ContractsRoute(ctx: ScreenContext) {
             ContractsUi(pilot = pilot, note = "Contracts could not be read: ${it.message}")
         }
     }
-    ContractsScreen(pilot, ui)
+    ContractsScreen(pilot, ui, refresh = rememberPilotRefresh())
 }
 
 @Composable
