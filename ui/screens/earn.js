@@ -456,6 +456,7 @@ export async function renderMining() {
   <section class="panel panel--primary panel--flush earn-main" aria-labelledby="belts-title">
     <div class="earn-main__head"><h2 id="belts-title">Belts for ${esc(me.p.name)}</h2><p class="panel__sub">Best first. Select a belt for its ores, risk and route.</p></div>
     ${list.length ? table('mining', 'Belts', 'minmax(0,1.8fr) 56px minmax(0,1fr) 56px 90px 90px', [['System'], ['Jumps', 'jumps'], ['Best ore'], ['Kills', 'kills'], ['Jumps/h', 'traffic'], ['ISK/h']], rows)
+      : ![...mine1.values.values()].some(v => v.perM3 > 0) ? `<div class="earn-main__empty">${state('No ore prices right now.', 'The trade hubs have no buy orders loaded, so ore can’t be valued. Press Refresh after the next market update.')}</div>`
       : `<div class="earn-main__empty">${state(`No ${lowsec ? '' : 'high-sec '}belts with known ore within ${maxJumps} jumps.`, 'Widen the range or include low-sec.', maxJumps < 10 ? stateButton('Search 10 jumps', 'mining-jumps=10') : '')}</div>`}
   </section>`;
   applyFilter('mining');

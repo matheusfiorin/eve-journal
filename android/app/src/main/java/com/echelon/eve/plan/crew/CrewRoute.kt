@@ -18,7 +18,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * Plan › Crew wired to the app: both pilots' data (CrewLoader) through crew.plan, again whenever the pilots, the wing
- * summary or the market change. Not registered in navigation yet; a later change adds its SubScreen (key "crew").
+ * summary or the market change. Plan › Wing › Crew (SubScreen key "crew", PlanFeature).
  */
 @Composable
 fun CrewRoute(ctx: ScreenContext) {

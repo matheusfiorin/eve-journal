@@ -89,6 +89,8 @@ object FlyFeature : Feature {
         container.fly.timers
         // The home-screen widget follows the timers and the last place for the life of the process.
         com.echelon.eve.fly.cockpit.CockpitWidget.watch(container.app, container.scope)
+        // The 2×2 timer widget: the next timer to end, big (fly/widgets/TimerWidget.kt).
+        com.echelon.eve.fly.widgets.TimerWidget.watch(container.app, container.scope)
         // The pilot widgets (skill training, ISK, summary) follow the flying pilot's snapshot (fly/widgets/PilotWidgets.kt).
         com.echelon.eve.fly.widgets.PilotWidgets.watch(container.app, container.scope)
         // New EVE mail and events within a day, from each signed-in pilot's own snapshot, every hour (fly/alerts/PilotAlertWork.kt).
@@ -122,6 +124,7 @@ object FlyFeature : Feature {
         registry.register(pilot, SubScreen("calendar", "Calendar", "Upcoming events and their details", EchelonIcons.Calendar, 32, section = COMMUNICATION, live = { calendarLive(it) }, aliases = fromFly("calendar")) { com.echelon.eve.fly.calendar.CalendarRoute(it) })
         registry.register(pilot, SubScreen("contacts", "Contacts", "Standings by label, with search", EchelonIcons.Wing, 34, section = COMMUNICATION, aliases = fromFly("contacts")) { com.echelon.eve.fly.contacts.ContactsRoute(it) })
         // Looking things up. Server status stays the last row here until the sync sheet carries it.
+        registry.register(pilot, SubScreen("logbook", "Logbook", "Private notes on what you flew, beside your losses", EchelonIcons.Logbook, 39, section = REFERENCE, live = { com.echelon.eve.fly.logbook.logbookLive() }) { com.echelon.eve.fly.logbook.LogbookRoute(it) })
         registry.register(pilot, SubScreen("killmails", "Killmails", "Kills and losses: attackers, final blow, items", EchelonIcons.Fly, 40, section = REFERENCE, live = { killmailsLive(it) }, aliases = fromFly("killmails")) { com.echelon.eve.fly.killmails.KillmailsRoute(it) })
         registry.register(pilot, SubScreen("items", "Item database", "Every item by category and group, with attributes", EchelonIcons.Search, 42, section = REFERENCE, aliases = fromFly("items")) { com.echelon.eve.fly.itembrowser.ItemBrowserRoute(it) })
         registry.register(pilot, SubScreen("server", "Server Status", "Tranquility online status", EchelonIcons.Route, 49, section = REFERENCE, aliases = fromFly("server")) { ServerStatusRoute(it) })

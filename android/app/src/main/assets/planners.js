@@ -203,7 +203,12 @@
     SKILL: () => SKILL,
     canFly: () => canFly,
     faction: () => faction,
+    fields: () => fields,
+    gasAt: () => gasAt,
+    harvestPlan: () => harvestPlan,
+    harvestRate: () => harvestRate,
     holdOf: () => holdOf,
+    iceAt: () => iceAt,
     ledger: () => ledger,
     oreValue: () => oreValue,
     oresAt: () => oresAt,
@@ -211,7 +216,7 @@
     sites: () => sites,
     yieldRate: () => yieldRate
   });
-  var SKILL = { mining: 3386, astrogeology: 3410, miningFrigate: 32918, miningBarge: 17940, reprocessing: 3385, reprocessingEfficiency: 3389, simpleOre: 60377, coherentOre: 60378 };
+  var SKILL = { mining: 3386, astrogeology: 3410, miningFrigate: 32918, miningBarge: 17940, reprocessing: 3385, reprocessingEfficiency: 3389, simpleOre: 60377, coherentOre: 60378, iceHarvesting: 16281, gasHarvesting: 25544, iceProcessing: 18025 };
   var FACTION = {
     amarr: [10000043, 10000052, 10000020, 10000065, 10000054, 10000036, 10000038, 10000049, 10000001],
     caldari: [10000002, 10000016, 10000033, 10000069],
@@ -249,9 +254,78 @@
     return 2 * 150 / 45 * ship.bonus(hull) * skills;
   }
   var holdOf = (shipId, level) => SHIPS[shipId].hold * (SHIPS[shipId].holdBonus?.(level(SHIPS[shipId].skill) || 0) || 1);
+  var ICE = { "Clear Icicle": "amarr", "White Glaze": "caldari", "Blue Ice": "gallente", "Glacial Mass": "minmatar" };
+  function iceAt(sec, region) {
+    const s = secShown(sec), f = faction(region);
+    if (s <= 0) return [];
+    return [...Object.keys(ICE).filter((n) => f && ICE[n] === f), ...s <= 0.4 ? ["Glare Crust"] : [], ...s <= 0.1 ? ["Dark Glitter"] : []];
+  }
+  var MYKO = {
+    Lime: ["Aridia", "Curse", "Derelik", "Kador", "Khanid", "Kor-Azor", "Omist", "Solitude", "Wicked Creek"],
+    Malachite: ["Aridia", "Insmother", "Kor-Azor", "Curse", "Omist", "Solitude", "Tash-Murkon", "Khanid", "Scalding Pass"],
+    Amber: ["Black Rise", "Lonetrek", "Outer Passage", "Sinq Laison", "The Citadel", "The Forge", "The Spire", "Everyshore", "Vale of the Silent"],
+    Golden: ["Black Rise", "Etherium Reach", "Everyshore", "Lonetrek", "Outer Passage", "Perrigen Falls", "Sinq Laison", "The Citadel", "The Spire", "Malpais"],
+    Celadon: ["Domain", "Genesis", "Placid", "Solitude", "Fountain", "Essence", "Pure Blind"],
+    Viridian: ["Essence", "Fountain", "Placid", "Tenal", "Venal", "Domain", "Genesis", "Pure Blind"],
+    Azure: ["Curse", "Derelik", "Devoid", "The Bleak Lands", "Heimatar", "Molden Heath", "Insmother", "Metropolis", "Tenerifis"],
+    Vermillion: ["Curse", "Derelik", "Devoid", "The Bleak Lands", "Great Wildlands", "Detorid", "Heimatar", "Insmother", "Metropolis", "Omist", "Tenerifis", "Immensea"]
+  };
+  var CYTO = { Lime: "Derelik", Malachite: "Aridia", Amber: "The Forge", Golden: "Lonetrek", Celadon: "Solitude", Viridian: "Placid", Azure: "Molden Heath", Vermillion: "Heimatar" };
+  function gasAt(sec, regionName) {
+    const s = secShown(sec);
+    if (s <= 0) return [];
+    return [
+      ...Object.keys(MYKO).filter((f) => MYKO[f].includes(regionName)).map((f) => `${f} Mykoserocin`),
+      ...s < 0.5 ? Object.keys(CYTO).filter((f) => CYTO[f] === regionName).map((f) => `${f} Cytoserocin`) : []
+    ];
+  }
+  var HARVEST = { 17480: (l) => 1 - 0.02 * l, 17478: (l) => (1 - 0.02 * l) * 0.875, 17476: (l) => (1 - 0.03 * l) * 0.7 };
+  function harvestRate(shipId, level, kind) {
+    const ship = SHIPS[shipId], hull = level(ship.skill) || 0;
+    if (kind === "ice") {
+      const skill = level(SKILL.iceHarvesting) || 0;
+      return ship.frigate || !skill ? 0 : 2 * 1e3 / (240 * (1 - 0.05 * skill) * HARVEST[shipId](hull));
+    }
+    const count2 = Math.min(2, level(SKILL.gasHarvesting) || 0);
+    if (!count2) return 0;
+    return ship.frigate ? count2 * 10 * 2 / (30 * (1 - 0.05 * hull)) : count2 * 100 / (200 * HARVEST[shipId](hull));
+  }
+  function fields(g2, from, { kind, values, rate, hold, maxJumps = 10, lowsec = false, session = 7200 }) {
+    if (!rate) return [];
+    const route = paths(g2, from, { safe: !lowsec }), near = /* @__PURE__ */ new Map();
+    for (const system of g2.systems.values()) {
+      const cls = secClass(system.sec);
+      if (cls === "null" || !lowsec && cls !== "hi") continue;
+      const list3 = route.path(system.id);
+      if (!list3 || list3.length - 1 > maxJumps) continue;
+      if (!lowsec && list3.some((id) => secClass(g2.systems.get(id).sec) !== "hi")) continue;
+      const here = kind === "ice" ? iceAt(system.sec, system.region) : gasAt(system.sec, g2.regions[system.region]);
+      for (const n of here) {
+        const was = near.get(n);
+        if (!was || list3.length - 1 < was.jumps) near.set(n, { system, jumps: list3.length - 1, lowsec: list3.slice(1).some((id) => secClass(g2.systems.get(id).sec) !== "hi") || cls !== "hi" });
+      }
+    }
+    const fill = hold / rate, efficiency = fill / (fill + DOCK_SECONDS);
+    return [...near].map(([n, at]) => ({ ...at, region: g2.regions[at.system.region] || null, value: values.get(n) })).filter((f) => f.value?.perM3 > 0).map((f) => {
+      const iskHour = rate * 3600 * efficiency * f.value.perM3;
+      return { ...f, iskHour, score: iskHour * Math.max(0, session - f.jumps * 60) / session };
+    }).sort((a, b) => b.score - a.score || a.jumps - b.jumps);
+  }
+  function harvestNeeds(kind, level) {
+    const missing = kind === "ice" ? [[SKILL.iceHarvesting, "Ice Harvesting I"], [SKILL.miningBarge, "Mining Barge I"]].filter(([id]) => !level(id)).map(([, n]) => n) : !level(SKILL.gasHarvesting) ? ["Gas Cloud Harvesting I"] : ["Mining Frigate I or Mining Barge I"];
+    return missing.join(" and ");
+  }
+  function harvestPlan(g2, from, { kind, values, level, known = true, ship: chosen = null, maxJumps, lowsec }) {
+    const assumed = (id) => known ? level(id) || 0 : Math.max(level(id) || 0, [SKILL.iceHarvesting, SKILL.gasHarvesting, SKILL.miningBarge, SKILL.miningFrigate].includes(id) ? 1 : 0);
+    const ids = Object.keys(SHIPS).map(Number).filter((id) => canFly(id, assumed) && harvestRate(id, assumed, kind) > 0);
+    const ship = ids.includes(chosen) ? chosen : ids.sort((a, b) => harvestRate(b, assumed, kind) - harvestRate(a, assumed, kind))[0];
+    if (!ship) return { ship: null, rate: 0, hold: 0, needs: harvestNeeds(kind, assumed), list: [] };
+    const rate = harvestRate(ship, assumed, kind), hold = holdOf(ship, assumed);
+    return { ship, rate, hold, needs: null, list: from && g2.systems.has(from) ? fields(g2, from, { kind, values, rate, hold, maxJumps, lowsec }) : [] };
+  }
   var SIMPLE = /* @__PURE__ */ new Set(["Veldspar", "Scordite", "Pyroxeres", "Plagioclase"]);
   function refineYield(ore, level) {
-    const special = SIMPLE.has(ore) ? SKILL.simpleOre : SKILL.coherentOre;
+    const special = SIMPLE.has(ore) ? SKILL.simpleOre : ICE[ore] || ore === "Glare Crust" || ore === "Dark Glitter" ? SKILL.iceProcessing : SKILL.coherentOre;
     return 0.5 * (1 + 0.03 * (level(SKILL.reprocessing) || 0)) * (1 + 0.02 * (level(SKILL.reprocessingEfficiency) || 0)) * (1 + 0.02 * (level(special) || 0));
   }
   function oreValue(ore, book2, { salesTax = 0.075, level = () => 0 } = {}) {
@@ -2570,9 +2644,19 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
     [SKILL.astrogeology, 3, "+5% yield per level"],
     [SKILL.miningBarge, 1, "Fly the Procurer, Retriever or Covetor: about 3× a Venture"],
     [SKILL.reprocessing, 4, "Better mineral yield when ore sells for less than its minerals"],
-    [SKILL.miningFrigate, 3, "+5% Venture yield per level"]
+    [SKILL.miningFrigate, 3, "+5% Venture yield per level"],
+    [SKILL.gasHarvesting, 2, "One gas scoop or harvester per level: booster gas from signatures"],
+    [SKILL.iceHarvesting, 1, "Ice Harvesters on a barge: ice fields, -5% cycle per level"]
   ];
-  var SKILL_NAME = { [SKILL.mining]: "Mining", [SKILL.astrogeology]: "Astrogeology", [SKILL.miningFrigate]: "Mining Frigate", [SKILL.miningBarge]: "Mining Barge", [SKILL.reprocessing]: "Reprocessing" };
+  var SKILL_NAME = {
+    [SKILL.mining]: "Mining",
+    [SKILL.astrogeology]: "Astrogeology",
+    [SKILL.miningFrigate]: "Mining Frigate",
+    [SKILL.miningBarge]: "Mining Barge",
+    [SKILL.reprocessing]: "Reprocessing",
+    [SKILL.gasHarvesting]: "Gas Cloud Harvesting",
+    [SKILL.iceHarvesting]: "Ice Harvesting"
+  };
   var DOCK = 240;
   function miner(p, m) {
     if (!p) return null;
@@ -2588,14 +2672,16 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var api3 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
     /**
      * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
-     * → {ready, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ledgers, together}
+     * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, ledgers, together}; ice and gas are
+     *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
      */
     "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null }) => {
       const g2 = graph2(), m = meta2(), b = book2();
       if (!m.ores?.length) return { ready: false };
       const stationName = (id) => id ? b.stations.get(id)?.name ?? null : null;
       const me = miner(meIn, m), mate = miner(mateIn, m);
-      const valuesFor = (x) => new Map(m.ores.map((o) => [o.n, oreValue(o, b, { salesTax: x.salesTax, level: x.level })]));
+      const resources = [...m.ores, ...m.ice || [], ...m.gas || []];
+      const valuesFor = (x) => new Map(resources.map((o) => [o.n, oreValue(o, b, { salesTax: x.salesTax, level: x.level })]));
       const activity = m.activity || {};
       const plan2 = (x, start, shipChoice, limit) => {
         const ship = shipFor(x, shipChoice), values = valuesFor(x), rate = yieldRate(ship, x.level), hold = holdOf(ship, x.level);
@@ -2631,24 +2717,51 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         };
       });
       const train = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why2]) => ({ name: SKILL_NAME[id], level, from: me.level(id), why: why2 })) : [];
-      const ores = [...mine1.values.values()].sort((a, b2) => b2.perM3 - a.perM3).map((v) => ({ name: v.n, perM3: v.perM3, how: v.how, raw: v.raw, compressed: v.compressed, refined: v.refined }));
+      const harvest = (kind) => {
+        const names = new Set(((kind === "ice" ? m.ice : m.gas) || []).map((o) => o.n)), values = new Map([...mine1.values].filter(([n]) => names.has(n)));
+        if (!names.size) return { ready: false, ship: null, needs: null, fields: [] };
+        const h = harvestPlan(g2, from, { kind, values, level: me.level, known: me.known, ship: mine1.ship, maxJumps, lowsec });
+        return {
+          ready: true,
+          ship: h.ship ? { id: h.ship, name: SHIPS[h.ship].name, rate: h.rate * 60, hold: h.hold } : null,
+          needs: h.needs,
+          fields: h.list.slice(0, 8).map((f) => ({
+            name: f.value.n,
+            perM3: f.value.perM3,
+            perUnit: f.value.perUnit,
+            how: f.value.how,
+            at: stationName(f.value.at),
+            iskHour: f.iskHour,
+            region: f.region,
+            system: out3(f.system),
+            jumps: f.jumps,
+            lowsec: f.lowsec
+          }))
+        };
+      };
+      const oreNames = new Set(m.ores.map((o) => o.n));
+      const ores = [...mine1.values.values()].filter((v) => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map((v) => ({ name: v.n, perM3: v.perM3, how: v.how, raw: v.raw, compressed: v.compressed, refined: v.refined }));
       const sysName = (id) => g2.systems.get(id)?.name || `System ${id}`;
       const ledgerOf = (x) => {
         if (!x?.ledger) return { state: "not-shared" };
         if (x.ledger.permission === false) return { state: "no-permission" };
-        const r = ledger(x.ledger.value || [], m.ores, valuesFor(x), sysName);
+        const r = ledger(x.ledger.value || [], resources, valuesFor(x), sysName);
         return r.units ? { state: "ok", m3: r.m3, isk: r.isk, days: r.days, systems: r.systems.slice(0, 4).map((s) => ({ name: s.name, m3: s.m3, isk: s.isk, days: s.days })) } : { state: "none" };
       };
       const mateTop = mate1?.list[0];
       const apart = mateTop && from && g2.systems.has(from) ? paths(g2, from, { safe: !lowsec }).path(mateTop.system.id) : null;
       return {
         ready: true,
+        // No hub buy order for any ore or mineral: nothing can be valued, so an empty belt list means missing prices.
+        priced: ores.some((v) => v.perM3 > 0),
         me: { name: me.name, known: me.known, ship: shipOut(mine1), start: out3(g2.systems.get(from)), sites: mine1.list.map(siteOut) },
         mate: mate1 ? { name: mate.name, ship: shipOut(mate1), start: out3(g2.systems.get(mate1.start)), usesYourStart: !mate.location, sites: mate1.list.map(siteOut) } : null,
         together: !mate ? null : !mateTop ? { kind: "none" } : best && mateTop.system.id === best.system.id ? { kind: "same", system: out3(best.system) } : { kind: "apart", system: out3(mateTop.system), jumps: apart ? apart.length - 1 : null },
         ships,
         train,
         ores,
+        ice: harvest("ice"),
+        gas: harvest("gas"),
         ledgers: { me: ledgerOf(me), mate: mate ? ledgerOf(mate) : null }
       };
     }
