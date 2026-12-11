@@ -105,3 +105,4 @@ Pilot/items
 Pilot/server
 # The Star map, registered in Plan (plan/PlanFeature.kt)
 Plan/map
+Plan/nextup
