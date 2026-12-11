@@ -112,6 +112,21 @@ class KillmailsTest {
         assertTrue(km.ids.containsAll(listOf(30002187L, 16236L, 9000000101L, 98999902L, 99000001L, 500001L, 23707L, 3001L, 34L, 35L, 3467L)))
     }
 
+    @Test fun `a blueprint copy keeps its own line and is marked as a copy`() {
+        val km = parseKillmail(obj(
+            """{"killmail_id":2,"killmail_time":"2026-11-12T00:00:00Z","solar_system_id":30002187,
+               "victim":{"ship_type_id":16236,"damage_taken":10,
+                 "items":[{"item_type_id":999,"flag":5,"quantity_dropped":1,"singleton":2},
+                          {"item_type_id":999,"flag":5,"quantity_destroyed":1,"singleton":1},
+                          {"item_type_id":999,"flag":5,"quantity_dropped":1,"singleton":2}]},
+               "attackers":[{"faction_id":500001,"damage_done":10,"final_blow":true}]}""",
+        ))!!
+        val (copies, originals) = km.items.partition { it.isCopy }
+        assertEquals(2L, copies.single().dropped)
+        assertEquals(1L, originals.single().destroyed)
+        assertFalse(parseKillmail(esi)!!.items.any { it.isCopy })
+    }
+
     @Test fun `a killmail without a victim ship is not read`() {
         assertNull(parseKillmail(obj("""{"killmail_id":1,"victim":{},"attackers":[]}""")))
         assertNull(parseKillmail(obj("""{"killmail_id":1}""")))

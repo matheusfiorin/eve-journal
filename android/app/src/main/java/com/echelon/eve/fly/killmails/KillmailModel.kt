@@ -108,8 +108,11 @@ fun slotOf(flag: Int): Slot = when (flag) {
     else -> Slot.Other
 }
 
-/** One line of the item table: a type in a slot, how many were destroyed and how many dropped. */
-data class KillItem(val typeId: Long, val slot: Slot, val destroyed: Long, val dropped: Long, val inContainer: Boolean = false)
+/**
+ * One line of the item table: a type in a slot, how many were destroyed and how many dropped. [isCopy] is a blueprint
+ * copy (ESI's `singleton` 2), which draws the image server's `bpc` picture and stays on its own line beside originals.
+ */
+data class KillItem(val typeId: Long, val slot: Slot, val destroyed: Long, val dropped: Long, val inContainer: Boolean = false, val isCopy: Boolean = false)
 
 data class KillVictim(
     val characterId: Long?,
@@ -182,13 +185,13 @@ fun parseKillmail(o: JsonObject): Killmail? {
         for (i in items) {
             val type = i.long("item_type_id") ?: continue
             val slot = parent ?: slotOf(i.int("flag") ?: 0)
-            lines += KillItem(type, slot, i.long("quantity_destroyed") ?: 0L, i.long("quantity_dropped") ?: 0L, inContainer = parent != null)
+            lines += KillItem(type, slot, i.long("quantity_destroyed") ?: 0L, i.long("quantity_dropped") ?: 0L, inContainer = parent != null, isCopy = i.long("singleton") == 2L)
             walk(i["items"].objects(), slot)
         }
     }
     walk(v["items"].objects(), null)
-    val items = lines.groupBy { Triple(it.typeId, it.slot, it.inContainer) }
-        .map { (k, same) -> KillItem(k.first, k.second, same.sumOf { it.destroyed }, same.sumOf { it.dropped }, k.third) }
+    val items = lines.groupBy { it.copy(destroyed = 0, dropped = 0) }
+        .map { (k, same) -> k.copy(destroyed = same.sumOf { it.destroyed }, dropped = same.sumOf { it.dropped }) }
         .filter { it.destroyed > 0 || it.dropped > 0 }
     return Killmail(
         id = o.long("killmail_id") ?: 0L,
