@@ -117,6 +117,16 @@ class CorpFuelTest {
         assertTrue(roleNotes(AlertFixture.snap(towers = null)).first().text.contains("Director or Station Manager"))
     }
 
+    @Test fun sectionsLockedForTheSameReasonShareOneNote() {
+        val snap = AlertFixture.snap(towers = null).copy(structures = Section(null, null, false, "needs role Director or Station Manager"))
+        val note = roleNotes(snap).single()
+        assertEquals(listOf("Starbases", "Structures"), note.sections)
+        assertEquals("Starbases and Structures", note.section)
+        assertTrue(note.text.startsWith("need the in-game role Director or Station Manager."))
+        // Different roles stay apart.
+        assertEquals(2, roleNotes(AlertFixture.snap(towers = null, structures = null)).size)
+    }
+
     @Test fun theSystemsCheckSaysEachStateInWordsWorstFirst() {
         assertEquals("1 reinforced · 1 low · 2 OK", healthBreakdown(HealthCount(ok = 2, low = 1, reinforced = 1), "No towers"))
         assertEquals("3 OK", healthBreakdown(HealthCount(ok = 3), "No towers"))
