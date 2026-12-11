@@ -37,6 +37,7 @@ import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.components.TypeArt
 import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.components.color
 import com.echelon.eve.ui.format.compactNumber
@@ -241,9 +242,9 @@ private fun ItemRow(item: ItemUi, onClick: () -> Unit) {
     val i = item.item
     ListRow(
         title = item.name,
-        supporting = if (i.inContainer) "Inside a container" else null,
+        supporting = listOfNotNull("Copy".takeIf { i.isCopy }, "Inside a container".takeIf { i.inContainer }).joinToString(" · ").ifEmpty { null },
         onClick = onClick,
-        leading = { TypeIcon(i.typeId, size = 32.dp, name = item.name) },
+        leading = { TypeIcon(i.typeId, size = 32.dp, name = item.name, art = TypeArt.guess(item.name, copy = i.isCopy)) },
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (i.destroyed > 0) Text("${count(i.destroyed)} destroyed", style = MaterialTheme.typography.bodySmall, color = c.danger)
