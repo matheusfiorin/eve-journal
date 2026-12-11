@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -349,20 +350,28 @@ private fun EntryRow(e: Entry, onClick: () -> Unit) {
 @Composable
 private fun LossRow(l: LossLine, open: () -> Unit, add: () -> Unit) {
     val c = Echelon.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open the killmail", onClick = open)
-            .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        DateText(l.date)
-        Column(Modifier.weight(1f)) {
-            Text(l.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                Tag("Loss", tone = Tone.Danger)
-                Text(l.line, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // On a narrow screen or with large text the button goes under the loss, so the ship and system stay readable.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < LOSS_ROW_SIDE_BY_SIDE
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).clickable(onClickLabel = "Open the killmail", onClick = open)
+                .padding(start = Layout.rowPaddingH, end = Spacing.xs, top = Layout.rowPaddingV, bottom = Layout.rowPaddingV),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            DateText(l.date)
+            Column(Modifier.weight(1f)) {
+                Text(l.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = if (stacked) 2 else 1, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Tag("Loss", tone = Tone.Danger)
+                    Text(l.line, style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
+                if (stacked) LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
             }
+            if (!stacked) LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
         }
-        // A 48 dp target (LinkButton's minimum height) beside the row's own tap.
-        LinkButton("Add to journal", add, Modifier.semantics { contentDescription = l.addLabel })
     }
 }
+
+/** Below this width the loss row puts Add to journal under the loss instead of beside it. */
+private val LOSS_ROW_SIDE_BY_SIDE = 400.dp
