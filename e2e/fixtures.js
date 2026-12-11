@@ -210,9 +210,12 @@ export async function tab(page,name){
  const id=VIEW[name]||name,dest=DEST[id];
  if(isMobile(page)){const item=page.locator(`#tabbar [data-dest="${dest}"]`);if(await item.count())await item.click();else{await page.locator('#tabbar-more').click();await page.locator(`#drawer [data-go="${id}"]`).click();}}
  else await page.locator(`.rail [data-dest="${dest}"]`).click();
- const sub=page.locator(`#viewbar [data-go="${id}"]`);
- if(await sub.count()&&await sub.getAttribute('aria-selected')!=='true')await sub.click();
- await expect(page.locator(`#${id}`)).toBeVisible();
+ // A lazy screen draws its sub-view tabs only once its code loads, so look for the sub-view tab again until the view shows.
+ const sub=page.locator(`#viewbar [data-go="${id}"]`),view=page.locator(`#${id}`);
+ await expect(async()=>{
+  if(await sub.count()&&await sub.getAttribute('aria-selected',{timeout:1000})!=='true')await sub.click({timeout:1000});
+  await expect(view).toBeVisible({timeout:1000});
+ }).toPass({timeout:15000});
 }
 export async function openDesk(page){const f=page.locator('#journal-form');if(!await f.isVisible())await page.locator('#new-entry').click();return f;}
 export async function addEntry(page,{title='First expedition',body='We found a quiet wormhole.',pilot='Fiofka',category='Adventure',date='2026-10-30'}={}){
