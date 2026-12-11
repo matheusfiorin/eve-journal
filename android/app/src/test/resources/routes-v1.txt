@@ -122,3 +122,5 @@ Plan/nextup
 # Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
 Plan/planets
 Plan/planets/40009081
+# Plan › Fitting, registered in Plan (plan/PlanFeature.kt)
+Plan/fitting

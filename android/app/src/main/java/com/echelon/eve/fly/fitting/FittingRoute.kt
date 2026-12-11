@@ -29,8 +29,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * The fitting screen wired to the app: the picked pilot's current fit (FlyLoader's EFT text of their ship), a pasted
  * EFT text, or a new fit on a picked hull, read by the fitting engine. The fit as read stays apart from the fit as
  * changed here (module states, charges, removals, swaps, modules put in empty slots, drones), so Reset brings the read
- * one back; every change works the numbers out again. The pickers read EVE's categories through FitCatalog. Not
- * registered in navigation yet; a later change adds its SubScreen.
+ * one back; every change works the numbers out again. The pickers read EVE's categories through FitCatalog. Opened
+ * from Plan › Activities (plan/PlanFeature.kt).
  */
 @Composable
 fun FittingRoute(ctx: ScreenContext) {
