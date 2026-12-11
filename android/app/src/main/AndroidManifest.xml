@@ -101,6 +101,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cockpit_widget_info" />
         </receiver>
+        <!-- The 2×2 timer widget (fly.widgets.TimerWidget): the next timer to end, with pause, resume or the next mining cycle. -->
+        <receiver
+            android:name=".fly.widgets.TimerWidget"
+            android:exported="false"
+            android:label="@string/timer_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/timer_widget_info" />
+        </receiver>
         <!-- Pilot widgets (fly.widgets): skill training, ISK and the pilot summary, for the flying pilot. -->
         <receiver
             android:name=".fly.widgets.SkillWidget"

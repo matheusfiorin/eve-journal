@@ -1,0 +1,69 @@
+appId: com.echelon.eve.e2e
+name: Crew map from the Plan menu as Fiofka
+tags: [plan]
+# Plan › Wing › Crew scores the wing on both pilots' data: Fiofka's private snapshot (this sign-in), Decxus from
+# GET /api/wing, the skill groups from ESI (universe/categories/16/ and its groups) and the holdings at ESI's average
+# prices. Whether the live picks priced (the market snapshot) only changes the line under Tonight, so the checks hold
+# either way. The readiness rows read as one line each ("Mining, readiness 62, Ready, 4 contributors"), their pieces
+# silent, so they are matched by that line.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+# The sign-in lands on Fly (the Cockpit); the Crew map is on Plan, in the Wing section before Wing goals.
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Plan"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Crew"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Crew"
+# Tonight: the top three and the line that says what the readiness rests on (live market data or skills, ships and
+# wallets).
+- extendedWaitUntil:
+    visible: "Tonight we.re best at"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Readiness from .*"
+    direction: DOWN
+    timeout: 15000
+# Readiness: one row per activity, best first; a tap opens its sheet, and system back closes it.
+- scrollUntilVisible:
+    element: "Readiness"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Mining, readiness .*"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Mining, readiness .*"
+- extendedWaitUntil:
+    visible: "What each of you brings"
+    timeout: 15000
+- assertVisible: "Mining · .*"
+- assertVisible: "Make it stronger"
+- back
+- extendedWaitUntil:
+    notVisible: "What each of you brings"
+    timeout: 15000
+# What the wing owns: the two totals and a row per pilot with what they add.
+- scrollUntilVisible:
+    element: "What the wing owns"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element: ".*Combined net worth.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: ".*Combined skill points.*"
+- scrollUntilVisible:
+    element: "adds .*skill points"
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: plan-crew
