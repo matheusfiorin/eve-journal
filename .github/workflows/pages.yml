@@ -13,20 +13,53 @@ concurrency:
 jobs:
   verify:
     name: Check application and data protection
-    # Pinned: Playwright's --with-deps asks apt for font packages that Ubuntu 26.04 runners don't have, so the browser install fails there.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
+          cache: npm
       - run: npm ci
       - run: npm run check
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+  # The site in a browser (Playwright), next to verify. A pull request that changes only the Android app (android/, its
+  # tests/android-* and scripts/android-*) or Markdown can't change the site, so this job skips its steps there; every
+  # other pull request, and every push to main, runs them all.
+  browser:
+    name: Browser tests
+    # Pinned: Playwright's --with-deps asks apt for font packages that Ubuntu 26.04 runners don't have, so the browser install fails there.
+    runs-on: ubuntu-24.04
+    steps:
+      # Depth 2: a pull request checks out its merge commit, whose first parent is the base branch it merges into.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+      - name: Does this change touch the site?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "site=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          echo "$files"
+          site=$(echo "$files" | grep -Ev '^(android/|tests/android-[^/]*$|scripts/android-[^/]*$)|\.md$' | grep -q . && echo true || echo false)
+          [ -z "$files" ] && site=true
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+          if [ "$site" = false ]; then echo "Only the Android app or Markdown changed: the site's browser tests are skipped." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.scope.outputs.site == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.scope.outputs.site == 'true'
+        run: npm ci
+      - if: steps.scope.outputs.site == 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.scope.outputs.site == 'true'
+        run: npm run test:e2e
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: always() && steps.scope.outputs.site == 'true'
         with:
           name: browser-test-report
           path: |
@@ -37,7 +70,7 @@ jobs:
     name: Deploy EVE Cloudflare backend
     environment: github-pages
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, browser]
     runs-on: ubuntu-latest
     outputs:
       url: ${{ steps.backend.outputs.url }}
@@ -67,7 +100,7 @@ jobs:
         run: node scripts/deploy-backend.mjs
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [verify, deploy-backend]
+    needs: [verify, browser, deploy-backend]
     permissions:
       contents: read
       pages: write
