@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 import {generateKeyPairSync,sign,createHmac,createHash} from 'node:crypto';
 import {signPipelineRequest} from '../worker/pipeline-auth.js';
-import {handleRequest,scheduled,cleanup,DAILY_CRON,INGEST_TYPES,logger,encrypt,decrypt,retryAt,syncPilot,scheduledSync,sampleActivity,pipelineToken,HUB_REGIONS,SYNC_EVERY,SAMPLE_EVERY,ESI_COMPAT,ESI_FLOOR,STATIC_META,joinObjects,resetLive,syncCorp,CORP_EVERY,CORP_RESUME,CORP_RETRY,assetTree,ASSET_TTL,resetJwks,JOURNAL_CHANGES,EXTRAS,SYNC_LIMIT} from '../worker/index.js';
+import {handleRequest,scheduled,cleanup,DAILY_CRON,INGEST_TYPES,logger,encrypt,decrypt,retryAt,syncPilot,scheduledSync,sampleActivity,pipelineToken,HUB_REGIONS,SYNC_EVERY,SAMPLE_EVERY,ESI_COMPAT,ESI_FLOOR,STATIC_META,joinObjects,resetLive,syncCorp,CORP_EVERY,CORP_RESUME,CORP_RETRY,assetTree,ASSET_TTL,resetJwks,JOURNAL_CHANGES,EXTRAS,SYNC_LIMIT,UNREADABLE} from '../worker/index.js';
 import {EXTRA_MAX} from '../model.js';
 import {HUBS} from '../scripts/market-pipeline.mjs';
 import {REQUESTED_SCOPES,SCOPES,SOCIAL_SCOPES,ASK_SOCIAL} from '../auth.js';
@@ -222,7 +222,16 @@ test('v:1 credentials keep working and are rewritten as v:2 on the next refresh;
  // Someone with write access to the table copies Fiofka's grant into Decxus's row.
  app.env.DB.raw.prepare("INSERT INTO pilots (character_id, name, credentials, share_training) SELECT 2124815118, 'Decxus', credentials, 1 FROM pilots WHERE character_id = ?").run(id);
  const before=app.calls.length,moved=await syncPilot(2124815118,app.env,app.fetchImpl,{force:true});
- assert.match(moved.last_error,/Synchronization failed/);assert.equal(app.calls.length,before,'no EVE call is made with it');
+ assert.equal(moved.last_error,UNREADABLE,'the pilot is told to connect again');assert.equal(app.calls.length,before,'no EVE call is made with it');
+});
+test('after the encryption key is replaced, a sync and a private read both say to connect again, and connecting again fixes it',async()=>{
+ const app=setup(),{bearer}=await connect(app);
+ app.env.TOKEN_ENCRYPTION_KEY=Buffer.alloc(32,9).toString('base64');
+ const before=app.calls.length,failed=await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.equal(failed.last_error,UNREADABLE);assert.equal(app.calls.length,before,'no EVE call is made');
+ const res=await app.request('/api/live',{headers:{Authorization:`Bearer ${bearer}`}});
+ assert.equal(res.status,502);assert.match((await res.json()).error,/Connect this pilot again/);
+ await connect(app);assert.equal((await syncPilot(id,app.env,app.fetchImpl,{force:true})).last_error,null,'a new login is stored with the new key');
 });
 test('journal records are bound to kind and id; v:1 rows are still served and become v:2 when next written',async()=>{
  const {app,a,call}=await wingRouteApp(),key=app.env.TOKEN_ENCRYPTION_KEY;
