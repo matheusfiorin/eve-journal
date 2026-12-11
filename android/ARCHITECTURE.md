@@ -27,7 +27,7 @@ com.echelon.eve
 ├── nav            the shell: Destination, routes, FeatureRegistry, top/bottom bars, hubs, Settings, Welcome
 ├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit; and the Pilot
 │                tab's screens (profile, skills, wallet, orders, contracts, jobs, mail, calendar, contacts, killmails, items)
-├── plan         explore, build, mine, trade, sell, haul routes, star map, wing goals (the web's planners via the bridge)
+├── plan         next up, explore, build, mine, trade, sell, haul routes, star map, wing goals (the web's planners via the bridge)
 ├── corp         starbases, structures, wallet, members, corp jobs, customs offices, assets (GET /api/corp, /api/assets)
 ```
 
@@ -87,7 +87,8 @@ object FlyFeature : Feature {
   next timer. The Pilot tab's rows read only what the app already holds for the flying pilot (snapshot, public
   snapshot, wing summary; `fly/PilotHubLive.kt`) and keep their summary when it is missing. `card` replaces the row with the feature's own card, on its own: keep it for a destination's home in
   miniature, or a tab's own subject (the Pilot tab's `profile` is a card on top: the flying pilot's portrait, name and
-  title, `nav.rememberPilotTitle` over `core/data/PilotTitles.kt`, opening the profile). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
+  title, `nav.rememberPilotTitle` over `core/data/PilotTitles.kt`, opening the profile; the Plan tab's `nextup` is the
+  Next up list on top, whose rows open their own screens). A tap opens `SubRoute(destination, key, arg)`; the row morphs into the screen and its
   title flies into the sub-screen's top bar.
 - Homes: `SubScreen(home = true, homeBody = { ctx, rest -> … })` makes a screen its tab's root instead of the hub (at
   most one per destination; the registry fails to build on a second). The shell keeps the hub's banner on top and its
@@ -317,6 +318,13 @@ type ids are in `android/FLY_TIMERS.md`.
   categories (`EveNames`) and skill groups (`SkillGroups.json()`), and calls `crew.plan`; missing prices, goals or
   cost indices only thin the map. `crewTarget` turns its `{destination, key, arg}` into `ctx.open` (Fly's skills and
   items live under Pilot). `plan/crew/CrewLogicTest.kt` covers the logic.
+- Next up is the Bridge's to-do list: `nextup.steps` in the bundle (the web's `nextup.js`) turns both pilots' queues,
+  jobs, market picks, saved haul and goals into at most five rows, each with `{destination, key, arg}`. `NextUpBoard`
+  (`core/nextup`, `container.nextUp`) holds the state so Plan and Fly read the same answer without importing each
+  other; `plan/nextup/NextUpLoader` fills it (private data wins over the wing summary; no market yet shows "Pricing
+  tonight's options…" rather than a zero). Plan shows it as the hub's first card (`NextUpCard`) and as Plan › Next up;
+  the Cockpit shows only the first row, for the flying pilot, under the next timer (`fly/cockpit/NextUpLine.kt`). The
+  Plan e2e flows wait for it to settle before tapping an entry under it, since it grows once its answer arrives.
 - Tests: every adapter is pinned to what Node prints for the same call on `src/test/resources/plan-fixture.json`
   (the web's e2e market with times pinned; regenerate with `node scripts/android-plan-fixture.mjs`), plus a
   screenshot golden per screen in `PlanSnapshotTest`.
