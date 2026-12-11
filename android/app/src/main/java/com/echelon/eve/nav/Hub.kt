@@ -141,7 +141,7 @@ fun DestinationHome(destination: Destination, home: SubScreen, state: ShellState
 @Composable
 fun HomeRows(destination: Destination, screens: List<SubScreen>, ctx: ScreenContext, modifier: Modifier = Modifier, title: String? = "More") {
     if (screens.isEmpty()) return
-    Box(modifier) { HubSection(destination, HubBlock.Section(title, screens), ctx, ctx.open) }
+    Box(modifier) { HubSection(destination, HubBlock.Section(title, screens), ctx, ctx.open, flat = true) }
 }
 
 /** The wing's presence in a tab root's bar: the compact indicator, opening Fly → Wing as it always has. */
@@ -150,16 +150,21 @@ private fun WingBar(open: (Destination, String, String?) -> Unit) {
     WingStatusIndicator(compact = true, onClick = { open(Destination.Fly, "wing", null) })
 }
 
-/** One section of a hub: its header, then its rows flush in one card, hairlines between them under the text. */
+/**
+ * One section of a hub: its header, then its rows flush in one card, hairlines between them under the text. [flat] (a
+ * home's "More", under the home's own flat sections) drops the card: the rows sit between hairlines on the page.
+ */
 @Composable
-private fun HubSection(destination: Destination, section: HubBlock.Section, ctx: ScreenContext, open: (Destination, String, String?) -> Unit) {
+private fun HubSection(destination: Destination, section: HubBlock.Section, ctx: ScreenContext, open: (Destination, String, String?) -> Unit, flat: Boolean = false) {
     PageSection(section.title) {
-        EchelonCard(Modifier.fillMaxWidth(), padding = false) {
+        val rows: @Composable () -> Unit = {
             section.screens.forEachIndexed { i, screen ->
                 if (i > 0) Hairline(Modifier.padding(start = NavRowDividerInset))
                 HubRow(destination, screen, ctx, open)
             }
         }
+        if (flat) Column(Modifier.fillMaxWidth()) { Hairline(); rows(); Hairline() }
+        else EchelonCard(Modifier.fillMaxWidth(), padding = false) { rows() }
     }
 }
 

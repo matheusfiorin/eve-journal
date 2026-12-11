@@ -105,6 +105,15 @@ Pilot/items
 Pilot/server
 # The Star map, registered in Plan (plan/PlanFeature.kt)
 Plan/map
+# Pilot › Logbook (fly/logbook): the list, one entry, a new entry and a new entry from a loss (Add to journal)
+Pilot/logbook
+Pilot/logbook/0b7c2f4e-1a2b-4c3d-8e9f-001122334455
+Pilot/logbook/new
+Pilot/logbook/new?loss=123456789
+# Pilot › Logbook › an entry › Edit (fly/logbook/LogbookReading.kt)
+Pilot/logbook/0b7c2f4e-1a2b-4c3d-8e9f-001122334455/edit
+# Killmails opened on one killmail's detail: a loss row in the Logbook (fly/logbook/LogbookList.kt)
+Pilot/killmails/123456789
 
 # Planets (plan/planets) and the extractor alerts (fly/alerts/ExtractorAlerts.kt): the argument is the planet's id
 Plan/planets

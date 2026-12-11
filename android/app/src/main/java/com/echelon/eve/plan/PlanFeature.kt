@@ -21,6 +21,8 @@ import com.echelon.eve.ui.EchelonIcons
  */
 object PlanFeature : Feature {
     override val destination = Destination.Plan
+    /** Next up (core.nextup) is built here, from the planners, and drawn by the Plan tab and the Cockpit. */
+    override fun start(container: com.echelon.eve.AppContainer) = com.echelon.eve.plan.nextup.startNextUp(container)
     override fun install(registry: FeatureRegistry) {
         // What to go and do, then what to do with what you bring back, then where it all is, then the wing's own goals.
         registry.register(destination, SubScreen("explore", "Explore", "Where to scan for relic and data sites", EchelonIcons.Search, 10, section = ACTIVITIES) { ExploreRoute(it) })
