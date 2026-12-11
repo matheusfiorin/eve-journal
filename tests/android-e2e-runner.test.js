@@ -316,7 +316,7 @@ test('parseShard reads k/n and refuses anything else', () => {
   for (const bad of ['0/3', '4/3', '3', '1/0', '', undefined, 'a/b']) assert.throws(() => parseShard(bad), /--shard wants k\/n/);
 });
 
-test('mergeReports joins the shards: flows by name, a check fails if any shard failed it, a lost shard fails', () => {
+test('mergeReports joins the shards: flows by name, a check fails if any shard failed it, a lost or cut-short shard fails', () => {
   const pass = name => ({name, tags: [], demo: false, status: 'passed', attempts: [{ok: true, seconds: 1}]});
   const flaky = {name: 'b', tags: [], demo: false, status: 'flaky', attempts: [{ok: false, seconds: 1, reason: 'x'}, {ok: true, seconds: 1}]};
   const ok = name => ({name, ok: true, detail: null}), bad = (name, detail) => ({name, ok: false, detail});
@@ -324,13 +324,19 @@ test('mergeReports joins the shards: flows by name, a check fails if any shard f
   const two = {flows: [flaky], checks: [bad('unknown-paths', 'GET /nope'), bad('forbidden-hosts', 'y.txt: evetech.net')]};
   const m = mergeReports([one, two]);
   assert.deepEqual(m.flows.map(f => f.name), ['a', 'b', 'c']);
-  assert.deepEqual(m.checks, [bad('unknown-paths', 'GET /nope'), bad('forbidden-hosts', 'x.txt: eveonline.com; y.txt: evetech.net')]);
+  assert.deepEqual(m.checks, [bad('unknown-paths', 'shard 2: GET /nope'), bad('forbidden-hosts', 'shard 1: x.txt: eveonline.com; shard 2: y.txt: evetech.net')]);
   assert.deepEqual(m.artifacts, [{name: 'e2e-failure-b', path: 'flows/b', days: 7}]);
   assert.equal(failed(m.flows, m.checks), true);
   const clean = mergeReports([{flows: [pass('a')], checks: [ok('unknown-paths')]}, {flows: [pass('b')], checks: [ok('unknown-paths')]}]);
   assert.equal(failed(clean.flows, clean.checks), false);
+  // Shard 2 left no report; shard 3 wrote one before its first flow and was stopped (no checks yet).
   const lost = mergeReports([one, null, {flows: [], checks: []}]);
-  assert.deepEqual(lost.checks.at(-1), bad('shards', 'No report from shard 2 of 3: it stopped before its flows ended'));
+  assert.deepEqual(lost.checks.at(-1), bad('shards', 'No full report from shard 2 of 3, shard 3 of 3: it stopped before its flows ended'));
+  // A cut-short shard among passing ones still fails the merged run, and names the flows nobody reported.
+  const short = mergeReports([{flows: [pass('a')], checks: [ok('unknown-paths')]}, {flows: [pass('b')], checks: []}], ['a', 'b', 'c', 'd']);
+  assert.deepEqual(short.checks.at(-1), bad('shards', 'No full report from shard 2 of 2: it stopped before its flows ended; No result for c, d'));
+  assert.equal(failed(short.flows, short.checks), true);
+  assert.equal(mergeReports([{flows: [pass('a')], checks: [ok('unknown-paths')]}], ['a']).checks.some(c => c.name === 'shards'), false);
 });
 
 test('mergeOutputs puts the shards side by side: flows and demos together, the rest under shards/<k>', async () => {
@@ -348,8 +354,10 @@ test('mergeOutputs puts the shards side by side: flows and demos together, the r
       await writeFile(join(dir, 'artifacts.json'), JSON.stringify(artifacts(flows)));
       return dir;
     };
-    const dirs = [await shard(1, 'haul', true), await shard(2, 'nav', false), join(root, 'e2e-output-3')];
-    const report = await mergeOutputs(out, dirs);
+    const cut = join(root, 'e2e-output-4');
+    await mkdir(cut, {recursive: true}); await writeFile(join(cut, 'report.json'), '{"flows": [{"na');
+    const dirs = [await shard(1, 'haul', true), await shard(2, 'nav', false), join(root, 'e2e-output-3'), cut];
+    const report = await mergeOutputs(out, dirs, ['haul', 'nav']);
     assert.deepEqual(report.flows.map(f => f.name), ['haul', 'nav']);
     assert.deepEqual(JSON.parse(await readFile(join(out, 'artifacts.json'), 'utf8')), [{name: 'demo-haul', path: 'demos/haul.mp4', days: 14}]);
     assert.deepEqual(JSON.parse(await readFile(join(out, 'report.json'), 'utf8')), report);
@@ -357,7 +365,7 @@ test('mergeOutputs puts the shards side by side: flows and demos together, the r
     assert.equal(await readFile(join(out, 'flows', 'nav', 'attempt-1', 'maestro.txt'), 'utf8'), 'nav ok');
     assert.equal(await readFile(join(out, 'shards', '2', 'server.log'), 'utf8'), 'server 2');
     assert.deepEqual((await readdir(out)).sort(), ['artifacts.json', 'demos', 'flows', 'report.json', 'shards']);
-    // The third shard never uploaded: the merged report says so.
-    assert.equal(report.checks.find(c => c.name === 'shards').ok, false);
+    // The third shard never uploaded and the fourth's report was cut off mid-write: the merged report says so.
+    assert.deepEqual(report.checks.find(c => c.name === 'shards'), {name: 'shards', ok: false, detail: 'No full report from shard 3 of 4, shard 4 of 4: it stopped before its flows ended'});
   } finally { await rm(root, {recursive: true, force: true}); }
 });

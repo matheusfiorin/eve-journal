@@ -228,8 +228,10 @@ jobs:
       - run: node android/e2e/merge.mjs android/e2e/out "$RUNNER_TEMP/shards/e2e-output-1" "$RUNNER_TEMP/shards/e2e-output-2" "$RUNNER_TEMP/shards/e2e-output-3"
       - name: Artifacts to upload
         id: report
+        if: always()
         run: echo "artifacts=$(cat android/e2e/out/artifacts.json 2>/dev/null || echo '[]')" >> "$GITHUB_OUTPUT"
       - name: E2E output (report, Maestro, logcat, server logs, recordings of failed attempts, demos)
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: e2e-output
@@ -292,7 +294,8 @@ jobs:
       - name: PR comment (a dry run in the summary unless this is a PR from this repository)
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          E2E_RESULT: ${{ needs.e2e.result }}
+          # The shards' result, or e2e-merge's when every shard passed (a lost shard or a flow with no result fails it).
+          E2E_RESULT: ${{ needs.e2e.result != 'success' && needs.e2e.result || needs.e2e-merge.result }}
         run: node android/e2e/report.mjs "$RUNNER_TEMP/e2e-output"
 
   release:

@@ -34,17 +34,21 @@ export function parseShard(text) {
 export const shardFlows = (flows, {k, n}) => flows.filter((_, i) => i % n === k - 1);
 
 // The shards' report.json files as one (merge.mjs): flows by name, each check failing when it failed in any shard (its
-// details joined), and the artifacts of all. A shard that left no report (null) fails the run with a "shards" check.
-export function mergeReports(reports) {
+// details joined, each named by its shard), and the artifacts of all. A "shards" check fails for a shard that left no
+// report (null) or one without checks (it stopped before its flows ended), and for any expected flow no shard reported.
+export function mergeReports(reports, expected = []) {
   const flows = reports.flatMap(r => r?.flows || []).sort((a, b) => a.name.localeCompare(b.name));
   const checks = [];
-  for (const c of reports.flatMap(r => r?.checks || [])) {
-    const seen = checks.find(x => x.name === c.name);
-    if (!seen) checks.push({...c});
-    else if (!c.ok) Object.assign(seen, {ok: false, detail: [seen.detail, c.detail].filter(Boolean).join('; ')});
+  for (const [i, r] of reports.entries()) for (const c of r?.checks || []) {
+    const detail = c.ok || !c.detail ? null : `shard ${i + 1}: ${c.detail}`, seen = checks.find(x => x.name === c.name);
+    if (!seen) checks.push({...c, detail: c.ok ? c.detail : detail});
+    else if (!c.ok) Object.assign(seen, {ok: false, detail: [seen.detail, detail].filter(Boolean).join('; ')});
   }
-  const lost = reports.map((r, i) => r ? null : `shard ${i + 1} of ${reports.length}`).filter(Boolean);
-  if (lost.length) checks.push({name: 'shards', ok: false, detail: `No report from ${lost.join(', ')}: it stopped before its flows ended`});
+  const lost = reports.map((r, i) => r?.checks?.length ? null : `shard ${i + 1} of ${reports.length}`).filter(Boolean);
+  const missing = expected.filter(name => !flows.some(f => f.name === name));
+  const problems = [lost.length && `No full report from ${lost.join(', ')}: it stopped before its flows ended`,
+    missing.length && `No result for ${missing.join(', ')}`].filter(Boolean);
+  if (problems.length) checks.push({name: 'shards', ok: false, detail: problems.join('; ')});
   return {flows, checks, artifacts: artifacts(flows)};
 }
 
