@@ -224,6 +224,24 @@ export const FULLERITES = ['C28', 'C32', 'C50', 'C60', 'C70', 'C72', 'C84', 'C32
 export function miningTypes(meta) {
   return [...new Set([...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])].flatMap(o => [o.ore, o.comp, ...(o.m || []).map(([id]) => id)]).filter(Boolean))];
 }
+/**
+ * The run log's line on Thera: which mining goods have buy orders there and which only sell orders, by name (ore and
+ * compressed names from the ore lists, others from meta.types, else the id), so a "No buy orders" in the app can be
+ * checked against the orders the pipeline kept. Like every region, only NPC-station orders are kept; Thera allows no
+ * player structures, so its stations are its whole market.
+ */
+export function theraNames(meta, types) {
+  const names = new Map();
+  for (const o of [...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])]) {
+    if (o.ore) names.set(o.ore, o.n);
+    if (o.comp) names.set(o.comp, `Compressed ${o.n}`);
+  }
+  const name = id => names.get(Number(id)) ?? meta.types?.[id]?.n ?? `type ${id}`;
+  const rows = Object.entries(types || {});
+  const buy = rows.filter(([, t]) => t.b?.length).map(([id]) => name(id)).sort();
+  const sellOnly = rows.filter(([, t]) => !t.b?.length && t.s?.length).map(([id]) => name(id)).sort();
+  return `Thera buy orders: ${buy.join(', ') || 'none'}; sell orders only: ${sellOnly.join(', ') || 'none'}`;
+}
 export function harvestables(names, types, typeMaterials) {
   const byName = new Map([...types.values()].filter(t => t.published).map(t => [sdeName(t.name), t]));
   const mats = new Map(typeMaterials.map(t => [t._key, (t.materials || []).map(m => [m.materialTypeID, m.quantity])]));
@@ -367,7 +385,7 @@ async function main() {
   try {
     const thera = await readRegion(THERA_REGION, miningTypes(meta), 'Thera', 'Thera', true), n = Object.keys(thera.types).length;
     // An empty read (ESI down, or no ore list this run) is no market: leave it out rather than show Thera with no buyers.
-    if (n) { meta.thera = thera; report.push(`Thera ${n} mining items`); } else console.log('::warning title=Thera market::No mining item had an order in Thera this run.');
+    if (n) { meta.thera = thera; report.push(`Thera ${n} mining items`); console.log(theraNames(meta, thera.types)); } else console.log('::warning title=Thera market::No mining item had an order in Thera this run.');
   } catch (error) { console.log(`::warning title=Thera market::${error.message}`); }
   if (map) {
     const names = new Map();

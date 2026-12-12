@@ -19,6 +19,12 @@ test('with no hub buy orders, the answer says ore is unpriced rather than that n
   const r = plan([])(args);
   assert.equal(r.ready, true);assert.equal(r.priced, false);assert.deepEqual(r.me.sites, []);
 });
+test('from a wormhole (not on the map) the plan still answers: no belts or fields, nothing thrown', () => {
+  const r = plan(m.regions)({...args, from:31000005, me:{name:'Fiofka', location:31000005}, mate:{name:'Decxus'}});
+  assert.equal(r.ready, true);assert.deepEqual(r.me.sites, []);assert.equal(r.me.start ?? null, null);
+  assert.deepEqual([r.ice.fields, r.gas.fields], [[], []]);
+  assert.equal(r.wormholeGas.inWormhole, true, 'the wormhole gas card is what shows there');
+});
 test('ice and gas are valued and placed when the metadata lists them, and stay empty when it does not', () => {
   const noMeta = plan(m.regions)(args);
   assert.deepEqual(noMeta.ice, {ready:false, ship:null, needs:null, fields:[]});

@@ -8,6 +8,7 @@ import com.echelon.eve.fly.timers.MiningGroup
 import com.echelon.eve.fly.timers.MiningProfile
 import com.echelon.eve.plan.mine.MineResult
 import com.echelon.eve.plan.mine.WhSell
+import com.echelon.eve.plan.mine.mineStarts
 import com.echelon.eve.plan.mine.minerJson
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
@@ -84,6 +85,18 @@ class MineTest {
         // The fixture's metadata has no meta.thera (the pipeline has not read Thera): the card shows no comparison.
         val args = """{"from":30000142,"me":{"name":"Fiofka","location":31000005,"fit":{"kind":"gas","ship":"Prospect","perMinute":60,"hold":5000}},"signatures":[]}"""
         assertEquals(null, EchelonJson.decodeFromString(MineResult.serializer(), bridge.callRaw("mine.plan", args)).wormholeGas.sell)
+    }
+
+    @Test fun theStartIsWhereThePilotIsEvenInAWormhole() {
+        // In Thera (not on the map, so no map name): Thera first, then every hub; Jita is not picked for them.
+        assertEquals(listOf(31000005L to "Thera · here", 30000142L to "Jita"), mineStarts(31000005, null).take(2))
+        assertEquals(31000123L to "J123456 · here", mineStarts(31000123, "J123456").first())
+        assertEquals(31000123L to "Wormhole · here", mineStarts(31000123, null).first())
+        // In known space with a name, that system; at a hub, the hub once; unknown, the hubs alone.
+        assertEquals(30000144L to "Perimeter · here", mineStarts(30000144, "Perimeter").first())
+        assertEquals(1, mineStarts(30000142, "Jita").count { it.first == 30000142L })
+        assertEquals(30000142L to "Jita", mineStarts(null, null).first())
+        assertEquals(30000142L to "Jita", mineStarts(30000144, null).first())
     }
 
     @Test fun minerJsonCarriesTheFitsMiningProfile() {

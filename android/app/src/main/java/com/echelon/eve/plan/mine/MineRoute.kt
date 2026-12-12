@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.data.PilotState
+import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.Ship
 import com.echelon.eve.core.model.Skills
@@ -87,6 +88,23 @@ suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
     return EchelonJson.decodeFromJsonElement(MineResult.serializer(), bridge.call("mine.plan", args))
 }
 
+/**
+ * The Mine's From choices: where the pilot is first, a wormhole included (by [name], or "Thera", or "Wormhole" until its
+ * J-code loads), then the trade hubs.
+ */
+internal fun mineStarts(here: Long?, name: String?): List<Pair<Long, String>> {
+    val label = when {
+        here == null -> null
+        name != null -> name
+        here == THERA -> "Thera"
+        GasSleepers.isJSpace(here) -> "Wormhole"
+        else -> null
+    }
+    return listOfNotNull(if (here != null && label != null) here to "$label · here" else null) + PlanEngine.HUBS.filter { it.first != here }
+}
+
+private const val THERA = 31_000_005L
+
 @Composable
 fun MineRoute(ctx: ScreenContext) {
     val c = LocalAppContainer.current
@@ -96,11 +114,16 @@ fun MineRoute(ctx: ScreenContext) {
     val pilots by c.pilots.pilots.collectAsStateWithLifecycle()
     val wing by c.wing.wing.collectAsStateWithLifecycle()
     val here = locationOf(c.pilots.state(pilot), c.wing.of(pilot))?.solarSystemId
-    val starts = remember(here, market.data) {
-        val hereName = here?.let { market.data?.systems?.get(it)?.name }
-        listOfNotNull(if (here != null && hereName != null) here to "$hereName · here" else null) + PlanEngine.HUBS.filter { it.first != here }
-    }
+    // J-space isn't on the map, so a wormhole's name (a J-code) comes from ESI's names.
+    val names by c.eveNames.names.collectAsStateWithLifecycle()
+    LaunchedEffect(here) { if (here != null && GasSleepers.isJSpace(here)) c.eveNames.resolve(listOf(here)) }
+    val starts = remember(here, market.data, names) { mineStarts(here, here?.let { market.data?.systems?.get(it)?.name ?: names[it] }) }
     var settings by remember(pilot) { mutableStateOf(MineSettings(from = starts.first().first)) }
+    // After a move (into Thera, out to a hub), or once the map names where they are, the start follows the pilot, unless
+    // they had picked another start by hand. Range, low-sec and ship stay as they set them.
+    var home by remember(pilot) { mutableStateOf(starts.first().first) }
+    val newHome = starts.first().first
+    LaunchedEffect(pilot, newHome) { if (newHome != home) { if (settings.from == home) settings = settings.copy(from = newHome); home = newHome } }
     var result by remember(pilot) { mutableStateOf<MineResult?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<Long?>(null) }
