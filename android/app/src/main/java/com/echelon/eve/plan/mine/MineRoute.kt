@@ -17,7 +17,10 @@ import com.echelon.eve.core.model.Ship
 import com.echelon.eve.core.model.Skills
 import com.echelon.eve.core.model.WingPilot
 import com.echelon.eve.fly.fly
+import com.echelon.eve.fly.timers.Fullerite
+import com.echelon.eve.fly.timers.GasSleepers
 import com.echelon.eve.fly.timers.MiningProfile
+import com.echelon.eve.fly.timers.TimerKind
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.plan.PlanEngine
@@ -100,5 +103,11 @@ fun MineRoute(ctx: ScreenContext) {
         open = { open = it },
         sendTo = { id -> scope.launch { sent = "Sending…"; sent = c.sendWaypoints(pilot, listOf(id)).fold({ "Autopilot set: ${plural(it, "waypoint")}." }, { it.message ?: "EVE did not take the route." }) } },
         retry = { tries++ },
+        // A shared Sleeper timer (the wingmate sees it too, as from the cockpit) carrying the site's lead gas.
+        sleeper = { gas ->
+            val t = c.fly.timers.start(pilot, TimerKind.Sleeper, GasSleepers.DEFAULT_MS)
+            Fullerite.entries.firstOrNull { it.title == gas }?.let { c.fly.timers.setGas(t.id, it) }
+            sent = "Sleeper timer started with ${gas.removePrefix("Fullerite-")}. It is in Fly → Timers."
+        },
     ))
 }

@@ -95,7 +95,8 @@ data class MineUi(
     val open: Long? = null, val canSend: Boolean = false, val sent: String? = null,
 )
 
-class MineActions(val settings: (MineSettings) -> Unit = {}, val open: (Long?) -> Unit = {}, val sendTo: (Long) -> Unit = {}, val retry: () -> Unit = {})
+/** [sleeper] starts a Sleeper timer for a wormhole gas site, carrying the gas to pull first (its name, "Fullerite-C320"). */
+class MineActions(val settings: (MineSettings) -> Unit = {}, val open: (Long?) -> Unit = {}, val sendTo: (Long) -> Unit = {}, val retry: () -> Unit = {}, val sleeper: (String) -> Unit = {})
 
 private val ROMAN = listOf("0", "I", "II", "III", "IV", "V")
 private val SHIPS = listOf(32880L to "Venture", 17480L to "Procurer", 17478L to "Retriever", 17476L to "Covetor")
@@ -153,6 +154,11 @@ private fun MineControls(ui: MineUi, actions: MineActions) {
 }
 
 private fun PlannerScope.results(ui: MineUi, r: MineResult, me: MinerPlan, actions: MineActions) {
+    // In J-space, or flying a gas fit, wormhole gas comes first: belts are for another day.
+    if (r.wormholeGas.show) {
+        item("wh-gas") { WormholeGasCard(r.wormholeGas, me.name, actions) }
+        ui.sent?.let { sent -> item("sent") { Text(sent, style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted) } }
+    }
     item("verdict") { Verdict(ui, r, me) }
     item("belts-header") { SectionHeader("Belts for ${me.name}", count = me.sites.size.takeIf { it > 0 }) }
     if (me.sites.isEmpty() && !r.priced) item("belts") {
@@ -179,7 +185,8 @@ private fun PlannerScope.results(ui: MineUi, r: MineResult, me: MinerPlan, actio
             }
         }
     }
-    ui.sent?.let { sent -> item("sent") { Text(sent, style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted) } }
+    // The answer to a tap sits under what was tapped: the gas card's timer, or a belt's autopilot.
+    if (!r.wormholeGas.show) ui.sent?.let { sent -> item("sent") { Text(sent, style = MaterialTheme.typography.bodySmall, color = Echelon.colors.textMuted) } }
     val best = me.sites.firstOrNull()
     item("ships") {
         CollapsibleSection("Compare ships", count = r.ships.size) {
@@ -267,6 +274,45 @@ private fun HarvestCard(label: String, h: Harvest, pilot: String, s: MineSetting
                 }
             }
         }
+    }
+}
+
+/** "Fullerite-C320" → "C320". */
+private fun gasShort(name: String) = name.removePrefix("Fullerite-")
+
+/**
+ * Wormhole gas for the pilot's ship: the sites ranked by what fits in the hold before the Sleepers arrive, the cloud to
+ * pull first, and a tap on a site starts the Sleeper timer with that gas. The three best show; the rest fold away.
+ */
+@Composable
+private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions) {
+    val c = Echelon.colors
+    val ship = w.ship
+    val minutes = Math.round(w.sleepersMinutes)
+    // One lazy item holds the panel and the site lists, so they stack in a column of their own.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        PrimaryPanel(Modifier.fillMaxWidth(), compact = true) {
+            Text("Wormhole gas", style = Echelon.type.overline, color = c.textMuted)
+            if (ship == null) { Text("$pilot needs ${w.needs ?: "Gas Cloud Harvesting I"} first.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted); return@PrimaryPanel }
+            Text(listOfNotNull(ship.name, ship.summary).joinToString(" · "), style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold", style = Echelon.type.num, color = c.text)
+            if (!ship.fromFit) Text("Estimated: no gas fit has synced for $pilot, so this uses the best gas ship they can fly.", style = MaterialTheme.typography.bodySmall, color = c.warn)
+            Text("Sleepers arrive about $minutes minutes after you land. Tap the site you warp to and the Sleeper timer starts with its gas.",
+                style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            if (w.sites.isNotEmpty() && w.sites.none { it.priced }) Text("No hub buy orders for Fullerites right now, so sites are not valued.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+        }
+        val row: @Composable (WhSite) -> Unit = { site ->
+            val lead = site.clouds.firstOrNull()
+            ListRow(site.name.removeSuffix(" Reservoir"),
+                supporting = listOfNotNull(lead?.let { "Pull ${gasShort(it.name)} first" }, "${"%,d".format(Math.round(site.before.m3))} m³ before Sleepers",
+                    if (site.sitesPerHold > 1) "${site.sitesPerHold} sites per hold" else plural(site.holds, "hold") + " to clear").joinToString(" · "),
+                meta = site.classes,
+                trailing = { Column(horizontalAlignment = Alignment.End) { Text(if (site.priced) short(site.before.isk) else "—", style = Echelon.type.num, color = if (site.priced) c.ok else c.textFaint); Text("ISK", style = Echelon.type.label, color = c.textMuted) } },
+                onClick = lead?.let { { actions.sleeper(it.name) } }, supportingLines = 2)
+        }
+        val (top, rest) = w.sites.take(3) to w.sites.drop(3)
+        if (top.isNotEmpty()) EchelonCard(padding = false) { top.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } }
+        if (rest.isNotEmpty()) CollapsibleSection("Other gas sites", count = rest.size) { EchelonCard(padding = false) { rest.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } } }
     }
 }
 
