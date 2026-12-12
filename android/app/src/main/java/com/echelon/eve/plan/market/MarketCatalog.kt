@@ -25,15 +25,13 @@ class MarketCatalog(val version: String, val items: List<CatalogItem>, val group
     private val names = items.map { it.name.lowercase(Locale.ROOT) }
     private val itemsByGroup: Map<Int, List<CatalogItem>> = items.groupBy { it.group }
     private val childGroups: Map<Int?, List<CatalogGroup>> = groups.values.groupBy { it.parent }.mapValues { (_, list) -> list.sortedBy { it.name.lowercase(Locale.ROOT) } }
-    // Each group's path from the top, in lower case, so a search for "implant" also finds items under Implants.
-    private val pathText = HashMap<Int, String>()
 
     fun item(id: Long): CatalogItem? = byId[id]
     /** The top-level groups, by name. */
     fun roots(): List<CatalogGroup> = childGroups[null].orEmpty()
     /** The groups directly under [id], by name. */
     fun subgroups(id: Int): List<CatalogGroup> = childGroups[id].orEmpty()
-    /** The items directly in [id], by name. */
+    /** The items directly in [id], in the document's order (the pipeline sorts them by name). */
     fun itemsIn(id: Int): List<CatalogItem> = itemsByGroup[id].orEmpty()
 
     /** The groups from the top down to [id] (the group itself last); empty for an unknown group. */
@@ -44,7 +42,10 @@ class MarketCatalog(val version: String, val items: List<CatalogItem>, val group
         return out.asReversed()
     }
 
-    private fun pathOf(group: Int): String = pathText.getOrPut(group) { path(group).joinToString(" ") { it.name.lowercase(Locale.ROOT) } }
+    // Each group's path from the top, in lower case, so a search for "implant" also finds items under Implants. Built
+    // once: the catalog is shared by the process and searched off the main thread, possibly by two searches at once.
+    private val pathText: Map<Int, String> = groups.keys.associateWith { g -> path(g).joinToString(" ") { it.name.lowercase(Locale.ROOT) } }
+    private fun pathOf(group: Int): String = pathText[group].orEmpty()
 
     /**
      * Items whose name holds every word of [query], best first: the exact name, then names that start with the query,
@@ -52,9 +53,9 @@ class MarketCatalog(val version: String, val items: List<CatalogItem>, val group
      * search for "hardwiring industry") come after every name match. Ties go to the shorter name.
      */
     fun search(query: String, limit: Int = 100): List<CatalogItem> {
-        val q = query.trim().lowercase(Locale.ROOT)
-        val words = q.split(WHITESPACE).filter { it.isNotEmpty() }
+        val words = query.lowercase(Locale.ROOT).split(WHITESPACE).filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
+        val q = words.joinToString(" ")
         val hits = ArrayList<Pair<Int, Int>>()
         for (i in items.indices) {
             val name = names[i]
@@ -101,7 +102,7 @@ class MarketCatalog(val version: String, val items: List<CatalogItem>, val group
                 groups[id] = CatalogGroup(id, name, parent)
             }
             // A parent the document doesn't hold makes the group a top-level one rather than an orphan nobody can reach.
-            for ((id, g) in groups) if (g.parent != null && g.parent !in groups) groups[id] = g.copy(parent = null)
+            groups.replaceAll { _, g -> if (g.parent != null && g.parent !in groups) g.copy(parent = null) else g }
             val items = ArrayList<CatalogItem>(types.size)
             for (value in types) {
                 val row = value as? JsonArray ?: continue

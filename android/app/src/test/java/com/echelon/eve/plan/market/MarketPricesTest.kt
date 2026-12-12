@@ -28,12 +28,12 @@ private fun esiOrder(id: Long, buy: Boolean, price: Double, volume: Long, locati
 
 private fun o(id: Long, buy: Boolean, price: Double, volume: Long, location: Long = JITA_44, system: Long = JITA) = MarketOrder(id, buy, price, volume, location, system)
 
-class MarketDataTest {
+class MarketPricesTest {
     @get:Rule val tmp = TemporaryFolder()
 
     @Test fun readsEsiOrdersAndSkipsBrokenOnes() {
-        assertEquals(o(1, true, 4.5, 100), MarketData.order(esiOrder(1, true, 4.5, 100, JITA_44, JITA)))
-        assertNull(MarketData.order(buildJsonObject { put("order_id", 2) }))
+        assertEquals(o(1, true, 4.5, 100), MarketPrices.order(esiOrder(1, true, 4.5, 100, JITA_44, JITA)))
+        assertNull(MarketPrices.order(buildJsonObject { put("order_id", 2) }))
     }
 
     @Test fun jitaCountsOnlyTheCaldariNavyAssemblyPlant() {
@@ -71,19 +71,22 @@ class MarketDataTest {
             HistoryDay("2026-12-01", 20.0, 19.0, 21.0, 30, 2),
             HistoryDay("2026-10-01", 99.0, 99.0, 99.0, 1000, 9), // older than 30 days: left out
         )
-        val s = HistorySummary.of(rows)
+        val s = HistorySummary.of(rows, today = java.time.LocalDate.parse("2026-12-12"))
         assertEquals(2, s.days.size)
         assertEquals("2026-12-01", s.days.first().date)
         assertEquals(10.0, s.dailyVolume7, 1e-9) // 70 units over 7 days
         assertEquals(100 / 30.0, s.dailyVolume30, 1e-9)
         assertEquals((10.0 * 70 + 20.0 * 30) / 100, s.average30!!, 1e-9) // weighted by units
         assertNull(HistorySummary.of(emptyList()).average30)
+        // An item that last traded months ago has no current month, however busy that old month was.
+        val stale = HistorySummary.of(rows, today = java.time.LocalDate.parse("2027-03-01"))
+        assertTrue(stale.days.isEmpty()); assertNull(stale.average30); assertEquals(0.0, stale.dailyVolume30, 0.0)
     }
 
     @Test fun readsEsiHistoryRows() {
-        val d = MarketData.day(buildJsonObject { put("date", "2026-12-11"); put("average", 5.5); put("highest", 6); put("lowest", 5); put("volume", 1000); put("order_count", 40) })
+        val d = MarketPrices.day(buildJsonObject { put("date", "2026-12-11"); put("average", 5.5); put("highest", 6); put("lowest", 5); put("volume", 1000); put("order_count", 40) })
         assertEquals(HistoryDay("2026-12-11", 5.5, 5.0, 6.0, 1000, 40), d)
-        assertNull(MarketData.day(buildJsonObject { put("date", "2026-12-11") }))
+        assertNull(MarketPrices.day(buildJsonObject { put("date", "2026-12-11") }))
     }
 
     @Test fun theCatalogRevalidatesWithItsEtag() = runTest {
@@ -100,6 +103,11 @@ class MarketDataTest {
             assertEquals(first.value, second.value)
             assertEquals("/api/market/catalog", server.takeRequest().url.encodedPath)
             assertEquals("\"c-v1\"", server.takeRequest().headers["If-None-Match"])
+            // Offline, the stored copy still serves the search.
+            server.close()
+            val offline = api.marketCatalogText()
+            assertFalse(offline.changed)
+            assertEquals(first.value, offline.value)
         } finally { server.close() }
     }
 }

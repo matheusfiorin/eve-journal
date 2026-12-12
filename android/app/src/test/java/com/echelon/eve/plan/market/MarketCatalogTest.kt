@@ -42,12 +42,14 @@ class MarketCatalogTest {
 
     @Test fun ranksExactThenPrefixThenWordStartsThenAnyMatch() {
         assertEquals(listOf("Tritanium"), catalog.search("tritanium").map { it.name })
-        // "mining": no exact or prefix name; word starts ("… Mining MX-…", "Mining Upgrade" is a prefix and comes first).
+        // "mining": "Mining Upgrade" starts with it, then the names where it starts a word ("… Mining MX-…").
         assertEquals(listOf("Mining Upgrade", "Inherent Implants 'Highwall' Mining MX-1001", "Inherent Implants 'Highwall' Mining MX-1003"), catalog.search("Mining").map { it.name })
         // Every word must match, in any order.
         assertEquals(listOf(27102L), catalog.search("mx-1003 highwall").map { it.id })
-        // "rit" only matches inside a word.
-        assertEquals(listOf(34L), catalog.search(" rit ").map { it.id })
+        // "rit" only matches inside a word; of two such matches the shorter name comes first.
+        assertEquals(listOf(35L, 34L), catalog.search(" rit ").map { it.id })
+        // Extra spaces inside the query don't matter.
+        assertEquals(999L, catalog.search("mining   upgrade").first().id)
     }
 
     @Test fun findsItemsByTheirGroupAfterEveryNameMatch() {

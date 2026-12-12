@@ -4,6 +4,7 @@ import com.echelon.eve.AppContainer
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.api.await
 import com.echelon.eve.core.esi.EveNames
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -20,6 +21,9 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -77,13 +81,13 @@ data class HistoryDay(val date: String, val average: Double, val lowest: Double,
 data class HistorySummary(val days: List<HistoryDay>, val dailyVolume7: Double, val dailyVolume30: Double, val average30: Double?) {
     companion object {
         /**
-         * The last 30 days ending on the newest day ESI returned. ESI leaves out days with no trades, so the averages
-         * divide by the calendar days, not by the rows: a hub where the item sold twice in a month reads as thin.
+         * The last 30 days up to [today] (EVE time is UTC). ESI leaves out days with no trades, so the averages divide by
+         * the calendar days, not by the rows: a hub where the item sold twice in a month reads as thin, and one where it
+         * last traded months ago reads as empty.
          */
-        fun of(rows: List<HistoryDay>): HistorySummary {
-            val sorted = rows.sortedBy { it.date }
-            val last = sorted.lastOrNull()?.date?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: return HistorySummary(emptyList(), 0.0, 0.0, null)
-            fun window(n: Long) = sorted.filter { d -> runCatching { java.time.LocalDate.parse(d.date) }.getOrNull()?.let { it > last.minusDays(n) } == true }
+        fun of(rows: List<HistoryDay>, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): HistorySummary {
+            val dated = rows.mapNotNull { d -> runCatching { LocalDate.parse(d.date) }.getOrNull()?.let { it to d } }.sortedBy { it.first }
+            fun window(n: Long) = dated.filter { it.first > today.minusDays(n) && it.first <= today }.map { it.second }
             val month = window(30); val week = window(7)
             val traded = month.sumOf { it.volume }
             val average = if (traded > 0) month.sumOf { it.average * it.volume } / traded else null
@@ -97,7 +101,7 @@ data class HistorySummary(val days: List<HistoryDay>, val dailyVolume7: Double, 
  * the way the Sell plan reads buy orders (SellData). Orders are cached five minutes and history an hour, per region and
  * item, for the process; an incomplete book is never cached.
  */
-object MarketData {
+object MarketPrices {
     const val ORDER_TTL = 5 * 60_000L
     const val HISTORY_TTL = 60 * 60_000L
     private const val MAX_PAGES = 20
@@ -114,12 +118,12 @@ object MarketData {
 
     /**
      * The catalog, read once per process: the stored copy revalidates with its ETag and is parsed off the main thread.
-     * A failed refresh keeps the copy already in memory.
+     * A failed refresh keeps the copy already in memory; offline, the copy stored on disk is used.
      */
     suspend fun catalog(c: AppContainer, refresh: Boolean = false): MarketCatalog = catalogLock.withLock {
-        catalog?.takeIf { !refresh }?.let { return it }
-        val got = c.api.marketCatalogText()
         val held = catalog
+        if (held != null && !refresh) return held
+        val got = try { c.api.marketCatalogText() } catch (e: CancellationException) { throw e } catch (e: Exception) { if (held != null) return held else throw e }
         if (held != null && !got.changed) return held
         val parsed = withContext(Dispatchers.Default) { MarketCatalog.parse(got.value) } ?: throw IllegalStateException("The market catalog couldn’t be read.")
         catalog = parsed
@@ -161,14 +165,24 @@ object MarketData {
             if (xPages == null && list.size < PAGE_ROWS) break
             page++
         }
+        // The book can shift between page reads: an order that moved pages would count twice.
+        val unique = rows.distinctBy { it.id }
         val at = now()
-        if (!partial) orders[key] = at to rows
-        return rows to at
+        if (!partial) orders[key] = at to unique
+        return unique to at
     }
 
-    /** The item's quote at each hub, the hubs read side by side. A hub whose read failed is missing from the map. */
+    /**
+     * The item's quote at each hub, keyed by [MarketHub.key]; a hub whose read failed maps to a failed Result. Each
+     * region's book is read once, however many hubs share it.
+     */
     suspend fun quotes(c: AppContainer, type: Long, hubs: List<MarketHub> = MarketHub.ALL, now: () -> Long = System::currentTimeMillis): Map<String, Result<HubQuote>> = coroutineScope {
-        hubs.map { hub -> async { hub.key to runCatching { orders(c, hub.region, type, now).let { (rows, at) -> HubQuote.of(hub, rows, at) } } } }.awaitAll().toMap()
+        hubs.groupBy { it.region }.map { (region, inRegion) ->
+            async {
+                val book = runCatching { orders(c, region, type, now) }.onFailure { if (it is CancellationException) throw it }
+                inRegion.map { hub -> hub.key to book.map { (rows, at) -> HubQuote.of(hub, rows, at) } }
+            }
+        }.awaitAll().flatten().toMap()
     }
 
     /** The region's daily history for [type] (ESI keeps about a year), summarized over the last month. */
@@ -178,7 +192,7 @@ object MarketData {
             val (list, _) = fetchArray(c, Request.Builder().url(url("markets/$region/history", "type_id" to "$type")).build())
             list.mapNotNull { (it as? JsonObject)?.let(::day) }.also { history[key] = now() to it }
         }
-        return HistorySummary.of(rows)
+        return HistorySummary.of(rows, Instant.ofEpochMilli(now()).atZone(ZoneOffset.UTC).toLocalDate())
     }
 
     /** Drops the cached orders for [type], so a refresh reads ESI again. */
