@@ -1,0 +1,97 @@
+appId: com.echelon.eve.e2e
+name: Market finds an implant by name, prices it at Jita 4-4 and Thera, keeps it on the shopping list, and the item database links to it
+tags: [plan]
+# Plan › Market reads its item list from the Worker (GET /api/market/catalog, conditional on its ETag) and searches it on
+# the device. An item's page reads public ESI: every order of the type in each hub's region (markets/{region}/orders,
+# order_type=all), kept to the hub (Jita 4-4 is one station, Thera one system), and the region's daily history. The
+# Highwall implant has two sell orders and a buy order at Jita 4-4, and a cheaper sell order at another station of The
+# Forge that the Jita card leaves out. The fixtures can't name Thera's system (no J-space in e2e data), so Thera's region
+# has no orders: its card says so, and the shopping list has nothing to buy there. Order prices are fixed amounts; the
+# history's dates are relative to now, so only its heading and labels are checked.
+# server-log: POST /api/mobile/redeem 200 pilot=2124810474
+# server-log: GET /api/market/catalog 200
+# server-log: GET /_esi/markets/10000002/orders/ 200
+# server-log: GET /_esi/markets/10000002/history/ 200
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Plan/market
+# The top of the market: the shopping list's row, then the groups of the catalog.
+- extendedWaitUntil:
+    visible: "Market groups"
+    timeout: 30000
+- assertVisible: "Shopping list"
+- assertVisible: "Implants & Boosters"
+# Search by part of the name: both Highwall implants match.
+- tapOn: "Search market items"
+- inputText: "highwall"
+- extendedWaitUntil:
+    visible: "Inherent Implants 'Highwall' Mining MX-1003"
+    timeout: 15000
+- assertVisible: "Inherent Implants 'Highwall' Mining MX-1001"
+- tapOn: "Inherent Implants 'Highwall' Mining MX-1003"
+# Jita 4-4: the cheapest sell order at the station (not the cheaper one elsewhere in The Forge) and the best buy order.
+- extendedWaitUntil:
+    visible: "Sell from"
+    timeout: 30000
+- assertVisible: "36,250,000.00 ISK"
+- assertVisible: "Buy up to"
+- assertVisible: "34,500,000.00 ISK"
+- assertVisible: "2 sell · 1 buy"
+- scrollUntilVisible:
+    element: "Last 30 days · all of The Forge"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Average price"
+# Thera: nobody sells or buys it there.
+- scrollUntilVisible:
+    element: "No orders"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Nobody is buying or selling this here right now\\."
+- takeScreenshot: plan-market-item
+# Onto the shopping list, then the list itself: its total at Jita 4-4 and the note that Thera doesn't sell it.
+- scrollUntilVisible:
+    element: "Add to shopping list"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Add to shopping list"
+- extendedWaitUntil:
+    visible: "On your list"
+    timeout: 10000
+- tapOn: "Open list"
+- extendedWaitUntil:
+    visible: "From the cheapest sell orders"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Not sold here: Inherent Implants 'Highwall' Mining MX-1003"
+    timeout: 30000
+- assertVisible: "36,250,000.00 ISK"
+- assertVisible: ".*Thera not sold.*"
+- takeScreenshot: plan-market-list
+# The item database opens an item's market prices: the Rifter has one buy order at Jita 4-4 and no history.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Fly/items/587
+- extendedWaitUntil:
+    visible: "Frigate · Ship"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Market prices"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Market prices"
+- extendedWaitUntil:
+    visible: "Buy up to"
+    timeout: 30000
+- assertVisible: "Rifter"
+- assertVisible: "300,000.00 ISK"
+- assertVisible: "No sell orders"
+- takeScreenshot: plan-market-from-items
