@@ -28,7 +28,7 @@ com.echelon.eve
 ├── fly          wing (calls, shared plans, presence), timers (foreground service), where I am, fit; and the Pilot
 │                tab's screens (profile, skills, wallet, orders, contracts, jobs, mail, calendar, contacts, killmails, items)
 ├── plan         next up, explore, build, mine, trade, sell, haul routes, star map, wing goals (the web's planners via the bridge)
-│                market: item search over the Worker's catalog, Jita 4-4 and Thera prices and history from public ESI
+│                market: item search over the Worker's catalog, Jita 4-4 and Thera prices and history from public ESI; a shopping list kept on the device (SharedPreferences "market") with its total at each hub
 ├── corp         starbases, structures, wallet, members, corp jobs, customs offices, assets (GET /api/corp, /api/assets)
 ```
 

@@ -39,6 +39,7 @@ import com.echelon.eve.ui.components.EmptyState
 import com.echelon.eve.ui.components.ErrorState
 import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.KeyValueRow
+import com.echelon.eve.ui.components.LinkButton
 import com.echelon.eve.ui.components.ListRow
 import com.echelon.eve.ui.components.SecondaryButton
 import com.echelon.eve.ui.components.SectionHeader
@@ -66,11 +67,16 @@ data class MarketActions(
     val onCrumb: (Int) -> Unit = {},
     val onRetry: () -> Unit = {},
     val onRefresh: (Long) -> Unit = {},
+    val onOpenList: () -> Unit = {},
+    val onAdd: (Long) -> Unit = {},
+    val onUnits: (type: Long, units: Long) -> Unit = { _, _ -> },
+    val onRemove: (Long) -> Unit = {},
+    val onRefreshList: () -> Unit = {},
 )
 
 /**
  * The Market screen: a search field over a breadcrumb and the current page (the top-level market groups, a group's
- * subgroups and items, or one item's price at each hub). Search replaces the page while it has a query.
+ * subgroups and items, one item's price at each hub, or the shopping list). Search replaces the page while it has a query.
  */
 @Composable
 fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modifier, scroll: Boolean = true, zone: ZoneId = ZoneId.systemDefault()) = PlanPage(modifier, scroll) {
@@ -93,7 +99,8 @@ fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modi
         else -> {
             Breadcrumb(ui.stack, actions.onCrumb)
             when (val page = ui.page) {
-                MarketPage.Groups -> Groups(catalog, actions)
+                MarketPage.Groups -> Groups(ui, catalog, actions)
+                MarketPage.ShoppingList -> ShoppingListPage(ui, catalog, actions)
                 is MarketPage.Group -> Group(catalog, page.id, actions)
                 is MarketPage.Item -> Unit
             }
@@ -129,8 +136,17 @@ private fun <T> Rows(rows: List<T>, row: @Composable (T) -> Unit) {
 }
 
 @Composable
-private fun Groups(catalog: MarketCatalog, actions: MarketActions) {
+private fun Groups(ui: MarketUi, catalog: MarketCatalog, actions: MarketActions) {
     val roots = catalog.roots()
+    val listed = ui.list.size
+    EchelonCard(padding = false) {
+        ListRow(
+            "Shopping list",
+            supporting = if (listed == 0) "Add items from their prices" else "${format(listed.toDouble(), Kind.Count)} ${if (listed == 1) "item" else "items"} · total at ${MarketHub.ALL.joinToString(" and ") { it.label }}",
+            leading = { Icon(EchelonIcons.Logbook, null, Modifier.size(24.dp), tint = Echelon.colors.accent) },
+            onClick = actions.onOpenList,
+        )
+    }
     SectionHeader("Market groups", subtitle = "${format(catalog.items.size.toDouble(), Kind.Count)} items, priced at ${MarketHub.ALL.joinToString(" and ") { it.label }}")
     if (roots.isEmpty()) { EmptyState("The market list came back empty.", title = "Nothing here", icon = EchelonIcons.Search); return }
     Rows(roots) { g -> ListRow(g.name, onClick = { actions.onGroup(g) }) }
@@ -175,6 +191,16 @@ private fun Item(ui: MarketUi, page: MarketPage.Item, actions: MarketActions, zo
                 if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
             }
         }
+    }
+    val line = ui.onList(page.id)
+    when {
+        line != null -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Tag("On your list", tone = Tone.Accent)
+            Text("${format(line.units.toDouble(), Kind.Count)} ${if (line.units == 1L) "unit" else "units"}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            LinkButton("Open list", actions.onOpenList)
+        }
+        ui.listFull -> Text("Your shopping list is full (${ShoppingStore.MAX_LINES} items).", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        else -> SecondaryButton("Add to shopping list", { actions.onAdd(page.id) }, leading = { Icon(EchelonIcons.Plus, null, Modifier.size(16.dp)) })
     }
     val quotes = ui.quotes[page.id].orEmpty()
     val history = ui.history[page.id].orEmpty()
