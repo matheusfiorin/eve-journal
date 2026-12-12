@@ -41,6 +41,7 @@ import com.echelon.eve.ui.format.compactNumber
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.plural
+import com.echelon.eve.ui.format.secShown
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 import kotlinx.serialization.Serializable
@@ -77,10 +78,20 @@ data class WhSite(
     val name: String, val band: String, val classes: String, val clouds: List<WhCloud> = emptyList(), val m3: Double = 0.0, val isk: Double = 0.0, val priced: Boolean = false,
     val before: WhTake = WhTake(), val iskHour: Double = 0.0, val clearSeconds: Double = 0.0, val holds: Int = 0, val sitesPerHold: Int = 1,
 )
+@Serializable data class WhPrice(val perUnit: Double, val units: Double = 0.0, val perM3: Double = 0.0)
+@Serializable data class WhGasPrice(val name: String, val thera: WhPrice? = null, val jita: WhPrice? = null)
+@Serializable data class WhMarket(val isk: Double = 0.0, val short: Boolean = false, val priced: Boolean = false, val missing: List<String> = emptyList())
+@Serializable data class WhExit(val exit: Sys, val jumps: Int, val safeJumps: Int? = null, val lowsec: Boolean = false, val size: String? = null, val hours: Double? = null)
+/** The best site's load before the Sleepers sold in Thera or hauled to Jita through the Thera exit nearest Jita (EVE-Scout). */
+@Serializable
+data class WhSell(
+    val read: String? = null, val site: String, val m3: Double = 0.0, val thera: WhMarket = WhMarket(), val jita: WhMarket = WhMarket(), val gain: Double = 0.0,
+    val pick: String? = null, val route: WhExit? = null, val routeKnown: Boolean = false, val gases: List<WhGasPrice> = emptyList(),
+)
 @Serializable data class WhShip(val name: String, val summary: String? = null, val rate: Double, val hold: Double, val fromFit: Boolean = false)
 /** Gas in wormholes: shown in J-space or when the fitted ship harvests gas. [ship] is the fit's own numbers when [WhShip.fromFit]. */
 @Serializable
-data class WormholeGas(val show: Boolean = false, val inWormhole: Boolean = false, val ship: WhShip? = null, val needs: String? = null, val sleepersMinutes: Double = 15.0, val sites: List<WhSite> = emptyList())
+data class WormholeGas(val show: Boolean = false, val inWormhole: Boolean = false, val ship: WhShip? = null, val needs: String? = null, val sleepersMinutes: Double = 15.0, val sites: List<WhSite> = emptyList(), val sell: WhSell? = null)
 @Serializable
 data class MineResult(
     val ready: Boolean = false, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
@@ -313,7 +324,46 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
         }
         val (top, rest) = w.sites.take(3) to w.sites.drop(3)
         if (top.isNotEmpty()) EchelonCard(padding = false) { top.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } }
+        w.sell?.takeIf { it.thera.priced || it.jita.priced }?.let { SellGas(it) }
         if (rest.isNotEmpty()) CollapsibleSection("Other gas sites", count = rest.size) { EchelonCard(padding = false) { rest.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } } }
+    }
+}
+
+/** Thera's market against Jita's for the best site's load, and the haul from Thera to Jita. */
+@Composable
+private fun SellGas(s: WhSell) {
+    val c = Echelon.colors
+    EchelonCard {
+        Text("Sell in Thera or Jita", style = Echelon.type.overline, color = c.textMuted)
+        Text(when (s.pick) {
+            "jita" -> if (s.thera.priced) "Haul to Jita for ${short(s.gain)} ISK more" else "Haul to Jita"
+            "thera" -> if (s.jita.priced && s.gain > 0) "Sell in Thera: no exit to Jita is open" else "Sell in Thera"
+            else -> "Thera or Jita"
+        }, style = Echelon.type.screenTitle, color = c.text)
+        val market: @Composable (String, WhMarket) -> Unit = { name, m ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = MaterialTheme.typography.bodyMedium, color = c.text)
+                    if (!m.priced) Text("No buy orders", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+                    else {
+                        if (m.missing.isNotEmpty()) Text("No buyer for ${m.missing.joinToString(", ") { gasShort(it) }}", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                        if (m.short) Text("Its buy orders take only part of the load", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                    }
+                }
+                Text(if (m.priced) short(m.isk) else "—", style = Echelon.type.num, color = if (m.priced) c.ok else c.textFaint)
+            }
+        }
+        market("Thera", s.thera)
+        market("Jita", s.jita)
+        val route = s.route
+        Text(when {
+            route != null -> "Nearest Thera exit to Jita: ${route.exit.name} (${String.format(java.util.Locale.US, "%.1f", secShown(route.exit.sec))}), ${plural(route.jumps, "jump")}${if (route.lowsec) " through low-sec" + (route.safeJumps?.let { " (${plural(it, "jump")} in high-sec)" } ?: "") else ""}" +
+                listOfNotNull(route.size?.let { "$it ships" }, route.hours?.let { "${Math.round(it)} h left" }).joinToString("") { " · $it" }
+            s.routeKnown -> "EVE-Scout shows no Thera exit to known space right now."
+            else -> "EVE-Scout did not answer, so the haul to Jita is not known."
+        }, style = MaterialTheme.typography.bodySmall, color = if (route?.lowsec == true) c.warn else c.textMuted)
+        Text("For the ${"%,d".format(Math.round(s.m3))} m³ you pull at ${s.site.removeSuffix(" Reservoir")} before the Sleepers, sold into each market's buy orders after sales tax.",
+            style = MaterialTheme.typography.bodySmall, color = c.textFaint)
     }
 }
 
