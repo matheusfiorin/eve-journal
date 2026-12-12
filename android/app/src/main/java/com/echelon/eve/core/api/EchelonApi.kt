@@ -92,6 +92,19 @@ class EchelonApi(
         return Conditional(decode(MarketSnapshot.serializer(), got.value), got.changed, got.etag)
     }
 
+    /**
+     * GET /api/market/catalog: every published market item and the market group tree (the Market screen's search),
+     * revalidated with its ETag like [market]. The document only changes when CCP's static data does, so most opens
+     * are a 304 served from the stored copy. Offline, the stored copy is served as unchanged, so search still works.
+     */
+    suspend fun marketCatalogText(): Conditional<String> {
+        val key = "market:catalog"
+        return try { conditional(Request.Builder().url(url("/api/market/catalog")), null, key) } catch (e: ApiError.Offline) {
+            val stored = cache.get(key) ?: throw e
+            Conditional(stored.body, false, stored.etag)
+        }
+    }
+
     /** The journal sync protocol (ui/syncplan.js): records after a rev; changes against the rev each was based on. */
     suspend fun journalPull(token: String, since: Long): JsonObject = get("/api/journal?since=$since&prefs=1", token)
     suspend fun journalPush(token: String, changes: JsonElement): JsonObject = post("/api/journal", token, buildJsonObject { put("changes", changes) })
