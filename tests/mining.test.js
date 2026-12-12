@@ -140,3 +140,12 @@ test('wormhole gas sold in Thera or Jita: buy orders after tax, richest first, a
   const [site] = wormholeGas({values:new Map(), rate:1, hold:5000, sites:[{n:'S', band:'Core', classes:'C5', gas:[['Fullerite-C320', 100], ['Fullerite-C540', 1000]]}]});
   assert.deepEqual(site.before.load, [['Fullerite-C320', 500], ['Fullerite-C540', 400]], 'what the hold carries when the Sleepers come, cloud by cloud');
 });
+test('compressed gas: the same units sold at the compressed price', () => {
+  const gases = [{n:'Fullerite-C320', ore:30377, comp:62000, vol:5}, {n:'Fullerite-C50', ore:30370, vol:1}];
+  const hubs = book([{data:{name:'The Forge', stations:{60003760:[JITA, 'Jita IV - Moon 4']}, types:{30377:{d:1, s:[], b:[[60003760, 50000, 1e6]]}, 62000:{d:1, s:[], b:[[60003760, 52000, 50]]}}}}]);
+  const bids = gasBids(gases, {thera:null, book:hubs, salesTax:0});
+  assert.deepEqual([bids[0].jitaComp.perUnit, bids[0].theraComp, bids[1].jitaComp], [52000, null, null], 'no compressed type, no compressed bid');
+  const c = sellLoad([['Fullerite-C320', 500]], bids, {compressed:true});
+  assert.deepEqual(c.jita, {isk:50 * 52000, short:true, priced:true, missing:[]}, '100 units, 50 of them taken compressed');
+  assert.equal(sellLoad([['Fullerite-C320', 500]], bids).jita.isk, 100 * 50000, 'raw by default');
+});

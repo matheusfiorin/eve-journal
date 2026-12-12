@@ -125,17 +125,20 @@ export function gasBids(gases, {thera, book, salesTax = 0.075}) {
     const list = (orders || []).map(o => ({perUnit:o.price * (1 - salesTax), units:o.volume, at:o.loc}));
     return list.length ? {perUnit:list[0].perUnit, units:list.reduce((t, o) => t + o.units, 0), at:list[0].at, orders:list} : null;
   };
-  return gases.map(o => ({n:o.n, vol:o.vol, thera:side(thera?.items.get(o.ore)?.buys),
-    jita:side(book?.items.get(o.ore)?.buys.filter(b => book.stations.get(b.loc)?.system === JITA))}));
+  const inJita = id => book?.items.get(id)?.buys.filter(b => book.stations.get(b.loc)?.system === JITA);
+  return gases.map(o => ({n:o.n, vol:o.vol, thera:side(thera?.items.get(o.ore)?.buys), jita:side(inJita(o.ore)),
+    // Compressed gas: one compressed unit per unit, at a tenth of the volume (EVE University, Compression).
+    theraComp:o.comp ? side(thera?.items.get(o.comp)?.buys) : null, jitaComp:o.comp ? side(inJita(o.comp)) : null}));
 }
 // A load ([[gas, m³]…]) sold into each market's buy orders, richest first. short: the orders take fewer units than the
-// load holds (the rest sells lower or waits); missing: gases in the load that market has no buyer for.
-export function sellLoad(load, bids) {
+// load holds (the rest sells lower or waits); missing: gases in the load that market has no buyer for. compressed: the
+// same units sold compressed (theraComp and jitaComp).
+export function sellLoad(load, bids, {compressed = false} = {}) {
   const byName = new Map(bids.map(b => [b.n, b])), side = key => {
     let isk = 0, short = false;
     const missing = [];
     for (const [n, m3] of load) {
-      const b = byName.get(n), o = b?.[key];
+      const b = byName.get(n), o = b?.[compressed ? `${key}Comp` : key];
       if (!o || !(b.vol > 0)) { missing.push(n); continue; }
       let left = m3 / b.vol;
       for (const order of o.orders) { const part = Math.min(left, order.units); isk += part * order.perUnit; left -= part; if (left <= 0) break; }

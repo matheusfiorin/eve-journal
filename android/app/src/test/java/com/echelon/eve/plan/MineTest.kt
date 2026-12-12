@@ -72,6 +72,13 @@ class MineTest {
         assertEquals(100.0, s.gases.single().thera!!.units, 1e-9)
     }
 
+    @Test fun theCompressedOptionDecodes() {
+        val json = """{"site":"Instrumental Core Reservoir","m3":900,"compressed":{"thera":{"isk":0,"short":false,"priced":false,"missing":["Fullerite-C320"]},"jita":{"isk":9990000,"short":false,"priced":true,"missing":[]},"m3":90,"best":1665000},"gases":[{"name":"Fullerite-C320","jitaComp":{"perUnit":55500,"units":1000000}}]}"""
+        val s = EchelonJson.decodeFromString(WhSell.serializer(), json)
+        assertEquals(90.0, s.compressed!!.m3, 1e-9); assertEquals(listOf("Fullerite-C320"), s.compressed!!.thera.missing)
+        assertEquals(55_500.0, s.gases.single().jitaComp!!.perUnit, 1e-9)
+    }
+
     @Test fun noTheraMarketMeansNoSellComparison() = runTest {
         // The fixture's metadata has no meta.thera (the pipeline has not read Thera): the card shows no comparison.
         val args = """{"from":30000142,"me":{"name":"Fiofka","location":31000005,"fit":{"kind":"gas","ship":"Prospect","perMinute":60,"hold":5000}},"signatures":[]}"""

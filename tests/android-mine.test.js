@@ -70,3 +70,16 @@ test('wormhole gas: sell in Thera or haul to Jita through the nearest Thera exit
   assert.deepEqual([unread.routeKnown, unread.route, unread.pick], [false, null, null], 'EVE-Scout unread: no pick');
   assert.equal(run({thera:{...thera, types:{30377:{d:1, s:[], b:[[60015146, 60000, 1e6]]}}}}, sigs).wormholeGas.sell.pick, 'thera', 'Thera pays more');
 });
+test('wormhole gas: sites are valued raw; compressed gas is the sell panel\'s option with its smaller hold', () => {
+  const t = (n, ore, comp, vol) => ({n, ore, comp, vol, portion:1, m:[], grades:{[ore]:0}});
+  const forge = [{data:{name:'The Forge', stations:{60003760:[30000142, 'Jita IV - Moon 4']}, types:{30377:{d:1, s:[], b:[[60003760, 50000, 1e6]]}, 62001:{d:1, s:[], b:[[60003760, 60000, 1e6]]}}}}];
+  const thera = {name:'Thera', generatedAt:'2026-12-12T12:00:00.000Z', stations:{60015146:[31000005, 'Thera - The Sanctuary']}, types:{30377:{d:1, s:[], b:[[60015146, 45000, 1e6]]}}};
+  const meta = {...m.meta, gas:[t('Fullerite-C320', 30377, 62001, 5), t('Fullerite-C540', 30378, undefined, 10)], types:{...m.meta.types, 62001:{n:'Compressed Fullerite-C320', v:0.5}}, thera};
+  const r = api({graph:() => g, meta:() => meta, book:() => book([...m.regions, ...forge])})['mine.plan']({...args, me:{...args.me, location:31000005, fit:{kind:'gas', ship:'Prospect', perMinute:60, hold:5000}}, signatures:[]});
+  const w = r.wormholeGas, lead = w.sites[0].clouds[0];
+  assert.deepEqual([lead.name, lead.how, lead.perUnit], ['Fullerite-C320', 'raw', 50000 * 0.925], 'the raw price, though compressed pays more: a Prospect cannot compress');
+  const c = w.sell.compressed;
+  assert.equal(c.jita.isk, 180 * 60000 * 0.925);assert.equal(c.thera.priced, false, 'Thera has no compressed buyer');
+  assert.equal(c.m3, 90, '180 units at 0.5 m³');assert.equal(c.best, 180 * 10000 * 0.925, 'compressed in Jita over raw in Jita');
+  assert.deepEqual(w.sell.gases[0].jitaComp, {perUnit:60000 * 0.925, units:1e6});
+});
