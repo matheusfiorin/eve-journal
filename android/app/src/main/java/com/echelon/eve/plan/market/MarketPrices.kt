@@ -31,11 +31,15 @@ import java.util.concurrent.ConcurrentHashMap
  * Assembly Plant, the station people mean by "Jita price". Thera counts every order in the system: its four NPC stations
  * (The Sanctuary) are the whole market, since Upwell structures can't be anchored there, and its region holds Thera only.
  */
-data class MarketHub(val key: String, val label: String, val region: Long, val station: Long? = null, val system: Long? = null) {
+data class MarketHub(
+    val key: String, val label: String, val region: Long, val station: Long? = null, val system: Long? = null,
+    /** What the region's daily history covers, said beside it: ESI has history per region, not per station. */
+    val historyScope: String = label,
+) {
     fun holds(o: MarketOrder): Boolean = (station == null || o.location == station) && (system == null || o.system == system)
 
     companion object {
-        val JITA = MarketHub("jita", "Jita 4-4", region = 10000002, station = 60003760)
+        val JITA = MarketHub("jita", "Jita 4-4", region = 10000002, station = 60003760, historyScope = "all of The Forge")
         val THERA = MarketHub("thera", "Thera", region = 11000031, system = 31000005)
         val ALL = listOf(JITA, THERA)
     }
@@ -78,20 +82,24 @@ data class HubQuote(
 data class HistoryDay(val date: String, val average: Double, val lowest: Double, val highest: Double, val volume: Long, val orders: Long)
 
 /** The last month at a hub's region, in a few numbers: average daily units traded and the average price. */
-data class HistorySummary(val days: List<HistoryDay>, val dailyVolume7: Double, val dailyVolume30: Double, val average30: Double?) {
+data class HistorySummary(val days: List<HistoryDay>, val dailyVolume7: Double, val dailyVolume30: Double, val average30: Double?, val end: LocalDate? = null) {
+    /** Units traded in the 30 days. */
+    val units30: Long get() = days.sumOf { it.volume }
+
     companion object {
         /**
-         * The last 30 days up to [today] (EVE time is UTC). ESI leaves out days with no trades, so the averages divide by
-         * the calendar days, not by the rows: a hub where the item sold twice in a month reads as thin, and one where it
-         * last traded months ago reads as empty.
+         * The 30 days that end yesterday (EVE time is UTC; ESI never has today, and publishes yesterday after downtime). ESI
+         * leaves out days with no trades, so the averages divide by the calendar days, not by the rows: a hub where the
+         * item sold twice in a month reads as thin, and one where it last traded months ago reads as empty.
          */
         fun of(rows: List<HistoryDay>, today: LocalDate = LocalDate.now(ZoneOffset.UTC)): HistorySummary {
+            val end = today.minusDays(1)
             val dated = rows.mapNotNull { d -> runCatching { LocalDate.parse(d.date) }.getOrNull()?.let { it to d } }.sortedBy { it.first }
-            fun window(n: Long) = dated.filter { it.first > today.minusDays(n) && it.first <= today }.map { it.second }
+            fun window(n: Long) = dated.filter { it.first > end.minusDays(n) && it.first <= end }.map { it.second }
             val month = window(30); val week = window(7)
             val traded = month.sumOf { it.volume }
             val average = if (traded > 0) month.sumOf { it.average * it.volume } / traded else null
-            return HistorySummary(month, week.sumOf { it.volume } / 7.0, traded / 30.0, average)
+            return HistorySummary(month, week.sumOf { it.volume } / 7.0, traded / 30.0, average, end)
         }
     }
 }

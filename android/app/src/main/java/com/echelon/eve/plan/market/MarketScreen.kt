@@ -1,5 +1,6 @@
 package com.echelon.eve.plan.market
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +24,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.plan.PlanPage
@@ -43,6 +51,12 @@ import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
+import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** What the Market screen does when tapped; the route wires these to a [MarketBrowser]. */
 data class MarketActions(
@@ -59,7 +73,7 @@ data class MarketActions(
  * subgroups and items, or one item's price at each hub). Search replaces the page while it has a query.
  */
 @Composable
-fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modifier, scroll: Boolean = true) = PlanPage(modifier, scroll) {
+fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modifier, scroll: Boolean = true, zone: ZoneId = ZoneId.systemDefault()) = PlanPage(modifier, scroll) {
     val c = Echelon.colors
     OutlinedTextField(
         ui.query, actions.onQuery, Modifier.fillMaxWidth(), singleLine = true,
@@ -72,7 +86,7 @@ fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modi
     val itemPage = (ui.page as? MarketPage.Item)?.takeIf { !ui.inSearch }
     when {
         // An item opened from a link shows its prices even while the list is still loading.
-        itemPage != null -> { Breadcrumb(ui.stack, actions.onCrumb); Item(ui, itemPage, actions) }
+        itemPage != null -> { Breadcrumb(ui.stack, actions.onCrumb); Item(ui, itemPage, actions, zone) }
         catalog == null && ui.note != null -> ErrorState("Market not loaded", ui.note) { SecondaryButton("Try again", actions.onRetry) }
         catalog == null -> SkeletonRows(rows = 6, label = "Reading the market list…")
         ui.inSearch -> SearchResults(ui, catalog, actions)
@@ -148,7 +162,7 @@ private fun SearchResults(ui: MarketUi, catalog: MarketCatalog, actions: MarketA
 }
 
 @Composable
-private fun Item(ui: MarketUi, page: MarketPage.Item, actions: MarketActions) {
+private fun Item(ui: MarketUi, page: MarketPage.Item, actions: MarketActions, zone: ZoneId) {
     val c = Echelon.colors
     val catalog = ui.catalog
     val item = catalog?.item(page.id)
@@ -163,14 +177,20 @@ private fun Item(ui: MarketUi, page: MarketPage.Item, actions: MarketActions) {
         }
     }
     val quotes = ui.quotes[page.id].orEmpty()
-    ui.hubs.forEach { hub -> HubCard(hub, quotes[hub.key] ?: QuoteState.Loading) }
+    val history = ui.history[page.id].orEmpty()
+    MarketInsights.cheaper(quotes.values.mapNotNull { (it as? QuoteState.Ready)?.quote })?.let { ch ->
+        Text("${ch.hub.label} sells it ${ch.percent}% cheaper than ${ch.other.label}.", style = MaterialTheme.typography.bodyMedium, color = c.text)
+    }
+    ui.hubs.forEach { hub -> HubCard(hub, quotes[hub.key] ?: QuoteState.Loading, history[hub.key], zone) }
     SecondaryButton("Refresh prices", { actions.onRefresh(page.id) }, enabled = quotes.values.none { it is QuoteState.Loading })
 }
 
 @Composable
-private fun HubCard(hub: MarketHub, state: QuoteState) {
+private fun HubCard(hub: MarketHub, state: QuoteState, history: HistoryState?, zone: ZoneId) {
     val c = Echelon.colors
-    SectionHeader(hub.label)
+    val quote = (state as? QuoteState.Ready)?.quote
+    val summary = (history as? HistoryState.Ready)?.summary
+    SectionHeader(hub.label, trailing = quote?.let { "Read ${readAt(it.at, zone)}" })
     when (state) {
         QuoteState.Loading -> SkeletonRows(rows = 3, label = "Reading ${hub.label}…")
         is QuoteState.Failed -> ErrorState("Not loaded", state.note, tone = Tone.Warn)
@@ -190,4 +210,61 @@ private fun HubCard(hub: MarketHub, state: QuoteState) {
             KeyValueRow("Orders", "${q.sellOrders} sell · ${q.buyOrders} buy", numeric = true)
         }
     }
+    if (MarketInsights.thin(quote, summary)) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+        Tag("Thin market", tone = Tone.Warn)
+        Text("Few orders or little trading here: the price may not hold for many units.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+    }
+    when (history) {
+        null -> Unit
+        HistoryState.Loading -> Text("Reading the last 30 days…", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+        HistoryState.Failed -> Text("The last 30 days didn’t load. Refresh prices tries again.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+        is HistoryState.Ready -> History(hub, history.summary)
+    }
 }
+
+/**
+ * The last 30 days in the hub's region: average price and units traded, over a line of daily prices on volume bars.
+ * Each day sits at its place on the calendar, so days without trades show as gaps.
+ */
+@Composable
+private fun History(hub: MarketHub, s: HistorySummary) {
+    val c = Echelon.colors
+    EchelonCard {
+        Text("Last 30 days · ${hub.historyScope}", style = Echelon.type.label, color = c.textMuted)
+        if (s.days.isEmpty()) { Text("Nothing traded in the last 30 days.", style = MaterialTheme.typography.bodySmall, color = c.textMuted); return@EchelonCard }
+        KeyValueRow("Average price", s.average30?.let { isk(it) } ?: "—", numeric = true)
+        KeyValueRow("Units traded", "${format(s.units30.toDouble(), Kind.Count)} (${perDay(s.dailyVolume30)} a day; last 7 days ${perDay(s.dailyVolume7)})", numeric = true)
+        val end = s.end
+        val line = c.accent; val bars = c.surface3
+        val label = "Daily average price from ${isk(s.days.minOf { it.average })} to ${isk(s.days.maxOf { it.average })}"
+        Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = label }) {
+            val step = size.width / CHART_DAYS
+            fun slot(d: HistoryDay, i: Int): Int = end?.let { e -> runCatching { (CHART_DAYS - 1 - ChronoUnit.DAYS.between(LocalDate.parse(d.date), e)).toInt() }.getOrNull() } ?: i
+            val maxVolume = s.days.maxOf { it.volume }.coerceAtLeast(1)
+            val lo = s.days.minOf { it.average }; val hi = s.days.maxOf { it.average }
+            val span = (hi - lo).takeIf { it > 0 } ?: 1.0
+            val pad = 4.dp.toPx()
+            s.days.forEachIndexed { i, d ->
+                val h = size.height * .38f * (d.volume.toFloat() / maxVolume)
+                drawRect(bars, Offset(slot(d, i) * step + step * .15f, size.height - h), Size(step * .7f, h))
+            }
+            val path = Path()
+            s.days.forEachIndexed { i, d ->
+                val x = slot(d, i) * step + step / 2
+                // A flat price draws across the middle of the line's band.
+                val share = if (hi > lo) ((d.average - lo) / span).toFloat() else .5f
+                val y = pad + (size.height * .55f - pad) * (1 - share)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, line, style = Stroke(width = 2.dp.toPx()))
+        }
+    }
+}
+
+private const val CHART_DAYS = 30
+
+/** Units a day: one decimal under ten, so a quiet market doesn't round to nothing. */
+private fun perDay(v: Double): String = if (v < 10) String.format(Locale.ROOT, "%.1f", v) else format(v, Kind.Count)
+
+private val READ_AT = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+private fun readAt(at: Long, zone: ZoneId): String = READ_AT.format(Instant.ofEpochMilli(at).atZone(zone))
