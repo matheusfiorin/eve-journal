@@ -4,7 +4,8 @@ import {OVERLAYS} from './starmap-markup.js';
 import {secColor, secBand, ownerColor, inRange, JUMP_SHIPS, strengths, lightYears} from '../../map.js';
 import {secLight, regionSvg, StarMap} from '../../mapview.js';
 import {secShown} from '../../route.js';
-import {systemRisk, campIntel} from '../../hauling.js';
+import {campIntel} from '../../hauling.js';
+import {overlayValues as valuesOf, valueText as textOf, feedDown as downFeed, legendFacts, listRows, sovOwner as ownerOf, pct, EMPTY_LIVE as EMPTY} from '../../mapoverlay.js';
 import {regionKills, cachedKills} from '../killfeed.js';
 import {S, reduced, mine} from '../state.js';
 import {name, resolveNames} from '../esi.js';
@@ -18,13 +19,12 @@ import {hashQueries, currentView} from '../shell.js';
 
 const FEED_NAMES = {kills:'Kills feed', jumps:'Jumps feed', sov:'Sovereignty feed', fw:'Faction warfare feed', incursions:'Incursions feed', risk:'Kill history', traffic:'Traffic history', industry:'Industry indices'};
 const M = S.map;
-const EMPTY = {kills:{}, jumps:{}, sov:{}, fw:{}, incursions:new Map(), failed:[]};
 const live = () => mapLiveData() || EMPTY;
 const liveFresh = () => mapLiveData() && Date.now() - mapLiveData().at < 600000;
 const media = q => typeof matchMedia === 'function' && matchMedia(q).matches;
 const coarse = () => media('(pointer: coarse)');
 const phone = () => media('(max-width: 720px)');
-const sovOwner = id => { const s = live().sov[id]; return s ? s.alliance_id || s.faction_id : null; };
+const sovOwner = id => ownerOf(live(), id);
 let starMap = null, region = null, gen = 0, listSort = {key:'shipKills', dir:0}, regionLabels = new WeakMap();
 
 // ── State in the address bar and in this browser ──
@@ -47,12 +47,11 @@ function fromUrl(hash, restore = false) {
   return true;
 }
 
-// ── Overlay values, colours and words ──
-// Danger: the chance a T1 industrial carrying 100M ISK dies passing through, from the kill history, traffic and the
-// live zKillboard gate camps of the region on screen (hauling.js prices Haul plan routes the same way).
+// ── Overlay values, colours and words (the numbers come from mapoverlay.js, shared with the Android app) ──
+// Danger reads the live zKillboard gate camps of the region on screen.
 // shortcut: camps are fetched for the shown region only, so New Eden in 3D shows them for regions already looked at.
-const DANGER = {value:1e8, hull:'t1'};
 const camps = new Map(); // region → campIntel of its last hour
+let campsMerged = new Map(); // system → intel, over every region in `camps` (what the last danger pass used)
 function liveCamps(regions) {
   const out = new Map(), combat = S.marketData?.meta?.data?.combat;
   for (const r of regions) {
@@ -62,7 +61,7 @@ function liveCamps(regions) {
     if (c?.kills !== kills) camps.set(r, c = {kills, intel:campIntel(kills, {combat})});
     for (const [id, v] of c.intel) out.set(id, v);
   }
-  return out;
+  return campsMerged = out;
 }
 const campTried = new Map();
 function wantCamps(region) {
@@ -70,7 +69,6 @@ function wantCamps(region) {
   campTried.set(region, Date.now());
   regionKills(region).then(() => { if (M.overlay === 'danger' && currentView() === 'map') paint(); }, () => {});
 }
-const passing = (meta, id) => meta.activity?.[id]?.[2] ?? (meta.traffic?.s?.[id] || 0) / 24;
 // An overlay's value per system, rebuilt only when what it reads changes (live feeds, market snapshot, cost indices, the
 // gate camps in view), not on every paint: that was a pass over all 5,400 systems each time a system was selected.
 let valuesMemo = null;
@@ -82,22 +80,8 @@ function overlayValues(g, overlay) {
   const camp = overlay === 'danger' ? liveCamps(Object.keys(g.regions).map(Number)) : null;
   const key = [tag(g), overlay, tag(L), tag(S.marketData || EMPTY), tag(S.costIndices || EMPTY), camp ? [...camps.values()].map(c => tag(c.kills)).join() : ''].join('|');
   if (valuesMemo?.key === key) return valuesMemo.values;
-  const out = {};
-  if (camp) {
-    const history = meta.risk?.s || {};
-    for (const sys of g.systems.values()) out[sys.id] = systemRisk(sys, {history, traffic:{[sys.id]:passing(meta, sys.id)}, live:camp, ...DANGER}).p;
-  } else {
-    const get = {
-      shipKills:id => L.kills[id]?.ship_kills, podKills:id => L.kills[id]?.pod_kills, npcKills:id => L.kills[id]?.npc_kills, jumps:id => L.jumps[id],
-      kills24:id => meta.risk?.s?.[id]?.[0], kills7:id => meta.risk?.s?.[id]?.[1], jumps24:id => meta.traffic?.s?.[id], belts:(id, sys) => sys.belts,
-      sov:id => L.sov[id] ? 1 : 0, fw:id => L.fw[id] ? (L.fw[id].contested === 'uncontested' ? 0.3 : 0.6 + 0.4 * (L.fw[id].victory_points / (L.fw[id].victory_points_threshold || 1))) : 0,
-      incursion:id => L.incursions.has(id) ? 1 : 0, industry:id => S.costIndices?.get(id)?.manufacturing, stations:() => 0
-    }[overlay] || (() => undefined);
-    for (const sys of g.systems.values()) out[sys.id] = get(sys.id, sys);
-    if (overlay === 'stations') for (const st of g.stations.values()) out[st.system] = (out[st.system] || 0) + 1;
-  }
-  valuesMemo = {key, values:out};
-  return out;
+  valuesMemo = {key, values:valuesOf(g, overlay, {live:L, meta, costIndices:S.costIndices, camps:camp || new Map()})};
+  return valuesMemo.values;
 }
 // Systems grouped by region, and each system's stations, worked out once per graph.
 const grouped = new WeakMap();
@@ -117,17 +101,7 @@ function scopeIds(g) {
   if (!gr.ids.has(M.region)) gr.ids.set(M.region, regionSystems(g, M.region).map(s => s.id));
   return gr.ids.get(M.region);
 }
-const pct = p => `${p < 0.001 ? '<0.1' : (p * 100).toFixed(p < 0.1 ? 1 : 0)}%`;
-function valueText(overlay, id, v) {
-  const L = live();
-  if (overlay === 'sov') return sovOwner(id) ? name(sovOwner(id)) : '';
-  if (overlay === 'fw') { const f = L.fw[id]; return f ? `${name(f.occupier_faction_id)} · ${f.contested === 'uncontested' ? 'uncontested' : `${f.contested} ${Math.round(100 * f.victory_points / (f.victory_points_threshold || 1))}%`}` : ''; }
-  if (overlay === 'incursion') return L.incursions.get(id)?.state || '';
-  if (overlay === 'industry') return Number.isFinite(v) ? `${(v * 100).toFixed(2)}%` : '';
-  if (overlay === 'kills24' || overlay === 'kills7' || overlay === 'jumps24') return Number.isFinite(v) ? `~${Math.round(v).toLocaleString()}` : '';
-  if (overlay === 'danger') return Number.isFinite(v) ? `${pct(v)} per pass${camps.size && [...camps.values()].some(c => c.intel.get(id)?.gateKills) ? ' · live gate camp' : ''}` : '';
-  return Number.isFinite(v) ? v.toLocaleString() : '';
-}
+const valueText = (overlay, id, v) => textOf(overlay, id, v, {live:live(), name, camps:campsMerged});
 const colorOf = overlay => overlay === 'sov' ? id => ownerColor(sovOwner(id) || 0) : () => OVERLAYS[overlay].color || '#C3B9FF';
 const rgba = (hex, a) => `rgba(${hex.match(/\w\w/g).map(h => parseInt(h, 16)).join(',')},${(Math.round(a * 10) / 10).toFixed(1)})`;
 function mapColor(g, overlay, k) {
@@ -135,14 +109,7 @@ function mapColor(g, overlay, k) {
   const c = colorOf(overlay);
   return id => { const v = k(id); return v ? rgba(c(id), 0.35 + 0.65 * v) : 'rgba(139,155,176,0.35)'; };
 }
-function feedDown(overlay) {
-  const feed = OVERLAYS[overlay].feed, meta = S.marketData?.meta?.data || {};
-  if (!feed) return '';
-  if (feed === 'risk') return meta.risk?.s ? '' : FEED_NAMES.risk;
-  if (feed === 'industry') return S.costIndices ? '' : FEED_NAMES.industry;
-  if (feed === 'traffic') return meta.traffic?.s ? '' : FEED_NAMES.traffic;
-  return live().failed?.includes(feed) ? FEED_NAMES[feed] : '';
-}
+const feedDown = overlay => FEED_NAMES[downFeed(OVERLAYS[overlay].feed, {live:live(), meta:S.marketData?.meta?.data || {}, costIndices:S.costIndices})] || '';
 
 // ── One frame of map state: everything a draw needs, computed once. ──
 // The halo strengths are cached too: the same values over the same scope give the same function.
@@ -163,31 +130,27 @@ function systemLabel(f, s) {
     f.rangeIds.has(s.id) ? 'in jump range' : '', s.id === M.selected ? 'selected' : ''].filter(Boolean).join(', ');
 }
 function legendHtml(f) {
-  const {g, overlay} = f;
+  const {overlay} = f, facts = legendFacts(overlay, f.scope, f.values, {live:live(), camps:campsMerged});
   let html;
   if (overlay === 'security') {
     const band = (label, values) => `<span class="band">${values.map(v => `<i class="swatch" style="--c:${secColor(v)}"></i>`).join('')}<b>${label}</b></span>`;
     html = `<span class="legend-title">Security</span>${band('High 0.5+', [1, 0.8, 0.5])}${band('Low 0.1–0.4', [0.4, 0.3, 0.1])}${band('Null', [-0.5])}`;
   } else if (overlay === 'sov') {
-    const owners = new Map();
-    for (const id of f.scope) { const o = sovOwner(id); if (o) owners.set(o, (owners.get(o) || 0) + 1); }
-    const top = [...owners].sort((a, b) => b[1] - a[1]).slice(0, 4);
-    html = `<span class="legend-title">Sovereignty</span>${top.map(([o]) => `<span class="band"><i class="swatch" style="--c:${ownerColor(o)}"></i><b>${esc(name(o))}</b></span>`).join('')}${owners.size > 4 ? `<span>+${owners.size - 4} more</span>` : ''}`;
+    html = `<span class="legend-title">Sovereignty</span>${facts.owners.map(([o]) => `<span class="band"><i class="swatch" style="--c:${ownerColor(o)}"></i><b>${esc(name(o))}</b></span>`).join('')}${facts.ownerCount > 4 ? `<span>+${facts.ownerCount - 4} more</span>` : ''}`;
   } else if (overlay === 'incursion') {
     html = `<span class="legend-title">Incursions</span><span class="band"><i class="swatch" style="--c:${OVERLAYS.incursion.color}"></i><b>Infested system</b></span>`;
   } else if (overlay === 'fw') {
     html = `<span class="legend-title">Faction warfare</span><span>uncontested</span><i class="swatch big" style="--c:${OVERLAYS.fw.color}"></i><span>close to flipping</span>`;
   } else {
-    const max = Math.max(0, ...Object.values(f.scoped).filter(Number.isFinite));
-    html = `<span class="legend-title">${esc(OVERLAYS[overlay].label)}</span><span class="num">0</span><i class="swatch big" style="--c:${OVERLAYS[overlay].color}"></i><span class="num">max ${esc(valueText(overlay, 0, max) || '0')}</span><small class="scale-note">halo size on a √ scale</small>`;
+    html = `<span class="legend-title">${esc(OVERLAYS[overlay].label)}</span><span class="num">0</span><i class="swatch big" style="--c:${OVERLAYS[overlay].color}"></i><span class="num">max ${esc(valueText(overlay, 0, facts.max) || '0')}</span><small class="scale-note">halo size on a √ scale</small>`;
   }
   if (overlay === 'danger') {
-    const region = M.view === 'universe' ? null : M.region, campCount = f.scope.filter(id => [...camps.values()].some(c => c.intel.get(id)?.gateKills)).length;
-    html += `<small class="scale-note">T1 industrial with 100M ISK · ${region && !cachedKills(region) ? 'loading live gate camps…' : campCount ? `${plural(campCount, 'live gate camp')}` : 'no live gate camps'}</small>`;
+    const region = M.view === 'universe' ? null : M.region;
+    html += `<small class="scale-note">T1 industrial with 100M ISK · ${region && !cachedKills(region) ? 'loading live gate camps…' : facts.campCount ? `${plural(facts.campCount, 'live gate camp')}` : 'no live gate camps'}</small>`;
   }
   const down = feedDown(overlay);
   if (down) html += `<span class="feed-bad">${esc(down)} unavailable</span>`;
-  else if (overlay !== 'security' && !f.scope.some(id => f.values[id] > 0)) html += `<span class="empty-note">No ${esc(OVERLAYS[overlay].label.replace(/ \(.*\)/, '').toLowerCase())} in ${M.view === 'universe' ? 'New Eden' : esc(regionName(M.region))} right now</span>`;
+  else if (facts.empty) html += `<span class="empty-note">No ${esc(OVERLAYS[overlay].label.replace(/ \(.*\)/, '').toLowerCase())} in ${M.view === 'universe' ? 'New Eden' : esc(regionName(M.region))} right now</span>`;
   if (M.jump && M.selected) html += `<span class="range-note">${f.range.length ? plural(f.range.length, 'system') : 'No low-sec or null-sec systems'} within ${JUMP_SHIPS[M.jump].ly} ly (${esc(JUMP_SHIPS[M.jump].name)})</span>`;
   return html;
 }
@@ -348,18 +311,10 @@ function draw3d(f, wrap) {
 }
 
 // ── List view: every system in the region as a sortable table. ──
-const SERVICES = [[1, 'Factory'], [2, 'Lab'], [4, 'Market']];
 const COLUMNS = [['name', 'System'], ['sec', 'Security'], ['shipKills', 'Kills 1 h'], ['kills24', 'Kills ~24 h'], ['kills7', 'Kills ~7 d'], ['jumps', 'Jumps 1 h'], ['belts', 'Belts'], ['stations', 'NPC stations'], ['industry', 'Build index'], ['special', 'Incursion / FW']];
 function drawList(f, wrap) {
-  const {g} = f, L = live(), meta = S.marketData?.meta?.data || {};
   starMap?.destroy?.(); starMap = null; region?.detach(); region = null; delete wrap.dataset.framed;
-  const stations = groups(g).stations;
-  const rows = regionSystems(g, M.region).map(s => {
-    const st = stations.get(s.id) || [], fw = L.fw[s.id], inc = L.incursions.get(s.id);
-    return {id:s.id, name:s.name, sec:s.sec, shipKills:L.kills[s.id]?.ship_kills ?? 0, kills24:meta.risk?.s?.[s.id]?.[0], kills7:meta.risk?.s?.[s.id]?.[1], jumps:L.jumps[s.id] ?? 0, belts:s.belts || 0, stations:st.length,
-      services:SERVICES.filter(([bit]) => st.some(x => x.flags & bit)).map(([, l]) => l).join(', '), industry:S.costIndices?.get(s.id)?.manufacturing,
-      special:[inc ? `Incursion (${inc.state})` : '', fw ? `FW ${fw.contested === 'uncontested' ? 'uncontested' : `${Math.round(100 * fw.victory_points / (fw.victory_points_threshold || 1))}%`}` : ''].filter(Boolean).join(' · ')};
-  });
+  const rows = listRows(f.g, M.region, {live:live(), meta:S.marketData?.meta?.data || {}, costIndices:S.costIndices});
   const sorted = sortRows(rows, listSort.key, listSort.dir);
   const dir = listSort.eff = listSort.dir || (typeof rows.find(r => r[listSort.key] != null)?.[listSort.key] === 'number' ? -1 : 1);
   const cell = (r, key) => key === 'name' ? `<th scope="row"><button type="button" class="link-btn" data-system="${r.id}">${esc(r.name)}</button></th>`

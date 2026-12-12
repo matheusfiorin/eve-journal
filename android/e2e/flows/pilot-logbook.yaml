@@ -1,0 +1,82 @@
+appId: com.echelon.eve.e2e
+name: Pilot logbook lists a loss, adds it to the journal with a note, and syncs the entry
+tags: [pilot]
+# The Logbook pulls the journal when it opens (GET /api/journal?since=0&prefs=1) and pushes a saved entry 1.5 s later
+# (POST /api/journal, core/logbook/LogbookSync.kt). The fake backend's journal starts empty on every attempt.
+# server-log: GET /api/journal 200 pilot=2124810474
+# server-log: POST /api/journal 200 pilot=2124810474
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/logbook
+# No entries yet, and Fiofka's one loss (session.json killmails 9100002), named through universe/names: a Heron in
+# Jita, one attacker, final blow by E2E Opponents. The count line names the loss only once the losses are read.
+- extendedWaitUntil:
+    visible: "0 entries and 1 loss · private, synced"
+    timeout: 30000
+# The pull on opening answered: the sync line reads "Synced at <time>." with nothing waiting and no error.
+- extendedWaitUntil:
+    visible: "Synced at [^.]*\\."
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Lost a Heron in Jita"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "1 attacker · final blow by E2E Opponents"
+# Add to journal opens the editor filled from the loss (core/logbook/Logbook.kt LossEntry): its title, and notes with
+# the zKillboard link, ending on a question with the cursor after it, so a note typed now answers it.
+- tapOn: "Add to journal"
+- extendedWaitUntil:
+    visible: "Lost a Heron in Jita to 1 attacker \\(final blow: E2E Opponents\\)\\.\\s+https://zkillboard\\.com/kill/9100002/\\s+What happened, and what would I do differently\\?"
+    timeout: 20000
+- assertVisible: "Lost a Heron in Jita"
+- inputText: " Bait then warp out"
+- scrollUntilVisible:
+    element: "Save entry"
+    direction: DOWN
+    timeout: 20000
+- tapOn:
+    text: "Save entry"
+    retryTapIfNoChange: false
+# The saved entry opens in the editor's place: the loss's title, the day of the loss, Fiofka and Lesson learned.
+- extendedWaitUntil:
+    visible: "Delete"
+    timeout: 20000
+- assertVisible: "Lost a Heron in Jita"
+- assertVisible: "[0-9]{4}-[0-9]{2}-[0-9]{2} · Fiofka"
+- assertVisible: "Lesson learned"
+- assertVisible: "Lost a Heron in Jita to 1 attacker \\(final blow: E2E Opponents\\)\\.\\s+https://zkillboard\\.com/kill/9100002/\\s+What happened, and what would I do differently\\? ?Bait then warp out"
+# Back lands on the list: the entry beside the loss, its line the notes from the loss plus the typed note. The bar's
+# Back button, not the system back, which a keyboard still up would take for itself.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "1 entry and 1 loss · private, synced"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Fiofka · Lesson learned · Lost a Heron in Jita to 1 attacker \\(final blow: E2E Opponents\\)\\. https://zkillboard\\.com/kill/9100002/ What happened, and what would I do differently\\? ?Bait then warp out"
+    direction: DOWN
+    timeout: 20000
+# A cold start: the entry is still on the phone, and the first sync of this run ends with nothing waiting, so the
+# entry reached the backend (the POST above) and the backend applied it (a refused or conflicting change would stay
+# waiting or come back as a conflict copy).
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/logbook
+- extendedWaitUntil:
+    visible: "1 entry and 1 loss · private, synced"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Synced at [^.]*\\."
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Fiofka · Lesson learned · Lost a Heron in Jita.*Bait then warp out"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: pilot-logbook

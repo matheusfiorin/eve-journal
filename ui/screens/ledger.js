@@ -20,7 +20,7 @@ export const markup = {ledger:`<div class="toolbar" role="toolbar" aria-label="L
  <div id="ledger-content"></div>`};
 
 let kind = 'all', rows = [], marketAsked = false;
-const oreNames = () => new Map((S.marketData?.meta?.data?.ores || []).flatMap(o => Object.keys(o.grades).map(id => [Number(id), o])));
+const oreNames = () => { const d = S.marketData?.meta?.data; return new Map([...(d?.ores || []), ...(d?.ice || []), ...(d?.gas || [])].flatMap(o => Object.keys(o.grades).map(id => [Number(id), o]))); };
 // Every money line as {date, kind, what, sub, amount, src}: the drawer reads src for the full record.
 function collect(p) {
   const ops = opsOf(p), out = [], tx = ops.transactions?.value;

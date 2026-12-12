@@ -1,0 +1,10 @@
+appId: com.echelon.eve.e2e
+---
+# Opens the screen at ${ROUTE} ("Destination/key[/arg]", e.g. "Pilot/mail") the way a notification or a widget does:
+# a cold start of MainActivity with its com.echelon.eve.OPEN extra (MainActivity.EXTRA_OPEN, resolved by nav/Routes.kt).
+# Routes are kept stable on purpose (src/test/resources/routes-v1.txt, RouteCompatTest), so the flows reach a screen the
+# same way whatever the hubs and tabs look like. The app keeps its session and pilot (no clearState): sign in first.
+- launchApp:
+    stopApp: true
+    arguments:
+      com.echelon.eve.OPEN: ${ROUTE}

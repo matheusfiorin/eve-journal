@@ -1,0 +1,20 @@
+[
+ {
+  "id": "e2e-1",
+  "signature_type": "wormhole",
+  "out_system_id": 30002086,
+  "out_system_name": "Turnur",
+  "out_signature": "ABC-123",
+  "in_system_id": 30003504,
+  "in_system_name": "Niarja",
+  "in_system_class": "hs",
+  "in_region_id": 10000043,
+  "in_region_name": "Domain",
+  "in_signature": "XYZ-123",
+  "max_ship_size": "large",
+  "remaining_hours": 14,
+  "wh_type": "Q063",
+  "expires_at": "{now+14h}",
+  "created_at": "{now-2h}"
+ }
+]

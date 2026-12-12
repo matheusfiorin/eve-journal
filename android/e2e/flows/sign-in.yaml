@@ -1,0 +1,18 @@
+appId: com.echelon.eve.e2e
+name: Sign in Fiofka through the Custom Tab
+tags: [auth]
+# The runner checks the fake backend saw the real sign-in for this pilot, in this order (FR-005).
+# server-log: GET /auth/start 302 pilot=2124810474
+# server-log: POST /api/mobile/redeem 200 pilot=2124810474
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+# The pilot badge says who the phone flies as; its menu shows the sign-in state.
+- tapOn: "This phone flies as Fiofka"
+- extendedWaitUntil:
+    visible: "Connected on this phone"
+    timeout: 15000
+- takeScreenshot: connected

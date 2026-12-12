@@ -28,7 +28,6 @@ import kotlin.math.sin
 // Live-state micro-animations: the only things that move without being touched, and only while what they mark is live.
 //  - heartbeat: the sync beacon's lub-dub while a sync runs (two quick halos, a rest), then a settle ring when it ends.
 //  - breath: a slow sine for glows that "breathe" (a timer ring nearing a warning breathes faster as the end closes).
-//  - dangerShimmer: a red sheen crossing a reinforced or failing row every few seconds.
 // The online pulse is Modifier.pulse (Celebration.kt). Each runs on one infinite transition and draws with plain shapes
 // or a brush cached per size; reduced motion and screenshots hold a still frame that still reads as live.
 
@@ -65,31 +64,6 @@ fun rememberBreath(active: Boolean, periodMillis: Int = 1600): State<Float> {
 
 /** The breath's level at [phase] (0–1) for [speed] whole breaths a cycle; a negative phase (still) is the midpoint. */
 fun breathAt(phase: Float, speed: Int = 1): Float = if (phase < 0f) .5f else .5f + .5f * sin(phase * 2f * PI.toFloat() * speed - PI.toFloat() / 2)
-
-/**
- * A sheen in [color] that crosses the element on a diagonal every [periodMillis] while [active]: a reinforced tower,
- * a structure going dark. The band's brush is built once per size; each frame only translates it. Reduced motion and
- * screenshots draw a still edge glow instead.
- */
-fun Modifier.dangerShimmer(active: Boolean, color: Color, periodMillis: Int = 2600): Modifier = composed {
-    if (!active) return@composed this
-    val moving = !LocalReduceMotion.current && !LocalInspectionMode.current
-    val t: State<Float> = if (moving) rememberInfiniteTransition(label = "danger").animateFloat(0f, 1f, infiniteRepeatable(tween(periodMillis, easing = LinearEasing), RepeatMode.Restart), label = "sheen")
-    else remember { mutableFloatStateOf(-1f) }
-    drawWithCache {
-        val band = size.width * .35f
-        val brush = Brush.linearGradient(listOf(Color.Transparent, color.copy(alpha = .16f), Color.Transparent), start = Offset(0f, 0f), end = Offset(band, size.height * .5f))
-        val edge = color.copy(alpha = .35f)
-        onDrawWithContent {
-            drawContent()
-            val p = t.value
-            if (p < 0f) { drawRect(edge, size = size.copy(width = 3f * density)); return@onDrawWithContent }
-            // The sheen crosses in the first 45 % of the period and rests for the rest.
-            val q = p / .45f
-            if (q <= 1f) translate(left = -band + (size.width + band) * q) { drawRect(brush, size = size.copy(width = band)) }
-        }
-    }
-}
 
 /** A thin ring that widens and fades once, for "it settled" moments (a sync finishing). Use with [rememberOneShot]. */
 internal fun androidx.compose.ui.graphics.drawscope.DrawScope.settleRing(p: Float, color: Color) {

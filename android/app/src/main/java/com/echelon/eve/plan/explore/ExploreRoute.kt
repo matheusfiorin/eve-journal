@@ -52,11 +52,11 @@ suspend fun AppContainer.exploreRank(pilot: Pilot, s: ExploreSettings, now: Long
 }
 
 /** EVE-Scout's public signatures (Thera and Turnur connections), cached for five minutes like the web. */
-private object EveScout {
+internal object EveScout {
     private var cached: Pair<Long, String>? = null
     suspend fun signatures(c: AppContainer): String {
         cached?.takeIf { System.currentTimeMillis() - it.first < 300_000 }?.let { return it.second }
-        val text = c.http.newCall(Request.Builder().url("https://api.eve-scout.com/v2/public/signatures").header("Accept", "application/json").build()).await().use { r ->
+        val text = c.http.newCall(Request.Builder().url("${com.echelon.eve.BuildConfig.EVESCOUT_BASE}/v2/public/signatures").header("Accept", "application/json").build()).await().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("EVE-Scout answered ${r.code}")
             r.body.string()
         }

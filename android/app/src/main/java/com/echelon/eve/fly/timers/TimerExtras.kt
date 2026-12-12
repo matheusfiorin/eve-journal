@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -75,7 +76,7 @@ fun WarnChips(length: Long, selected: List<Long>, onChange: (List<Long>) -> Unit
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Text(if (selected.isEmpty()) "No warning before the end" else "Warn me " + selected.sortedDescending().joinToString(" and ") { spoken(it) } + " before the end", style = MaterialTheme.typography.titleSmall, color = c.text)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            options.forEach { w -> ChoiceChip(warnChip(w), selected = w in selected, onClick = { onChange(if (w in selected) selected - w else (selected + w).sortedDescending()) }) }
+            options.forEach { w -> ChoiceChip(warnChip(w), selected = w in selected, onClick = { onChange(if (w in selected) selected - w else (selected + w).sortedDescending()) }, role = Role.Checkbox) }
         }
     }
 }

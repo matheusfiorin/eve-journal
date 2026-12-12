@@ -5,14 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -24,11 +18,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.ui.EchelonIcons
 import com.echelon.eve.ui.components.ChoiceChip
 import com.echelon.eve.ui.components.EchelonCard
+import com.echelon.eve.ui.components.EchelonPage
 import com.echelon.eve.ui.components.EmptyState
 import com.echelon.eve.ui.components.ErrorState
 import com.echelon.eve.ui.components.Hairline
@@ -52,6 +48,7 @@ import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.plural
 import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
 import java.time.Instant
 
@@ -69,11 +66,10 @@ data class CorpNames(
 internal fun iso(s: String?): Long? = s?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 private fun pct(x: Double?) = x?.let { "${Math.round(it * 1000) / 10.0}%" } ?: "—"
 
+/** A Corp screen's frame: an [EchelonPage] whose blocks sit [Layout.blockGap] apart, until each screen is built from PageSections. */
 @Composable
-fun CorpPage(modifier: Modifier = Modifier, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(Spacing.gutter).navigationBarsPadding(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.lg)) { content(); Spacer(Modifier.size(Spacing.lg)) }
-}
+fun CorpPage(modifier: Modifier = Modifier, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) =
+    EchelonPage(modifier, scroll, gap = Layout.blockGap, content = content)
 
 /**
  * The frame every Corp section shares: loading, "no corporation data yet", the backend's error, then the section's own
@@ -118,21 +114,22 @@ fun sectionProblem(e: String): String = when {
 fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry: () -> Unit, modifier: Modifier = Modifier, scroll: Boolean = true, focus: Long? = null) = CorpPage(modifier, scroll) {
     CorpSection(load, now, { it.starbases }, onRetry, "The corporation has no starbases.") { _, list ->
         val c = Echelon.colors
-        val low = list.count { it.state == "online" && (it.fuelHoursLeft ?: Double.MAX_VALUE) < 24 }
+        // State and colour come from the shared health (CorpFuel.kt), the same the overview, its rings and the alerts use.
+        val low = list.count { it.health() == Health.Low }
         PrimaryPanel {
             StatRow {
                 StatTile("Towers", list.size.toDouble(), Modifier.weight(1f))
                 StatTile("Online", list.count { it.state == "online" }.toDouble(), Modifier.weight(1f))
-                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under a day", tone = if (low > 0) Tone.Danger else Tone.Ok)
+                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under a day", tone = if (low > 0) Health.Low.tone() else Tone.Ok)
             }
             Text("Fuel and strontium hours use EVE University’s burn rates by tower size: a faction tower burns a little less, so its warning comes early, never late.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         }
-        list.sortedWith(compareBy({ it.state != "reinforced" }, { it.fuelHoursLeft ?: Double.MAX_VALUE })).forEach { t ->
+        list.sortedWith(compareBy({ !it.isReinforced() }, { it.fuelHoursLeft ?: Double.MAX_VALUE })).forEach { t ->
             val left = t.fuelHoursLeft
-            val tone = when { t.state == "reinforced" -> Tone.Danger; left != null && left < 24 -> Tone.Danger; left != null && left < 72 -> Tone.Warn; else -> Tone.Neutral }
-            EchelonCard(Modifier.deepLinkFocus(t.id == focus), tone = tone) {
+            val health = t.health()
+            EchelonCard(Modifier.deepLinkFocus(t.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(t.isReinforced()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(t.type, size = 40.dp, contentDescription = names.type(t.type))
+                    TypeIcon(t.type, size = 40.dp, contentDescription = names.type(t.type), name = names.types[t.type])
                     Column(Modifier.weight(1f)) {
                         Text(names.type(t.type), style = MaterialTheme.typography.titleSmall, color = c.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -140,10 +137,10 @@ fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRet
                             Text(names.system(t.system), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                         }
                     }
-                    Tag(stateWord(t.state), tone = if (t.state == "online") Tone.Ok else if (t.state == "reinforced") Tone.Danger else Tone.Warn)
+                    Tag(stateWord(t.state), tone = if (t.isReinforced()) Health.Reinforced.tone() else if (t.state == "online") Tone.Ok else Tone.Warn)
                 }
                 if (left != null) {
-                    LiquidGauge((left / Thresholds.TOWER_GAUGE_HOURS).toFloat(), when (tone) { Tone.Danger -> c.danger; Tone.Warn -> c.warn; else -> c.ok }, Modifier.padding(top = Spacing.sm), mark = (Thresholds.TOWER_HOURS / Thresholds.TOWER_GAUGE_HOURS).toFloat())
+                    LiquidGauge((left / Thresholds.TOWER_GAUGE_HOURS).toFloat(), health.color(), Modifier.padding(top = Spacing.sm), mark = (Thresholds.TOWER_HOURS / Thresholds.TOWER_GAUGE_HOURS).toFloat())
                     KeyValueRow("Fuel left", if (t.state == "online") duration(left * 3600) else "${duration(left * 3600)} (not burning)")
                 } else KeyValueRow("Fuel", "Not read")
                 KeyValueRow("Fuel blocks", "%,d".format(t.fuelBlocks))
@@ -155,7 +152,8 @@ fun StarbasesScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRet
     }
 }
 
-private fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "Online"; "offline" -> "Offline"; "onlining" -> "Onlining"; "reinforced" -> "Reinforced"; "unanchored" -> "Unanchored"
+/** A tower or structure state in words, the label it shows on every Corp screen. */
+internal fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "Online"; "offline" -> "Offline"; "onlining" -> "Onlining"; "reinforced" -> "Reinforced"; "unanchored" -> "Unanchored"
     "shield_vulnerable" -> "Vulnerable"; "armor_reinforce" -> "Armor reinforced"; "hull_reinforce" -> "Hull reinforced"; "armor_vulnerable" -> "Armor vulnerable"; "hull_vulnerable" -> "Hull vulnerable"
     "low_power" -> "Low power"; "abandoned" -> "Abandoned"; "anchoring" -> "Anchoring"; "deploy_vulnerable" -> "Deploying"; "fitting_invulnerable" -> "Fitting"; "onlining_vulnerable" -> "Onlining"
     else -> s.replace('_', ' ').replaceFirstChar { it.uppercase() } }
@@ -165,22 +163,23 @@ private fun stateWord(s: String?) = when (s) { null -> "Unknown"; "online" -> "O
 fun StructuresScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry: () -> Unit, modifier: Modifier = Modifier, scroll: Boolean = true, focus: Long? = null) = CorpPage(modifier, scroll) {
     CorpSection(load, now, { it.structures }, onRetry, "The corporation has no Upwell structures.") { _, list ->
         val c = Echelon.colors
-        val low = list.count { (it.fuelDaysLeft ?: Double.MAX_VALUE) < 3 }
-        val attacked = list.count { it.state == "armor_reinforce" || it.state == "hull_reinforce" }
+        // Shared health (CorpFuel.kt): low includes low power, reinforced includes the armor and hull vulnerable windows.
+        val low = list.count { it.health() == Health.Low }
+        val attacked = list.count { it.isReinforced() }
         PrimaryPanel {
             StatRow {
                 StatTile("Structures", list.size.toDouble(), Modifier.weight(1f))
-                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under 3 days", tone = if (low > 0) Tone.Warn else Tone.Ok)
-                StatTile("Reinforced", attacked.toDouble(), Modifier.weight(1f), tone = if (attacked > 0) Tone.Danger else Tone.Ok)
+                StatTile("Low fuel", low.toDouble(), Modifier.weight(1f), note = "under 3 days", tone = if (low > 0) Health.Low.tone() else Tone.Ok)
+                StatTile("Reinforced", attacked.toDouble(), Modifier.weight(1f), tone = if (attacked > 0) Health.Reinforced.tone() else Tone.Ok)
             }
         }
-        list.sortedWith(compareBy({ !(it.state == "armor_reinforce" || it.state == "hull_reinforce") }, { it.fuelDaysLeft ?: Double.MAX_VALUE })).forEach { s ->
+        list.sortedWith(compareBy({ !it.isReinforced() }, { it.fuelDaysLeft ?: Double.MAX_VALUE })).forEach { s ->
             val days = s.fuelDaysLeft
-            val reinforced = s.state == "armor_reinforce" || s.state == "hull_reinforce"
-            val tone = when { reinforced -> Tone.Danger; days != null && days < 3 -> Tone.Warn; else -> Tone.Neutral }
-            EchelonCard(Modifier.deepLinkFocus(s.id == focus), tone = tone) {
+            val reinforced = s.isReinforced()
+            val health = s.health()
+            EchelonCard(Modifier.deepLinkFocus(s.id == focus), tone = health.cardTone()) {
                 Row(Modifier.reinforcedPulse(reinforced), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(s.type, size = 40.dp, contentDescription = names.type(s.type))
+                    TypeIcon(s.type, size = 40.dp, contentDescription = names.type(s.type), name = names.types[s.type])
                     Column(Modifier.weight(1f)) {
                         Text(s.name ?: names.type(s.type), style = MaterialTheme.typography.titleSmall, color = c.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -188,9 +187,9 @@ fun StructuresScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRe
                             Text("${names.system(s.system)} · ${names.type(s.type)}", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                         }
                     }
-                    Tag(stateWord(s.state), tone = if (reinforced) Tone.Danger else if (s.state == "shield_vulnerable") Tone.Ok else Tone.Warn)
+                    Tag(stateWord(s.state), tone = if (reinforced) Health.Reinforced.tone() else if (s.state == "shield_vulnerable") Tone.Ok else Tone.Warn)
                 }
-                if (days != null) LiquidGauge((days / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat(), when (tone) { Tone.Danger -> c.danger; Tone.Warn -> c.warn; else -> c.ok }, Modifier.padding(top = Spacing.xs), mark = (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
+                if (days != null) LiquidGauge((days / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat(), health.color(), Modifier.padding(top = Spacing.xs), mark = (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
                 KeyValueRow("Fuel", days?.let { if (it <= 0) "Out of fuel" else "${duration(it * 86400)} left" } ?: "No fuel (low power or never fuelled)")
                 iso(s.stateTimerEnd)?.let { KeyValueRow("State timer ends", if (it > now) "in ${duration((it - now) / 1000.0)}" else "passed") }
                 s.reinforceHour?.let { KeyValueRow("Reinforce hour", "%02d:00 EVE".format(it)) }
@@ -269,7 +268,7 @@ fun CorpJobsScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetr
             val type = j.productTypeId ?: j.blueprintTypeId
             EchelonCard(tone = if (s.ready) Tone.Ok else Tone.Neutral) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    TypeIcon(type, size = 40.dp, contentDescription = names.type(type))
+                    TypeIcon(type, size = 40.dp, contentDescription = names.type(type), name = names.types[type])
                     Column(Modifier.weight(1f)) {
                         Text(names.type(type), style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
                         Text("${ACTIVITIES[j.activityId] ?: "Industry"} · ${plural(j.runs, "run")}${j.installerId?.let { id -> " · ${members[id] ?: "a member"}" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1)
@@ -294,7 +293,7 @@ fun CustomsScreen(load: Load<CorpSnapshot>, names: CorpNames, now: Long, onRetry
                 ListRow(names.system(o.systemId),
                     supporting = "Tax: corp ${pct(o.taxCorp)} · alliance ${pct(o.taxAlliance)} · good ${pct(o.taxGood)} · neutral ${pct(o.taxNeutral)} · bad ${pct(o.taxBad)}",
                     meta = if (o.exitStart != null && o.exitEnd != null) "Reinforcement exits %02d:00–%02d:00 EVE".format(o.exitStart, o.exitEnd) else null,
-                    leading = { names.sec(o.systemId)?.let { SecurityBadge(it) } })
+                    leading = { names.sec(o.systemId)?.let { SecurityBadge(it) } }, supportingLines = 2)
             }
         }
         Text("Tax rates as EVE reports them: the share of the export or import cost the office keeps.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
@@ -319,8 +318,8 @@ fun AssetsScreen(
     val c = Echelon.colors
     var tab by rememberSaveable { mutableStateOf("mine") }
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Pilot.entries.forEach { p -> ChoiceChip(p.displayName, selected = tab == "mine" && whose == p, onClick = { tab = "mine"; onWhose(p) }) }
-        ChoiceChip("Corporation", selected = tab == "corp", onClick = { tab = "corp" })
+        Pilot.entries.forEach { p -> ChoiceChip(p.displayName, selected = tab == "mine" && whose == p, onClick = { tab = "mine"; onWhose(p) }, role = Role.Tab) }
+        ChoiceChip("Corporation", selected = tab == "corp", onClick = { tab = "corp" }, role = Role.Tab)
     }
     if (tab == "corp") CorpSection(corp, now, { it.assets }, onRetry, "The corporation holds no assets.") { _, a ->
         val list = valuePlaces(a.places.map { it.id to ((placeNames[it.id] ?: names.systems[it.id]?.first ?: "Location ${it.id}") to "place") },

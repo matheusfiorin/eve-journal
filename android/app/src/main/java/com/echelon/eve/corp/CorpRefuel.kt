@@ -62,14 +62,14 @@ fun RefuelScreen(
     CorpFrame(load, onRetry) { snap ->
         val c = Echelon.colors
         if (snap.starbases.value == null && snap.structures.value == null) {
-            EmptyState(roleNotes(snap).firstOrNull { it.section == "Starbases" || it.section == "Structures" }?.let { "${it.section} ${it.text}" } ?: "Towers and structures are read on the next corporation sync, about once an hour.", title = "Nothing to plan yet", icon = EchelonIcons.Gauge)
+            EmptyState(roleNotes(snap).firstOrNull { "Starbases" in it.sections || "Structures" in it.sections }?.let { "${it.section} ${it.text}" } ?: "Towers and structures are read on the next corporation sync, about once an hour.", title = "Nothing to plan yet", icon = EchelonIcons.Gauge)
             return@CorpFrame
         }
         val haptics = rememberHaptics()
         val plan = refuelPlan(snap, days, names::typeOrNull, structureBlock)
 
         PrimaryPanel {
-            Text("REFUEL PLANNER", style = Echelon.type.overline, color = c.accentStrong)
+            Text("Refuel planner", style = Echelon.type.overline, color = c.accentStrong)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text("Run for", style = MaterialTheme.typography.bodyMedium, color = c.textMuted, modifier = Modifier.padding(bottom = 3.dp))
                 AnimatedNumber(days.toDouble(), from = days.toDouble(), style = Echelon.type.numLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(30f, androidx.compose.ui.unit.TextUnitType.Sp), lineHeight = androidx.compose.ui.unit.TextUnit(34f, androidx.compose.ui.unit.TextUnitType.Sp)), color = c.text)
@@ -85,11 +85,11 @@ fun RefuelScreen(
             Hairline()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 Column {
-                    Text("FUEL BLOCKS TO ADD", style = Echelon.type.overline, color = c.textMuted)
+                    Text("Fuel blocks to add", style = Echelon.type.overline, color = c.textMuted)
                     AnimatedNumber(plan.totalBlocks.toDouble(), from = plan.totalBlocks.toDouble() * .8, style = Echelon.type.numLarge, color = c.text, text = { blocks(Math.round(it)) })
                 }
                 Column {
-                    Text("CARGO", style = Echelon.type.overline, color = c.textMuted)
+                    Text("Cargo", style = Echelon.type.overline, color = c.textMuted)
                     AnimatedNumber(plan.totalVolume, from = plan.totalVolume * .8, style = Echelon.type.numLarge, color = c.text, text = { volume(it) })
                 }
             }
@@ -125,7 +125,7 @@ private fun RefuelRow(l: RefuelLine, names: CorpNames, snap: CorpSnapshot, days:
     val c = Echelon.colors
     val type = if (l.tower) snap.starbases.value.orEmpty().firstOrNull { it.id == l.id }?.type else snap.structures.value.orEmpty().firstOrNull { it.id == l.id }?.type
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-        if (type != null) TypeIcon(type, size = 36.dp, contentDescription = names.type(type))
+        if (type != null) TypeIcon(type, size = 36.dp, contentDescription = names.type(type), name = names.types[type])
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(l.label, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
             Text(when {
