@@ -37,7 +37,9 @@ export const api = ({graph, meta, book}) => ({
    *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
    *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
    *   {read, site, m3, thera:{isk, short, priced, missing}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, safeJumps, lowsec, size, hours}|null,
-   *   routeKnown, gases:[{name, thera:{perUnit, perM3, units}|null, jita:{…}|null}]}. signatures: EVE-Scout's, for the route.
+   *   routeKnown, compressed:{thera, jita, m3, best}|null (the load compressed: needs a Porpoise, Orca or Rorqual; best is
+   *   what the better compressed market pays over the better raw one), gases:[{name, thera:{perUnit, perM3, units}|null, jita,
+   *   theraComp:{perUnit, units}|null, jitaComp}]}. Sites are valued raw. signatures: EVE-Scout's, for the route.
    */
   'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null, signatures = null}) => {
     const g = graph(), m = meta(), b = book();
@@ -84,7 +86,10 @@ export const api = ({graph, meta, book}) => ({
         if (!h.ship) return {...base, needs:h.needs};
         ship = {name:SHIPS[h.ship].name, summary:null, rate:h.rate * 60, hold:h.hold, fromFit:false};
       }
-      const list = wormholeGas({values:mine1.values, rate:ship.rate / 60, hold:ship.hold, volumes});
+      // Raw prices only: a gas ship can't compress (only a Porpoise, Orca or Rorqual's gas compressor can), so compressed
+      // gas is the sell panel's option, not the sites' value.
+      const raw = new Map((m.gas || []).map(o => [o.n, oreValue({...o, comp:undefined, m:[]}, b, {salesTax:me.salesTax, level:me.level})]));
+      const list = wormholeGas({values:raw, rate:ship.rate / 60, hold:ship.hold, volumes});
       const cloud = c => ({name:c.n, units:c.units, m3:c.m3, perM3:c.perM3, perUnit:c.perUnit, how:c.how, at:stationName(c.at), isk:c.isk});
       return {...base, ship, sell:sellGas(list[0]), sites:list.map(({n, clouds, before:{load, ...before}, ...s}) => ({name:n, ...s, before, clouds:clouds.map(cloud)}))};
     };
@@ -99,9 +104,19 @@ export const api = ({graph, meta, book}) => ({
       if (!r.jita.priced) pick = r.thera.priced ? 'thera' : null;
       else if (known) pick = route && (gain > 0 || !r.thera.priced) ? 'jita' : r.thera.priced ? 'thera' : null;
       const price = o => o && {perUnit:o.perUnit, units:o.units};
+      // The same load compressed: what each market pays for it and the hold it takes (ESI's volume, else a tenth).
+      const gasOf = new Map((m.gas || []).map(o => [o.n, o])), c = sellLoad(top.before.load, bids, {compressed:true});
+      // A gas with no compressed type, or no volume on record, keeps its raw m³.
+      const compM3 = top.before.load.reduce((t, [n, m3]) => { const o = gasOf.get(n); return t + (o?.vol > 0 && o.comp ? m3 / o.vol * (m.types?.[o.comp]?.v || o.vol / 10) : m3); }, 0);
+      // Compressed over raw only between markets that take the whole load, so both sides sell the same units.
+      const whole = x => x.priced && !x.short && !x.missing.length, bestOf = s => Math.max(-Infinity, ...[s.thera, s.jita].filter(whole).map(x => x.isk));
+      const best = bestOf(c) - bestOf(r);
+      const compressed = c.thera.priced || c.jita.priced ? {thera:c.thera, jita:c.jita, m3:compM3, best:Number.isFinite(best) ? best : 0} : null;
       return {read:m.thera.generatedAt ?? null, site:top.n, m3:top.before.m3, thera:r.thera, jita:r.jita, gain, pick, routeKnown:known,
         route:route && {exit:out(route.system), jumps:route.jumps, safeJumps:route.safeJumps, lowsec:route.lowsec, size:route.size, hours:route.hours},
-        gases:bids.filter(x => used.has(x.n)).map(x => ({name:x.n, thera:price(x.thera) && {...price(x.thera), perM3:x.thera.perUnit / x.vol}, jita:price(x.jita) && {...price(x.jita), perM3:x.jita.perUnit / x.vol}}))};
+        compressed,
+        gases:bids.filter(x => used.has(x.n)).map(x => ({name:x.n, thera:price(x.thera) && {...price(x.thera), perM3:x.thera.perUnit / x.vol}, jita:price(x.jita) && {...price(x.jita), perM3:x.jita.perUnit / x.vol},
+          theraComp:price(x.theraComp), jitaComp:price(x.jitaComp)}))};
     };
     const oreNames = new Set(m.ores.map(o => o.n));
     const ores = [...mine1.values.values()].filter(v => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map(v => ({name:v.n, perM3:v.perM3, how:v.how, raw:v.raw, compressed:v.compressed, refined:v.refined}));
