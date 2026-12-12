@@ -52,6 +52,8 @@ import com.echelon.eve.ui.format.isk
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Spacing
 import java.time.Instant
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -214,42 +216,54 @@ private fun HubCard(hub: MarketHub, state: QuoteState, history: HistoryState?, z
     when (history) {
         null -> Unit
         HistoryState.Loading -> Text("Reading the last 30 days…", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
-        HistoryState.Failed -> Text("The last 30 days didn’t load.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
-        is HistoryState.Ready -> History(history.summary)
+        HistoryState.Failed -> Text("The last 30 days didn’t load. Refresh prices tries again.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+        is HistoryState.Ready -> History(hub, history.summary)
     }
 }
 
-/** The last 30 days in the hub's region: average price and units a day, over a line of daily prices on volume bars. */
+/**
+ * The last 30 days in the hub's region: average price and units traded, over a line of daily prices on volume bars.
+ * Each day sits at its place on the calendar, so days without trades show as gaps.
+ */
 @Composable
-private fun History(s: HistorySummary) {
+private fun History(hub: MarketHub, s: HistorySummary) {
     val c = Echelon.colors
     EchelonCard {
-        Text("Last 30 days", style = Echelon.type.label, color = c.textMuted)
-        if (s.days.isEmpty()) { Text("Nothing traded here in the last 30 days.", style = MaterialTheme.typography.bodySmall, color = c.textMuted); return@EchelonCard }
+        Text("Last 30 days · ${hub.historyScope}", style = Echelon.type.label, color = c.textMuted)
+        if (s.days.isEmpty()) { Text("Nothing traded in the last 30 days.", style = MaterialTheme.typography.bodySmall, color = c.textMuted); return@EchelonCard }
         KeyValueRow("Average price", s.average30?.let { isk(it) } ?: "—", numeric = true)
-        KeyValueRow("Units a day", "${format(s.dailyVolume30, Kind.Count)} (last 7 days: ${format(s.dailyVolume7, Kind.Count)})", numeric = true)
+        KeyValueRow("Units traded", "${format(s.units30.toDouble(), Kind.Count)} (${perDay(s.dailyVolume30)} a day; last 7 days ${perDay(s.dailyVolume7)})", numeric = true)
+        val end = s.end
         val line = c.accent; val bars = c.surface3
         val label = "Daily average price from ${isk(s.days.minOf { it.average })} to ${isk(s.days.maxOf { it.average })}"
         Canvas(Modifier.fillMaxWidth().height(72.dp).semantics { contentDescription = label }) {
-            val n = s.days.size
-            val step = size.width / n
+            val step = size.width / CHART_DAYS
+            fun slot(d: HistoryDay, i: Int): Int = end?.let { e -> runCatching { (CHART_DAYS - 1 - ChronoUnit.DAYS.between(LocalDate.parse(d.date), e)).toInt() }.getOrNull() } ?: i
             val maxVolume = s.days.maxOf { it.volume }.coerceAtLeast(1)
             val lo = s.days.minOf { it.average }; val hi = s.days.maxOf { it.average }
             val span = (hi - lo).takeIf { it > 0 } ?: 1.0
+            val pad = 4.dp.toPx()
             s.days.forEachIndexed { i, d ->
-                val h = size.height * .4f * (d.volume.toFloat() / maxVolume)
-                drawRect(bars, Offset(i * step + step * .15f, size.height - h), Size(step * .7f, h))
+                val h = size.height * .38f * (d.volume.toFloat() / maxVolume)
+                drawRect(bars, Offset(slot(d, i) * step + step * .15f, size.height - h), Size(step * .7f, h))
             }
             val path = Path()
             s.days.forEachIndexed { i, d ->
-                val x = i * step + step / 2
-                val y = (size.height * .55f) * (1 - ((d.average - lo) / span).toFloat()) + 4f
+                val x = slot(d, i) * step + step / 2
+                // A flat price draws across the middle of the line's band.
+                val share = if (hi > lo) ((d.average - lo) / span).toFloat() else .5f
+                val y = pad + (size.height * .55f - pad) * (1 - share)
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             drawPath(path, line, style = Stroke(width = 2.dp.toPx()))
         }
     }
 }
+
+private const val CHART_DAYS = 30
+
+/** Units a day: one decimal under ten, so a quiet market doesn't round to nothing. */
+private fun perDay(v: Double): String = if (v < 10) String.format(Locale.ROOT, "%.1f", v) else format(v, Kind.Count)
 
 private val READ_AT = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 private fun readAt(at: Long, zone: ZoneId): String = READ_AT.format(Instant.ofEpochMilli(at).atZone(zone))

@@ -30,7 +30,7 @@ class MarketBrowserTest {
             mapOf("jita" to Result.success(MarketFixtures.jita), "thera" to if (theraFails) Result.failure(IllegalStateException("ESI 503")) else Result.success(MarketFixtures.thera))
         },
         forget = { forgotten += it },
-        history = { hub, _ -> historyCalls.incrementAndGet(); if (hub == MarketHub.THERA && theraFails) throw IllegalStateException("ESI 503") else MarketFixtures.jitaHistory },
+        history = { hub, _ -> historyCalls.incrementAndGet(); if (hub == MarketHub.THERA) { if (theraFails) throw IllegalStateException("ESI 503") else MarketFixtures.theraHistory } else MarketFixtures.jitaHistory },
     )
 
     private suspend fun MarketBrowser.settle(check: (MarketUi) -> Boolean): MarketUi = withTimeout(5_000) { ui.first { check(it) } }
@@ -100,7 +100,7 @@ class MarketBrowserTest {
         assertEquals(HistoryState.Failed, read.history.getValue(27102L)["thera"])
         assertEquals(2, historyCalls.get())
         b.refresh(27102L)
-        b.settle { s -> historyCalls.get() == 3 && s.history[27102L]?.values?.none { it == HistoryState.Loading } == true }
+        b.settle { s -> historyCalls.get() >= 3 && s.history[27102L]?.values?.none { it == HistoryState.Loading } == true }
         // Only Thera, which failed, was read again.
         assertEquals(3, historyCalls.get())
     }

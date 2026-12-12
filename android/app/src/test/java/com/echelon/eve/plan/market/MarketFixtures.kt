@@ -22,7 +22,7 @@ object MarketFixtures {
 
     /** A month at Jita (busy) and Thera (two sales), ending on [TODAY]. */
     val jitaHistory = HistorySummary.of((0 until 30).map { i ->
-        HistoryDay(TODAY.minusDays(29L - i).toString(), 2_400_000.0 + (i % 7) * 25_000.0 - i * 3_000.0, 2_300_000.0, 2_600_000.0, 40L + (i * 13) % 50, 20)
+        HistoryDay(TODAY.minusDays(30L - i).toString(), 2_400_000.0 + (i % 7) * 25_000.0 - i * 3_000.0, 2_300_000.0, 2_600_000.0, 40L + (i * 13) % 50, 20)
     }, TODAY)
     val theraHistory = HistorySummary.of(listOf(HistoryDay(TODAY.minusDays(20).toString(), 4_100_000.0, 4_100_000.0, 4_100_000.0, 1, 1), HistoryDay(TODAY.minusDays(3).toString(), 3_950_000.0, 3_950_000.0, 3_950_000.0, 2, 1)), TODAY)
 }

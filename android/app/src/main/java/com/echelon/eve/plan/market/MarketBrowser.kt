@@ -141,14 +141,14 @@ class MarketBrowser(
         _ui.update { it.copy(query = "", hits = emptyList()) }
     }
 
-    /** Reads the item's quotes again (after a failure, or to see new orders). */
+    /** Reads the item's quotes again (after a failure, or to see new orders), and any history that failed. */
     fun refresh(id: Long) {
         source.forget(id)
         loadQuotes(id, force = true)
         loadHistory(id)
     }
 
-    /** Reads each hub's history once per item (it changes daily); a failed hub is read again on the next try. */
+    /** Reads each hub's history once per item: it only changes once a day, so it isn't read again while the screen lives. A failed hub is read again on the next open or Refresh. */
     private fun loadHistory(id: Long) {
         val held = _ui.value.history[id].orEmpty()
         val hubs = _ui.value.hubs.filter { h -> held[h.key].let { it == null || it == HistoryState.Failed } }
