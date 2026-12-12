@@ -171,7 +171,8 @@ class PlanSnapshotTest {
         val site = com.echelon.eve.plan.mine.WhSite("Instrumental Core Reservoir", "Core", "C5, C6 and shattered", listOf(c320, c540), 140_000.0, 1_132_000_000.0, true,
             com.echelon.eve.plan.mine.WhTake(900.0, 8_325_000.0, 900.0), 33_300_000.0, 140_000.0, 28, 5)
         val sell = com.echelon.eve.plan.mine.WhSell("2026-12-12T12:00:00.000Z", "Instrumental Core Reservoir", 900.0, m(4_162_500.0, short = true, priced = true), m(8_325_000.0, priced = true),
-            4_162_500.0, "jita", com.echelon.eve.plan.mine.WhExit(Sys(30003504, "Niarja", 0.5, 10000043), 2, safeJumps = 2, lowsec = false, size = "large", hours = 14.0), routeKnown = true)
+            4_162_500.0, "jita", com.echelon.eve.plan.mine.WhExit(Sys(30003504, "Niarja", 0.5, 10000043), 2, safeJumps = 2, lowsec = false, size = "large", hours = 14.0), routeKnown = true,
+            compressed = com.echelon.eve.plan.mine.WhCompressed(m(0.0, priced = false), m(9_990_000.0, priced = true), 90.0, 1_665_000.0))
         val gas = com.echelon.eve.plan.mine.WormholeGas(show = true, inWormhole = true, ship = com.echelon.eve.plan.mine.WhShip("Prospect", "2× Gas Cloud Scoop II", 60.0, 5000.0, fromFit = true),
             sites = listOf(site), sell = sell)
         com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true),

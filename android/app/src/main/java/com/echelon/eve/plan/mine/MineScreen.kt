@@ -79,14 +79,16 @@ data class WhSite(
     val before: WhTake = WhTake(), val iskHour: Double = 0.0, val clearSeconds: Double = 0.0, val holds: Int = 0, val sitesPerHold: Int = 1,
 )
 @Serializable data class WhPrice(val perUnit: Double, val units: Double = 0.0, val perM3: Double = 0.0)
-@Serializable data class WhGasPrice(val name: String, val thera: WhPrice? = null, val jita: WhPrice? = null)
+@Serializable data class WhGasPrice(val name: String, val thera: WhPrice? = null, val jita: WhPrice? = null, val theraComp: WhPrice? = null, val jitaComp: WhPrice? = null)
+/** The same load compressed (only a Porpoise, Orca or Rorqual compresses gas): each market's pay, the hold it takes, and [best] over raw. */
+@Serializable data class WhCompressed(val thera: WhMarket = WhMarket(), val jita: WhMarket = WhMarket(), val m3: Double = 0.0, val best: Double = 0.0)
 @Serializable data class WhMarket(val isk: Double = 0.0, val short: Boolean = false, val priced: Boolean = false, val missing: List<String> = emptyList())
 @Serializable data class WhExit(val exit: Sys, val jumps: Int, val safeJumps: Int? = null, val lowsec: Boolean = false, val size: String? = null, val hours: Double? = null)
 /** The best site's load before the Sleepers sold in Thera or hauled to Jita through the Thera exit nearest Jita (EVE-Scout). */
 @Serializable
 data class WhSell(
     val read: String? = null, val site: String, val m3: Double = 0.0, val thera: WhMarket = WhMarket(), val jita: WhMarket = WhMarket(), val gain: Double = 0.0,
-    val pick: String? = null, val route: WhExit? = null, val routeKnown: Boolean = false, val gases: List<WhGasPrice> = emptyList(),
+    val pick: String? = null, val route: WhExit? = null, val routeKnown: Boolean = false, val gases: List<WhGasPrice> = emptyList(), val compressed: WhCompressed? = null,
 )
 @Serializable data class WhShip(val name: String, val summary: String? = null, val rate: Double, val hold: Double, val fromFit: Boolean = false)
 /** Gas in wormholes: shown in J-space or when the fitted ship harvests gas. [ship] is the fit's own numbers when [WhShip.fromFit]. */
@@ -324,7 +326,7 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
         }
         val (top, rest) = w.sites.take(3) to w.sites.drop(3)
         if (top.isNotEmpty()) EchelonCard(padding = false) { top.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } }
-        w.sell?.takeIf { it.thera.priced || it.jita.priced }?.let { SellGas(it) }
+        w.sell?.takeIf { it.thera.priced || it.jita.priced || it.compressed != null }?.let { SellGas(it) }
         if (rest.isNotEmpty()) CollapsibleSection("Other gas sites", count = rest.size) { EchelonCard(padding = false) { rest.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } } }
     }
 }
@@ -355,6 +357,15 @@ private fun SellGas(s: WhSell) {
         }
         market("Thera", s.thera)
         market("Jita", s.jita)
+        s.compressed?.let { k ->
+            Hairline()
+            Text("Compressed", style = Echelon.type.overline, color = c.textMuted)
+            market("Thera", k.thera)
+            market("Jita", k.jita)
+            Text("The load takes ${"%,d".format(Math.round(k.m3))} m³ compressed instead of ${"%,d".format(Math.round(s.m3))} m³" +
+                (if (k.best > 0) ", and the better buyer pays ${short(k.best)} ISK more than raw" else "") +
+                ". Only a Porpoise, Orca or Rorqual with a gas compressor compresses gas.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        }
         val route = s.route
         Text(when {
             route != null -> "Nearest Thera exit to Jita: ${route.exit.name} (${String.format(java.util.Locale.US, "%.1f", secShown(route.exit.sec))}), ${plural(route.jumps, "jump")}${if (route.lowsec) " through low-sec" + (route.safeJumps?.let { " (${plural(it, "jump")} in high-sec)" } ?: "") else ""}" +
