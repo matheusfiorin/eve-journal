@@ -74,6 +74,25 @@ export function gasAt(sec, regionName) {
   return [...Object.keys(MYKO).filter(f => MYKO[f].includes(regionName)).map(f => `${f} Mykoserocin`),
     ...(s < 0.5 ? Object.keys(CYTO).filter(f => CYTO[f] === regionName).map(f => `${f} Cytoserocin`) : [])];
 }
+// Wormhole gas sites: each holds two Fullerites, the first the smaller cloud. Perimeter sites spawn in C1 to C4, Frontier
+// in C3 to C6, Core in C5, C6 and shattered systems. Sleepers arrive some 15 to 20 minutes after the first ship lands.
+// ESI lists neither signatures nor what a site holds, so the pilot names the site they scanned.
+// shortcut: units from each site's EVE University page (Dec 2026), which warns they may have changed since; an estimate.
+export const WH_GAS_SITES = [
+  {n:'Barren Perimeter Reservoir', band:'Perimeter', classes:'C1 to C4', gas:[['Fullerite-C60', 6000], ['Fullerite-C50', 12000]]},
+  {n:'Token Perimeter Reservoir', band:'Perimeter', classes:'C1 to C4', gas:[['Fullerite-C70', 6000], ['Fullerite-C60', 12000]]},
+  {n:'Minor Perimeter Reservoir', band:'Perimeter', classes:'C1 to C4', gas:[['Fullerite-C72', 6000], ['Fullerite-C70', 12000]]},
+  {n:'Ordinary Perimeter Reservoir', band:'Perimeter', classes:'C1 to C4', gas:[['Fullerite-C84', 6000], ['Fullerite-C72', 12000]]},
+  {n:'Sizable Perimeter Reservoir', band:'Perimeter', classes:'C1 to C4', gas:[['Fullerite-C50', 6000], ['Fullerite-C84', 12000]]},
+  {n:'Bountiful Frontier Reservoir', band:'Frontier', classes:'C3 to C6', gas:[['Fullerite-C32', 4000], ['Fullerite-C28', 20000]]},
+  {n:'Vast Frontier Reservoir', band:'Frontier', classes:'C3 to C6', gas:[['Fullerite-C28', 4000], ['Fullerite-C32', 20000]]},
+  {n:'Instrumental Core Reservoir', band:'Core', classes:'C5, C6 and shattered', gas:[['Fullerite-C540', 2000], ['Fullerite-C320', 24000]]},
+  {n:'Vital Core Reservoir', band:'Core', classes:'C5, C6 and shattered', gas:[['Fullerite-C320', 2000], ['Fullerite-C540', 24000]]},
+];
+export const SLEEPER_SECONDS = 15 * 60;
+// Wormhole systems (Thera included) are J-space: ids 31000000 to 31999999. The map holds none of them.
+export const isWormhole = id => Number.isSafeInteger(id) && id >= 31000000 && id <= 31999999;
+
 // Harvest cycle time on each hull, as a share of the module's: Procurer -2%/level, Retriever -2%/level and -12.5% role,
 // Covetor -3%/level and -30% role (Mining Barge); the Venture's Mining Frigate -5%/level is for gas scoops only.
 const HARVEST = {17480:l => 1 - 0.02 * l, 17478:l => (1 - 0.02 * l) * 0.875, 17476:l => (1 - 0.03 * l) * 0.70};
