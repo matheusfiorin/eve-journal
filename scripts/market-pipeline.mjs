@@ -227,7 +227,8 @@ export function miningTypes(meta) {
 /**
  * The run log's line on Thera: which mining goods have buy orders there and which only sell orders, by name (ore and
  * compressed names from the ore lists, others from meta.types, else the id), so a "No buy orders" in the app can be
- * checked against what ESI returned.
+ * checked against the orders the pipeline kept. Like every region, only NPC-station orders are kept; Thera allows no
+ * player structures, so its stations are its whole market.
  */
 export function theraNames(meta, types) {
   const names = new Map();
