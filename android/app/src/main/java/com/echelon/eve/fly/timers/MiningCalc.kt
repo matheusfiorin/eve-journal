@@ -46,6 +46,10 @@ object Dogma {
     const val YIELD_MULTIPLIER = 207
     const val MINING_AMOUNT_BONUS = 434
     const val ICE_CYCLE_BONUS = 780
+    /** hiSlots: how many high slots a hull has. */
+    const val HIGH_SLOTS = 14
+    /** The scoop the Mine assumes on a gas hull with none fitted. */
+    const val GAS_CLOUD_SCOOP_I = 25266L
 
     const val MINING = 3386L
     const val ASTROGEOLOGY = 3410L

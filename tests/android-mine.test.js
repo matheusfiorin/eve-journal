@@ -49,7 +49,9 @@ test('wormhole gas: hidden in k-space without a gas fit, shown in J-space or wit
   const fit = {kind:'gas', ship:'Prospect', summary:'2× Gas Cloud Scoop II', perMinute:60, hold:5000};
   const r = run({fit});
   assert.deepEqual([r.wormholeGas.show, r.wormholeGas.inWormhole], [true, false], 'a gas fit shows the card even outside J-space');
-  assert.deepEqual(r.wormholeGas.ship, {name:'Prospect', summary:'2× Gas Cloud Scoop II', rate:60, hold:5000, fromFit:true});
+  assert.deepEqual(r.wormholeGas.ship, {name:'Prospect', summary:'2× Gas Cloud Scoop II', rate:60, hold:5000, fromFit:true, estimated:false});
+  const hull = run({location:31000005, fit:{...fit, summary:'2× Gas Cloud Scoop I', estimated:true}}).wormholeGas.ship;
+  assert.deepEqual([hull.name, hull.fromFit, hull.estimated], ['Prospect', true, true], 'a gas hull with no scoop fitted: that hull with scoops, marked as an estimate');
   assert.equal(r.wormholeGas.sleepersMinutes, 15);
   const core = r.wormholeGas.sites.find(s => s.name === 'Vital Core Reservoir');
   assert.ok(core && core.priced && core.clouds.length === 2 && core.clouds[0].name === 'Fullerite-C320' && core.clouds[0].at === 'Jita', 'the richer cloud per m³ leads, with where it sells');

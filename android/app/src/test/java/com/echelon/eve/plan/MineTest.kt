@@ -10,6 +10,7 @@ import com.echelon.eve.plan.mine.MineResult
 import com.echelon.eve.plan.mine.WhSell
 import com.echelon.eve.plan.mine.mineStarts
 import com.echelon.eve.plan.mine.minerJson
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -106,5 +107,7 @@ class MineTest {
         assertEquals("2× Gas Cloud Scoop II", o["summary"]!!.jsonPrimitive.content)
         assertEquals(60.0, o["perMinute"]!!.jsonPrimitive.double, 1e-9); assertEquals(5000.0, o["hold"]!!.jsonPrimitive.double, 1e-9)
         assertFalse("fit" in minerJson(Pilot.Fiofka, null, null, null))
+        assertFalse("estimated" in o)
+        assertTrue(minerJson(Pilot.Fiofka, null, null, fit, estimated = true)["fit"]!!.jsonObject["estimated"]!!.jsonPrimitive.boolean)
     }
 }
