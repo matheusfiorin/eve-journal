@@ -60,8 +60,8 @@ suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
     val bridge = plan.ready() ?: return null
     val args = buildJsonObject {
         put("from", s.from); put("maxJumps", s.maxJumps); put("lowsec", s.lowsec); s.ship?.let { put("ship", it) }
-        // The fit's mining profile, read once per pilot and kept by the loader: the wormhole gas card times the real fit.
-        val fit = (fly.mining.state.value[pilot] ?: fly.mining.load(pilot)).profile
+        // The fit's mining profile, read fresh each time (the ship may have changed; dogma is cached on disk): the wormhole gas card times the real fit.
+        val fit = fly.mining.load(pilot).profile
         put("me", minerJson(pilot, pilots.state(pilot), wing.of(pilot), fit))
         val mate = pilot.wingmate
         val mateState = pilots.state(mate)
