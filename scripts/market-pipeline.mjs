@@ -361,9 +361,11 @@ async function main() {
   // The catalog changes only with the static data; the Worker writes it only when its content changed. A failure here
   // leaves the last catalog in place and the rest of the run stands.
   if (catalog) {
-    const sent = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({doc:'catalog', data:catalog})});
-    if (sent.ok) report.push(`catalog ${catalog.types.length} items/${Object.keys(catalog.groups).length} groups`);
-    else console.log(`::warning title=Market catalog::Upload failed: HTTP ${sent.status} ${await sent.text()}`);
+    try {
+      const sent = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({doc:'catalog', data:catalog})});
+      if (sent.ok) report.push(`catalog ${catalog.types.length} items/${Object.keys(catalog.groups).length} groups`);
+      else console.log(`::warning title=Market catalog::Upload failed: HTTP ${sent.status} ${await sent.text()}`);
+    } catch (error) { console.log(`::warning title=Market catalog::Upload failed: ${error.message}`); }
   }
   // Annotations show up in the run summary, so a failed scan is visible without opening the log.
   console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${(meta.ice || []).length} ice, ${(meta.gas || []).length} gas, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);

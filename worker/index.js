@@ -843,13 +843,13 @@ function validateCatalog(data){
  const id=v=>Number.isSafeInteger(v)&&v>=0,text=v=>typeof v==='string'&&v.length>0&&v.length<=200;
  if(!plain(data)||!plain(data.groups)||!Array.isArray(data.types))throw new ServiceError('The market catalog has the wrong shape.');
  if(data.types.length>CATALOG_TYPES||Object.keys(data.groups).length>CATALOG_GROUPS)throw new ServiceError('The market catalog is too large.');
- for(const [key,g] of Object.entries(data.groups))if(!id(Number(key))||!Array.isArray(g)||g.length!==2||!text(g[0])||!id(g[1]))throw new ServiceError('A market catalog group has the wrong shape.');
+ for(const [key,g] of Object.entries(data.groups))if(!/^\d{1,9}$/.test(key)||!Array.isArray(g)||g.length!==2||!text(g[0])||!id(g[1]))throw new ServiceError('A market catalog group has the wrong shape.');
  for(const t of data.types)if(!Array.isArray(t)||t.length!==3||!id(t[0])||!text(t[1])||!id(t[2]))throw new ServiceError('A market catalog item has the wrong shape.');
 }
 // Stored only when its content changed, so the version (and the app's cached copy) stays put between pipeline runs.
 async function saveCatalog(env,data){
  validateCatalog(data);
- const text=JSON.stringify(data),version=(await hash(text)).slice(0,16);
+ const text=JSON.stringify({groups:data.groups,types:data.types}),version=(await hash(text)).slice(0,16);
  const r=await env.DB.prepare("INSERT INTO market_docs (name, version, data, updated_at) VALUES ('catalog', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = excluded.updated_at WHERE market_docs.version <> excluded.version").bind(version,text,Date.now()).run();
  return r.meta.changes>0;
 }
@@ -1018,7 +1018,7 @@ async function route(request,env,ctx,fetchImpl){
   const docs=(await env.DB.prepare('SELECT name, version, updated_at FROM market_docs').all()).results,universe=docs.find(d=>d.name==='universe');
   const shown=heads.filter(r=>r.region_id===0||(r.region_id===1&&!(split&&universe))||(r.region_id>2&&(signedIn||HUB_REGIONS.has(r.region_id))));
   // Answer from the row timestamps alone when the browser already has this exact view, before reading megabytes.
-  const tag=`W/"${(await hash([split?2:1,signedIn?1:0,...shown.map(r=>`${r.region_id}:${r.updated_at}`),...docs.map(d=>`${d.name}:${d.version}:${d.updated_at}`)].join('|'))).slice(0,27)}"`;
+  const tag=`W/"${(await hash([split?2:1,signedIn?1:0,...shown.map(r=>`${r.region_id}:${r.updated_at}`),...docs.filter(d=>d.name!=='catalog').map(d=>`${d.name}:${d.version}:${d.updated_at}`)].join('|'))).slice(0,27)}"`;
   // no-cache, not max-age: the browser still revalidates (ETag, 304, no body), so Refresh is never answered from its own cache.
   const headers={'Cache-Control':`${signedIn?'private':'public'}, no-cache`,Vary:'Authorization',ETag:tag};
   if(etagMatch(request,tag))return notModified(headers);

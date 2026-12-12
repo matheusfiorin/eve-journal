@@ -723,9 +723,11 @@ test('the market catalog is stored only when it changed and served as a versione
  assert.equal(app.env.DB.raw.prepare("SELECT updated_at FROM market_docs WHERE name = 'catalog'").get().updated_at,at);
  await ingest({doc:'catalog',data:{...catalog,types:[...catalog.types,[10228,'Zainou Beancounter Industry BX-802',1520]]}});
  assert.notEqual((await(await app.request('/api/market/catalog')).json()).version,body.version,'new content, new version');
- for(const data of [null,{groups:{},types:{}},{groups:{x:['A',0]},types:[]},{groups:{},types:[[1,'',2]]},{groups:{},types:[[1,'A']]},{groups:{1:['A',-1]},types:[]}])
+ for(const data of [null,{groups:{},types:{}},{groups:{x:['A',0]},types:[]},{groups:{},types:[[1,'',2]]},{groups:{},types:[[1,'A']]},{groups:{1:['A',-1]},types:[]},{groups:{'':['A',0]},types:[]}])
   assert.equal((await ingest({doc:'catalog',data})).status,400,JSON.stringify(data));
  assert.equal((await app.request('/api/market/ingest',{method:'POST',body:JSON.stringify({doc:'catalog',data:catalog})})).status,401,'only the pipeline stores it');
+ const tag=(await app.request('/api/market?v=2')).headers.get('ETag');await ingest({doc:'catalog',data:{...catalog,types:[]}});
+ assert.equal((await app.request('/api/market?v=2',{headers:{'If-None-Match':tag}})).status,304,'a new catalog is not a new market view');
 });
 test('joinObjects splices JSON objects without parsing them',()=>{
  assert.deepEqual(JSON.parse(joinObjects('{"a":1}',null,'{}',' {"b":[1,2]} ','{"a":3}')),{a:3,b:[1,2]});assert.equal(joinObjects(),'{}');
