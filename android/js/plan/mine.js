@@ -2,7 +2,7 @@
 // by ISK per hour for the pilot's ship and skills, compares ships, values ore and sums the 30-day mining ledger.
 import {levelOf} from '../../../model.js';
 import {fees} from '../../../market.js';
-import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan} from '../../../mining.js';
+import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan, wormholeGas, isWormhole, SLEEPER_SECONDS} from '../../../mining.js';
 import {paths, secClass} from '../../../route.js';
 
 const out = s => s && {id:s.id, name:s.name, sec:s.sec, region:s.region};
@@ -13,11 +13,13 @@ const SKILL_NAME = {[SKILL.mining]:'Mining', [SKILL.astrogeology]:'Astrogeology'
   [SKILL.gasHarvesting]:'Gas Cloud Harvesting', [SKILL.iceHarvesting]:'Ice Harvesting'};
 const DOCK = 240;
 
-// A pilot as the web's minerOf sees them: skills, sales tax, location, ship and ledger.
+// A pilot as the web's minerOf sees them: skills, sales tax, location, ship and ledger, and on the app the fitted ship's
+// mining profile (MiningCalc: {kind:'ore'|'ice'|'gas', ship, summary, perMinute m³, hold m³}).
 function miner(p, m) {
   if (!p) return null;
   const level = id => levelOf(p.skills, id);
-  return {name:p.name, level, known:Boolean(p.skills?.skills), salesTax:fees(p.skills, m.skills).salesTax, location:p.location ?? null, ship:p.ship ?? null, ledger:p.ledger ?? null};
+  const fit = p.fit && p.fit.perMinute > 0 && p.fit.hold > 0 ? p.fit : null;
+  return {name:p.name, level, known:Boolean(p.skills?.skills), salesTax:fees(p.skills, m.skills).salesTax, location:p.location ?? null, ship:p.ship ?? null, ledger:p.ledger ?? null, fit};
 }
 function shipFor(me, choice) {
   if (SHIPS[choice]) return Number(choice);
@@ -29,8 +31,10 @@ function shipFor(me, choice) {
 export const api = ({graph, meta, book}) => ({
   /**
    * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
-   * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, ledgers, together}; ice and gas are
+   * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, wormholeGas, ledgers, together}; ice and gas are
    *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
+   *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
+   *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
    */
   'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null}) => {
     const g = graph(), m = meta(), b = book();
@@ -65,6 +69,22 @@ export const api = ({graph, meta, book}) => ({
         fields:h.list.slice(0, 8).map(f => ({name:f.value.n, perM3:f.value.perM3, perUnit:f.value.perUnit, how:f.value.how, at:stationName(f.value.at), iskHour:f.iskHour,
           region:f.region, system:out(f.system), jumps:f.jumps, lowsec:f.lowsec}))};
     };
+    // Wormhole gas at the fitted ship's own rate when it harvests gas, else at the best gas ship the pilot flies (an estimate).
+    const whGas = () => {
+      const inWormhole = isWormhole(me.location), gasFit = me.fit?.kind === 'gas' ? me.fit : null;
+      const volumes = new Map((m.gas || []).filter(o => o.vol > 0).map(o => [o.n, o.vol]));
+      const base = {show:inWormhole || Boolean(gasFit), inWormhole, ship:null, needs:null, sleepersMinutes:SLEEPER_SECONDS / 60, sites:[]};
+      let ship = null;
+      if (gasFit) ship = {name:gasFit.ship, summary:gasFit.summary ?? null, rate:gasFit.perMinute, hold:gasFit.hold, fromFit:true};
+      else {
+        const h = harvestPlan(g, null, {kind:'gas', values:new Map(), level:me.level, known:me.known, ship:mine1.ship});
+        if (!h.ship) return {...base, needs:h.needs};
+        ship = {name:SHIPS[h.ship].name, summary:null, rate:h.rate * 60, hold:h.hold, fromFit:false};
+      }
+      const list = wormholeGas({values:mine1.values, rate:ship.rate / 60, hold:ship.hold, volumes});
+      const cloud = c => ({name:c.n, units:c.units, m3:c.m3, perM3:c.perM3, perUnit:c.perUnit, how:c.how, at:stationName(c.at), isk:c.isk});
+      return {...base, ship, sites:list.map(({n, clouds, ...s}) => ({name:n, ...s, clouds:clouds.map(cloud)}))};
+    };
     const oreNames = new Set(m.ores.map(o => o.n));
     const ores = [...mine1.values.values()].filter(v => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map(v => ({name:v.n, perM3:v.perM3, how:v.how, raw:v.raw, compressed:v.compressed, refined:v.refined}));
     const sysName = id => g.systems.get(id)?.name || `System ${id}`;
@@ -83,7 +103,7 @@ export const api = ({graph, meta, book}) => ({
       me:{name:me.name, known:me.known, ship:shipOut(mine1), start:out(g.systems.get(from)), sites:mine1.list.map(siteOut)},
       mate:mate1 ? {name:mate.name, ship:shipOut(mate1), start:out(g.systems.get(mate1.start)), usesYourStart:!mate.location, sites:mate1.list.map(siteOut)} : null,
       together:!mate ? null : !mateTop ? {kind:'none'} : best && mateTop.system.id === best.system.id ? {kind:'same', system:out(best.system)} : {kind:'apart', system:out(mateTop.system), jumps:apart ? apart.length - 1 : null},
-      ships, train, ores, ice:harvest('ice'), gas:harvest('gas'),
+      ships, train, ores, ice:harvest('ice'), gas:harvest('gas'), wormholeGas:whGas(),
       ledgers:{me:ledgerOf(me), mate:mate ? ledgerOf(mate) : null},
     };
   },

@@ -16,6 +16,8 @@ import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.Ship
 import com.echelon.eve.core.model.Skills
 import com.echelon.eve.core.model.WingPilot
+import com.echelon.eve.fly.fly
+import com.echelon.eve.fly.timers.MiningProfile
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.plan.PlanEngine
@@ -33,8 +35,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** A pilot as mine.plan reads them: skills, location, current ship and the 30-day mining ledger (own or shared). */
-internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?): JsonObject = buildJsonObject {
+/**
+ * A pilot as mine.plan reads them: skills, location, current ship and the 30-day mining ledger (own or shared), and the
+ * fitted ship's mining profile from its real fit ([fit], from Fly → Timers' MiningCalc) when one could be worked out.
+ */
+internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?, fit: MiningProfile? = null): JsonObject = buildJsonObject {
     put("name", p.displayName)
     val skills: Skills? = state?.private?.skills ?: state?.public?.skills ?: wing?.skills
     skills?.let { put("skills", PlanJson.encodeToJsonElement(Skills.serializer(), it)) }
@@ -46,13 +51,18 @@ internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?): JsonObje
         own != null -> put("ledger", buildJsonObject { own.permission?.let { put("permission", it) }; put("value", own.value ?: JsonNull) })
         wing?.mining != null -> put("ledger", buildJsonObject { put("permission", true); put("value", wing.mining) })
     }
+    fit?.takeIf { it.perMinute > 0 && it.holdM3 > 0 }?.let {
+        put("fit", buildJsonObject { put("kind", it.kind.name.lowercase()); put("ship", it.shipName); put("summary", it.summary); put("perMinute", it.perMinute); put("hold", it.holdM3) })
+    }
 }
 
 suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
     val bridge = plan.ready() ?: return null
     val args = buildJsonObject {
         put("from", s.from); put("maxJumps", s.maxJumps); put("lowsec", s.lowsec); s.ship?.let { put("ship", it) }
-        put("me", minerJson(pilot, pilots.state(pilot), wing.of(pilot)))
+        // The fit's mining profile, read fresh each time (the ship may have changed; dogma is cached on disk): the wormhole gas card times the real fit.
+        val fit = fly.mining.load(pilot).profile
+        put("me", minerJson(pilot, pilots.state(pilot), wing.of(pilot), fit))
         val mate = pilot.wingmate
         val mateState = pilots.state(mate)
         if (mateState.private != null || mateState.public != null || wing.of(mate) != null) put("mate", minerJson(mate, mateState, wing.of(mate)))
