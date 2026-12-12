@@ -13,9 +13,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.fly.timers.GasSleepers
 import com.echelon.eve.plan.ChoiceGroup
 import com.echelon.eve.plan.CollapsibleSection
 import com.echelon.eve.plan.Param
+import com.echelon.eve.plan.PlanEngine
 import com.echelon.eve.plan.PlanDetailSheet
 import com.echelon.eve.plan.PlannerScaffold
 import com.echelon.eve.plan.PlannerScope
@@ -177,6 +179,11 @@ private fun PlannerScope.results(ui: MineUi, r: MineResult, me: MinerPlan, actio
     if (me.sites.isEmpty() && !r.priced) item("belts") {
         EmptyState("The trade hubs have no buy orders loaded, so ore can’t be valued. They come back with the next market update.", title = "No ore prices right now", icon = EchelonIcons.Search)
     }
+    else if (me.sites.isEmpty() && GasSleepers.isJSpace(ui.settings.from)) item("belts") {
+        // Belts are reached by stargate, and a wormhole has none: offer a known-space start instead of an empty search.
+        EmptyState("Belts are reached through stargates, and a wormhole has none. Pick a known-space start to rank belts.", title = "No belts from a wormhole", icon = EchelonIcons.Search,
+            action = { SecondaryButton("From Jita", { actions.settings(ui.settings.copy(from = PlanEngine.HUBS.first().first)) }) })
+    }
     else if (me.sites.isEmpty()) item("belts") {
         EmptyState("Widen the range or include low-sec.", title = "No ${if (ui.settings.lowsec) "" else "high-sec "}belts with known ore within ${ui.settings.maxJumps} jumps", icon = EchelonIcons.Search,
             action = if (ui.settings.maxJumps < 10) ({ SecondaryButton("Search 10 jumps", { actions.settings(ui.settings.copy(maxJumps = 10)) }) }) else null)
@@ -275,7 +282,7 @@ private fun HarvestCard(label: String, h: Harvest, pilot: String, s: MineSetting
             ship == null -> { Text(label, style = Echelon.type.label, color = c.textMuted); muted("$pilot needs ${h.needs} first.") }
             h.fields.isEmpty() -> {
                 Text("$label · ${ship.name}", style = Echelon.type.label, color = c.textMuted)
-                muted("None with hub prices within ${plural(s.maxJumps, "jump")}${if (s.lowsec) "" else " of high-sec"}.")
+                muted(if (GasSleepers.isJSpace(s.from)) "None from a wormhole: pick a known-space start to place these." else "None with hub prices within ${plural(s.maxJumps, "jump")}${if (s.lowsec) "" else " of high-sec"}.")
             }
             else -> {
                 ListRow("$label · ${ship.name}", supporting = "${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold")
@@ -394,7 +401,7 @@ private fun Verdict(ui: MineUi, r: MineResult, me: MinerPlan) {
     val best = me.sites.firstOrNull()
     PrimaryPanel(Modifier.fillMaxWidth(), compact = true) {
         Text("Best belt", style = Echelon.type.overline, color = c.textMuted)
-        if (best == null) Text("No belts in range with these settings.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        if (best == null) Text(if (GasSleepers.isJSpace(ui.settings.from)) "No belts from a wormhole: there are no stargates to them." else "No belts in range with these settings.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
         else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             SecurityBadge(best.system.sec)
             Text(best.system.name, Modifier.weight(1f), style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
