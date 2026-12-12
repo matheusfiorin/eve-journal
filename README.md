@@ -105,6 +105,8 @@ Industrial Intelligence is being developed incrementally: [scope, decisions and 
 The standalone [SDE producer](docs/briefs/industrial-source-adapter.md) collects official tables, validates native rows,
 projects an explicit internal shape and feeds `industrial-catalog.js`, with incremental cache and atomic local publication.
 The application does not yet consume this catalog in Build or the Android runtime.
+The draft [lot-planning core](docs/briefs/industrial-lot-planning.md) estimates per-job materials, declared ME/TE,
+individual BPO/BPC use and slot timelines. It does not yet price lots or install jobs.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the source-review acceptance criteria used by the adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification
