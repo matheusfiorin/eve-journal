@@ -51,3 +51,22 @@ test('wormhole gas: hidden in k-space without a gas fit, shown in J-space or wit
   assert.equal(core.before.isk, 900 * 50000 * 0.925 / 5, 'priced at Jita best buy after sales tax, per m³');
   assert.equal(run({fit:{...fit, kind:'ore'}, location:30000142}).wormholeGas.show, false, 'an ore fit in k-space is not shown wormhole gas');
 });
+test('wormhole gas: sell in Thera or haul to Jita through the nearest Thera exit', () => {
+  const t = (n, ore, vol) => ({n, ore, comp:undefined, vol, portion:1, m:[], grades:{[ore]:0}});
+  const forge = [{data:{name:'The Forge', stations:{60003760:[30000142, 'Jita IV - Moon 4']}, types:{30377:{d:1, s:[], b:[[60003760, 50000, 1e6]]}, 30378:{d:1, s:[], b:[[60003760, 30000, 1e6]]}}}}];
+  const thera = {name:'Thera', generatedAt:'2026-12-12T12:00:00.000Z', stations:{60015146:[31000005, 'Thera - The Sanctuary']}, types:{30377:{d:1, s:[], b:[[60015146, 45000, 1e6]]}}};
+  const gas = [t('Fullerite-C320', 30377, 5), t('Fullerite-C540', 30378, 10)], fit = {kind:'gas', ship:'Prospect', summary:'2× Gas Cloud Scoop II', perMinute:60, hold:5000};
+  const sigs = [{signature_type:'wormhole', out_system_name:'Thera', in_system_id:30003504, max_ship_size:'large', remaining_hours:14}];
+  const run = (meta, signatures) => api({graph:() => g, meta:() => ({...m.meta, gas, ...meta}), book:() => book([...m.regions, ...forge])})['mine.plan']({...args, me:{...args.me, location:31000005, fit}, signatures});
+  assert.equal(run({}, sigs).wormholeGas.sell, null, 'no Thera market read yet: no comparison');
+  const s = run({thera}, sigs).wormholeGas.sell;
+  assert.equal(s.site, 'Instrumental Core Reservoir');assert.equal(s.m3, 900);assert.equal(s.read, '2026-12-12T12:00:00.000Z');
+  assert.equal(s.thera.isk, 180 * 45000 * 0.925);assert.equal(s.jita.isk, 180 * 50000 * 0.925);assert.equal(s.gain, 180 * 5000 * 0.925);
+  assert.deepEqual(s.route, {exit:{id:30003504, name:'Niarja', sec:s.route.exit.sec, region:s.route.exit.region}, jumps:2, safeJumps:2, lowsec:false, size:'large', hours:14});
+  assert.equal(s.pick, 'jita', 'Jita pays more and an exit is open');
+  assert.deepEqual(s.gases.map(x => [x.name, x.thera?.perM3 ?? null, x.jita.perM3]), [['Fullerite-C320', 45000 * 0.925 / 5, 50000 * 0.925 / 5]], 'only the gas the load carries');
+  assert.equal(run({thera}, []).wormholeGas.sell.pick, 'thera', 'no Thera exit open: sell in Thera');
+  const unread = run({thera}, null).wormholeGas.sell;
+  assert.deepEqual([unread.routeKnown, unread.route, unread.pick], [false, null, null], 'EVE-Scout unread: no pick');
+  assert.equal(run({thera:{...thera, types:{30377:{d:1, s:[], b:[[60015146, 60000, 1e6]]}}}}, sigs).wormholeGas.sell.pick, 'thera', 'Thera pays more');
+});

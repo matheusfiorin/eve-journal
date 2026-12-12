@@ -52,7 +52,7 @@ suspend fun AppContainer.exploreRank(pilot: Pilot, s: ExploreSettings, now: Long
 }
 
 /** EVE-Scout's public signatures (Thera and Turnur connections), cached for five minutes like the web. */
-private object EveScout {
+internal object EveScout {
     private var cached: Pair<Long, String>? = null
     suspend fun signatures(c: AppContainer): String {
         cached?.takeIf { System.currentTimeMillis() - it.first < 300_000 }?.let { return it.second }
