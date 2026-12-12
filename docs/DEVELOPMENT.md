@@ -59,6 +59,10 @@ $env:PLAYWRIGHT_BROWSERS_PATH = "$env:LOCALAPPDATA\ms-playwright"
 `.gitattributes` keeps JavaScript and YAML in LF even with `core.autocrlf=true`. Workflow and Android bundle
 checks still compare exact content; they do not ignore differences or regenerate the bundle during tests.
 
+Captured SDE schemas have `-text` attributes because their provenance records hash exact response bytes.
+Do not normalize those fixtures or change their expected hashes to repair a checkout. In an older clean checkout,
+refresh only `tests/fixtures/industrial-sde/20261127T110709Z/schemas` from Git after updating the attributes.
+
 A new checkout applies these attributes automatically. For an older checkout, preserve local changes first and
 confirm `git status` is clean for the affected files. On the branch containing the attributes, refresh only those
 working-tree copies:

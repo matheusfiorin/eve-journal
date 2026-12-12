@@ -2,3 +2,6 @@
 *.mjs text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
+
+# Captured source schemas are byte-hashed evidence; preserve their original bytes.
+tests/fixtures/industrial-sde/**/schemas/*.json -text
