@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,combatTypes,marketCatalog} from '../scripts/market-pipeline.mjs';
+import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -108,6 +108,8 @@ test('ice and gas carry their compressed form and reprocessing output, and an un
  assert.deepEqual(ice,[{n:'Clear Icicle',ore:16262,comp:28434,vol:1000,portion:1,m:[[16274,69]],grades:{16262:0}}]);
  assert.deepEqual(harvestables(GAS,types,[]),[{n:'Amber Mykoserocin',ore:25275,comp:undefined,vol:10,portion:1,m:[],grades:{25275:0}}]);
  assert.equal(GAS.length,16);assert.ok(GAS.includes('Vermillion Cytoserocin'));
+ assert.equal(FULLERITES.length,9);assert.ok(FULLERITES.includes('Fullerite-C320'));
+ assert.deepEqual(harvestables(FULLERITES,new Map([t(30377,'Fullerite-C320',{volume:5}),t(62379,'Compressed Fullerite-C320',{volume:0.5})]),[]),[{n:'Fullerite-C320',ore:30377,comp:62379,vol:5,portion:1,m:[],grades:{30377:0}}],'wormhole gas carries its compressed form');
 });
 test('kill history decays over a day and a week and fills missed hours',()=>{
  const t0=Date.UTC(2026,10,1);

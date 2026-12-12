@@ -81,3 +81,12 @@ test('a pilot no ship of theirs harvests with is told what is missing',()=>{
  assert.equal(harvestPlan(g,1,{kind:'ice',values,level:lv({})}).needs,'Ice Harvesting I and Mining Barge I');
  assert.equal(harvestPlan(g,1,{kind:'ice',values,level:lv({}),known:false}).ship,17476,'private skills: a barge is assumed');
 });
+test('wormhole gas sites hold two Fullerites each, and J-space is told apart by system id',async()=>{
+ const {WH_GAS_SITES,isWormhole,SLEEPER_SECONDS}=await import('../mining.js');
+ const {FULLERITES}=await import('../scripts/market-pipeline.mjs');
+ assert.equal(WH_GAS_SITES.length,9);
+ for(const s of WH_GAS_SITES){assert.equal(s.gas.length,2,s.n);assert.ok(s.gas.every(([n,u])=>FULLERITES.includes(n)&&u>0),s.n);assert.ok(s.gas[0][1]<s.gas[1][1],`${s.n}: smaller cloud first`);}
+ assert.deepEqual(new Set(WH_GAS_SITES.flatMap(s=>s.gas.map(([n])=>n))),new Set(FULLERITES),'every Fullerite comes from some site');
+ assert.equal(isWormhole(31000005),true,'Thera');assert.equal(isWormhole(30000142),false,'Jita');assert.equal(isWormhole(undefined),false);
+ assert.equal(SLEEPER_SECONDS,900);
+});

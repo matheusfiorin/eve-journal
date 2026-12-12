@@ -210,10 +210,12 @@ export function ores(types, typeMaterials) {
     return {n, ore:ore._key, comp:comp?._key, vol:ore.volume, portion:ore.portionSize || 100, m:mats.get(ore._key), grades};
   }).filter(Boolean);
 }
-// Ice and booster gas harvested in high- and low-sec, in the shape of an ore (mining.js values all three alike). Ice
+// Ice, booster gas (high- and low-sec) and wormhole gas, in the shape of an ore (mining.js values all three alike). Ice
 // reprocesses into isotopes and fuel; gas has no reprocessing output and sells raw or compressed.
 export const ICE = ['Clear Icicle', 'White Glaze', 'Blue Ice', 'Glacial Mass', 'Glare Crust', 'Dark Glitter'];
 export const GAS = ['Amber', 'Azure', 'Celadon', 'Golden', 'Lime', 'Malachite', 'Vermillion', 'Viridian'].flatMap(f => [`${f} Mykoserocin`, `${f} Cytoserocin`]);
+// Wormhole gas: the nine Fullerites of wormhole gas sites (mining.js WH_GAS_SITES), listed with the booster gas in meta.gas.
+export const FULLERITES = ['C28', 'C32', 'C50', 'C60', 'C70', 'C72', 'C84', 'C320', 'C540'].map(n => `Fullerite-${n}`);
 export function harvestables(names, types, typeMaterials) {
   const byName = new Map([...types.values()].filter(t => t.published).map(t => [sdeName(t.name), t]));
   const mats = new Map(typeMaterials.map(t => [t._key, (t.materials || []).map(m => [m.materialTypeID, m.quantity])]));
@@ -258,7 +260,7 @@ async function main() {
     meta.starters = starters(data.blueprints, types, byKey(data.groups), byKey(data.categories), prices);
     meta.ores = ores(types, data.typeMaterials);
     meta.ice = harvestables(ICE, types, data.typeMaterials);
-    meta.gas = harvestables(GAS, types, data.typeMaterials);
+    meta.gas = harvestables([...GAS, ...FULLERITES], types, data.typeMaterials);
     meta.combat = combatTypes(types, byKey(data.groups));
     meta.skillNames = Object.fromEntries([...new Set(meta.starters.flatMap(s => s.sk.map(([k]) => k)))].map(k => [k, sdeName(types.get(k)?.name) || `Skill ${k}`]));
     console.log(`Recipes: ${Object.keys(meta.recipes).length} watchlist items; ${meta.starters.length} starter blueprints.`);

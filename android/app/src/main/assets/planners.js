@@ -201,6 +201,8 @@
   __export(mining_exports, {
     SHIPS: () => SHIPS,
     SKILL: () => SKILL,
+    SLEEPER_SECONDS: () => SLEEPER_SECONDS,
+    WH_GAS_SITES: () => WH_GAS_SITES,
     canFly: () => canFly,
     faction: () => faction,
     fields: () => fields,
@@ -209,6 +211,7 @@
     harvestRate: () => harvestRate,
     holdOf: () => holdOf,
     iceAt: () => iceAt,
+    isWormhole: () => isWormhole,
     ledger: () => ledger,
     oreValue: () => oreValue,
     oresAt: () => oresAt,
@@ -279,6 +282,19 @@
       ...s < 0.5 ? Object.keys(CYTO).filter((f) => CYTO[f] === regionName).map((f) => `${f} Cytoserocin`) : []
     ];
   }
+  var WH_GAS_SITES = [
+    { n: "Barren Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C60", 6e3], ["Fullerite-C50", 12e3]] },
+    { n: "Token Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C70", 6e3], ["Fullerite-C60", 12e3]] },
+    { n: "Minor Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C72", 6e3], ["Fullerite-C70", 12e3]] },
+    { n: "Ordinary Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C84", 6e3], ["Fullerite-C72", 12e3]] },
+    { n: "Sizable Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C50", 6e3], ["Fullerite-C84", 12e3]] },
+    { n: "Bountiful Frontier Reservoir", band: "Frontier", classes: "C3 to C6", gas: [["Fullerite-C32", 4e3], ["Fullerite-C28", 2e4]] },
+    { n: "Vast Frontier Reservoir", band: "Frontier", classes: "C3 to C6", gas: [["Fullerite-C28", 4e3], ["Fullerite-C32", 2e4]] },
+    { n: "Instrumental Core Reservoir", band: "Core", classes: "C5, C6 and shattered", gas: [["Fullerite-C540", 2e3], ["Fullerite-C320", 24e3]] },
+    { n: "Vital Core Reservoir", band: "Core", classes: "C5, C6 and shattered", gas: [["Fullerite-C320", 2e3], ["Fullerite-C540", 24e3]] }
+  ];
+  var SLEEPER_SECONDS = 15 * 60;
+  var isWormhole = (id) => Number.isSafeInteger(id) && id >= 31e6 && id <= 31999999;
   var HARVEST = { 17480: (l) => 1 - 0.02 * l, 17478: (l) => (1 - 0.02 * l) * 0.875, 17476: (l) => (1 - 0.03 * l) * 0.7 };
   function harvestRate(shipId, level, kind) {
     const ship = SHIPS[shipId], hull = level(ship.skill) || 0;
