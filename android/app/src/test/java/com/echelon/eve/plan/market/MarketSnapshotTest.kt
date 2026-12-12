@@ -41,5 +41,22 @@ class MarketSnapshotTest {
         ), MarketActions(), scroll = false, zone = ZoneOffset.UTC)
     }
 
+    @Test fun shoppingList() = paparazzi.echelon {
+        MarketScreen(MarketUi(catalog = catalog, stack = listOf(MarketPage.Groups, MarketPage.ShoppingList), list = MarketFixtures.list, books = MarketFixtures.books), MarketActions(), scroll = false)
+    }
+
+    @Test fun emptyShoppingList() = paparazzi.echelon {
+        MarketScreen(MarketUi(catalog = catalog, stack = listOf(MarketPage.Groups, MarketPage.ShoppingList)), MarketActions(), scroll = false)
+    }
+
+    @Test fun itemOnTheShoppingList() = paparazzi.echelon {
+        MarketScreen(MarketUi(
+            catalog = catalog,
+            stack = listOf(MarketPage.Groups, MarketPage.Item(highwall.id, highwall.name)),
+            quotes = mapOf(highwall.id to mapOf("jita" to QuoteState.Ready(MarketFixtures.jita), "thera" to QuoteState.Ready(MarketFixtures.thera))),
+            list = MarketFixtures.list,
+        ), MarketActions(), scroll = false, zone = ZoneOffset.UTC)
+    }
+
     @Test fun listNotLoaded() = paparazzi.echelon { MarketScreen(MarketUi(note = "The market list didn’t load. Check the connection and try again."), MarketActions(), scroll = false) }
 }

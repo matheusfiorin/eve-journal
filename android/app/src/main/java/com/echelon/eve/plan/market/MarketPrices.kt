@@ -193,6 +193,16 @@ object MarketPrices {
         }.awaitAll().flatten().toMap()
     }
 
+    /** The item's sell orders at each hub, cheapest first, for the shopping list's totals; read like [quotes]. */
+    suspend fun books(c: AppContainer, type: Long, hubs: List<MarketHub> = MarketHub.ALL, now: () -> Long = System::currentTimeMillis): Map<String, Result<HubBook>> = coroutineScope {
+        hubs.groupBy { it.region }.map { (region, inRegion) ->
+            async {
+                val book = runCatching { orders(c, region, type, now) }.onFailure { if (it is CancellationException) throw it }
+                inRegion.map { hub -> hub.key to book.map { (rows, at) -> HubBook.of(hub, rows, at) } }
+            }
+        }.awaitAll().flatten().toMap()
+    }
+
     /** The region's daily history for [type] (ESI keeps about a year), summarized over the last month. */
     suspend fun history(c: AppContainer, region: Long, type: Long, now: () -> Long = System::currentTimeMillis): HistorySummary {
         val key = "$region:$type"
