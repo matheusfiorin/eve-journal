@@ -1,8 +1,8 @@
 // Plan → Mine for the Android app: the web's mining tab (ui/screens/earn.js renderMining) without the HTML. Ranks belts
 // by ISK per hour for the pilot's ship and skills, compares ships, values ore and sums the 30-day mining ledger.
 import {levelOf} from '../../../model.js';
-import {fees} from '../../../market.js';
-import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan, wormholeGas, isWormhole, SLEEPER_SECONDS} from '../../../mining.js';
+import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan, wormholeGas, isWormhole, SLEEPER_SECONDS, gasBids, sellLoad, theraToJita} from '../../../mining.js';
+import {fees, book as bookOf} from '../../../market.js';
 import {paths, secClass} from '../../../route.js';
 
 const out = s => s && {id:s.id, name:s.name, sec:s.sec, region:s.region};
@@ -35,8 +35,11 @@ export const api = ({graph, meta, book}) => ({
    *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
    *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
    *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
+   *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
+   *   {read, site, m3, thera:{isk, short, priced}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, lowsec, size, hours}|null,
+   *   routeKnown, gases:[{name, thera:{perUnit, perM3, units}|null, jita:{…}|null}]}. signatures: EVE-Scout's, for the route.
    */
-  'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null}) => {
+  'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null, signatures = null}) => {
     const g = graph(), m = meta(), b = book();
     if (!m.ores?.length) return {ready:false};
     const stationName = id => id ? b.stations.get(id)?.name ?? null : null;
@@ -83,7 +86,22 @@ export const api = ({graph, meta, book}) => ({
       }
       const list = wormholeGas({values:mine1.values, rate:ship.rate / 60, hold:ship.hold, volumes});
       const cloud = c => ({name:c.n, units:c.units, m3:c.m3, perM3:c.perM3, perUnit:c.perUnit, how:c.how, at:stationName(c.at), isk:c.isk});
-      return {...base, ship, sites:list.map(({n, clouds, ...s}) => ({name:n, ...s, clouds:clouds.map(cloud)}))};
+      return {...base, ship, sell:sellGas(list[0]), sites:list.map(({n, clouds, before:{load, ...before}, ...s}) => ({name:n, ...s, before, clouds:clouds.map(cloud)}))};
+    };
+    // The best site's load sold in Thera or hauled to Jita through the nearest Thera exit. Jita is picked only when it pays
+    // more and an exit is open now; without a route reading (EVE-Scout failed) nothing is picked.
+    const sellGas = top => {
+      if (!top || !m.thera?.types) return null;
+      const bids = gasBids((m.gas || []).filter(o => o.vol > 0), {thera:bookOf([{data:m.thera}]), book:b, salesTax:me.salesTax});
+      const used = new Set(top.before.load.map(([n]) => n)), r = sellLoad(top.before.load, bids);
+      const route = signatures ? theraToJita(g, signatures) : null, gain = r.jita.isk - r.thera.isk;
+      let pick = null;
+      if (!r.jita.priced) pick = r.thera.priced ? 'thera' : null;
+      else if (signatures) pick = route && (gain > 0 || !r.thera.priced) ? 'jita' : r.thera.priced ? 'thera' : null;
+      const price = o => o && {perUnit:o.perUnit, units:o.units};
+      return {read:m.thera.generatedAt ?? null, site:top.n, m3:top.before.m3, thera:r.thera, jita:r.jita, gain, pick, routeKnown:Boolean(signatures),
+        route:route && {exit:out(route.system), jumps:route.jumps, lowsec:route.lowsec, size:route.size, hours:route.hours},
+        gases:bids.filter(x => used.has(x.n)).map(x => ({name:x.n, thera:price(x.thera) && {...price(x.thera), perM3:x.thera.perUnit / x.vol}, jita:price(x.jita) && {...price(x.jita), perM3:x.jita.perUnit / x.vol}}))};
     };
     const oreNames = new Set(m.ores.map(o => o.n));
     const ores = [...mine1.values.values()].filter(v => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map(v => ({name:v.n, perM3:v.perM3, how:v.how, raw:v.raw, compressed:v.compressed, refined:v.refined}));

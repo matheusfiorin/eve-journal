@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog} from '../scripts/market-pipeline.mjs';
+import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog,miningTypes,THERA_REGION,HUBS} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -151,4 +151,10 @@ test('marketCatalog lists published market items by name with only the groups on
   groups:{1520:['Hardwiring',27],27:['Implants',24],24:['Implants & Boosters',0],20:['Unused parent?',0]}
  });
  assert.deepEqual(marketCatalog(types,[]),{types:[],groups:{}},'no group tree, no catalog rows');
+});
+test('Thera is read for mining goods only, apart from the hubs', () => {
+  const meta = {ores:[{ore:1230, comp:62516, m:[[34, 400]]}], ice:[{ore:16265, comp:28434, m:[[16272, 69], [34, 0]]}], gas:[{ore:30377, comp:undefined, m:[]}]};
+  assert.deepEqual(miningTypes(meta).sort((a, b) => a - b), [34, 1230, 16265, 16272, 28434, 30377, 62516], 'raw, compressed and minerals, each once');
+  assert.deepEqual(miningTypes({}), []);
+  assert.equal(THERA_REGION, 11000031);assert.ok(!HUBS.includes(THERA_REGION), 'not a hub: Trade, Build and Sell never route to it');
 });

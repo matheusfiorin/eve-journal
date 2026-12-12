@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {faction,oresAt,yieldRate,holdOf,refineYield,oreValue,sites,ledger,canFly,SKILL,iceAt,gasAt,harvestRate,fields,harvestPlan} from '../mining.js';
+import {faction,oresAt,yieldRate,holdOf,refineYield,oreValue,sites,ledger,canFly,SKILL,iceAt,gasAt,harvestRate,fields,harvestPlan,gasBids,sellLoad,theraToJita,JITA,wormholeGas} from '../mining.js';
 import {graph} from '../route.js';
 import {book} from '../market.js';
 const lv=map=>id=>map[id]||0;
@@ -112,4 +112,29 @@ test('a wormhole gas site: richest cloud first, what fits before the Sleepers, h
  assert.equal(unpriced.priced,false);assert.equal(unpriced.before.isk,0);
  const esi=wormholeGas({values,rate:2,hold:10000,volumes:new Map([['Fullerite-C320',4]])}).find(s=>s.n==='Vital Core Reservoir');
  assert.equal(esi.clouds[0].m3,8000,'ESI volume wins over the table');
+});
+
+test('wormhole gas sold in Thera or Jita: best buy after tax, the units it takes, and the exit nearest Jita', async () => {
+  const gases = [{n:'Fullerite-C320', ore:30377, vol:5}, {n:'Fullerite-C540', ore:30378, vol:10}];
+  const thera = book([{data:{name:'Thera', stations:{60015146:[31000005, 'Thera - The Sanctuary']}, types:{30377:{d:1, s:[], b:[[60015146, 40000, 100]]}}}}]);
+  const hubs = book([{data:{name:'The Forge', stations:{60003760:[JITA, 'Jita IV - Moon 4'], 60000001:[30000144, 'Perimeter']}, types:{
+    30377:{d:1, s:[], b:[[60000001, 70000, 1e6], [60003760, 50000, 1e6]]}, 30378:{d:1, s:[], b:[[60003760, 30000, 1e6]]}}}}]);
+  const bids = gasBids(gases, {thera, book:hubs, salesTax:0.1});
+  assert.deepEqual(bids[0].thera, {perUnit:36000, units:100, at:60015146});
+  assert.deepEqual(bids[0].jita, {perUnit:45000, units:1e6, at:60003760}, 'Jita counts the Jita system only, not a richer order next door');
+  assert.equal(bids[1].thera, null, 'no Thera buyer');
+  const load = [['Fullerite-C320', 1000], ['Fullerite-C540', 100]]; // 200 and 10 units
+  const r = sellLoad(load, bids);
+  assert.deepEqual(r.thera, {isk:100 * 36000, short:true, priced:true}, 'Thera takes 100 of the 200 units at its top price');
+  assert.deepEqual(r.jita, {isk:200 * 45000 + 10 * 27000, short:false, priced:true});
+  const {market} = await import('../scripts/android-plan-fixture.mjs');
+  const g = graph(market().universe);
+  const sigs = [{signature_type:'wormhole', out_system_name:'Thera', in_system_id:30002813, max_ship_size:'large', remaining_hours:10},
+    {signature_type:'wormhole', out_system_name:'Thera', in_system_id:30002187, max_ship_size:'medium', remaining_hours:3},
+    {signature_type:'wormhole', out_system_name:'Turnur', in_system_id:30000144}, {signature_type:'combat', out_system_name:'Thera', in_system_id:30000144}];
+  const exit = theraToJita(g, sigs);
+  assert.deepEqual([exit.system.name, exit.jumps, exit.lowsec, exit.size, exit.hours], ['Tama', 2, true, 'large', 10], 'the nearest Thera exit, low-sec itself');
+  assert.equal(theraToJita(g, sigs.slice(2)), null, 'no Thera exit open');
+  const [site] = wormholeGas({values:new Map(), rate:1, hold:5000, sites:[{n:'S', band:'Core', classes:'C5', gas:[['Fullerite-C320', 100], ['Fullerite-C540', 1000]]}]});
+  assert.deepEqual(site.before.load, [['Fullerite-C320', 500], ['Fullerite-C540', 400]], 'what the hold carries when the Sleepers come, cloud by cloud');
 });

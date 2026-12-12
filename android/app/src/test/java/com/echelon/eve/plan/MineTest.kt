@@ -7,6 +7,7 @@ import com.echelon.eve.fly.timers.Harvest
 import com.echelon.eve.fly.timers.MiningGroup
 import com.echelon.eve.fly.timers.MiningProfile
 import com.echelon.eve.plan.mine.MineResult
+import com.echelon.eve.plan.mine.WhSell
 import com.echelon.eve.plan.mine.minerJson
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
@@ -60,6 +61,21 @@ class MineTest {
         assertEquals("Barren Perimeter Reservoir", w.sites[0].name); assertFalse(w.sites[0].priced)
         assertEquals(900.0, w.sites[0].before.m3, 1e-9); assertEquals(900.0, w.sites[0].before.seconds, 1e-9)
         assertEquals(listOf("Fullerite-C60", "Fullerite-C50"), w.sites[0].clouds.map { it.name })
+    }
+
+    @Test fun theSellComparisonDecodesAsThePlannerWritesIt() {
+        // mine.plan's wormholeGas.sell on a Thera buy order for 100 C320 and Jita's deeper book (tests/android-mine.test.js shape).
+        val json = """{"read":"2026-12-12T12:00:00.000Z","site":"Instrumental Core Reservoir","m3":900,"thera":{"isk":4162500,"short":true,"priced":true},"jita":{"isk":8325000,"short":false,"priced":true},"gain":4162500,"pick":"jita","routeKnown":true,"route":{"exit":{"id":30003504,"name":"Niarja","sec":0.5,"region":10000043},"jumps":2,"lowsec":false,"size":"large","hours":14},"gases":[{"name":"Fullerite-C320","thera":{"perUnit":41625,"units":100,"perM3":8325},"jita":{"perUnit":46250,"units":1000000,"perM3":9250}}]}"""
+        val s = EchelonJson.decodeFromString(WhSell.serializer(), json)
+        assertEquals("jita", s.pick); assertTrue(s.thera.short); assertEquals(4_162_500.0, s.gain, 1e-6)
+        assertEquals("Niarja", s.route?.exit?.name); assertEquals(2, s.route?.jumps); assertEquals(14.0, s.route?.hours ?: 0.0, 1e-9)
+        assertEquals(100.0, s.gases.single().thera!!.units, 1e-9)
+    }
+
+    @Test fun noTheraMarketMeansNoSellComparison() = runTest {
+        // The fixture's metadata has no meta.thera (the pipeline has not read Thera): the card shows no comparison.
+        val args = """{"from":30000142,"me":{"name":"Fiofka","location":31000005,"fit":{"kind":"gas","ship":"Prospect","perMinute":60,"hold":5000}},"signatures":[]}"""
+        assertEquals(null, EchelonJson.decodeFromString(MineResult.serializer(), bridge.callRaw("mine.plan", args)).wormholeGas.sell)
     }
 
     @Test fun minerJsonCarriesTheFitsMiningProfile() {

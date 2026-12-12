@@ -200,14 +200,17 @@
   var mining_exports = {};
   __export(mining_exports, {
     FULLERITE_M3: () => FULLERITE_M3,
+    JITA: () => JITA,
     SHIPS: () => SHIPS,
     SKILL: () => SKILL,
     SLEEPER_SECONDS: () => SLEEPER_SECONDS,
+    THERA: () => THERA,
     WH_GAS_SITES: () => WH_GAS_SITES,
     canFly: () => canFly,
     faction: () => faction,
     fields: () => fields,
     gasAt: () => gasAt,
+    gasBids: () => gasBids,
     harvestPlan: () => harvestPlan,
     harvestRate: () => harvestRate,
     holdOf: () => holdOf,
@@ -217,7 +220,9 @@
     oreValue: () => oreValue,
     oresAt: () => oresAt,
     refineYield: () => refineYield,
+    sellLoad: () => sellLoad,
     sites: () => sites,
+    theraToJita: () => theraToJita,
     wormholeGas: () => wormholeGas,
     yieldRate: () => yieldRate
   });
@@ -307,9 +312,10 @@
       }).sort((a, b) => b.perM3 - a.perM3 || a.m3 - b.m3);
       const m3 = clouds.reduce((t, c) => t + c.m3, 0);
       let room = Math.min(rate * sleepers, hold, m3), isk2 = 0;
-      const take = room;
+      const take = room, load = [];
       for (const c of clouds) {
         const part = Math.min(room, c.m3);
+        if (part > 0) load.push([c.n, part]);
         isk2 += part * c.perM3;
         room -= part;
       }
@@ -322,13 +328,59 @@
         m3,
         isk: clouds.reduce((t, c) => t + c.isk, 0),
         priced: clouds.some((c) => c.perM3 > 0),
-        before: { m3: take, isk: isk2, seconds },
+        before: { m3: take, isk: isk2, seconds, load },
         iskHour: seconds ? isk2 / seconds * 3600 : 0,
         clearSeconds: m3 / rate,
         holds: Math.ceil(m3 / hold),
         sitesPerHold: Math.max(1, Math.floor(hold / take))
       };
     }).sort((a, b) => b.before.isk - a.before.isk || b.isk - a.isk || a.n.localeCompare(b.n));
+  }
+  var THERA = 31000005;
+  var JITA = 30000142;
+  function gasBids(gases, { thera, book: book2, salesTax = 0.075 }) {
+    const bid = (order2) => order2 ? { perUnit: order2.price * (1 - salesTax), units: order2.volume, at: order2.loc } : null;
+    return gases.map((o) => ({
+      n: o.n,
+      vol: o.vol,
+      thera: bid(thera?.items.get(o.ore)?.buys[0]),
+      jita: bid(book2?.items.get(o.ore)?.buys.find((b) => book2.stations.get(b.loc)?.system === JITA))
+    }));
+  }
+  function sellLoad(load, bids) {
+    const byName = new Map(bids.map((b) => [b.n, b])), side = (key) => {
+      let isk2 = 0, short = false, priced = false;
+      for (const [n, m3] of load) {
+        const b = byName.get(n), o = b?.[key], units = b?.vol > 0 ? m3 / b.vol : 0;
+        if (!o) continue;
+        priced = true;
+        isk2 += Math.min(units, o.units) * o.perUnit;
+        if (units > o.units) short = true;
+      }
+      return { isk: isk2, short, priced };
+    };
+    return { thera: side("thera"), jita: side("jita") };
+  }
+  function theraToJita(g2, signatures) {
+    const exits = (signatures || []).filter((s) => s.out_system_name === "Thera");
+    return shortcutsTo(g2, JITA, exits)[0] || null;
+  }
+  function shortcutsTo(g2, to, signatures) {
+    if (!g2.systems.has(to)) return [];
+    const route = paths(g2, to, { safe: false }), out4 = [];
+    for (const s of signatures) {
+      if (s.signature_type !== "wormhole" || !g2.systems.has(s.in_system_id)) continue;
+      const list3 = route.path(s.in_system_id);
+      if (!list3) continue;
+      out4.push({
+        system: g2.systems.get(s.in_system_id),
+        jumps: list3.length - 1,
+        size: s.max_ship_size ?? null,
+        hours: s.remaining_hours ?? null,
+        lowsec: list3.some((id) => secClass(g2.systems.get(id).sec) !== "hi")
+      });
+    }
+    return out4.sort((a, b) => a.jumps - b.jumps);
   }
   var HARVEST = { 17480: (l) => 1 - 0.02 * l, 17478: (l) => (1 - 0.02 * l) * 0.875, 17476: (l) => (1 - 0.03 * l) * 0.7 };
   function harvestRate(shipId, level, kind) {
@@ -2728,8 +2780,11 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
      *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
      *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
+     *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
+     *   {read, site, m3, thera:{isk, short, priced}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, lowsec, size, hours}|null,
+     *   routeKnown, gases:[{name, thera:{perUnit, perM3, units}|null, jita:{…}|null}]}. signatures: EVE-Scout's, for the route.
      */
-    "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null }) => {
+    "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null, signatures = null }) => {
       const g2 = graph2(), m = meta2(), b = book2();
       if (!m.ores?.length) return { ready: false };
       const stationName = (id) => id ? b.stations.get(id)?.name ?? null : null;
@@ -2806,7 +2861,29 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         }
         const list3 = wormholeGas({ values: mine1.values, rate: ship.rate / 60, hold: ship.hold, volumes });
         const cloud = (c) => ({ name: c.n, units: c.units, m3: c.m3, perM3: c.perM3, perUnit: c.perUnit, how: c.how, at: stationName(c.at), isk: c.isk });
-        return { ...base, ship, sites: list3.map(({ n, clouds, ...s }) => ({ name: n, ...s, clouds: clouds.map(cloud) })) };
+        return { ...base, ship, sell: sellGas(list3[0]), sites: list3.map(({ n, clouds, before: { load, ...before }, ...s }) => ({ name: n, ...s, before, clouds: clouds.map(cloud) })) };
+      };
+      const sellGas = (top) => {
+        if (!top || !m.thera?.types) return null;
+        const bids = gasBids((m.gas || []).filter((o) => o.vol > 0), { thera: book([{ data: m.thera }]), book: b, salesTax: me.salesTax });
+        const used = new Set(top.before.load.map(([n]) => n)), r = sellLoad(top.before.load, bids);
+        const route = signatures ? theraToJita(g2, signatures) : null, gain = r.jita.isk - r.thera.isk;
+        let pick2 = null;
+        if (!r.jita.priced) pick2 = r.thera.priced ? "thera" : null;
+        else if (signatures) pick2 = route && (gain > 0 || !r.thera.priced) ? "jita" : r.thera.priced ? "thera" : null;
+        const price = (o) => o && { perUnit: o.perUnit, units: o.units };
+        return {
+          read: m.thera.generatedAt ?? null,
+          site: top.n,
+          m3: top.before.m3,
+          thera: r.thera,
+          jita: r.jita,
+          gain,
+          pick: pick2,
+          routeKnown: Boolean(signatures),
+          route: route && { exit: out3(route.system), jumps: route.jumps, lowsec: route.lowsec, size: route.size, hours: route.hours },
+          gases: bids.filter((x) => used.has(x.n)).map((x) => ({ name: x.n, thera: price(x.thera) && { ...price(x.thera), perM3: x.thera.perUnit / x.vol }, jita: price(x.jita) && { ...price(x.jita), perM3: x.jita.perUnit / x.vol } }))
+        };
       };
       const oreNames = new Set(m.ores.map((o) => o.n));
       const ores = [...mine1.values.values()].filter((v) => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map((v) => ({ name: v.n, perM3: v.perM3, how: v.how, raw: v.raw, compressed: v.compressed, refined: v.refined }));

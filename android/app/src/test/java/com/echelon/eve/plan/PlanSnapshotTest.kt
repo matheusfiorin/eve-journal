@@ -163,6 +163,20 @@ class PlanSnapshotTest {
         com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true,
             sent = "Sleeper timer started with C320. It is in Fly → Timers."), com.echelon.eve.plan.mine.MineActions(), scroll = false)
     }
+    @Test fun mineWormholeGasSell() = paparazzi.echelon {
+        // One site, so the Thera or Jita panel under it is in the frame: Jita pays more, an exit is two jumps out, Thera's buyers are thin.
+        fun m(isk: Double, short: Boolean = false, priced: Boolean) = com.echelon.eve.plan.mine.WhMarket(isk, short, priced)
+        val c320 = com.echelon.eve.plan.mine.WhCloud("Fullerite-C320", 24000, 120_000.0, 9250.0, 46_250.0, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 1_110_000_000.0)
+        val c540 = com.echelon.eve.plan.mine.WhCloud("Fullerite-C540", 2000, 20_000.0, 1100.0, 11_000.0, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 22_000_000.0)
+        val site = com.echelon.eve.plan.mine.WhSite("Instrumental Core Reservoir", "Core", "C5, C6 and shattered", listOf(c320, c540), 140_000.0, 1_132_000_000.0, true,
+            com.echelon.eve.plan.mine.WhTake(900.0, 8_325_000.0, 900.0), 33_300_000.0, 140_000.0, 28, 5)
+        val sell = com.echelon.eve.plan.mine.WhSell("2026-12-12T12:00:00.000Z", "Instrumental Core Reservoir", 900.0, m(4_162_500.0, short = true, priced = true), m(8_325_000.0, priced = true),
+            4_162_500.0, "jita", com.echelon.eve.plan.mine.WhExit(Sys(30003504, "Niarja", 0.5, 10000043), 2, false, "large", 14.0), routeKnown = true)
+        val gas = com.echelon.eve.plan.mine.WormholeGas(show = true, inWormhole = true, ship = com.echelon.eve.plan.mine.WhShip("Prospect", "2× Gas Cloud Scoop II", 60.0, 5000.0, fromFit = true),
+            sites = listOf(site), sell = sell)
+        com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true),
+            com.echelon.eve.plan.mine.MineActions(), scroll = false)
+    }
     @Test fun build() = paparazzi.echelon {
         com.echelon.eve.plan.build.BuildScreen(com.echelon.eve.plan.build.BuildUi("Fiofka", com.echelon.eve.plan.build.BuildSettings(budget = "50m"), PlanFixtures.starts, PlanFixtures.build, open = 1,
             names = mapOf(2456L to "Hobgoblin I Blueprint", 60003760L to "Jita IV - Moon 4 - Caldari Navy Assembly Plant"), mateName = "Decxus"), com.echelon.eve.plan.build.BuildActions(), scroll = false)

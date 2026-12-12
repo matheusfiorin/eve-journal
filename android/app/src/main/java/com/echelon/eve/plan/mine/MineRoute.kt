@@ -26,6 +26,7 @@ import com.echelon.eve.fly.cockpit.CockpitControl
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.plan.PlanEngine
+import com.echelon.eve.plan.explore.EveScout
 import com.echelon.eve.plan.PlanJson
 import com.echelon.eve.plan.locationOf
 import com.echelon.eve.plan.plan
@@ -67,7 +68,16 @@ suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
         put("from", s.from); put("maxJumps", s.maxJumps); put("lowsec", s.lowsec); s.ship?.let { put("ship", it) }
         // The fit's mining profile, read fresh each time (the ship may have changed; dogma is cached on disk): the wormhole gas card times the real fit.
         val fit = fly.mining.load(pilot).profile
-        put("me", minerJson(pilot, pilots.state(pilot), wing.of(pilot), fit))
+        val state = pilots.state(pilot)
+        put("me", minerJson(pilot, state, wing.of(pilot), fit))
+        // EVE-Scout's Thera connections, only when the wormhole gas card shows (J-space or a gas fit): the haul from Thera
+        // to Jita. Without an answer the card says the haul is not known rather than picking a market.
+        val here = locationOf(state, wing.of(pilot))?.solarSystemId
+        if ((here != null && here in 31_000_000L..31_999_999L) || fit?.kind == com.echelon.eve.fly.timers.Harvest.Gas) {
+            runCatching { EchelonJson.parseToJsonElement(EveScout.signatures(this@minePlan)) }
+                .onSuccess { put("signatures", it) }
+                .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
+        }
         val mate = pilot.wingmate
         val mateState = pilots.state(mate)
         if (mateState.private != null || mateState.public != null || wing.of(mate) != null) put("mate", minerJson(mate, mateState, wing.of(mate)))

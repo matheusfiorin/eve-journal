@@ -14,6 +14,10 @@ import {signPipelineRequest} from '../worker/pipeline-auth.js';
 export const ESI_COMPAT = '2025-12-16';
 const ESI = 'https://esi.evetech.net';
 export const HUBS = [10000002, 10000043, 10000032, 10000030, 10000042]; // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
+// Thera's region (Thera alone). Its market is read for mining goods only and kept apart in meta.thera, public like the hubs:
+// the Mine compares selling wormhole gas there with hauling it to Jita. It stays out of the hub list, so Trade, Build and Sell
+// never route through a system the gate map does not hold.
+export const THERA_REGION = 11000031;
 const SDE = 'https://developers.eveonline.com/static-data/eve-online-static-data-latest-jsonl.zip';
 const HEADERS = {Accept:'application/json', 'X-Compatibility-Date':ESI_COMPAT, 'User-Agent':'eve-journal market pipeline (github.com/matheusfiorin/eve-journal)'};
 const TOP = 6;
@@ -216,6 +220,10 @@ export const ICE = ['Clear Icicle', 'White Glaze', 'Blue Ice', 'Glacial Mass', '
 export const GAS = ['Amber', 'Azure', 'Celadon', 'Golden', 'Lime', 'Malachite', 'Vermillion', 'Viridian'].flatMap(f => [`${f} Mykoserocin`, `${f} Cytoserocin`]);
 // Wormhole gas: the nine Fullerites of wormhole gas sites (mining.js WH_GAS_SITES), listed with the booster gas in meta.gas.
 export const FULLERITES = ['C28', 'C32', 'C50', 'C60', 'C70', 'C72', 'C84', 'C320', 'C540'].map(n => `Fullerite-${n}`);
+// Every ore, ice and gas, raw and compressed, and the minerals they refine into: what a miner sells.
+export function miningTypes(meta) {
+  return [...new Set([...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])].flatMap(o => [o.ore, o.comp, ...(o.m || []).map(([id]) => id)]).filter(Boolean))];
+}
 export function harvestables(names, types, typeMaterials) {
   const byName = new Map([...types.values()].filter(t => t.published).map(t => [sdeName(t.name), t]));
   const mats = new Map(typeMaterials.map(t => [t._key, (t.materials || []).map(m => [m.materialTypeID, m.quantity])]));
@@ -322,14 +330,10 @@ async function main() {
   });
 
   const regions = [...new Set([...HUBS, ...pilotRegions])];
-
-  for (const region of regions) {
-    const name = (await esi(`/universe/regions/${region}/`)).body.name;
-    // Actions logs of this public repo are public: name only hubs there, or the logs would say where the pilots fly.
-    const label = HUBS.includes(region) ? name : 'A pilot region';
-    if (HUBS.includes(region)) meta.regions[region] = name; // meta is public; pilot regions would say where pilots fly
+  // One region's best orders for the given items: {name, generatedAt, types, stations}. open: the region may be named in the logs.
+  const readRegion = async (region, ids, name, label, open) => {
     const types = {}, stations = new Map();
-    await pool(scan, 24, async id => {
+    await pool(ids, 24, async id => {
       try {
         const [orders, history] = await Promise.all([
           allPages(`/markets/${region}/orders/?order_type=all&type_id=${id}`),
@@ -338,17 +342,32 @@ async function main() {
         const result = aggregate(orders, history);
         for (const [loc, system] of result.systems) stations.set(loc, system);
         if (result.s.length || result.b.length) types[id] = {d:result.d, p:result.p, s:result.s, b:result.b};
-      } catch (error) { console.warn(`${label} ${id}: ${HUBS.includes(region) ? error.message : error.message.replaceAll(String(region), '…')}`); }
+      } catch (error) { console.warn(`${label} ${id}: ${open ? error.message : error.message.replaceAll(String(region), '…')}`); }
     });
     const names = new Map();
     const locs = [...stations.keys()];
     for (let i = 0; i < locs.length; i += 1000) (await esi('/universe/names/', {method:'POST', body:JSON.stringify(locs.slice(i, i + 1000))})).body.forEach(r => names.set(r.id, r.name));
-    const data = {name, generatedAt:new Date().toISOString(), types, stations:Object.fromEntries(locs.map(loc => [loc, [stations.get(loc), names.get(loc) || `Station ${loc}`]]))};
+    return {name, generatedAt:new Date().toISOString(), types, stations:Object.fromEntries(locs.map(loc => [loc, [stations.get(loc), names.get(loc) || `Station ${loc}`]]))};
+  };
+
+  for (const region of regions) {
+    const name = (await esi(`/universe/regions/${region}/`)).body.name;
+    // Actions logs of this public repo are public: name only hubs there, or the logs would say where the pilots fly.
+    const label = HUBS.includes(region) ? name : 'A pilot region';
+    if (HUBS.includes(region)) meta.regions[region] = name; // meta is public; pilot regions would say where pilots fly
+    const data = await readRegion(region, scan, name, label, HUBS.includes(region));
+    const {types} = data, locs = Object.keys(data.stations);
     const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region, data})});
     if (!stored.ok) throw new Error(`Upload for ${label} failed: HTTP ${stored.status} ${await stored.text()}`);
     report.push(`${label} ${Object.keys(types).length} items/${locs.length} stations`);
     console.log(`${label}: ${Object.keys(types).length} items across ${locs.length} stations.`);
   }
+  // Thera, a fixed public place like the hubs (not a pilot's whereabouts): mining goods only. A failure leaves meta.thera
+  // out and the Mine falls back to the hubs alone.
+  try {
+    meta.thera = await readRegion(THERA_REGION, miningTypes(meta), 'Thera', 'Thera', true);
+    report.push(`Thera ${Object.keys(meta.thera.types).length} mining items`);
+  } catch (error) { console.log(`::warning title=Thera market::${error.message}`); }
   if (map) {
     const names = new Map();
     const ids = map.stations.map(s => s[0]);
