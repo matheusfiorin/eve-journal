@@ -2712,7 +2712,8 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   function miner(p, m) {
     if (!p) return null;
     const level = (id) => levelOf(p.skills, id);
-    return { name: p.name, level, known: Boolean(p.skills?.skills), salesTax: fees(p.skills, m.skills).salesTax, location: p.location ?? null, ship: p.ship ?? null, ledger: p.ledger ?? null };
+    const fit2 = p.fit && p.fit.perMinute > 0 && p.fit.hold > 0 ? p.fit : null;
+    return { name: p.name, level, known: Boolean(p.skills?.skills), salesTax: fees(p.skills, m.skills).salesTax, location: p.location ?? null, ship: p.ship ?? null, ledger: p.ledger ?? null, fit: fit2 };
   }
   function shipFor(me, choice) {
     if (SHIPS[choice]) return Number(choice);
@@ -2723,8 +2724,10 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
   var api3 = ({ graph: graph2, meta: meta2, book: book2 }) => ({
     /**
      * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
-     * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, ledgers, together}; ice and gas are
+     * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, wormholeGas, ledgers, together}; ice and gas are
      *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
+     *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
+     *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
      */
     "mine.plan": ({ from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null }) => {
       const g2 = graph2(), m = meta2(), b = book2();
@@ -2790,6 +2793,21 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
           }))
         };
       };
+      const whGas = () => {
+        const inWormhole = isWormhole(me.location), gasFit = me.fit?.kind === "gas" ? me.fit : null;
+        const volumes = new Map((m.gas || []).filter((o) => o.vol > 0).map((o) => [o.n, o.vol]));
+        const base = { show: inWormhole || Boolean(gasFit), inWormhole, ship: null, needs: null, sleepersMinutes: SLEEPER_SECONDS / 60, sites: [] };
+        let ship = null;
+        if (gasFit) ship = { name: gasFit.ship, summary: gasFit.summary ?? null, rate: gasFit.perMinute, hold: gasFit.hold, fromFit: true };
+        else {
+          const h = harvestPlan(g2, null, { kind: "gas", values: /* @__PURE__ */ new Map(), level: me.level, known: me.known, ship: mine1.ship });
+          if (!h.ship) return { ...base, needs: h.needs };
+          ship = { name: SHIPS[h.ship].name, summary: null, rate: h.rate * 60, hold: h.hold, fromFit: false };
+        }
+        const list3 = wormholeGas({ values: mine1.values, rate: ship.rate / 60, hold: ship.hold, volumes });
+        const cloud = (c) => ({ name: c.n, units: c.units, m3: c.m3, perM3: c.perM3, perUnit: c.perUnit, how: c.how, at: stationName(c.at), isk: c.isk });
+        return { ...base, ship, sites: list3.map(({ n, clouds, ...s }) => ({ name: n, ...s, clouds: clouds.map(cloud) })) };
+      };
       const oreNames = new Set(m.ores.map((o) => o.n));
       const ores = [...mine1.values.values()].filter((v) => oreNames.has(v.n)).sort((a, b2) => b2.perM3 - a.perM3).map((v) => ({ name: v.n, perM3: v.perM3, how: v.how, raw: v.raw, compressed: v.compressed, refined: v.refined }));
       const sysName = (id) => g2.systems.get(id)?.name || `System ${id}`;
@@ -2813,6 +2831,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         ores,
         ice: harvest("ice"),
         gas: harvest("gas"),
+        wormholeGas: whGas(),
         ledgers: { me: ledgerOf(me), mate: mate ? ledgerOf(mate) : null }
       };
     }

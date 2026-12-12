@@ -2,7 +2,15 @@ package com.echelon.eve.plan
 
 import com.echelon.eve.core.api.EchelonJson
 import com.echelon.eve.core.js.PlannerBridge
+import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.fly.timers.Harvest
+import com.echelon.eve.fly.timers.MiningGroup
+import com.echelon.eve.fly.timers.MiningProfile
 import com.echelon.eve.plan.mine.MineResult
+import com.echelon.eve.plan.mine.minerJson
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.test.runTest
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
@@ -40,5 +48,27 @@ class MineTest {
         assertEquals("ok", r.ledgers.me?.state); assertEquals(100.0, r.ledgers.me!!.m3, 1e-9); assertEquals(19425.0, r.ledgers.me!!.isk, 1e-6)
         assertEquals("not-shared", r.ledgers.mate?.state)
         assertEquals(3, r.mate?.sites?.size)
+    }
+
+    @Test fun wormholeGasFromTheFitInJSpace() = runTest {
+        val args = """{"from":30000142,"me":{"name":"Fiofka","location":31000005,"fit":{"kind":"gas","ship":"Prospect","summary":"2× Gas Cloud Scoop II","perMinute":60,"hold":5000}}}"""
+        val w = EchelonJson.decodeFromString(MineResult.serializer(), bridge.callRaw("mine.plan", args)).wormholeGas
+        assertTrue(w.show); assertTrue(w.inWormhole); assertEquals(15.0, w.sleepersMinutes, 1e-9)
+        assertEquals("Prospect", w.ship?.name); assertTrue(w.ship!!.fromFit); assertEquals(60.0, w.ship!!.rate, 1e-9)
+        assertEquals(9, w.sites.size)
+        // The fixture's metadata prices no Fullerite: every site is unpriced, so they come in name order.
+        assertEquals("Barren Perimeter Reservoir", w.sites[0].name); assertFalse(w.sites[0].priced)
+        assertEquals(900.0, w.sites[0].before.m3, 1e-9); assertEquals(900.0, w.sites[0].before.seconds, 1e-9)
+        assertEquals(listOf("Fullerite-C60", "Fullerite-C50"), w.sites[0].clouds.map { it.name })
+    }
+
+    @Test fun minerJsonCarriesTheFitsMiningProfile() {
+        val scoops = MiningGroup(Harvest.Gas, 60459, "Gas Cloud Scoop II", 2, 2, 40_000.0, 20.0)
+        val fit = MiningProfile("Prospect", listOf(scoops), Harvest.Gas, 40_000, 40.0, 60.0, 5000.0, 5_000_000, "Ore hold")
+        val o = minerJson(Pilot.Fiofka, null, null, fit)["fit"]!!.jsonObject
+        assertEquals("gas", o["kind"]!!.jsonPrimitive.content); assertEquals("Prospect", o["ship"]!!.jsonPrimitive.content)
+        assertEquals("2× Gas Cloud Scoop II", o["summary"]!!.jsonPrimitive.content)
+        assertEquals(60.0, o["perMinute"]!!.jsonPrimitive.double, 1e-9); assertEquals(5000.0, o["hold"]!!.jsonPrimitive.double, 1e-9)
+        assertFalse("fit" in minerJson(Pilot.Fiofka, null, null, null))
     }
 }

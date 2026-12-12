@@ -69,11 +69,23 @@ data class HarvestField(
 )
 /** Ice or gas: the ship that harvests it ([needs] says what to train when none does) and where each can appear. */
 @Serializable data class Harvest(val ready: Boolean = false, val ship: HarvestShip? = null, val needs: String? = null, val fields: List<HarvestField> = emptyList())
+@Serializable data class WhCloud(val name: String, val units: Int, val m3: Double, val perM3: Double = 0.0, val perUnit: Double = 0.0, val how: String? = null, val at: String? = null, val isk: Double = 0.0)
+@Serializable data class WhTake(val m3: Double = 0.0, val isk: Double = 0.0, val seconds: Double = 0.0)
+/** One wormhole gas site: its two clouds (the one to pull first leads), what fits before the Sleepers arrive, and the whole site. */
+@Serializable
+data class WhSite(
+    val name: String, val band: String, val classes: String, val clouds: List<WhCloud> = emptyList(), val m3: Double = 0.0, val isk: Double = 0.0, val priced: Boolean = false,
+    val before: WhTake = WhTake(), val iskHour: Double = 0.0, val clearSeconds: Double = 0.0, val holds: Int = 0, val sitesPerHold: Int = 1,
+)
+@Serializable data class WhShip(val name: String, val summary: String? = null, val rate: Double, val hold: Double, val fromFit: Boolean = false)
+/** Gas in wormholes: shown in J-space or when the fitted ship harvests gas. [ship] is the fit's own numbers when [WhShip.fromFit]. */
+@Serializable
+data class WormholeGas(val show: Boolean = false, val inWormhole: Boolean = false, val ship: WhShip? = null, val needs: String? = null, val sleepersMinutes: Double = 15.0, val sites: List<WhSite> = emptyList())
 @Serializable
 data class MineResult(
     val ready: Boolean = false, val me: MinerPlan? = null, val mate: MinerPlan? = null, val together: Together? = null,
     val ships: List<MineShip> = emptyList(), val train: List<MineTrain> = emptyList(), val ores: List<OreValue> = emptyList(), val ledgers: Ledgers = Ledgers(),
-    val priced: Boolean = true, val ice: Harvest = Harvest(), val gas: Harvest = Harvest(),
+    val priced: Boolean = true, val ice: Harvest = Harvest(), val gas: Harvest = Harvest(), val wormholeGas: WormholeGas = WormholeGas(),
 )
 
 data class MineSettings(val from: Long = 30000142, val maxJumps: Int = 5, val lowsec: Boolean = false, val ship: Long? = null)
