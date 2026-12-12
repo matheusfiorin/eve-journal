@@ -44,6 +44,8 @@ import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.HeroBackground
 import com.echelon.eve.ui.components.LinkButton
 import com.echelon.eve.ui.components.ListRow
+import com.echelon.eve.ui.components.NavRow
+import com.echelon.eve.ui.components.NavRowDividerInset
 import com.echelon.eve.ui.components.LoadingCrossfade
 import com.echelon.eve.ui.components.PilotBadge
 import com.echelon.eve.ui.components.PrimaryButton
@@ -79,7 +81,7 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
     val c = Echelon.colors
     Column((if (scroll) modifier.verticalScroll(rememberScrollState()) else modifier).padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         HeroBackground(Modifier.fillMaxWidth().height(132.dp).clip(formationShape(Radii.cut, Radii.panel))) {
-            Wordmark(Modifier.align(Alignment.CenterStart).padding(Spacing.lg), size = 48.dp, tagline = "FORMATION · DESIGN SYSTEM")
+            Wordmark(Modifier.align(Alignment.CenterStart).padding(Spacing.lg), size = 48.dp, tagline = "Hull · design system")
         }
 
         SectionHeader("Identity", subtitle = "Launcher icon, themed icon, the emblem's highlight and the motif")
@@ -93,7 +95,7 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
         Palette()
         TypeSpecimen()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            listOf(EchelonIcons.PlanSelected, EchelonIcons.FlySelected, EchelonIcons.CorpSelected, EchelonIcons.Wing, EchelonIcons.Timer, EchelonIcons.Route,
+            listOf(EchelonIcons.PlanSelected, EchelonIcons.FlySelected, EchelonIcons.PilotSelected, EchelonIcons.CorpSelected, EchelonIcons.Wing, EchelonIcons.Timer, EchelonIcons.Route,
                 EchelonIcons.Waypoint, EchelonIcons.Gauge, EchelonIcons.Target, EchelonIcons.Bell, EchelonIcons.Sparkle).forEach { IconTile(it) }
         }
 
@@ -120,11 +122,17 @@ fun DesignCatalog(modifier: Modifier = Modifier, now: Long = 1_800_000_000_000L,
             StatusDot(Tone.Ok, live = true); StatusDot(Tone.Warn); StatusDot(Tone.Neutral)
         }
         WingChip("Decxus", PilotColors.Decxus, "started ‘Gas site’", now - 180_000, now)
-        SectionHeader("Rows and cards")
+        SectionHeader("Rows and cards", count = 3)
         EchelonCard(padding = false) {
             ListRow("Jita", supporting = "The Forge · 3 jumps", meta = "Updated 4 min ago", leading = { SecurityBadge(0.946) }, onClick = {})
             Hairline()
             ListRow("Tritanium", supporting = "Sell in Amarr", trailing = { Text("+1.2M", style = Echelon.type.num, color = c.ok) })
+        }
+        // A hub's section: NavRows flush in a card, the icon tile cut like everything that opens, a live value on the right.
+        EchelonCard(padding = false) {
+            NavRow("Timers", EchelonIcons.Timer, {}, supporting = "Gas site in Tama · 2 running", value = "4:05", valueDescription = "4 min left")
+            Hairline(Modifier.padding(start = NavRowDividerInset))
+            NavRow("Wing", EchelonIcons.Wing, {}, supporting = "Gas huffing · 4 sites", value = "184M ISK", valueTone = Tone.Ok)
         }
         EchelonCard(onClick = {}, shape = formationShape()) {
             Text("A card that leads somewhere", style = MaterialTheme.typography.titleSmall, color = c.text)
@@ -166,7 +174,7 @@ private fun LauncherIcon(themed: Boolean) {
 @Composable
 private fun Palette() {
     val c = Echelon.colors
-    val swatches = listOf("bg" to c.bg, "surface 1" to c.surface1, "surface 2" to c.surface2, "surface 3" to c.surface3, "Ion" to c.accent, "Flare" to c.flare,
+    val swatches = listOf("bg" to c.bg, "surface 1" to c.surface1, "surface 2" to c.surface2, "surface 3" to c.surface3, "selected" to c.accent, "line" to c.line,
         "Fiofka" to PilotColors.Fiofka.color, "Decxus" to PilotColors.Decxus.color, "ok" to c.ok, "warn" to c.warn, "danger" to c.danger, "info" to c.info)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         swatches.forEach { (name, color) ->
@@ -182,9 +190,9 @@ private fun Palette() {
 private fun TypeSpecimen() {
     val c = Echelon.colors
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("FORMATION · OXANIUM", style = Echelon.type.overline, color = c.accentStrong)
+        Text("Hull · Archivo", style = Echelon.type.overline, color = c.textMuted)
         Text("Plan the next op", style = Echelon.type.screenTitle, color = c.text)
-        Text("Saira for the interface: compact, open at 12 sp, built for a HUD.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
+        Text("Archivo throughout: condensed for titles and figures, open at 12 sp for the interface.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted)
         Text("1,234,567.89 ISK  ·  0:04:05  ·  0.9", style = Echelon.type.num, color = c.text)
     }
 }

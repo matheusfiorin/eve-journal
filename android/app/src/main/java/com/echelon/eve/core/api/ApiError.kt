@@ -14,13 +14,19 @@ sealed class ApiError(message: String, cause: Throwable? = null) : Exception(mes
     /** The answer was not what this app understands (an HTML error page, a changed shape). */
     class Invalid(message: String, cause: Throwable? = null) : ApiError(message, cause)
 
-    val kind: Problem.Kind get() = if (this is Expired) Problem.Kind.Expired else Problem.Kind.Outage
+    /** A 401, or the backend saying the stored EVE login can't be read (worker UNREADABLE): only connecting again helps. */
+    val kind: Problem.Kind get() = if (this is Expired || (this is Http && Problem.asksToReconnect(message))) Problem.Kind.Expired else Problem.Kind.Outage
 }
 
 /** What the UI shows for a failed pilot or feed: the kind decides the words and the button (Reconnect or Retry). */
 data class Problem(val kind: Kind, val message: String) {
     enum class Kind { Expired, Outage }
     companion object {
+        /** The Worker's words when only connecting again helps (worker/index.js UNREADABLE; the site matches them too). */
+        private const val RECONNECT = "Connect this pilot again"
+        fun asksToReconnect(message: String?): Boolean = message?.contains(RECONNECT) == true
+        /** A sync that answered but could not reach EVE with the stored login: a problem only when it asks to connect again. */
+        fun ofLastError(lastError: String?): Problem? = lastError?.takeIf { asksToReconnect(it) }?.let { Problem(Kind.Expired, it) }
         fun of(error: Throwable): Problem = when (error) {
             is ApiError -> Problem(error.kind, error.message ?: "Something went wrong.")
             else -> Problem(Kind.Outage, error.message ?: "Something went wrong.")

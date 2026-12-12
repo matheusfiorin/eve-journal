@@ -24,6 +24,7 @@ import com.echelon.eve.ui.components.StatRow
 import com.echelon.eve.ui.components.StatTile
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.components.TypeArt
 import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.plural
@@ -48,6 +49,36 @@ data class WingJobs(val list: List<WingJob> = emptyList(), val ready: Int = 0, v
 
 /** The screen's state: the planner's answer, names for the products, and why a pilot's jobs are missing. */
 data class JobsUi(val jobs: WingJobs? = null, val names: Map<Long, String> = emptyMap(), val notes: List<String> = emptyList(), val loading: Boolean = false, val computedAt: Long = 0)
+
+/**
+ * The type a job card shows (the product, else the blueprint run) and which picture of it the image server has, from
+ * ESI's activity_id: manufacturing and reactions make items; TE/ME research improves the original it runs on; copying,
+ * invention and reverse engineering make blueprint copies. Without a product, the blueprint itself: a copy for
+ * invention, a relic for reverse engineering, otherwise taken as an original (ESI doesn't say).
+ */
+internal fun jobPicture(job: IndustryJob): Pair<Long, TypeArt> {
+    val product = job.productTypeId
+    if (product == null) return job.blueprintTypeId to when (job.activityId) {
+        INVENTION -> TypeArt.Copy
+        REVERSE_ENGINEERING -> TypeArt.Relic
+        else -> TypeArt.Original
+    }
+    return product to when (job.activityId) {
+        MANUFACTURING, REACTION, REACTION_LEGACY -> TypeArt.Icon
+        TE_RESEARCH, ME_RESEARCH -> TypeArt.Original
+        COPYING, INVENTION, REVERSE_ENGINEERING -> TypeArt.Copy
+        else -> TypeArt.Icon
+    }
+}
+
+private const val MANUFACTURING = 1
+private const val TE_RESEARCH = 3
+private const val ME_RESEARCH = 4
+private const val COPYING = 5
+private const val REVERSE_ENGINEERING = 7
+private const val INVENTION = 8
+private const val REACTION_LEGACY = 9
+private const val REACTION = 11
 
 @Composable
 fun JobsScreen(ui: JobsUi, now: Long, modifier: Modifier = Modifier, scroll: Boolean = true) = FlyPage(modifier, scroll) {
@@ -79,13 +110,13 @@ fun JobsScreen(ui: JobsUi, now: Long, modifier: Modifier = Modifier, scroll: Boo
 @Composable
 private fun JobCard(j: WingJob, names: Map<Long, String>, elapsed: Long) {
     val c = Echelon.colors
-    val type = j.job.productTypeId ?: j.job.blueprintTypeId
+    val (type, art) = jobPicture(j.job)
     val pilot = Pilot.entries.firstOrNull { it.displayName == j.pilot }
     val remaining = (j.remaining - elapsed).coerceAtLeast(0)
     val ready = j.ready || (j.active && remaining == 0L)
     EchelonCard(tone = if (ready) Tone.Ok else Tone.Neutral) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            TypeIcon(type, size = 40.dp, contentDescription = names[type])
+            TypeIcon(type, size = 40.dp, contentDescription = names[type], art = art)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(names[type] ?: "…", style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
                 Text("${j.activity} · ${plural(j.job.runs, "run")} · ${j.pilot}", style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1)

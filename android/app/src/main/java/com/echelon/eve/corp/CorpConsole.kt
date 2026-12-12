@@ -10,7 +10,9 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,7 +28,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -37,21 +38,23 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.echelon.eve.ui.motion.dangerShimmer
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import com.echelon.eve.ui.components.Tone
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Durations
 import com.echelon.eve.ui.theme.Easings
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.LocalReduceMotion
+import com.echelon.eve.ui.theme.Radii
+import com.echelon.eve.ui.theme.Spacing
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
-// The pieces that make the Corp tab a station's operations console: liquid fuel gauges, the segmented health rings and
-// the red pulse of a reinforced item. All of them stand still with reduced motion and in screenshots.
+// The pieces that make the Corp tab a station's operations console: the flat fuel bar and the state mark (a shape and a
+// word) of the console's rows, liquid fuel gauges, the segmented health rings and the red pulse of a reinforced item.
+// All of them stand still with reduced motion and in screenshots.
 
 /** The colour of a health state: green, amber, red. */
 @Composable
@@ -59,6 +62,71 @@ fun Health.color(): Color = Echelon.colors.let { when (this) { Health.Ok -> it.o
 
 @Composable
 private fun rememberStill() = LocalReduceMotion.current || LocalInspectionMode.current
+
+/** A health state's word: "OK", "Low", "Reinforced" (colour never stands alone). */
+fun Health.word() = when (this) { Health.Ok -> "OK"; Health.Low -> "Low"; Health.Reinforced -> "Reinforced" }
+
+/**
+ * A health state as a shape and a word: a red diamond and "Reinforced", an amber triangle and "Low", "OK" alone in a quiet
+ * gray (normal is not a colour on an instrument).
+ */
+@Composable
+fun StateMark(health: Health, modifier: Modifier = Modifier) {
+    val color = if (health == Health.Ok) Echelon.colors.textFaint else health.color()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        if (health != Health.Ok) Canvas(Modifier.size(8.dp)) {
+            val w = size.width; val h = size.height
+            val shape = Path().apply {
+                if (health == Health.Low) { moveTo(w / 2, 0f); lineTo(w, h); lineTo(0f, h) }
+                else { moveTo(w / 2, 0f); lineTo(w, h / 2); lineTo(w / 2, h); lineTo(0f, h / 2) }
+                close()
+            }
+            drawPath(shape, color)
+        }
+        Text(health.word(), style = Echelon.type.label, color = color, maxLines = 1)
+    }
+}
+
+/**
+ * A row's state on its leading edge: a 2 dp amber edge for low, a red one for reinforced; with [pulse], a reinforced row
+ * gets [reinforcedPulse] instead (a wash and edge that breathe, still with reduced motion). OK draws nothing.
+ */
+@Composable
+fun Modifier.stateEdge(health: Health?, pulse: Boolean = false): Modifier {
+    val c = Echelon.colors
+    return when (health) {
+        Health.Reinforced -> if (pulse) reinforcedPulse(true) else edge(c.danger)
+        Health.Low -> edge(c.warn)
+        else -> this
+    }
+}
+
+private fun Modifier.edge(color: Color) = drawBehind {
+    val w = 2.dp.toPx()
+    drawRect(color, Offset(if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - w, 0f), Size(w, size.height))
+}
+
+/**
+ * The flat form of [LiquidGauge], for the console's dense rows: a [Dimens.gauge] (4 dp) track filled to [fraction] in
+ * [color], and a notch across it at [mark] (the alert line). The fill eases to a new level; with reduced motion and in
+ * screenshots it stands at its level. Read aloud as [label] (or the percentage).
+ */
+@Composable
+fun FuelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, mark: Float? = null, label: String? = null) {
+    val c = Echelon.colors
+    val still = rememberStill()
+    val target = fraction.coerceIn(0f, 1f)
+    val level = remember { Animatable(if (still) target else 0f) }
+    LaunchedEffect(target, still) { if (still) level.snapTo(target) else level.animateTo(target, tween(Durations.long, easing = Easings.out)) }
+    Canvas(modifier.fillMaxWidth().height(Dimens.gauge + 4.dp).semantics { contentDescription = label ?: "Fuel ${(target * 100).toInt()} percent" }) {
+        val bar = Dimens.gauge.toPx(); val top = (size.height - bar) / 2
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        drawRect(c.line, Offset(0f, top), Size(size.width, bar))
+        val w = size.width * level.value // read while drawing: a new level redraws, never recomposes
+        if (w > 0f) drawRect(color, Offset(if (rtl) size.width - w else 0f, top), Size(w, bar))
+        if (mark != null) { val x = size.width * (if (rtl) 1f - mark else mark); drawLine(c.text, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx()) }
+    }
+}
 
 /**
  * A fuel gauge as a tank of liquid lying on its side: the fill reaches [fraction] of the track along a surface that
@@ -103,9 +171,8 @@ fun LiquidGauge(fraction: Float, color: Color, modifier: Modifier = Modifier, he
                     for (i in 0..steps) { val y = size.height * i / steps; lineTo(x0 + amp * sin(i * .9f + tide.value * 2f * PI.toFloat() + slosh.value * 3f), y) }
                     lineTo(0f, size.height); close()
                 }
-                drawPath(fill, Brush.horizontalGradient(listOf(color.copy(alpha = .75f), color), 0f, x0.coerceAtLeast(1f)))
-                // A meniscus line and a faint sheen along the top: light on the surface.
-                drawRect(Color.White.copy(alpha = .18f), Offset(0f, size.height * .12f), Size(x0, size.height * .16f))
+                drawPath(fill, color)
+                // A meniscus line at the surface.
                 drawRect(lerp(color, Color.White, .55f).copy(alpha = .5f), Offset((x0 - 2.dp.toPx()).coerceAtLeast(0f), 0f), Size(2.dp.toPx(), size.height))
             }
         }
@@ -163,13 +230,13 @@ fun HealthRing(count: HealthCount, label: String, modifier: Modifier = Modifier,
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val small = size < 84.dp
             com.echelon.eve.ui.motion.AnimatedNumber(count.total.toDouble(), style = if (small) Echelon.type.num else Echelon.type.numLarge, color = c.text)
-            if (!small) Text(label, style = Echelon.type.overline.copy(fontSize = 9.sp, letterSpacing = .08.em), color = c.textMuted)
+            if (!small) Text(label, style = Echelon.type.overline, color = c.textMuted)
         }
     }
 }
 
 /**
- * A reinforced item's alarm: a red wash and border that breathe (static when motion is reduced or [active] is false).
+ * A reinforced item's alarm: a flat red wash and edge bar that breathe (static when motion is reduced or [active] is false).
  * Draw-phase only, so a list of them costs no recomposition.
  */
 @Composable
@@ -178,34 +245,38 @@ fun Modifier.reinforcedPulse(active: Boolean): Modifier {
     val still = rememberStill()
     val beat = if (still) null else rememberInfiniteTransition(label = "pulse").animateFloat(.35f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "alpha")
     val red = Echelon.colors.danger
-    // The wash breathes and, every few seconds, the shared danger sheen crosses the row (ui.motion.dangerShimmer).
-    return dangerShimmer(true, red).drawBehind {
+    // The wash and the edge bar breathe; no sheen (flat hull: colour only for state).
+    return this.drawBehind {
         val alpha = beat?.value ?: .85f // read while drawing: the pulse never recomposes
         drawRect(red.copy(alpha = .10f * alpha))
         drawRect(red.copy(alpha = alpha), Offset.Zero, Size(3.dp.toPx(), size.height))
     }
 }
 
-/** A tone for a health state, for tags and cards. */
+/** A tone for a health state, for tags and tiles. */
 fun Health.tone() = when (this) { Health.Ok -> Tone.Ok; Health.Low -> Tone.Warn; Health.Reinforced -> Tone.Danger }
+
+/** A list card's tone for a health state: a healthy card stays neutral, a low one amber, a reinforced one red. */
+fun Health.cardTone() = if (this == Health.Ok) Tone.Neutral else tone()
 
 /**
  * A deep link's landing: scrolls this item into view and lights its outline for a couple of seconds, so a tap on a
- * notification shows which tower or structure it meant. Draws the outline while [active]; reduced motion keeps it lit.
+ * notification shows which tower or structure it meant: a 1 dp accent hairline that fades. Draws it while [active];
+ * reduced motion keeps it lit.
  */
 @Composable
 fun Modifier.deepLinkFocus(active: Boolean): Modifier {
     if (!active) return this
     val still = rememberStill()
     val request = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-    val glow = remember { Animatable(1f) }
+    val lit = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(350) // after the screen's entrance, so the scroll lands where the card ends up
         request.bringIntoView()
-        if (!still) glow.animateTo(0f, tween(2400, 700, LinearEasing)) else glow.snapTo(.9f)
+        if (!still) lit.animateTo(0f, tween(2400, 700, LinearEasing)) else lit.snapTo(.9f)
     }
     val accent = Echelon.colors.accent
     return this.bringIntoViewRequester(request).drawBehind {
-        if (glow.value > 0f) drawRoundRect(accent.copy(alpha = glow.value), cornerRadius = CornerRadius(14.dp.toPx()), style = Stroke(2.dp.toPx()))
+        if (lit.value > 0f) { val sw = 1.dp.toPx(); drawRoundRect(accent.copy(alpha = lit.value), topLeft = Offset(sw / 2, sw / 2), size = Size(size.width - sw, size.height - sw), cornerRadius = CornerRadius(Radii.panel.toPx()), style = Stroke(sw)) }
     }
 }

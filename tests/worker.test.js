@@ -4,10 +4,10 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 import {generateKeyPairSync,sign,createHmac,createHash} from 'node:crypto';
 import {signPipelineRequest} from '../worker/pipeline-auth.js';
-import {handleRequest,scheduled,cleanup,DAILY_CRON,INGEST_TYPES,logger,encrypt,decrypt,retryAt,syncPilot,scheduledSync,sampleActivity,pipelineToken,HUB_REGIONS,SYNC_EVERY,SAMPLE_EVERY,ESI_COMPAT,ESI_FLOOR,STATIC_META,joinObjects,resetLive,syncCorp,CORP_EVERY,CORP_RESUME,CORP_RETRY,assetTree,ASSET_TTL,resetJwks,JOURNAL_CHANGES,EXTRAS,SYNC_LIMIT} from '../worker/index.js';
+import {handleRequest,scheduled,cleanup,DAILY_CRON,INGEST_TYPES,logger,encrypt,decrypt,retryAt,syncPilot,scheduledSync,sampleActivity,pipelineToken,HUB_REGIONS,SYNC_EVERY,SAMPLE_EVERY,ESI_COMPAT,ESI_FLOOR,STATIC_META,joinObjects,resetLive,syncCorp,CORP_EVERY,CORP_RESUME,CORP_RETRY,assetTree,ASSET_TTL,resetJwks,JOURNAL_CHANGES,EXTRAS,SYNC_LIMIT,UNREADABLE} from '../worker/index.js';
 import {EXTRA_MAX} from '../model.js';
 import {HUBS} from '../scripts/market-pipeline.mjs';
-import {REQUESTED_SCOPES,SCOPES} from '../auth.js';
+import {REQUESTED_SCOPES,SCOPES,SOCIAL_SCOPES,ASK_SOCIAL} from '../auth.js';
 const sql=(await Promise.all(['0001_initial.sql','0002_wing_sharing.sql','0003_market.sql','0004_journal.sql','0005_journal_prefs.sql','0006_refresh_holds.sql','0007_market_docs.sql','0008_cleanup_indexes.sql','0009_alerts.sql','0010_share_alerts.sql','0011_mobile_codes.sql','0012_corp_assets.sql','0013_push_tokens.sql'].map(f=>readFile(new URL(`../worker/migrations/${f}`,import.meta.url),'utf8')))).join('\n');
 const pair=generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...pair.publicKey.export({format:'jwk'}),kid:'worker-test',alg:'RS256',use:'sig'};
@@ -96,6 +96,17 @@ function setup(options={}){
   if(/\/planets\/\d+\/$/.test(path))return json(options.planetPins||{links:[],pins:[{pin_id:1,extractor_details:{product_type_id:2268,heads:[{head_id:1}]},expiry_time:'2026-12-01T00:00:00Z'},{pin_id:2,factory_details:{schematic_id:121}},{pin_id:3,contents:[{type_id:2268,amount:300}]}],routes:[]});
   if(path.endsWith('/planets/'))return json(options.planets||[]);
   if(path.endsWith('/standings/'))return json(options.standings||[]);
+  // EVE mail: options.mails (headers), options.mailLabels, options.mailLists, options.mailBody(id) (null for a 404).
+  if(path.endsWith('/mail/labels/'))return options.mailLabelsFail?json({},503):json(options.mailLabels||{labels:[],total_unread_count:0});
+  if(path.endsWith('/mail/lists/'))return json(options.mailLists||[]);
+  if(/\/mail\/\d+\/$/.test(path)){const body=options.mailBody?.(Number(path.split('/').at(-2)));return body?json(body):json({error:'Mail not found'},404);}
+  if(path.endsWith('/mail/'))return json(options.mails||[]);
+  // Contacts: options.contacts, options.contactLabels (options.contactLabelsFail answers 503).
+  if(path.endsWith('/contacts/labels/'))return options.contactLabelsFail?json({},503):json(options.contactLabels||[]);
+  if(path.endsWith('/contacts/'))return json(options.contacts||[]);
+  // Calendar: options.calendar (the list), options.event(id) (a detail, or undefined for a 404; options.eventFail answers 503).
+  if(/\/calendar\/\d+\/$/.test(path)){if(options.eventFail)return json({},503);const d=options.event?.(Number(path.split('/').at(-2)));return d?json(d):json({error:'Event not found'},404);}
+  if(path.endsWith('/calendar/'))return json(options.calendar||[]);
   if(path.endsWith('/ui/autopilot/waypoint/'))return new Response(null,{status:options.gameOffline?404:204});
   throw new Error(`Unexpected request ${path}`);
  };
@@ -211,7 +222,16 @@ test('v:1 credentials keep working and are rewritten as v:2 on the next refresh;
  // Someone with write access to the table copies Fiofka's grant into Decxus's row.
  app.env.DB.raw.prepare("INSERT INTO pilots (character_id, name, credentials, share_training) SELECT 2124815118, 'Decxus', credentials, 1 FROM pilots WHERE character_id = ?").run(id);
  const before=app.calls.length,moved=await syncPilot(2124815118,app.env,app.fetchImpl,{force:true});
- assert.match(moved.last_error,/Synchronization failed/);assert.equal(app.calls.length,before,'no EVE call is made with it');
+ assert.equal(moved.last_error,UNREADABLE,'the pilot is told to connect again');assert.equal(app.calls.length,before,'no EVE call is made with it');
+});
+test('after the encryption key is replaced, a sync and a private read both say to connect again, and connecting again fixes it',async()=>{
+ const app=setup(),{bearer}=await connect(app);
+ app.env.TOKEN_ENCRYPTION_KEY=Buffer.alloc(32,9).toString('base64');
+ const before=app.calls.length,failed=await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.equal(failed.last_error,UNREADABLE);assert.equal(app.calls.length,before,'no EVE call is made');
+ const res=await app.request('/api/live',{headers:{Authorization:`Bearer ${bearer}`}});
+ assert.equal(res.status,502);assert.match((await res.json()).error,/Connect this pilot again/);
+ await connect(app);assert.equal((await syncPilot(id,app.env,app.fetchImpl,{force:true})).last_error,null,'a new login is stored with the new key');
 });
 test('journal records are bound to kind and id; v:1 rows are still served and become v:2 when next written',async()=>{
  const {app,a,call}=await wingRouteApp(),key=app.env.TOKEN_ENCRYPTION_KEY;
@@ -309,7 +329,7 @@ test('market pipeline must authenticate, stores snapshots per region and the pub
  const market=await(await app.request('/api/market')).json();assert.equal(market.meta.data.types[34].n,'Tritanium');assert.equal(market.regions.length,1);assert.deepEqual(market.regions[0].data.types,{});
  assert.equal((await ingest(token,{region:10000043,data:{name:'Domain',types:{}}})).status,200);
  app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-7*3600000} WHERE region_id IN (0, 10000043)`);
- const fresh=await(await app.request('/api/market')).json();assert.deepEqual(fresh.regions.map(r=>r.region),[10000002],'a region not scanned for 6 hours is dropped');assert.ok(fresh.meta,'meta is kept however old');
+ const fresh=await(await app.request('/api/market')).json();assert.deepEqual(fresh.regions.map(r=>r.region),[10000002,10000043],'a trade hub is served however old');assert.ok(fresh.meta,'meta is kept however old');
  assert.equal((await app.request('/api/market/regions')).status,401);
  const regions=await(await app.request('/api/market/regions',{headers:{Authorization:`Bearer ${token}`}})).json();assert.deepEqual(regions.systems,[30000142]);
 });
@@ -324,6 +344,13 @@ test('the public market read serves only trade hubs; a signed-in session also se
  const forged=await(await app.request('/api/market',{headers:{Authorization:`Bearer ${'x'.repeat(43)}`}})).json();assert.deepEqual(forged.regions.map(r=>r.region),[10000002],'an invalid session gets the public view');
  const signed=await app.request('/api/market',{headers:{Authorization:`Bearer ${bearer}`}});
  assert.deepEqual((await signed.json()).regions.map(r=>r.region).sort(),[10000002,10000020]);assert.match(signed.headers.get('Cache-Control'),/^private/);
+ const signedRegions=async()=>(await(await app.request('/api/market',{headers:{Authorization:`Bearer ${bearer}`}})).json()).regions.map(r=>r.region).sort();
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-15*3600000} WHERE region_id > 2`);
+ assert.deepEqual(await signedRegions(),[10000002,10000020],'between pipeline runs the last scan is still served');
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-22*3600000} WHERE region_id = 10000020`);
+ assert.deepEqual(await signedRegions(),[10000002],'a pilot region 6 hours older than the newest scan is dropped');
+ app.env.DB.raw.exec(`UPDATE market_snapshots SET updated_at = ${Date.now()-30*3600000} WHERE region_id = 10000002`);
+ assert.deepEqual(await signedRegions(),[10000002,10000020],'the cutoff counts from the newest scan, and a hub is always served');
 });
 test('the Worker and the pipeline agree on the trade hubs',()=>{assert.deepEqual([...HUB_REGIONS].sort(),[...HUBS].sort());});
 test('active sessions slide forward at most once a day and expire after 30 idle days',async()=>{
@@ -493,7 +520,7 @@ test('after Expires a sync sends If-None-Match and reuses stored data on 304, wi
  const options={cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
  const first=snap(app);options.cache.unchanged=true;
  const before=app.calls.length;const row=await syncPilot(id,app.env,app.fetchImpl,{force:true});assert.equal(row.last_error,null);
- const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.length);
+ const calls=characterCalls(app,before);assert.equal(calls.length,13+EXTRAS.filter(k=>ASK_SOCIAL||!SOCIAL_SCOPES[k]).length,'one per extra the login asks a scope for');
  for(const c of calls)assert.equal(c.init.headers['If-None-Match'],`"${new URL(c.url).pathname}"`);
  assert.ok(!calls.some(c=>c.url.includes('page=2')),'an unchanged first page means unchanged assets');
  const second=snap(app);
@@ -680,6 +707,27 @@ test('the universe version changes only when the map or the static meta changes;
  await ingest({region:1,data:{...MAP,regions:{10000002:'The Forge',10000043:'Domain'}}});const v2=await version();assert.notEqual(v2,v1);
  await ingest({region:0,data:{types:{},ores:[{n:'Scordite',ore:1228}]}});const v3=await version();assert.notEqual(v3,v2);
  assert.deepEqual((await(await app.request(`/api/market/universe?v=${v3}`)).json()).meta.ores,[{n:'Scordite',ore:1228}]);
+});
+test('the market catalog is stored only when it changed and served as a versioned document',async()=>{
+ const {app,ingest}=await marketApp();
+ assert.equal((await app.request('/api/market/catalog')).status,404,'nothing stored yet');
+ const catalog={groups:{1520:['Hardwiring',27],27:['Implants',0]},types:[[22107,'Genolution Core Augmentation CA-1',1520]]};
+ const first=await ingest({doc:'catalog',data:structuredClone(catalog)});assert.equal(first.status,200);assert.deepEqual(await first.json(),{stored:'catalog',changed:true});
+ const res=await app.request('/api/market/catalog');assert.equal(res.status,200);
+ const body=await res.json();assert.match(body.version,/^[\w-]{16}$/);assert.deepEqual(body,{version:body.version,...catalog});
+ assert.equal(res.headers.get('ETag'),`"c-${body.version}"`);assert.match(res.headers.get('Cache-Control'),/max-age=300/);
+ assert.equal((await app.request('/api/market/catalog',{headers:{'If-None-Match':res.headers.get('ETag')}})).status,304);
+ assert.match((await app.request(`/api/market/catalog?v=${body.version}`)).headers.get('Cache-Control'),/immutable/);
+ const at=app.env.DB.raw.prepare("SELECT updated_at FROM market_docs WHERE name = 'catalog'").get().updated_at;
+ assert.deepEqual(await(await ingest({doc:'catalog',data:structuredClone(catalog)})).json(),{stored:'catalog',changed:false},'same content: no write');
+ assert.equal(app.env.DB.raw.prepare("SELECT updated_at FROM market_docs WHERE name = 'catalog'").get().updated_at,at);
+ await ingest({doc:'catalog',data:{...catalog,types:[...catalog.types,[10228,'Zainou Beancounter Industry BX-802',1520]]}});
+ assert.notEqual((await(await app.request('/api/market/catalog')).json()).version,body.version,'new content, new version');
+ for(const data of [null,{groups:{},types:{}},{groups:{x:['A',0]},types:[]},{groups:{},types:[[1,'',2]]},{groups:{},types:[[1,'A']]},{groups:{1:['A',-1]},types:[]},{groups:{'':['A',0]},types:[]}])
+  assert.equal((await ingest({doc:'catalog',data})).status,400,JSON.stringify(data));
+ assert.equal((await app.request('/api/market/ingest',{method:'POST',body:JSON.stringify({doc:'catalog',data:catalog})})).status,401,'only the pipeline stores it');
+ const tag=(await app.request('/api/market?v=2')).headers.get('ETag');await ingest({doc:'catalog',data:{...catalog,types:[]}});
+ assert.equal((await app.request('/api/market?v=2',{headers:{'If-None-Match':tag}})).status,304,'a new catalog is not a new market view');
 });
 test('joinObjects splices JSON objects without parsing them',()=>{
  assert.deepEqual(JSON.parse(joinObjects('{"a":1}',null,'{}',' {"b":[1,2]} ','{"a":3}')),{a:3,b:[1,2]});assert.equal(joinObjects(),'{}');
@@ -926,7 +974,7 @@ test('a sync keeps compact orders, history, contracts, losses, blueprints, plane
  assert.equal(got.orders.value[0].junk,undefined);assert.equal(got.orders.value[0].price,5.5);
  assert.deepEqual(got.orderHistory.value.map(o=>o.order_id),[2],'history older than 30 days is dropped');
  assert.deepEqual(got.contracts.value.map(c=>c.contract_id),[7]);assert.equal(got.contracts.value[0].collateral,5e7);
- assert.deepEqual(got.killmails.value.losses.map(l=>l.id),[1],'losses are the kills whose victim is the pilot');assert.deepEqual(got.killmails.value.seen,[2]);
+ assert.deepEqual(got.killmails.value.losses.map(l=>l.id),[1],'losses are the kills whose victim is the pilot');assert.deepEqual(got.killmails.value.seen,[2]);assert.deepEqual(got.killmails.value.kills,[]);
  assert.equal(got.killmails.value.losses[0].corp,1000044);assert.equal(got.killmails.value.losses[0].attackers,2);
  assert.deepEqual(got.blueprints.value.types,[[1234,1,1,10,20,5]]);
  assert.equal(got.planets.value.planets[0].pins.ext[0][0],2268);assert.equal(got.planets.value.planets[0].pins.fac[0],121);
@@ -940,6 +988,17 @@ test('killmails are read once: a later sync asks only for the ones it has not se
  const detail=()=>app.calls.filter(c=>/\/killmails\/\d+\/\w+\/$/.test(c.url)).length;assert.equal(detail(),1);
  options.kills=[{killmail_id:3,killmail_hash:'ccc'},{killmail_id:1,killmail_hash:'aaa'}];await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
  assert.equal(detail(),2,'only the new one');assert.deepEqual(snap(app).operations.killmails.value.losses.map(l=>l.id).sort(),[1,3]);
+});
+test('kills the pilot attacked are kept beside the losses, and losses stored before that are upgraded once without the ETag',async()=>{
+ const attack=kid=>({killmail_id:kid,killmail_time:new Date(Date.now()-kid*60000).toISOString(),solar_system_id:30000142,victim:{ship_type_id:587,character_id:9000000001,corporation_id:98000001,damage_taken:900},attackers:[{character_id:id,damage_done:900,ship_type_id:11198,final_blow:true,corporation_id:1000044}]});
+ const options={kills:[{killmail_id:2,killmail_hash:'bbb'}],killmail:attack,cache:{ttl:()=>-1000}},app=setup(options);await connect(app);
+ const km=snap(app).operations.killmails.value;assert.deepEqual(km.kills.map(k=>[k.id,k.hash,k.character_id,k.dealt,k.final]),[[2,'bbb',9000000001,900,true]]);assert.deepEqual(km.losses,[]);
+ // An old value: losses and seen, no kills. The next sync reads the list without If-None-Match and the kill again.
+ const stored=snap(app);stored.operations.killmails.value={losses:[],seen:[2],wait:[]};
+ app.env.DB.raw.prepare('UPDATE pilots SET snapshot = ? WHERE character_id = ?').run(JSON.stringify(stored),id);
+ const before=app.calls.length;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ const list=app.calls.slice(before).filter(c=>c.url.includes('/killmails/recent/'));assert.equal(list.length,1);assert.equal(list[0].init?.headers?.['If-None-Match'],undefined);
+ assert.deepEqual(snap(app).operations.killmails.value.kills.map(k=>k.id),[2]);
 });
 test('the 50 subrequest limit holds in the worst case: token refresh, 20 asset pages, 10 new killmails, 12 planets, alerts to send',async()=>{
  const T0=Date.now();
@@ -1692,4 +1751,143 @@ test('the wing room\'s 101 upgrade reaches the runtime untouched (rebuilding a 1
  app.env.WING_ROOM={idFromName:n=>n,get:()=>({fetch:async()=>upgrade})};
  const res=await app.request('/api/wing/socket',{headers:{Upgrade:'websocket',Authorization:`Bearer ${bearer}`,Origin:'https://matheusfiorin.github.io'}});
  assert.equal(res,upgrade,'the handshake is passed through');assert.equal(res.webSocket,socket);
+});
+
+// ── EVE mail (Evanova port, spec 3.8) ──
+const MAIL_SCOPES=[...REQUESTED_SCOPES,SOCIAL_SCOPES.mail];
+const mailFixture=(extra={})=>({scopes:MAIL_SCOPES,
+ mails:[{mail_id:11,from:2112000002,subject:'Fleet tonight',timestamp:'2026-12-08T20:00:00Z',labels:[1],is_read:false,recipients:[{recipient_id:id,recipient_type:'character'}]},
+  {mail_id:10,from:id,subject:'x'.repeat(300),timestamp:'2026-12-07T10:00:00Z',labels:[2],is_read:true,recipients:[{recipient_id:145000001,recipient_type:'mailing_list'},{recipient_id:1,recipient_type:'bogus'}]}],
+ mailLabels:{labels:[{label_id:1,name:'Inbox',unread_count:1,color:'#ffffff'},{label_id:2,name:'Sent',unread_count:0},{label_id:4,name:'[Corp]',unread_count:0,color:'not a colour'}],total_unread_count:1},
+ mailLists:[{mailing_list_id:145000001,name:'Wing Ops'}],
+ mailBody:mid=>mid===11?{body:'<font size="12">Form up at <b>Jita</b></font><br><a href="showinfo:5//30000142">Jita</a>',from:2112000002,subject:'Fleet tonight',timestamp:'2026-12-08T20:00:00Z',read:false,labels:[1],recipients:[{recipient_id:id,recipient_type:'character'}]}:null,...extra});
+test('the social scopes are known, optional, and asked for at sign-in',()=>{
+ assert.deepEqual(SOCIAL_SCOPES,{mail:'esi-mail.read_mail.v1',contacts:'esi-characters.read_contacts.v1',calendar:'esi-calendar.read_calendar_events.v1'});
+ for(const scope of Object.values(SOCIAL_SCOPES)){assert.equal(REQUESTED_SCOPES.includes(scope),ASK_SOCIAL,scope);assert.ok(!SCOPES.includes(scope),`${scope} is not required`);}
+});
+test('a pilot without the mail scope keeps syncing, sees no permission, and mail is never asked for',async()=>{
+ const app=setup({...mailFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.mail)});const {bearer}=await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.mail,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/mail\//.test(c.url)),'nothing is asked without the scope');
+ app.env.DB.raw.prepare('UPDATE pilots SET snapshot = ?').run(JSON.stringify({operations:{mail:{permission:true,value:{mails:[{id:11}]}}}}));
+ assert.equal((await app.request('/api/mail?id=11',{headers:{Authorization:`Bearer ${bearer}`}})).status,403,'the reader needs the scope too');
+});
+test('a sync keeps compact mail headers, labels and mailing lists, never a body',async()=>{
+ const app=setup(mailFixture());await connect(app);const mail=snap(app).operations.mail;
+ assert.equal(mail.permission,true);
+ assert.deepEqual(mail.value.mails[0],{id:11,from:2112000002,subject:'Fleet tonight',time:'2026-12-08T20:00:00Z',labels:[1],read:false,to:[[id,'character']]});
+ assert.equal(mail.value.mails[1].subject.length,200,'long subjects are cut');assert.deepEqual(mail.value.mails[1].to,[[145000001,'mailing_list']],'unknown recipient kinds are dropped');
+ assert.deepEqual(mail.value.labels,[{id:1,name:'Inbox',unread:1,color:'#ffffff'},{id:2,name:'Sent',unread:0},{id:4,name:'[Corp]',unread:0}]);
+ assert.deepEqual(mail.value.lists,[{id:145000001,name:'Wing Ops'}]);
+ assert.ok(!JSON.stringify(mail).includes('Form up'),'bodies stay out of the snapshot');
+ assert.ok(!app.calls.some(c=>/\/mail\/\d+\//.test(c.url)),'the sync never reads a body');
+});
+test('unchanged mail headers keep the stored labels; a failed label read is asked again next time',async()=>{
+ const app=setup({...mailFixture(),mailLabelsFail:true,cache:{ttl:()=>-1000,unchanged:true}});await connect(app);
+ let mail=snap(app).operations.mail.value;assert.equal(mail.labels,undefined,'no labels rather than an empty list');assert.equal(mail.mails.length,2);
+ await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.ok(app.calls.filter(c=>c.url.endsWith('/mail/labels/')).length>=2,'labels asked again while missing');
+});
+test('one mail body is read on demand, only for the caller\'s own mails, and is passed on as text',async()=>{
+ const app=setup(mailFixture());const {bearer}=await connect(app);const headers={Authorization:`Bearer ${bearer}`};
+ assert.equal((await app.request('/api/mail?id=11')).status,401);
+ const res=await app.request('/api/mail?id=11',{headers});assert.equal(res.status,200);assert.equal(res.headers.get('Cache-Control'),'no-store');
+ const got=await res.json();
+ assert.equal(got.mailId,11);assert.match(got.body,/^<font size="12">Form up/);assert.equal(got.truncated,false);assert.equal(got.subject,'Fleet tonight');assert.deepEqual(got.to,[[id,'character']]);assert.deepEqual(got.labels,[1]);
+ assert.equal((await app.request('/api/mail?id=99',{headers})).status,404,'not in the pilot\'s headers');
+ assert.equal(app.calls.filter(c=>/\/mail\/99\//.test(c.url)).length,0,'a stranger\'s mail id never reaches ESI');
+ assert.equal((await app.request('/api/mail?id=abc',{headers})).status,400);
+ assert.equal((await app.request('/api/mail?id=10',{headers})).status,404,'deleted in game');
+ assert.ok(!app.calls.some(c=>c.init?.method==='PUT'),'reading never marks a mail read');
+});
+test('a long mail body is cut and says so',async()=>{
+ const app=setup(mailFixture({mailBody:()=>({body:'a'.repeat(70000),subject:'s'})}));const {bearer}=await connect(app);
+ const got=await(await app.request('/api/mail?id=11',{headers:{Authorization:`Bearer ${bearer}`}})).json();
+ assert.equal(got.body.length,65536);assert.equal(got.truncated,true);
+});
+test('mail stays out of the wingmate\'s view',async()=>{
+ const app=setup(mailFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('Fleet tonight')&&!wing.includes('Wing Ops'));
+});
+
+// ── Contacts (Evanova port, spec 3.9) ──
+const contactFixture=(extra={})=>({scopes:[...REQUESTED_SCOPES,SOCIAL_SCOPES.contacts],
+ contacts:[{contact_id:2112000002,contact_type:'character',standing:10,label_ids:[1],is_watched:true},{contact_id:98000001,contact_type:'corporation',standing:-7.556,is_blocked:false},
+  {contact_id:99000001,contact_type:'alliance',standing:5},{contact_id:500001,contact_type:'faction',standing:0,label_ids:[2,'x']},
+  {contact_id:1,contact_type:'bogus',standing:1},{contact_id:2,contact_type:'character',standing:'high'},{contact_id:3,contact_type:'character',standing:12}],
+ contactLabels:[{label_id:1,label_name:'Fleet'},{label_id:2,label_name:'x'.repeat(60)},{label_name:'no id'}],...extra});
+test('a pilot without the contacts scope keeps syncing, sees no permission, and contacts are never asked for',async()=>{
+ const app=setup({...contactFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.contacts)});await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.contacts,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/contacts\//.test(c.url)),'nothing is asked without the scope');
+});
+test('a sync keeps compact contacts and their labels',async()=>{
+ const app=setup(contactFixture());await connect(app);const contacts=snap(app).operations.contacts;
+ assert.equal(contacts.permission,true);
+ assert.deepEqual(contacts.value.contacts,[{id:2112000002,type:'character',standing:10,labels:[1],watched:true},{id:98000001,type:'corporation',standing:-7.56},
+  {id:99000001,type:'alliance',standing:5},{id:500001,type:'faction',standing:0,labels:[2]},{id:3,type:'character',standing:10}],'unknown kinds and bad standings are dropped; standings stay within -10 to 10');
+ assert.deepEqual(contacts.value.labels,[{id:1,name:'Fleet'},{id:2,name:'x'.repeat(40)}]);
+});
+test('unchanged contacts keep the stored labels; a failed label read is asked again next time',async()=>{
+ const app=setup({...contactFixture(),contactLabelsFail:true,cache:{ttl:()=>-1000,unchanged:true}});await connect(app);
+ const value=snap(app).operations.contacts.value;assert.equal(value.labels,undefined,'no labels rather than an empty list');assert.equal(value.contacts.length,5);
+ await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.equal(snap(app).operations.contacts.value.contacts.length,5,'the stored contacts stand on an unchanged answer');
+ assert.ok(app.calls.filter(c=>c.url.endsWith('/contacts/labels/')).length>=2,'labels asked again while missing');
+});
+test('contacts stay out of the wingmate\'s view',async()=>{
+ const app=setup(contactFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('2112000002')&&!wing.includes('Fleet'));
+});
+
+// ── Calendar (Evanova port, spec 3.12) ──
+const eventDetail=e=>({event_id:e,date:'2026-12-20T19:00:00Z',duration:90,importance:1,owner_id:98000001,owner_name:'Wing Corp',owner_type:'corporation',response:'accepted',title:'Fleet',text:`<b>Form up</b> ${e}`});
+const calendarFixture=(extra={})=>({scopes:[...REQUESTED_SCOPES,SOCIAL_SCOPES.calendar],
+ calendar:[{event_id:7,event_date:'2026-12-20T19:00:00Z',title:'Fleet',importance:1,event_response:'accepted'},{event_id:8,event_date:'2026-12-21T12:00:00Z',title:'x'.repeat(250),importance:0,event_response:'maybe'},
+  {event_id:9,event_date:'not a date',title:'Broken'},{title:'No id',event_date:'2026-12-22T00:00:00Z'}],
+ event:eventDetail,...extra});
+test('stepCalendar keeps details while an event stands, reads ten a sync, and marks the gone ones',async()=>{
+ const {stepCalendar,EVENT_DETAILS_PER_SYNC}=await import('../worker/pilotdata.js');
+ const many=Array.from({length:12},(_,i)=>({event_id:100+i,event_date:`2026-12-${10+i}T00:00:00Z`,title:`E${i}`}));
+ let asked=0;const get=async e=>{asked++;if(e===101){const error=new Error('gone');error.upstream=404;throw error;}return {duration:60,owner_id:1,owner_name:'CCP',owner_type:'eve_server',text:`t${e}`};};
+ const first=await stepCalendar(many,undefined,{get,room:()=>40});
+ assert.equal(asked,EVENT_DETAILS_PER_SYNC);assert.equal(first.pending,true);
+ assert.deepEqual(first.events[0].detail,{duration:60,owner:{id:1,name:'CCP',type:'eve_server'},text:'t100'});
+ assert.equal(first.events[1].detail,false,'a 404 is remembered');
+ const second=await stepCalendar(undefined,first,{get,room:()=>40});
+ assert.equal(asked,12,'only the two left are read');assert.equal(second.pending,undefined);
+ const moved=await stepCalendar([{...many[0],event_date:'2026-12-30T00:00:00Z'},...many.slice(1)],second,{get,room:()=>40});
+ assert.equal(asked,13,'a moved event is read again, the rest keep theirs');assert.equal(moved.events[1].detail,false);
+ const broke=await stepCalendar([{event_id:5,event_date:'2026-12-10T00:00:00Z',title:'A'}],undefined,{get:async()=>{throw new Error('503');},room:()=>40});
+ assert.equal(broke.pending,true);assert.equal(broke.events[0].detail,undefined,'a failed read is asked again next sync');
+ assert.equal((await stepCalendar(many,undefined,{get,room:()=>0})).pending,true,'no budget: nothing read');
+});
+test('a pilot without the calendar scope keeps syncing, sees no permission, and the calendar is never asked for',async()=>{
+ const app=setup({...calendarFixture(),scopes:REQUESTED_SCOPES.filter(s=>s!==SOCIAL_SCOPES.calendar)});await connect(app);
+ const got=snap(app);assert.equal(got.skills.total_sp,125000);assert.deepEqual(got.operations.calendar,{permission:false});
+ assert.ok(!app.calls.some(c=>/\/calendar\//.test(c.url)),'nothing is asked without the scope');
+});
+test('a sync keeps the upcoming events with their details',async()=>{
+ const app=setup(calendarFixture());await connect(app);const calendar=snap(app).operations.calendar;
+ assert.equal(calendar.permission,true);assert.equal(calendar.value.pending,undefined);
+ assert.deepEqual(calendar.value.events,[
+  {id:7,date:'2026-12-20T19:00:00Z',title:'Fleet',response:'accepted',important:true,detail:{duration:90,owner:{id:98000001,name:'Wing Corp',type:'corporation'},text:'<b>Form up</b> 7'}},
+  {id:8,date:'2026-12-21T12:00:00Z',title:'x'.repeat(200),response:'not_responded',detail:{duration:90,owner:{id:98000001,name:'Wing Corp',type:'corporation'},text:'<b>Form up</b> 8'}}],
+  'events without an id or a date are dropped; an unknown response reads as not responded');
+});
+test('an unchanged calendar keeps its details; a failed detail is read again next sync',async()=>{
+ const options={...calendarFixture(),eventFail:true,cache:{ttl:()=>-1000,unchanged:true}},app=setup(options);await connect(app);
+ let value=snap(app).operations.calendar.value;assert.equal(value.pending,true);assert.ok(value.events.every(e=>e.detail===undefined));
+ options.eventFail=false;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ value=snap(app).operations.calendar.value;assert.equal(value.pending,undefined);assert.equal(value.events.length,2,'the stored events stand on an unchanged answer');
+ assert.equal(value.events[0].detail.text,'<b>Form up</b> 7');
+ const before=app.calls.length;await expire(app);await syncPilot(id,app.env,app.fetchImpl,{force:true});
+ assert.ok(!app.calls.slice(before).some(c=>/\/calendar\/\d+\/$/.test(new URL(c.url).pathname)),'details already read are not asked again');
+});
+test('the calendar stays out of the wingmate\'s view',async()=>{
+ const app=setup(calendarFixture());const {bearer}=await connect(app,{wing3:true});
+ const wing=await(await app.request('/api/wing',{headers:{Authorization:`Bearer ${bearer}`}})).text();
+ assert.ok(!wing.includes('Form up')&&!wing.includes('Wing Corp'));
 });

@@ -1,8 +1,8 @@
-import {REQUESTED_SCOPES,OPERATIONS_SCOPES,base64url,challenge,validateToken} from '../auth.js';
+import {REQUESTED_SCOPES,OPERATIONS_SCOPES,SOCIAL_SCOPES,base64url,challenge,validateToken} from '../auth.js';
 import {validateBackup,validatePref} from '../model.js';
 import {history,lastHour} from './activity.js';
 import {pipelineSignature,PIPELINE_WINDOW} from './pipeline-auth.js';
-import {compactOrders,compactHistory,compactContracts,compactBlueprints,compactStandings,fitCollector,stackCollector,stacksCover,isStationId,stepKillmails,stepPlanets,diffEvents,trackOrders} from './pilotdata.js';
+import {compactOrders,compactHistory,compactContracts,compactBlueprints,compactStandings,fitCollector,stackCollector,stacksCover,isStationId,stepKillmails,stepPlanets,stepMail,stepContacts,stepCalendar,MAX_MAIL_BODY,diffEvents,trackOrders} from './pilotdata.js';
 import {sendAlerts} from './alerts.js';
 import {WingRoom} from './wingroom.js';
 import {CORP_SECTIONS,roleNote,towerSize,starbaseHealth,structureHealth,withHealth} from './corp.js';
@@ -117,6 +117,13 @@ export async function decrypt(value,secret,context){
  return JSON.parse(new TextDecoder().decode(bytes));
 }
 const REVOKED='EVE authorization expired or was revoked. Reconnect the pilot.',LIMITED='EVE rate limit reached. Try again later.';
+// A stored EVE login the current key cannot open (the key was replaced, or the row was copied from another pilot): only
+// connecting again helps. The words match what the site and the app treat as "connect again" (ui/pilots.js problemOf).
+export const UNREADABLE='Stored EVE authorization could not be read. Connect this pilot again.';
+async function pilotLogin(sealed,env,id){
+ try{return await decrypt(sealed,env.TOKEN_ENCRYPTION_KEY,`pilot:${id}`);}
+ catch{throw new ServiceError(UNREADABLE,502);}
+}
 // Retry-After is seconds or an HTTP date; returns when to try again, capped at an hour, or 0 if absent or garbled.
 export function retryAt(header,now=Date.now()){
  if(!header)return 0;const s=Number(header),at=Number.isFinite(s)?now+s*1000:Date.parse(header);
@@ -207,7 +214,7 @@ function privatePayload(row,sessionRow){
 // Call only while holding the pilot's sync lock (lockUntil): refresh tokens rotate and must not race.
 async function freshCredentials(row,env,fetchImpl,lockUntil){
  const context=`pilot:${row.character_id}`;
- let credentials=await decrypt(row.credentials,env.TOKEN_ENCRYPTION_KEY,context);
+ let credentials=await pilotLogin(row.credentials,env,row.character_id);
  if(credentials.expires<Date.now()+60000){
   // A refresh token EVE refused stays refused, and asking again every cycle only spends EVE's patience: wait for the
   // pilot to reconnect (the callback clears both holds). The same for a 429 until its Retry-After has passed.
@@ -345,6 +352,23 @@ async function contractItems(id,contractId,env,fetchImpl){
   await env.DB.prepare('UPDATE pilots SET sync_lock_until = 0 WHERE character_id = ? AND sync_lock_until = ?').bind(id,lock).run();
  }
 }
+// One mail's body, read on demand for the app's reader (the sync keeps headers only). Only a mail in the caller's own stored
+// headers qualifies, so a pilot cannot probe mail ids. Reading it through ESI does not mark it read in game. The body is EVE's
+// HTML-ish markup as written by whoever sent it: untrusted, so a client renders it from a whitelist and never as HTML.
+async function mailBody(id,mailId,env,fetchImpl){
+ if(!Number.isSafeInteger(mailId)||mailId<1)throw new ServiceError('Send a mail id.');
+ const row=await env.DB.prepare('SELECT snapshot FROM pilots WHERE character_id = ?').bind(id).first();
+ if(!row||!parseSnapshot(row).operations?.mail?.value?.mails?.some(m=>m.id===mailId))throw new ServiceError('That mail is not one of yours.',404);
+ const credentials=await pilotCredentials(id,env,fetchImpl);
+ if(!credentials.scopes.includes(SOCIAL_SCOPES.mail))throw new ServiceError('Permission not granted. Reconnect to allow reading mail.',403);
+ const res=await fetchImpl(`${ESI}/characters/${id}/mail/${mailId}/`,{headers:{'User-Agent':UA,'X-Compatibility-Date':ESI_COMPAT,Accept:'application/json',Authorization:`Bearer ${credentials.accessToken}`},signal:AbortSignal.timeout(15000)});
+ if(res.status===404)throw new ServiceError('That mail is gone (deleted in game).',404);
+ if(res.status===429||res.status===420)throw new ServiceError(LIMITED,429,{retryAfter:60});
+ if(!res.ok)throw new ServiceError('EVE service is temporarily unavailable.',502);
+ const m=await res.json(),text=String(m?.body??'');
+ return {mailId,body:text.slice(0,MAX_MAIL_BODY),truncated:text.length>MAX_MAIL_BODY,...(Number.isSafeInteger(m?.from)?{from:m.from}:{}),subject:String(m?.subject??'').slice(0,200),...(m?.timestamp?{time:m.timestamp}:{}),read:m?.read===true,
+  labels:(m?.labels||[]).filter(Number.isSafeInteger).slice(0,10),to:(m?.recipients||[]).filter(r=>Number.isSafeInteger(r?.recipient_id)&&typeof r.recipient_type==='string').slice(0,50).map(r=>[r.recipient_id,r.recipient_type])};
+}
 // The pilot's live position, ship and online state for the Android app: 3 ESI calls (ESI caches them about 5 s), kept 5 s per
 // pilot in this isolate so a few taps or two devices cost one set. Nothing here is stored or logged (it is where the pilot is).
 // Credentials follow freshCredentials' rules: a token still valid is used as it is, without the lock; only a refresh (which
@@ -363,7 +387,7 @@ async function live(id,env,fetchImpl){
 async function pilotCredentials(id,env,fetchImpl){
  const row=await env.DB.prepare('SELECT * FROM pilots WHERE character_id = ?').bind(id).first();
  if(!row)throw new ServiceError('This pilot is no longer connected.',401);
- let credentials=await decrypt(row.credentials,env.TOKEN_ENCRYPTION_KEY,`pilot:${id}`);
+ let credentials=await pilotLogin(row.credentials,env,id);
  if(credentials.expires<Date.now()+60000){
   const lock=Date.now()+30000;
   const locked=await env.DB.prepare('UPDATE pilots SET sync_lock_until = ? WHERE character_id = ? AND sync_lock_until < ? RETURNING *').bind(lock,id,Date.now()).first();
@@ -583,7 +607,9 @@ async function wingCall(env,pilot,path,init={}){
 export const SYNC_LIMIT=44;
 // Endpoints a sync reads after the core ones, taking turns when the budget runs short (snapshot.cursor names the next).
 // Most are cached by ESI for an hour or more, so a run usually skips them.
-const EXTRA_PATHS={orders:'orders/',orderHistory:'orders/history/',contracts:'contracts/',killmails:'killmails/recent/',blueprints:'blueprints/',planets:'planets/',standings:'standings/'};
+const EXTRA_PATHS={orders:'orders/',orderHistory:'orders/history/',contracts:'contracts/',killmails:'killmails/recent/',blueprints:'blueprints/',planets:'planets/',standings:'standings/',mail:'mail/',contacts:'contacts/',calendar:'calendar/'};
+// The scope an extra needs: the operations ones, and the Evanova port's social ones (mail, contacts, calendar).
+const extraScope=key=>OPERATIONS_SCOPES[key]??SOCIAL_SCOPES[key];
 export const EXTRAS=Object.keys(EXTRA_PATHS);
 const SHAPE={orders:compactOrders,orderHistory:list=>compactHistory(list),contracts:compactContracts,blueprints:compactBlueprints,standings:compactStandings};
 export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
@@ -656,24 +682,29 @@ export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
   if(!credentials.scopes.includes(OPERATIONS_SCOPES.assets))snapshot.operations.stacks={permission:false};
   else if(stacksNow)snapshot.operations.stacks={permission:true,value:stacksNow,fetched:snapshot.fetchedAt};
   else snapshot.operations.stacks=prior.operations?.stacks?.value?prior.operations.stacks:{permission:true,value:{},fetched:snapshot.fetchedAt};
-  // Extras, one after another from the cursor: each costs one request (killmail details and planet pins a few more), only
+  // Extras, one after another from the cursor: each costs one request (killmail details, planet pins and calendar event details a few more), only
   // while the budget lasts. An endpoint ESI has not expired costs nothing. The first one the budget did not reach goes first next time.
   const extra=async key=>{
-   if(!credentials.scopes.includes(OPERATIONS_SCOPES[key])){snapshot.operations[key]={permission:false};return true;}
+   if(!credentials.scopes.includes(extraScope(key))){snapshot.operations[key]={permission:false};return true;}
    const prev=prior.operations?.[key],old=prev?.value,hint=hints[key];
-   const waiting=old!==undefined&&(key==='killmails'?old.wait?.length>0:key==='planets'?old.pending:false);
-   const fresh=old!==undefined&&hint?.expires>Date.now();
+   const waiting=old!==undefined&&(key==='killmails'?old.wait?.length>0:key==='planets'||key==='calendar'?old.pending:false);
+   // Losses stored before kills were kept: read the list once more, without the ETag, so the kills among them are found.
+   const upgrade=key==='killmails'&&old!==undefined&&!Array.isArray(old.kills);
+   const fresh=!upgrade&&old!==undefined&&hint?.expires>Date.now();
    const reuse=error=>{snapshot.operations[key]={...prev,permission:true,...(error?{error}:{})};if(hint)snapshot.esi[key]=hint;};
    if(fresh&&!waiting){reuse();return true;}
    if(gauge.stop||room()<1){reuse();return false;}
    try{
     let list,next=hint;
     if(!fresh){
-     const got=await esiJson(`${ESI}/characters/${id}/${EXTRA_PATHS[key]}`,{headers:{...auth,...(old!==undefined&&hint?.etag?{'If-None-Match':hint.etag}:{})}},counted,gauge);
+     const got=await esiJson(`${ESI}/characters/${id}/${EXTRA_PATHS[key]}`,{headers:{...auth,...(old!==undefined&&!upgrade&&hint?.etag?{'If-None-Match':hint.etag}:{})}},counted,gauge);
      list=got.value;next=list===undefined?{...hint,...got.hint}:got.hint;
     }
     let value=old;
     if(key==='killmails')value=await stepKillmails(list,old,{id,room,get:(kid,hash)=>esiJson(`${ESI}/killmails/${kid}/${hash}/`,{headers:{Accept:'application/json'}},counted,gauge).then(r=>r.value)});
+    else if(key==='mail')value=await stepMail(list,old,{room,getLabels:()=>esiJson(`${ESI}/characters/${id}/mail/labels/`,{headers:auth},counted,gauge).then(r=>r.value),getLists:()=>esiJson(`${ESI}/characters/${id}/mail/lists/`,{headers:auth},counted,gauge).then(r=>r.value)});
+    else if(key==='contacts')value=await stepContacts(list,old,{room,getLabels:()=>esiJson(`${ESI}/characters/${id}/contacts/labels/`,{headers:auth},counted,gauge).then(r=>r.value)});
+    else if(key==='calendar')value=await stepCalendar(list,old,{room,get:event=>esiJson(`${ESI}/characters/${id}/calendar/${event}/`,{headers:auth},counted,gauge).then(r=>r.value)});
     else if(key==='planets')value=await stepPlanets(list,old,{room,get:planet=>esiJson(`${ESI}/characters/${id}/planets/${planet}/`,{headers:auth},counted,gauge).then(r=>r.value)});
     else if(list!==undefined)value=SHAPE[key](list);
     snapshot.operations[key]={permission:true,value,fetched:list!==undefined||waiting?snapshot.fetchedAt:prev?.fetched};
@@ -722,7 +753,7 @@ export async function syncPilot(id,env,fetchImpl=fetch,{force=false}={}){
  return env.DB.prepare('SELECT * FROM pilots WHERE character_id = ?').bind(id).first();
 }
 // The parts of the pipeline's meta (region 0) that only change with CCP's static data: served in the universe document.
-export const STATIC_META=['ores','combat','skills'];
+export const STATIC_META=['ores','ice','gas','combat','skills'];
 // The parts the cron keeps (market_docs 'activity'): last hour's kills and jumps, and their decayed history.
 const LIVE_META=['risk','traffic','activity'];
 // Splice JSON object texts into one object without parsing them. A key in a later part wins when the result is read.
@@ -805,6 +836,22 @@ function validateIngest(body){
   if(data.name!==undefined&&(typeof data.name!=='string'||data.name.length>100))throw new ServiceError('Region name is invalid.');
   if(data.types!==undefined&&(!plain(data.types)||Object.keys(data.types).length>INGEST_TYPES))throw new ServiceError('Region types have the wrong shape.');
  }
+}
+// The pipeline's market catalog (scripts/market-pipeline.mjs marketCatalog): {groups:{id:[name,parent]}, types:[[id,name,group]]}.
+export const CATALOG_TYPES=40000,CATALOG_GROUPS=5000;
+function validateCatalog(data){
+ const id=v=>Number.isSafeInteger(v)&&v>=0,text=v=>typeof v==='string'&&v.length>0&&v.length<=200;
+ if(!plain(data)||!plain(data.groups)||!Array.isArray(data.types))throw new ServiceError('The market catalog has the wrong shape.');
+ if(data.types.length>CATALOG_TYPES||Object.keys(data.groups).length>CATALOG_GROUPS)throw new ServiceError('The market catalog is too large.');
+ for(const [key,g] of Object.entries(data.groups))if(!/^\d{1,9}$/.test(key)||!Array.isArray(g)||g.length!==2||!text(g[0])||!id(g[1]))throw new ServiceError('A market catalog group has the wrong shape.');
+ for(const t of data.types)if(!Array.isArray(t)||t.length!==3||!id(t[0])||!text(t[1])||!id(t[2]))throw new ServiceError('A market catalog item has the wrong shape.');
+}
+// Stored only when its content changed, so the version (and the app's cached copy) stays put between pipeline runs.
+async function saveCatalog(env,data){
+ validateCatalog(data);
+ const text=JSON.stringify({groups:data.groups,types:data.types}),version=(await hash(text)).slice(0,16);
+ const r=await env.DB.prepare("INSERT INTO market_docs (name, version, data, updated_at) VALUES ('catalog', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = excluded.updated_at WHERE market_docs.version <> excluded.version").bind(version,text,Date.now()).run();
+ return r.meta.changes>0;
 }
 // How old each part of the stored data is, for the freshness check: ages in seconds, never names, ids or locations.
 // Market data older than 3 h, the activity sample older than 2 h, or a connected pilot not synced for an hour is a 503.
@@ -914,6 +961,7 @@ async function route(request,env,ctx,fetchImpl){
   const bytes=await readBytes(request,1900000,'Market snapshot is too large.'); // D1 rows top out at 2 MB
   await requirePipeline(request,env,url,bytes);
   let body;try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new ServiceError('Market snapshot is not JSON.');}
+  if(body?.doc==='catalog')return response({stored:'catalog',changed:await saveCatalog(env,body.data)});
   validateIngest(body);
   const data=body.data,now=Date.now();
   if(body.region===0){
@@ -944,6 +992,16 @@ async function route(request,env,ctx,fetchImpl){
   const map=await env.DB.prepare('SELECT data FROM market_snapshots WHERE region_id = 1').first();
   return jsonText(`{"version":${JSON.stringify(doc.version)},"universe":${map?.data||'null'},"meta":${doc.data}}`,200,headers);
  }
+ // Every published market item and the market group tree, for the app's Market search. Changes only with CCP's static
+ // data: the app keeps its copy and revalidates with If-None-Match; ?v=<version> is cached for a year.
+ if(url.pathname==='/api/market/catalog'&&request.method==='GET'){
+  await limit(env,request,'RATE_MARKET');
+  const doc=await env.DB.prepare("SELECT version, data FROM market_docs WHERE name = 'catalog'").first();
+  if(!doc)throw new ServiceError('The market catalog is not stored yet.',404);
+  const tag=`"c-${doc.version}"`,headers={ETag:tag,'Cache-Control':url.searchParams.get('v')===doc.version?'public, max-age=31536000, immutable':'public, max-age=300'};
+  if(etagMatch(request,tag))return notModified(headers);
+  return jsonText(`{"version":${JSON.stringify(doc.version)},${doc.data.trim().slice(1)}`,200,headers);
+ }
  if(url.pathname==='/api/market'&&request.method==='GET'){
   await limit(env,request,'RATE_MARKET');
   // Pilot regions reveal where the pilots fly, so only a signed-in dashboard session sees them; everyone else gets the hubs.
@@ -951,14 +1009,16 @@ async function route(request,env,ctx,fetchImpl){
   if(request.headers.has('Authorization'))try{await session(request,env);signedIn=true;}catch{/* Serve the public view. */}
   // Region 0 holds item names, recipes and the starter blueprints; region 1 the gate map and NPC stations; region 2
   // (the pipeline's blueprint survey) is not served. Region rows the pipeline stopped scanning (a pilot flew home) go
-  // stale; serve only the last 6 hours of them. ?v=2 clients take the static parts from /api/market/universe; older
-  // ones get everything inline, as before.
+  // stale; serve only those scanned within 6 hours of the newest scan. The cutoff counts from that scan, not from now,
+  // and trade hubs are always served: GitHub runs the pipeline only a few times a day, and a cutoff from now hid every
+  // region (hubs too) between runs, which left Mine, Trade, Build and Sell with no prices. ?v=2 clients take the static
+  // parts from /api/market/universe; older ones get everything inline, as before.
   const split=url.searchParams.get('v')==='2';
-  const heads=(await env.DB.prepare('SELECT region_id, updated_at FROM market_snapshots WHERE region_id < 2 OR (region_id > 2 AND updated_at > ?)').bind(Date.now()-6*3600000).all()).results;
+  const heads=(await env.DB.prepare(`SELECT region_id, updated_at FROM market_snapshots WHERE region_id < 2 OR region_id IN (${[...HUB_REGIONS].join(',')}) OR (region_id > 2 AND updated_at > (SELECT MAX(updated_at) FROM market_snapshots WHERE region_id > 2) - ?)`).bind(6*3600000).all()).results;
   const docs=(await env.DB.prepare('SELECT name, version, updated_at FROM market_docs').all()).results,universe=docs.find(d=>d.name==='universe');
   const shown=heads.filter(r=>r.region_id===0||(r.region_id===1&&!(split&&universe))||(r.region_id>2&&(signedIn||HUB_REGIONS.has(r.region_id))));
   // Answer from the row timestamps alone when the browser already has this exact view, before reading megabytes.
-  const tag=`W/"${(await hash([split?2:1,signedIn?1:0,...shown.map(r=>`${r.region_id}:${r.updated_at}`),...docs.map(d=>`${d.name}:${d.version}:${d.updated_at}`)].join('|'))).slice(0,27)}"`;
+  const tag=`W/"${(await hash([split?2:1,signedIn?1:0,...shown.map(r=>`${r.region_id}:${r.updated_at}`),...docs.filter(d=>d.name!=='catalog').map(d=>`${d.name}:${d.version}:${d.updated_at}`)].join('|'))).slice(0,27)}"`;
   // no-cache, not max-age: the browser still revalidates (ETag, 304, no body), so Refresh is never answered from its own cache.
   const headers={'Cache-Control':`${signedIn?'private':'public'}, no-cache`,Vary:'Authorization',ETag:tag};
   if(etagMatch(request,tag))return notModified(headers);
@@ -999,6 +1059,11 @@ async function route(request,env,ctx,fetchImpl){
   await limit(env,request,'RATE_JOURNAL',`c:${(await hash(request.headers.get('Authorization')||'')).slice(0,16)}`);
   const s=await session(request,env);
   return response(await contractItems(s.character_id,Number(url.searchParams.get('id')),env,fetchImpl));
+ }
+ if(url.pathname==='/api/mail'&&request.method==='GET'){
+  await limit(env,request,'RATE_JOURNAL',`e:${(await hash(request.headers.get('Authorization')||'')).slice(0,16)}`);
+  const s=await session(request,env);
+  return response(await mailBody(s.character_id,Number(url.searchParams.get('id')),env,fetchImpl));
  }
  if(url.pathname==='/api/wing/ticket'&&request.method==='POST'){
   await limit(env,request,'RATE_JOURNAL',`t:${(await hash(request.headers.get('Authorization')||'')).slice(0,16)}`);
@@ -1092,7 +1157,7 @@ async function route(request,env,ctx,fetchImpl){
  throw new ServiceError('Not found.',404);
 }
 // Route names for logs: only the fixed paths, so a request for any other path (which may carry anything) logs as 'other'.
-const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
+const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market/catalog','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/mail','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
 export async function handleRequest(request,env,ctx={},fetchImpl=fetch){
  const started=Date.now();
  const result=await handle(request,env,ctx,fetchImpl);

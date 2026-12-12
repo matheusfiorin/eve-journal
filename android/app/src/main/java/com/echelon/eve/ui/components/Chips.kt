@@ -3,14 +3,17 @@ package com.echelon.eve.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -19,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 
 
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.echelon.eve.ui.format.secBand
 import com.echelon.eve.ui.format.secColor
+import com.echelon.eve.ui.format.readable
 import com.echelon.eve.ui.format.secLabel
 import com.echelon.eve.ui.format.secText
 import com.echelon.eve.ui.motion.Springs
@@ -41,6 +44,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.remember
 import com.echelon.eve.ui.motion.motionSpec
 import com.echelon.eve.ui.motion.rememberHaptics
+import com.echelon.eve.ui.theme.Dimens
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.PilotColors
 import com.echelon.eve.ui.theme.Radii
@@ -60,7 +64,7 @@ fun Tone.soft(): Color = Echelon.colors.let { c -> when (this) { Tone.Neutral ->
 fun Tag(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral) {
     val c = Echelon.colors
     val shape = RoundedCornerShape(Radii.chip)
-    Box(modifier.height(20.dp).clip(shape).background(tone.soft()).border(1.dp, if (tone == Tone.Neutral) c.lineStrong else tone.color().copy(alpha = .4f), shape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = Dimens.tag).clip(shape).background(tone.soft()).border(1.dp, if (tone == Tone.Neutral) c.lineStrong else tone.color().copy(alpha = .4f), shape).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
         Text(text, style = Echelon.type.chip, color = tone.color(), maxLines = 1)
     }
 }
@@ -68,34 +72,51 @@ fun Tag(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Neutral) 
 /**
  * A selectable chip (filters, segments). Selection animates its fill and border on a spring and ticks the haptics.
  * 48 dp tall for the thumb, drawn 32 dp.
+ *
+ * [role] is what TalkBack announces: one choice among several by default ([Role.RadioButton]); [Role.Tab] only where
+ * the chips switch the view below them; [Role.Checkbox] or [Role.Switch] for an on/off chip, which then reads as
+ * checked or on rather than selected; [Role.Button] for a chip that acts and holds no state.
  */
 @Composable
-fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, role: Role = Role.RadioButton) {
     val c = Echelon.colors
     val haptics = rememberHaptics()
     val fill by animateColorAsState(if (selected) c.accentSoft else c.surface2, motionSpec(Springs.select()), label = "chip fill")
     val edge by animateColorAsState(if (selected) c.accent else c.lineStrong, motionSpec(Springs.select()), label = "chip edge")
     val shape = RoundedCornerShape(Radii.control)
     val interaction = remember { MutableInteractionSource() }
-    Box(modifier.defaultMinSize(minHeight = Spacing.touch).selectable(selected, interactionSource = interaction, indication = null, role = Role.Tab, onClick = { haptics.select(); onClick() }), contentAlignment = Alignment.Center) {
-        Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.accent)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
+    val tap = { haptics.select(); onClick() }
+    // A button chip is clickable, not selectable: a selectable node is announced as "not selected" even when it holds no state.
+    val pick = when (role) {
+        Role.Checkbox, Role.Switch -> Modifier.toggleable(selected, interactionSource = interaction, indication = null, role = role, onValueChange = { tap() })
+        Role.Button -> Modifier.clickable(interactionSource = interaction, indication = null, role = role, onClick = tap)
+        else -> Modifier.selectable(selected, interactionSource = interaction, indication = null, role = role, onClick = tap)
+    }
+    Box(modifier.defaultMinSize(minHeight = Spacing.touch).then(pick), contentAlignment = Alignment.Center) {
+        Box(Modifier.pressScale(interaction, .94f).height(32.dp).clip(shape).background(fill).border(1.dp, edge, shape).indication(interaction, ripple(color = c.text)).padding(horizontal = Spacing.md), contentAlignment = Alignment.Center) {
             Text(text, style = androidx.compose.material3.MaterialTheme.typography.labelMedium, color = if (selected) c.text else c.textMuted, maxLines = 1)
         }
     }
 }
 
-/** A security light and figure (map.js secLight): a glowing dot in EVE's hue and the one-decimal status. */
+/**
+ * A security light and figure (map.js secLight): a flat dot in EVE's hue and the one-decimal status. The figure's
+ * colour is lifted until it reads 4.5:1 on surface-3, the lightest hull surface (the web's secText was tuned for a
+ * darker card).
+ */
 @Composable
 fun SecurityBadge(sec: Double, modifier: Modifier = Modifier, outlined: Boolean = false) {
     val hue = secColor(sec)
+    val surface = Echelon.colors.surface3
+    val figure = remember(sec, surface) { readable(secText(sec), surface) }
     val shape = RoundedCornerShape(99.dp)
     Row(
         modifier.semantics(mergeDescendants = true) { contentDescription = "Security ${secLabel(sec)}, ${secBand(sec).label}" }
             .then(if (outlined) Modifier.border(1.dp, hue, shape).padding(horizontal = 10.dp, vertical = 4.dp) else Modifier),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(9.dp).shadow(6.dp, CircleShape, ambientColor = hue, spotColor = hue).clip(CircleShape).background(hue))
-        Text(secLabel(sec), style = Echelon.type.numSmall, color = secText(sec))
+        Box(Modifier.size(9.dp).clip(CircleShape).background(hue))
+        Text(secLabel(sec), style = Echelon.type.numSmall, color = figure)
     }
 }
 

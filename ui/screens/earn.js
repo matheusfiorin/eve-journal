@@ -4,7 +4,7 @@ import {levelOf} from '../../model.js';
 import {fees, hauls, stationTrades, manufacturing} from '../../market.js';
 import {skillLevels, isAlpha, slots, evaluate, rank, wingAssign, stage, nextSkills, SCC, NPC_FACILITY_TAX, ALPHA_TAX} from '../../industry.js';
 import {owned as ownedMap, ownedLabel, library} from '../../blueprints.js';
-import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger} from '../../mining.js';
+import {SHIPS, SKILL, yieldRate, holdOf, canFly, oreValue, sites, ledger, harvestPlan} from '../../mining.js';
 import {plan as routePlan} from '../../hauling.js';
 import {BANDS, rankSystems, visitedMap, nextSkills as exploreSkills, explorerFor, shortcuts} from '../../exploration.js';
 import {secLight} from '../../mapview.js';
@@ -401,7 +401,8 @@ export async function renderMining() {
   const ledgerHtml = m => {
     if (!m?.ledger) return '<p class="hint">Not shared yet.</p>';
     if (m.ledger.permission === false) return '<p class="hint">Permission not granted. Press Reconnect to allow the mining ledger.</p>';
-    const r = ledger(m.ledger.value || [], meta.ores, valuesFor(m), sysName);
+    const all = [...meta.ores, ...(meta.ice || []), ...(meta.gas || [])];
+    const r = ledger(m.ledger.value || [], all, new Map(all.map(o => [o.n, oreValue(o, marketBook, {salesTax:m.salesTax, level:m.level})])), sysName);
     return r.units ? `${facts([['Mined', `${Math.round(r.m3).toLocaleString()} m³ · ${plural(r.days, 'day')} in the last 30`], ['Worth today', format(r.isk, 'isk')], ['Per mining day', format(r.isk / r.days, 'isk')]])}
       <ul class="plain">${r.systems.slice(0, 4).map(s => `<li><b>${esc(s.name)}</b><small>${Math.round(s.m3).toLocaleString()} m³ over ${plural(s.days, 'day')} · ${format(s.isk, 'isk')}</small></li>`).join('')}</ul>` : '<p class="hint">No mining in the last 30 days.</p>';
   };
@@ -411,10 +412,23 @@ export async function renderMining() {
     return `<tr><td>${esc(SHIPS[id].name)}${me.ship === id ? '<small>current ship</small>' : ''}</td><td>${canFly(id, me.level) ? '<span class="pos">Yes</span>' : `<span class="neg">Train ${id === 32880 ? 'Mining Frigate' : 'Mining Barge'} I</span>`}</td><td>${Math.round(rate * 60).toLocaleString()}</td><td>${Math.round(hold).toLocaleString()}</td><td>${perM3 ? format(rate * 3600 * fill / (fill + 240) * perM3, 'isk') : '—'}</td></tr>`;
   }).join('');
   const NEXT = [[SKILL.miningFrigate, 1, 'Fly the Venture: a free-to-replace starter miner'], [SKILL.mining, 4, 'Miner II: +50% laser yield, and +5% per level'], [SKILL.astrogeology, 3, '+5% yield per level'],
-    [SKILL.miningBarge, 1, 'Fly the Procurer, Retriever or Covetor: about 3× a Venture'], [SKILL.reprocessing, 4, 'Better mineral yield when ore sells for less than its minerals'], [SKILL.miningFrigate, 3, '+5% Venture yield per level']];
-  const skillName = {[SKILL.mining]:'Mining', [SKILL.astrogeology]:'Astrogeology', [SKILL.miningFrigate]:'Mining Frigate', [SKILL.miningBarge]:'Mining Barge', [SKILL.reprocessing]:'Reprocessing'};
+    [SKILL.miningBarge, 1, 'Fly the Procurer, Retriever or Covetor: about 3× a Venture'], [SKILL.reprocessing, 4, 'Better mineral yield when ore sells for less than its minerals'], [SKILL.miningFrigate, 3, '+5% Venture yield per level'],
+    [SKILL.gasHarvesting, 2, 'One gas scoop or harvester per level: booster gas from signatures'], [SKILL.iceHarvesting, 1, 'Ice Harvesters on a barge: ice fields, -5% cycle per level']];
+  const skillName = {[SKILL.mining]:'Mining', [SKILL.astrogeology]:'Astrogeology', [SKILL.miningFrigate]:'Mining Frigate', [SKILL.miningBarge]:'Mining Barge', [SKILL.reprocessing]:'Reprocessing',
+    [SKILL.gasHarvesting]:'Gas Cloud Harvesting', [SKILL.iceHarvesting]:'Ice Harvesting'};
   const next = me.known ? NEXT.filter(([id, lvl]) => me.level(id) < lvl).slice(0, 3).map(([id, level, why]) => ({name:skillName[id], level, from:me.level(id), why})) : [];
   const oreRows = [...mine1.values.values()].sort((a, b) => b.perM3 - a.perM3).map(v => `<tr><td>${esc(v.n)}</td><td>${format(v.perM3, 'isk')}</td><td>${esc(v.how)}</td><td>${format(v.raw, 'isk')}</td><td>${format(v.compressed, 'isk')}</td><td>${format(v.refined, 'isk')}</td></tr>`).join('');
+  // Ice and gas: where each can appear within reach, for the ship that harvests it. The map doesn't list ice fields or
+  // gas sites, so the place is a region and its nearest system.
+  const harvestHtml = (kind, label) => {
+    if (!meta[kind]?.length) return `<h3 class="ed-h">${label}</h3><p class="hint">The pipeline lists ${kind} on its next run. Press Refresh after that.</p>`;
+    const values = new Map(meta[kind].map(o => [o.n, oreValue(o, marketBook, {salesTax:me.salesTax, level:me.level})]));
+    const h = harvestPlan(g, from, {kind, values, level:me.level, known:me.known, ship:mine1.ship, maxJumps, lowsec});
+    if (!h.ship) return `<h3 class="ed-h">${label}</h3><p class="hint">${esc(me.p.name)} needs ${esc(h.needs)} first.</p>`;
+    const rows = h.list.slice(0, 8).map(f => `<tr><td>${esc(f.value.n)}</td><td>${esc(f.region || '')}<small>${chip(f.system)} ${esc(f.system.name)} · ${f.jumps ? plural(f.jumps, 'jump') : 'here'}${f.lowsec ? ' · <span class="neg">low-sec</span>' : ''}</small></td><td>${format(f.value.perM3, 'isk')}</td><td>${esc(f.value.how)}</td><td>${short(f.iskHour)}</td></tr>`).join('');
+    return `<h3 class="ed-h">${label}</h3><p class="hint">${esc(SHIPS[h.ship].name)} · ${Math.round(h.rate * 60).toLocaleString()} m³/min · ${Math.round(h.hold).toLocaleString()} m³ hold</p>
+      ${rows ? `<table class="bill"><thead><tr><th>${label}</th><th>Where</th><th>ISK/m³</th><th>Best as</th><th>ISK/h</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="hint">None with hub prices within ${plural(maxJumps, 'jump')}${lowsec ? '' : ' of high-sec'}.</p>`}`;
+  };
   status.textContent = `Ore priced from hub buy orders, kills and traffic from the last hour · ${scannedAgo()}`;
   const list = sorted('mining', mine1.list, {jumps:(a, b) => a.jumps - b.jumps, kills:(a, b) => a.kills - b.kills, traffic:(a, b) => a.traffic - b.traffic});
   const routeOf = s => route(from, s.system.id, !lowsec);
@@ -434,6 +448,8 @@ export async function renderMining() {
       <table class="bill"><thead><tr><th>Ship</th><th>Can fly</th><th>m³/min</th><th>Hold m³</th><th>ISK/h</th></tr></thead><tbody>${shipRows}</tbody></table>${next.length ? `<h3 class="ed-h">Train next</h3>${trainNext(next)}` : ''}`), foot:next.length ? '<button type="button" class="secondary small" data-go="training">Open training</button>' : ''}),
     ores:() => ({title:'What ore is worth', body:ed(`<p class="hint">ISK per unit after sales tax, sold into the best hub buy order. Reprocessed uses ${esc(me.p.name)}’s reprocessing skills at an NPC station. II–IV-Grade ore pays 5–15% more.</p>
       <table class="bill"><thead><tr><th>Ore</th><th>ISK/m³</th><th>Best as</th><th>Raw</th><th>Compressed</th><th>Minerals</th></tr></thead><tbody>${oreRows}</tbody></table>`)}),
+    harvest:() => ({title:'Ice and gas', body:ed(`<p class="hint">Ice fields are cosmic anomalies in some systems only, found with the ship's scanner; gas clouds are signatures you probe down. So this names the region where each can appear and its nearest system to you. Ice needs a barge; gas a Venture or barge. ${me.known ? '' : `Skills are private, so this takes level I of the harvesting skills and a barge for ice. `}Module and hull figures are estimates; your ledger shows the real rate.</p>
+      ${harvestHtml('ice', 'Ice')}${harvestHtml('gas', 'Gas')}`)}),
     ledger:() => ({title:'Last 30 days', body:ed(`<h3 class="ed-h who" data-pilot="${esc(me.p.name.toLowerCase())}">${esc(me.p.name)}</h3>${ledgerHtml(me)}${mate ? `<h3 class="ed-h who" data-pilot="${esc(mate.p.name.toLowerCase())}">${esc(mate.p.name)}</h3>${ledgerHtml(mate)}` : ''}`), foot:'<button type="button" class="secondary small" data-go="ledger">See mining income</button>'}),
     mate:() => ({title:`${mate.p.name}’s best spots`, body:ed(`<p class="hint">${shipLine(mate1)} · from ${esc(sysName(mate1.start))}${mate.location ? '' : ' (their location isn’t shared, so this uses yours)'}.</p>
       ${mate1.list.length ? `<ul class="plain">${mate1.list.map(s => `<li><b>${chip(s.system)} ${esc(s.system.name)}</b><small>${s.jumps ? plural(s.jumps, 'jump') : 'here'} · ${esc(s.ores[0].n)} · ${format(s.iskHour, 'isk')}/h${s.kills ? ` · <span class="neg">${s.kills} killed last hour</span>` : ''}</small></li>`).join('')}</ul>` : '<p class="hint">No belts in range.</p>'}`)})
@@ -451,11 +467,12 @@ export async function renderMining() {
     ${readout([['Ship', esc(SHIPS[mine1.ship].name), `${Math.round(mine1.rate * 60).toLocaleString()} m³/min`], ['Best', best ? short(best.iskHour) : '—', best ? `ISK/h at ${esc(best.system.name)}` : ''], ['Belts in reach', mine1.list.length, `within ${maxJumps} jumps`]])}
     <p class="earn-sum__line">${shipLine(mine1)}. ${me.known ? '' : `Connect ${esc(me.p.name)} to use real skills, ship and location. `}Ranked by ISK per hour at the belt, lowered by recent kills, heavy traffic and travel over a 2-hour session.</p>
     ${together ? `<p class="earn-together">${together}</p>` : ''}
-    <div class="earn-sum__acts"><button type="button" class="secondary small" data-earn-drawer="ships">Compare ships</button><button type="button" class="secondary small" data-earn-drawer="ores">Ore values</button><button type="button" class="secondary small" data-earn-drawer="ledger">Mining ledger</button>${mate1 ? `<button type="button" class="secondary small" data-earn-drawer="mate">${esc(mate.p.name)}’s spots</button>` : ''}</div>
+    <div class="earn-sum__acts"><button type="button" class="secondary small" data-earn-drawer="ships">Compare ships</button><button type="button" class="secondary small" data-earn-drawer="ores">Ore values</button><button type="button" class="secondary small" data-earn-drawer="harvest">Ice and gas</button><button type="button" class="secondary small" data-earn-drawer="ledger">Mining ledger</button>${mate1 ? `<button type="button" class="secondary small" data-earn-drawer="mate">${esc(mate.p.name)}’s spots</button>` : ''}</div>
   </section>
   <section class="panel panel--primary panel--flush earn-main" aria-labelledby="belts-title">
     <div class="earn-main__head"><h2 id="belts-title">Belts for ${esc(me.p.name)}</h2><p class="panel__sub">Best first. Select a belt for its ores, risk and route.</p></div>
     ${list.length ? table('mining', 'Belts', 'minmax(0,1.8fr) 56px minmax(0,1fr) 56px 90px 90px', [['System'], ['Jumps', 'jumps'], ['Best ore'], ['Kills', 'kills'], ['Jumps/h', 'traffic'], ['ISK/h']], rows)
+      : ![...mine1.values.values()].some(v => v.perM3 > 0) ? `<div class="earn-main__empty">${state('No ore prices right now.', 'The trade hubs have no buy orders loaded, so ore can’t be valued. Press Refresh after the next market update.')}</div>`
       : `<div class="earn-main__empty">${state(`No ${lowsec ? '' : 'high-sec '}belts with known ore within ${maxJumps} jumps.`, 'Widen the range or include low-sec.', maxJumps < 10 ? stateButton('Search 10 jumps', 'mining-jumps=10') : '')}</div>`}
   </section>`;
   applyFilter('mining');

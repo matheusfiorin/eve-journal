@@ -1,0 +1,59 @@
+appId: com.echelon.eve.e2e
+name: Shell navigation across Fly, Plan, Pilot and Corp
+tags: [shell]
+---
+# Public data is enough to move around the shell: no sign-in here (sign-in.yaml covers it).
+- runFlow: common/launch.yaml
+- tapOn: "Fiofka"
+- tapOn: "Continue without connecting"
+# The app starts on Fly. Each tab is checked by the bottom bar's selected cell and something only that tab's root shows:
+# Fly's home is the Cockpit (its pinned "Need help" button, and the "Current fit" shortcut in the strip over it); Plan:
+# Explore; Pilot: Skill queue, under Character; Corp's home is the console, with Starbases among the rows under it. A
+# tab's label is only ever tapped from another tab (a tab root's top bar repeats its tab's word as its title).
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Fly"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Need help"
+    timeout: 15000
+- assertVisible: "Current fit"
+- tapOn: "Plan"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Plan"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Explore"
+    timeout: 15000
+- tapOn: "Pilot"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Pilot"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Skill queue"
+    timeout: 15000
+- tapOn: "Corp"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Corp"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Starbases"
+    direction: DOWN
+    timeout: 20000
+- tapOn: "Fly"
+- extendedWaitUntil:
+    visible:
+      selected: true
+      containsChild: "Fly"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Need help"
+    timeout: 15000
+- takeScreenshot: navigation

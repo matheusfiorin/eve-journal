@@ -77,5 +77,6 @@ class AuthManager(private val api: EchelonApi, private val store: SessionStore, 
     fun cancelled() { if (_state.value is State.Waiting) _state.value = State.Idle }
     fun dismiss() { _state.value = State.Idle }
 
-    companion object { const val SCHEME = "echelon" }
+    /** echelon, or echelon-e2e in the e2e build (the manifest's authScheme placeholder, build.gradle.kts). */
+    companion object { const val SCHEME = com.echelon.eve.BuildConfig.AUTH_SCHEME }
 }

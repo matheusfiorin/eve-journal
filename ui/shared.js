@@ -1,21 +1,17 @@
 // Rendering helpers every screen uses: formatting, pilot headers, toasts, the drawer, skeletons and the tab scaffold.
-import {escapeHTML as esc, queueState, compactNumber} from '../model.js';
+import {escapeHTML as esc, queueState, compactNumber, duration, plural, left, format} from '../model.js';
 import {S, ROMAN, reduced, counters, viaWing, opsOf} from './state.js';
 import {name, named} from './esi.js';
 import {loadMarket} from './marketdata.js';
 
-export {esc};
+// duration, plural, left and format live in model.js so pure modules (nextup.js, the Android planners) print the same words.
+export {esc, duration, plural, left, format};
 export const $ = selector => document.querySelector(selector);
 export const isk = value => `${Number(value).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})} ISK`;
 // One date style everywhere: "Nov 13, 2026" for days, with "3:58 AM" appended for moments.
 export const day = date => new Date(date).toLocaleDateString(undefined,{dateStyle:'medium'});
 export const when = date => new Date(date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 export const clock = t => new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-// One duration style everywhere ("1d 6h", "5h 20m", "40 min"), from seconds.
-export const duration = sec => {
-  const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  return d ? `${d}d ${h % 24}h` : h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m} min`;
-};
 // "12.5m", "2b", "750k", "1,000,000" → a number; null when it isn't one.
 export function parseIsk(text) {
   const t = String(text).trim().toLowerCase().replace(/[,\s_]/g, '').replace(/isk$/, '');
@@ -38,18 +34,8 @@ export function setSync(text, tone = '', action = '') {
   $('#sync-status').innerHTML = `<span>${esc(text)}</span>${action}`;
   $('#sync-status').dataset.tone = tone; document.querySelector('.strip').dataset.tone = tone;
 }
-export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const pct = v => `${(v * 100).toFixed(v < 0.1 ? 2 : 1)}%`;
 export const scannedAgo = () => S.marketData?.regions?.length ? `scanned ${Math.max(1, Math.round((Date.now() - Math.min(...S.marketData.regions.map(r => r.updatedAt))) / 60000))} min ago` : 'no recent scan';
-// Time until a date, in the shared duration style.
-export const left = (date, now = Date.now()) => { const ms = new Date(date).getTime() - now; return !Number.isFinite(ms) ? 'Not scheduled' : ms <= 0 ? 'Finished' : duration(ms / 1000); };
-export function format(value, kind) {
-  if (!Number.isFinite(value)) return '—';
-  if (kind === 'isk') return `${compactNumber(value)} ISK`;
-  if (kind === 'pct') return `${Math.round(value)}%`;
-  if (kind === 'h') return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
-  return Math.round(value).toLocaleString();
-}
 // Numbers roll from their previous value; reduced motion shows the final value at once.
 export const count = (key, value, kind = '') => Number.isFinite(value) ? `<span class="num" data-count="${value}" data-key="${esc(key)}" data-kind="${kind}">${format(value, kind)}</span>` : '—';
 export function countUps() {

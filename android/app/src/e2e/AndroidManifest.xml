@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The e2e build only (docs/briefs/android-e2e-ci.md, FR-002): plain HTTP to the emulator's alias for the CI host,
+     where the fake backend (android/e2e/server.mjs) listens; every other host stays HTTPS-only. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/e2e_network_security_config" />
+</manifest>

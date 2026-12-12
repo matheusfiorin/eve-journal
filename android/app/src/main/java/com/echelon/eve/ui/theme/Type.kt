@@ -11,44 +11,67 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.echelon.eve.R
 
-// The Formation type system: three variable families from google/fonts under the SIL Open Font License (licences in
-// assets/licenses). Oxanium, squared and cut like a ship's hull lettering, for display; Saira at 90 % width for the UI
-// (compact like a HUD, open enough to read at 12 sp); JetBrains Mono for every figure, tabular by construction.
+// The Hull type system: one variable family, Archivo (google/fonts, SIL Open Font License; licence in assets/licenses),
+// set on its width axis. Titles condense a little (width 88), the interface reads at width 98, and figures sit at width
+// 85 with tabular, slashed-zero numerals, so columns of numbers line up without a monospace face. Labels are sentence
+// case: no tracked capitals. Nothing is smaller than 12 sp (TypeScale.xs): numSmall, chip and overline sit at that floor.
 
-private fun oxanium(weight: FontWeight) = Font(R.font.oxanium, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-val Oxanium = FontFamily(oxanium(FontWeight.Normal), oxanium(FontWeight.Medium), oxanium(FontWeight.SemiBold), oxanium(FontWeight.Bold))
+private const val DISPLAY_WIDTH = 88f
+private const val UI_WIDTH = 98f
+private const val FIGURE_WIDTH = 85f
 
-private fun saira(weight: FontWeight) = Font(R.font.saira, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight), FontVariation.width(90f)))
-val Saira = FontFamily(saira(FontWeight.Normal), saira(FontWeight.Medium), saira(FontWeight.SemiBold), saira(FontWeight.Bold))
+private fun archivo(weight: FontWeight, width: Float) =
+    Font(R.font.archivo, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight), FontVariation.width(width)))
+private fun archivoFamily(width: Float) = FontFamily(archivo(FontWeight.Normal, width), archivo(FontWeight.Medium, width), archivo(FontWeight.SemiBold, width), archivo(FontWeight.Bold, width))
 
-private fun mono(weight: FontWeight) = Font(R.font.jetbrains_mono, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-val JetBrainsMono = FontFamily(mono(FontWeight.Normal), mono(FontWeight.Medium), mono(FontWeight.SemiBold), mono(FontWeight.Bold))
+/** Archivo at interface width: body, titles, labels and chips. */
+val Archivo = archivoFamily(UI_WIDTH)
+/** Archivo condensed a little for display: heroes, screen and tab titles, Material's display and headline slots. */
+val ArchivoDisplay = archivoFamily(DISPLAY_WIDTH)
+/** Archivo condensed for figures (always with "tnum"). */
+val ArchivoFigures = archivoFamily(FIGURE_WIDTH)
 
-/** The display family (was Michroma before the Formation identity). */
-@Deprecated("The display family is Oxanium now", ReplaceWith("Oxanium")) val Michroma: FontFamily get() = Oxanium
-/** The UI family (was Barlow Semi Condensed before the Formation identity). */
-@Deprecated("The UI family is Saira now", ReplaceWith("Saira")) val Barlow: FontFamily get() = Saira
-/** The figures family (was Martian Mono before the Formation identity). */
-@Deprecated("Figures use JetBrains Mono now", ReplaceWith("JetBrainsMono")) val MartianMono: FontFamily get() = JetBrainsMono
+/** The Formation display family; now condensed Archivo. */
+@Deprecated("One family now: use ArchivoDisplay", ReplaceWith("ArchivoDisplay")) val Oxanium: FontFamily get() = ArchivoDisplay
+/** The Formation UI family; now Archivo. */
+@Deprecated("One family now: use Archivo", ReplaceWith("Archivo")) val Saira: FontFamily get() = Archivo
+/** The Formation figures family; now Archivo figures (pair with fontFeatureSettings = "tnum"). */
+@Deprecated("No mono: use ArchivoFigures with tnum", ReplaceWith("ArchivoFigures")) val JetBrainsMono: FontFamily get() = ArchivoFigures
+/** The display family before Formation. */
+@Deprecated("One family now: use ArchivoDisplay", ReplaceWith("ArchivoDisplay")) val Michroma: FontFamily get() = ArchivoDisplay
+/** The UI family before Formation. */
+@Deprecated("One family now: use Archivo", ReplaceWith("Archivo")) val Barlow: FontFamily get() = Archivo
+/** The figures family before Formation. */
+@Deprecated("No mono: use ArchivoFigures with tnum", ReplaceWith("ArchivoFigures")) val MartianMono: FontFamily get() = ArchivoFigures
 
-/** Styles Material's typography has no slot for. Numbers are always tabular JetBrains Mono. */
+private const val FIGURES = "tnum, zero"
+
+/** Styles Material's typography has no slot for. Numbers are always tabular Archivo figures. */
 @Immutable
 data class EchelonType(
-    val hero: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.hero, lineHeight = 44.sp, letterSpacing = .01.em),
-    val screenTitle: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = .01.em),
-    val numLarge: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.xl, lineHeight = 26.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
-    val num: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.md, lineHeight = 20.sp, letterSpacing = (-.03).em, fontFeatureSettings = "tnum, zero"),
-    val numSmall: TextStyle = TextStyle(fontFamily = JetBrainsMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = (-.02).em, fontFeatureSettings = "tnum, zero"),
-    val label: TextStyle = TextStyle(fontFamily = Saira, fontWeight = FontWeight.Medium, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = .01.em),
-    val chip: TextStyle = TextStyle(fontFamily = Saira, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 12.sp, letterSpacing = .02.em),
-    /** Small caps-style overline over a section or a hero ("FORMATION · FIOFKA"): spaced capitals in the display face. */
-    val overline: TextStyle = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = .16.em),
+    val hero: TextStyle = TextStyle(fontFamily = ArchivoDisplay, fontWeight = FontWeight.Bold, fontSize = TypeScale.hero, lineHeight = 44.sp, letterSpacing = 0.em),
+    /** A tab's title in the top bar of its hub. */
+    val tabTitle: TextStyle = TextStyle(fontFamily = ArchivoDisplay, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = 0.em),
+    val screenTitle: TextStyle = TextStyle(fontFamily = ArchivoDisplay, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 24.sp, letterSpacing = 0.em),
+    /** The one figure read at a glance (the Cockpit's countdown). */
+    val numHero: TextStyle = TextStyle(fontFamily = ArchivoFigures, fontWeight = FontWeight.SemiBold, fontSize = 56.sp, lineHeight = 60.sp, letterSpacing = (-.01).em, fontFeatureSettings = FIGURES),
+    val numLarge: TextStyle = TextStyle(fontFamily = ArchivoFigures, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.xl, lineHeight = 26.sp, letterSpacing = 0.em, fontFeatureSettings = FIGURES),
+    /** A figure in a stat strip, or a row's highlighted trailing value. */
+    val numStrip: TextStyle = TextStyle(fontFamily = ArchivoFigures, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.lg, lineHeight = 22.sp, letterSpacing = 0.em, fontFeatureSettings = FIGURES),
+    val num: TextStyle = TextStyle(fontFamily = ArchivoFigures, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.md, lineHeight = 20.sp, letterSpacing = 0.em, fontFeatureSettings = FIGURES),
+    val numSmall: TextStyle = TextStyle(fontFamily = ArchivoFigures, fontWeight = FontWeight.Medium, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = 0.em, fontFeatureSettings = FIGURES),
+    val label: TextStyle = TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Medium, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = .01.em),
+    val chip: TextStyle = TextStyle(fontFamily = Archivo, fontWeight = FontWeight.SemiBold, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = .01.em),
+    /** A short label over a section or a hero ("Formation · Fiofka"): sentence case, not tracked capitals. */
+    val overline: TextStyle = TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Medium, fontSize = TypeScale.xs, lineHeight = 16.sp, letterSpacing = .01.em),
+    /** Dense body text: compact key-value rows and detail cells. Running text stays in bodyMedium (15/21). */
+    val bodyDense: TextStyle = TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp),
 )
 
-private fun ui(weight: FontWeight, size: Float, line: Float) = TextStyle(fontFamily = Saira, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
-private fun display(size: Float, line: Float) = TextStyle(fontFamily = Oxanium, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = line.sp)
+private fun ui(weight: FontWeight, size: Float, line: Float) = TextStyle(fontFamily = Archivo, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
+private fun display(size: Float, line: Float) = TextStyle(fontFamily = ArchivoDisplay, fontWeight = FontWeight.SemiBold, fontSize = size.sp, lineHeight = line.sp)
 
-/** Material slots: display and headline in Oxanium, the rest in Saira. */
+/** Material slots: display and headline in condensed Archivo, the rest in Archivo at interface width. */
 val EchelonTypography = Typography(
     displayLarge = display(40f, 46f),
     displayMedium = display(34f, 40f),

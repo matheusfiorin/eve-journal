@@ -96,7 +96,7 @@ fun TradeRoute(ctx: ScreenContext) {
     var settings by remember(pilot) { mutableStateOf<TradeSettings?>(null) }
     var result by remember(pilot) { mutableStateOf<TradeResult?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    var open by remember { mutableStateOf<Int?>(null) }
+    var open by remember { mutableStateOf<String?>(null) }
     var sent by remember { mutableStateOf<String?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     var orders by remember(pilot) { mutableStateOf<OrdersState?>(null) }
@@ -117,6 +117,8 @@ fun TradeRoute(ctx: ScreenContext) {
         if (problem != null) return@LaunchedEffect
         runCatching { c.tradePlan(pilot, s) }.onSuccess { result = it; problem = if (it == null) "The map is still loading." else null }.onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; problem = it.message ?: "The planner failed." }
     }
+    // The open row stays open across sorting and new scans while it is still in the answer.
+    LaunchedEffect(result) { if (open?.let { result?.hasRow(it) } != true) open = null }
     LaunchedEffect(pilot, pilots, market.data) { orders = runCatching { c.myOrders(pilot) }.getOrElse { if (it is kotlin.coroutines.cancellation.CancellationException) throw it; OrdersState(note = it.message) } }
     TradeScreen(TradeUi(pilot.displayName, s, starts, result, problem, open, c.sessions.has(pilot.id), sent, names, market.data?.snapshot?.regions?.size ?: 0, orders), TradeActions(
         settings = { settings = it; sent = null },

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
+/** Material shape slots: 2 dp for chips, controls and panels; 4 dp for menus, sheets and dialogs. */
 val EchelonShapes = Shapes(
     extraSmall = RoundedCornerShape(Radii.chip),
     small = RoundedCornerShape(Radii.control),
@@ -21,12 +22,13 @@ val EchelonShapes = Shapes(
     extraLarge = RoundedCornerShape(Radii.pop),
 )
 
-/** The primary panel's silhouette: square corners with the top-right one cut at 45°. */
+/** The primary panel's silhouette: square corners with the top-end one chamfered at 45°. */
 fun cutCornerShape(cut: Dp = Radii.cut): Shape = FormationShape(cut, 0.dp)
 
 /**
- * The Formation motif as a shape: the top-end corner cut at 45° (the step of an echelon), the other three rounded by
- * [radius]. Primary panels, hub cards, primary buttons and the tab pill use it, so the step reads across the app.
+ * The chamfered shape: the top-end corner cut at 45°, the other three rounded by [radius] (2 dp by default). Kept on
+ * the places that already wear it (primary panels, hub cards, the primary button, the tab pill) as a cue for "this
+ * leads somewhere / is chosen"; don't apply it anywhere new.
  */
 fun formationShape(cut: Dp = Radii.cut, radius: Dp = Radii.panel): Shape = FormationShape(cut, radius)
 

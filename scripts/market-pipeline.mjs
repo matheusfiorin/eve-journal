@@ -14,6 +14,10 @@ import {signPipelineRequest} from '../worker/pipeline-auth.js';
 export const ESI_COMPAT = '2025-12-16';
 const ESI = 'https://esi.evetech.net';
 export const HUBS = [10000002, 10000043, 10000032, 10000030, 10000042]; // The Forge, Domain, Sinq Laison, Heimatar, Metropolis
+// Thera's region (Thera alone). Its market is read for mining goods only and kept apart in meta.thera, public like the hubs:
+// the Mine compares selling wormhole gas there with hauling it to Jita. It stays out of the hub list, so Trade, Build and Sell
+// never route through a system the gate map does not hold.
+export const THERA_REGION = 11000031;
 const SDE = 'https://developers.eveonline.com/static-data/eve-online-static-data-latest-jsonl.zip';
 const HEADERS = {Accept:'application/json', 'X-Compatibility-Date':ESI_COMPAT, 'User-Agent':'eve-journal market pipeline (github.com/matheusfiorin/eve-journal)'};
 const TOP = 6;
@@ -157,19 +161,45 @@ export function universe({mapSolarSystems, mapStargates, npcStations, stationOpe
   const constellations = Object.fromEntries(mapConstellations.filter(c => constellationsUsed.has(c._key)).map(c => [c._key, [sdeName(c.name), c.regionID]]));
   return {systems, stations, regions, constellations};
 }
-async function sde(files) {
+async function sde(files, optional = []) {
   const response = await fetch(SDE, {headers:HEADERS, signal:AbortSignal.timeout(300000)});
   if (!response.ok) throw new Error(`SDE download: HTTP ${response.status}`);
   const zip = join(await mkdtemp(join(tmpdir(), 'sde-')), 'sde.zip');
   await writeFile(zip, Buffer.from(await response.arrayBuffer()));
   const entries = execFileSync('unzip', ['-Z1', zip]).toString().split('\n').map(n => n.trim());
-  return Object.fromEntries(files.map(file => {
+  return Object.fromEntries([...files, ...optional].map(file => {
     const entry = entries.find(n => n === `${file}.jsonl` || n.endsWith(`/${file}.jsonl`));
+    if (!entry && optional.includes(file)) return [file, null];
     if (!entry) throw new Error(`${file}.jsonl is missing from the SDE`);
     return [file, execFileSync('unzip', ['-p', zip, entry], {maxBuffer:1024 * 1024 * 1024}).toString().split('\n').filter(Boolean).map(line => JSON.parse(line))];
   }));
 }
 const byKey = rows => new Map(rows.map(row => [row._key, row]));
+// Every published item on the market, for the app's Market search: [id, name, market group] rows sorted by name, and the
+// market group tree as id -> [name, parent id or 0]. Only groups on the way to a listed item are kept. Static data only,
+// so it costs no ESI calls; the Worker keeps it as its own versioned document (market_docs 'catalog').
+export function marketCatalog(types, marketGroups) {
+  const groups = new Map((marketGroups || []).map(g => [g._key, g]));
+  const rows = [];
+  for (const t of types) {
+    const group = t.marketGroupID ?? t.marketGroupId, name = sdeName(t.name);
+    if (!t.published || !group || !groups.has(group) || !name) continue;
+    rows.push([t._key, name, group]);
+  }
+  rows.sort((a, b) => a[1].localeCompare(b[1], 'en') || a[0] - b[0]);
+  const kept = {};
+  const keep = id => {
+    for (let at = id, hops = 0; at && !kept[at] && hops < 20; hops++) {
+      const g = groups.get(at);
+      if (!g) break;
+      const parent = g.parentGroupID ?? g.parentGroupId ?? 0;
+      kept[at] = [sdeName(g.name) || `Group ${at}`, groups.has(parent) ? parent : 0];
+      at = parent;
+    }
+  };
+  for (const [, , group] of rows) keep(group);
+  return {groups:kept, types:rows};
+}
 // Belt ores found in high- and low-sec, with their compressed form, grades and reprocessing output per portion.
 export const BELT_ORES = ['Veldspar', 'Scordite', 'Pyroxeres', 'Plagioclase', 'Omber', 'Kernite', 'Jaspet', 'Hemorphite', 'Hedbergite'];
 const GRADES = {'II-Grade':0.05, 'III-Grade':0.10, 'IV-Grade':0.15};
@@ -182,6 +212,42 @@ export function ores(types, typeMaterials) {
     const grades = {[ore._key]:0};
     for (const [suffix, bonus] of Object.entries(GRADES)) { const t = byName.get(`${n} ${suffix}`); if (t) grades[t._key] = bonus; }
     return {n, ore:ore._key, comp:comp?._key, vol:ore.volume, portion:ore.portionSize || 100, m:mats.get(ore._key), grades};
+  }).filter(Boolean);
+}
+// Ice, booster gas (high- and low-sec) and wormhole gas, in the shape of an ore (mining.js values all three alike). Ice
+// reprocesses into isotopes and fuel; gas has no reprocessing output and sells raw or compressed.
+export const ICE = ['Clear Icicle', 'White Glaze', 'Blue Ice', 'Glacial Mass', 'Glare Crust', 'Dark Glitter'];
+export const GAS = ['Amber', 'Azure', 'Celadon', 'Golden', 'Lime', 'Malachite', 'Vermillion', 'Viridian'].flatMap(f => [`${f} Mykoserocin`, `${f} Cytoserocin`]);
+// Wormhole gas: the nine Fullerites of wormhole gas sites (mining.js WH_GAS_SITES), listed with the booster gas in meta.gas.
+export const FULLERITES = ['C28', 'C32', 'C50', 'C60', 'C70', 'C72', 'C84', 'C320', 'C540'].map(n => `Fullerite-${n}`);
+// Every ore, ice and gas, raw and compressed, and the minerals they refine into: what a miner sells.
+export function miningTypes(meta) {
+  return [...new Set([...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])].flatMap(o => [o.ore, o.comp, ...(o.m || []).map(([id]) => id)]).filter(Boolean))];
+}
+/**
+ * The run log's line on Thera: which mining goods have buy orders there and which only sell orders, by name (ore and
+ * compressed names from the ore lists, others from meta.types, else the id), so a "No buy orders" in the app can be
+ * checked against the orders the pipeline kept. Like every region, only NPC-station orders are kept; Thera allows no
+ * player structures, so its stations are its whole market.
+ */
+export function theraNames(meta, types) {
+  const names = new Map();
+  for (const o of [...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])]) {
+    if (o.ore) names.set(o.ore, o.n);
+    if (o.comp) names.set(o.comp, `Compressed ${o.n}`);
+  }
+  const name = id => names.get(Number(id)) ?? meta.types?.[id]?.n ?? `type ${id}`;
+  const rows = Object.entries(types || {});
+  const buy = rows.filter(([, t]) => t.b?.length).map(([id]) => name(id)).sort();
+  const sellOnly = rows.filter(([, t]) => !t.b?.length && t.s?.length).map(([id]) => name(id)).sort();
+  return `Thera buy orders: ${buy.join(', ') || 'none'}; sell orders only: ${sellOnly.join(', ') || 'none'}`;
+}
+export function harvestables(names, types, typeMaterials) {
+  const byName = new Map([...types.values()].filter(t => t.published).map(t => [sdeName(t.name), t]));
+  const mats = new Map(typeMaterials.map(t => [t._key, (t.materials || []).map(m => [m.materialTypeID, m.quantity])]));
+  return names.map(n => {
+    const t = byName.get(n), comp = byName.get(`Compressed ${n}`);
+    return t && t.volume ? {n, ore:t._key, comp:comp?._key, vol:t.volume, portion:t.portionSize || 1, m:mats.get(t._key) || [], grades:{[t._key]:0}} : null;
   }).filter(Boolean);
 }
 
@@ -204,9 +270,9 @@ async function main() {
 
   const meta = {generatedAt:new Date().toISOString(), types:{}, recipes:{}, regions:{}}, report = [];
   meta.starters = [];
-  let map = null;
+  let map = null, catalog = null;
   try {
-    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations']);
+    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations'], ['marketGroups']);
     try {
       map = universe(data);
       const linked = Object.values(map.systems).filter(s => s[3].length).length;
@@ -215,8 +281,12 @@ async function main() {
     meta.recipes = recipes(data.blueprints, wanted);
     const prices = new Map((await esi('/markets/prices/')).body.map(p => [p.type_id, {average:p.average_price || p.adjusted_price || 0, adjusted:p.adjusted_price}]));
     const types = byKey(data.types);
+    if (data.marketGroups) catalog = marketCatalog(data.types, data.marketGroups);
+    else console.log('::warning title=Market catalog::marketGroups.jsonl is missing from the SDE.');
     meta.starters = starters(data.blueprints, types, byKey(data.groups), byKey(data.categories), prices);
     meta.ores = ores(types, data.typeMaterials);
+    meta.ice = harvestables(ICE, types, data.typeMaterials);
+    meta.gas = harvestables([...GAS, ...FULLERITES], types, data.typeMaterials);
     meta.combat = combatTypes(types, byKey(data.groups));
     meta.skillNames = Object.fromEntries([...new Set(meta.starters.flatMap(s => s.sk.map(([k]) => k)))].map(k => [k, sdeName(types.get(k)?.name) || `Skill ${k}`]));
     console.log(`Recipes: ${Object.keys(meta.recipes).length} watchlist items; ${meta.starters.length} starter blueprints.`);
@@ -260,7 +330,7 @@ async function main() {
     meta.bpoSurvey = {regions:covered, of:regions.length, names:Object.fromEntries(Object.entries(survey.names).filter(([loc]) => locs.has(Number(loc))))};
     report.push(`${meta.starters.length} of ${screened} screened blueprints sold by NPCs; surveyed ${covered} of ${regions.length} high-sec regions (${surveyed} this run)`);
   }
-  const scan = [...new Set([...wanted, ...(meta.ores || []).flatMap(o => [o.ore, o.comp].filter(Boolean)), ...(meta.ores || []).flatMap(o => o.m.map(([id]) => id)), ...Object.values(meta.recipes).flatMap(r => r.m.map(([id]) => id)), ...meta.starters.flatMap(s => [s.type, ...s.m.map(([id]) => id)])])];
+  const scan = [...new Set([...wanted, ...[...(meta.ores || []), ...(meta.ice || []), ...(meta.gas || [])].flatMap(o => [o.ore, o.comp, ...o.m.map(([id]) => id)].filter(Boolean)), ...Object.values(meta.recipes).flatMap(r => r.m.map(([id]) => id)), ...meta.starters.flatMap(s => [s.type, ...s.m.map(([id]) => id)])])];
 
   // Kills and jumps per system (meta.activity, meta.risk, meta.traffic) are sampled hourly by the Worker's cron
   // (worker/activity.js): GitHub runs this workflow only a few times a day, too seldom for an hourly history.
@@ -278,14 +348,10 @@ async function main() {
   });
 
   const regions = [...new Set([...HUBS, ...pilotRegions])];
-
-  for (const region of regions) {
-    const name = (await esi(`/universe/regions/${region}/`)).body.name;
-    // Actions logs of this public repo are public: name only hubs there, or the logs would say where the pilots fly.
-    const label = HUBS.includes(region) ? name : 'A pilot region';
-    if (HUBS.includes(region)) meta.regions[region] = name; // meta is public; pilot regions would say where pilots fly
+  // One region's best orders for the given items: {name, generatedAt, types, stations}. open: the region may be named in the logs.
+  const readRegion = async (region, ids, name, label, open) => {
     const types = {}, stations = new Map();
-    await pool(scan, 24, async id => {
+    await pool(ids, 24, async id => {
       try {
         const [orders, history] = await Promise.all([
           allPages(`/markets/${region}/orders/?order_type=all&type_id=${id}`),
@@ -294,17 +360,33 @@ async function main() {
         const result = aggregate(orders, history);
         for (const [loc, system] of result.systems) stations.set(loc, system);
         if (result.s.length || result.b.length) types[id] = {d:result.d, p:result.p, s:result.s, b:result.b};
-      } catch (error) { console.warn(`${label} ${id}: ${HUBS.includes(region) ? error.message : error.message.replaceAll(String(region), '…')}`); }
+      } catch (error) { console.warn(`${label} ${id}: ${open ? error.message : error.message.replaceAll(String(region), '…')}`); }
     });
     const names = new Map();
     const locs = [...stations.keys()];
     for (let i = 0; i < locs.length; i += 1000) (await esi('/universe/names/', {method:'POST', body:JSON.stringify(locs.slice(i, i + 1000))})).body.forEach(r => names.set(r.id, r.name));
-    const data = {name, generatedAt:new Date().toISOString(), types, stations:Object.fromEntries(locs.map(loc => [loc, [stations.get(loc), names.get(loc) || `Station ${loc}`]]))};
+    return {name, generatedAt:new Date().toISOString(), types, stations:Object.fromEntries(locs.map(loc => [loc, [stations.get(loc), names.get(loc) || `Station ${loc}`]]))};
+  };
+
+  for (const region of regions) {
+    const name = (await esi(`/universe/regions/${region}/`)).body.name;
+    // Actions logs of this public repo are public: name only hubs there, or the logs would say where the pilots fly.
+    const label = HUBS.includes(region) ? name : 'A pilot region';
+    if (HUBS.includes(region)) meta.regions[region] = name; // meta is public; pilot regions would say where pilots fly
+    const data = await readRegion(region, scan, name, label, HUBS.includes(region));
+    const {types} = data, locs = Object.keys(data.stations);
     const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region, data})});
     if (!stored.ok) throw new Error(`Upload for ${label} failed: HTTP ${stored.status} ${await stored.text()}`);
     report.push(`${label} ${Object.keys(types).length} items/${locs.length} stations`);
     console.log(`${label}: ${Object.keys(types).length} items across ${locs.length} stations.`);
   }
+  // Thera, a fixed public place like the hubs (not a pilot's whereabouts): mining goods only. A failure leaves meta.thera
+  // out and the Mine falls back to the hubs alone.
+  try {
+    const thera = await readRegion(THERA_REGION, miningTypes(meta), 'Thera', 'Thera', true), n = Object.keys(thera.types).length;
+    // An empty read (ESI down, or no ore list this run) is no market: leave it out rather than show Thera with no buyers.
+    if (n) { meta.thera = thera; report.push(`Thera ${n} mining items`); console.log(theraNames(meta, thera.types)); } else console.log('::warning title=Thera market::No mining item had an order in Thera this run.');
+  } catch (error) { console.log(`::warning title=Thera market::${error.message}`); }
   if (map) {
     const names = new Map();
     const ids = map.stations.map(s => s[0]);
@@ -316,7 +398,16 @@ async function main() {
   }
   const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region:0, data:meta})});
   if (!stored.ok) throw new Error(`Metadata upload failed: HTTP ${stored.status} ${await stored.text()}`);
+  // The catalog changes only with the static data; the Worker writes it only when its content changed. A failure here
+  // leaves the last catalog in place and the rest of the run stands.
+  if (catalog) {
+    try {
+      const sent = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({doc:'catalog', data:catalog})});
+      if (sent.ok) report.push(`catalog ${catalog.types.length} items/${Object.keys(catalog.groups).length} groups`);
+      else console.log(`::warning title=Market catalog::Upload failed: HTTP ${sent.status} ${await sent.text()}`);
+    } catch (error) { console.log(`::warning title=Market catalog::Upload failed: ${error.message}`); }
+  }
   // Annotations show up in the run summary, so a failed scan is visible without opening the log.
-  console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);
+  console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${(meta.ice || []).length} ice, ${(meta.gas || []).length} gas, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

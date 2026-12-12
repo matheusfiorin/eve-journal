@@ -10,3 +10,4 @@ test-results/
 .wrangler/
 pw.local.config.js
 .claude/
+android/e2e/out/

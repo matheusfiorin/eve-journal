@@ -15,19 +15,19 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 
-/** How the ground looks: the animated starfield over the plotting grid, the grid alone, or true black. */
+/** How the ground looks: plain hull gray (the default), the animated starfield (an opt-in kept from Formation), or true black. */
 enum class Backdrop { Space, Plain, Oled }
 
 /** Motion: follow the system's animation setting, or always reduce. */
 enum class MotionPref { System, Reduced }
 
 @Immutable
-data class ThemeSettings(val backdrop: Backdrop = Backdrop.Space, val motion: MotionPref = MotionPref.System)
+data class ThemeSettings(val backdrop: Backdrop = Backdrop.Plain, val motion: MotionPref = MotionPref.System)
 
 val LocalEchelonColors = staticCompositionLocalOf { EchelonColors.Space }
 val LocalEchelonType = staticCompositionLocalOf { EchelonType() }
 val LocalPilot = staticCompositionLocalOf { PilotColors.None }
-val LocalBackdrop = staticCompositionLocalOf { Backdrop.Space }
+val LocalBackdrop = staticCompositionLocalOf { Backdrop.Plain }
 /** True when animations should be cut to the end state: the system "Remove animations" toggle or the app setting. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
@@ -75,7 +75,8 @@ fun EchelonTheme(settings: ThemeSettings = ThemeSettings(), pilot: PilotColors =
         LocalReduceMotion provides (systemReduced || settings.motion == MotionPref.Reduced),
     ) {
         MaterialTheme(colorScheme = colors.toColorScheme(), typography = EchelonTypography, shapes = EchelonShapes) {
-            CompositionLocalProvider(LocalIndication provides ripple(color = colors.accent), content = content)
+            // A neutral ripple (text, at the ripple's own low alpha): touch feedback is not a state, so it carries no hue.
+            CompositionLocalProvider(LocalIndication provides ripple(color = colors.text), content = content)
         }
     }
 }

@@ -34,7 +34,16 @@ export const OPERATIONS_SCOPES = {
   customs:'esi-planets.read_customs_offices.v1',
   divisions:'esi-corporations.read_divisions.v1'
 };
-export const REQUESTED_SCOPES = [...new Set([...SCOPES, ...Object.values(OPERATIONS_SCOPES)])];
+// The Evanova port's social scopes (mail and contacts now, calendar next). The data paths check them like the ones above, and
+// a pilot without them sees "Needs permission". The login asks for them only once ASK_SOCIAL is on: EVE refuses a login that
+// asks for a scope the EVE application (developers.eveonline.com) does not have ticked, so they are ticked there first.
+export const SOCIAL_SCOPES = {
+  mail:'esi-mail.read_mail.v1',
+  contacts:'esi-characters.read_contacts.v1',
+  calendar:'esi-calendar.read_calendar_events.v1'
+};
+export const ASK_SOCIAL = true;
+export const REQUESTED_SCOPES = [...new Set([...SCOPES, ...Object.values(OPERATIONS_SCOPES), ...(ASK_SOCIAL ? Object.values(SOCIAL_SCOPES) : [])])];
 export function base64url(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

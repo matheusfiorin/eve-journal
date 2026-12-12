@@ -96,7 +96,20 @@ class DogmaCache(private val fetch: suspend (Long) -> JsonObject?, private val f
     companion object { const val MONTH = 30L * 24 * 3_600_000 }
 }
 
-/** The fit rows' type ids by slot class: [type, flag, quantity] with EVE's inventory flags. */
+private val SLOT_NAME = Regex("^(HiSlot|LoSlot)([0-7])$")
+
+/**
+ * An inventory flag as a number. ESI's assets (and so the Worker's stored fit) name the flag ("HiSlot0", "LoSlot3");
+ * older rows and tests carry EVE's number (27, 14). Only the high and low slots matter here; any other name is null.
+ */
+internal fun slotFlag(p: JsonPrimitive?): Int? {
+    p ?: return null
+    p.intOrNull?.let { return it }
+    val m = SLOT_NAME.find(p.contentOrNull ?: return null) ?: return null
+    return (if (m.groupValues[1] == "HiSlot") 27 else 11) + m.groupValues[2].toInt()
+}
+
+/** The fit rows' type ids by slot class: [type, flag, quantity], the flag read by [slotFlag]. */
 data class FitModules(val high: Map<Long, Int>, val low: Map<Long, Int>)
 
 fun fitModules(items: JsonArray): FitModules {
@@ -104,7 +117,7 @@ fun fitModules(items: JsonArray): FitModules {
     items.forEach { row ->
         val r = row as? JsonArray ?: return@forEach
         val type = (r.getOrNull(0) as? JsonPrimitive)?.longOrNull ?: return@forEach
-        val flag = (r.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: return@forEach
+        val flag = slotFlag(r.getOrNull(1) as? JsonPrimitive) ?: return@forEach
         val qty = ((r.getOrNull(2) as? JsonPrimitive)?.intOrNull ?: 1).coerceAtLeast(1)
         // HiSlot0..7 = 27..34, LoSlot0..7 = 11..18. A charge shares its module's flag and is told apart later: it has no mining amount.
         when (flag) { in 27..34 -> high.merge(type, qty, Int::plus); in 11..18 -> low.merge(type, qty, Int::plus) }
@@ -113,7 +126,13 @@ fun fitModules(items: JsonArray): FitModules {
 }
 
 /** What the start sheet and the cockpit show for a pilot's mining: the profile, or why there is none. */
-data class MiningUi(val profile: MiningProfile? = null, val note: String? = null, val loading: Boolean = false)
+data class MiningUi(
+    val profile: MiningProfile? = null, val note: String? = null, val loading: Boolean = false,
+    /**
+     * With no gas module fitted (or no fit synced) on a hull that bonuses gas, the hull with two Gas Cloud Scoop Is: what the Mine plans with, marked as an estimate. Timers and the cockpit time only the real [profile].
+     */
+    val estimate: MiningProfile? = null,
+)
 
 class MiningLoader(private val c: AppContainer, private val fitter: MiningFitter) {
     constructor(c: AppContainer) : this(c, MiningFitter(DogmaCache({ id -> c.eveNames.get("universe/types/$id") }, File(c.app.filesDir, "dogma-types.json"))))
@@ -136,13 +155,18 @@ class MiningLoader(private val c: AppContainer, private val fitter: MiningFitter
         val mate = c.wing.of(pilot)
         val ownFit = state.private?.op("fit")?.takeIf { it.permission != false }?.value?.let(::rawFit)
         val ownShip = state.private?.op("ship")?.value?.let { runCatching { EchelonJson.decodeFromJsonElement(Ship.serializer(), it) }.getOrNull() }
+        val skills: Skills? = state.private?.skills ?: state.public?.skills ?: mate?.skills
+        val levels = skills?.skills?.associate { it.skillId to it.activeLevel }.orEmpty()
         val (fit, shipType) = when {
             ownFit != null && ownShip != null -> ownFit to ownShip.shipTypeId
             mate?.fit != null && mate.ship != null && rawFit(mate.fit) != null -> rawFit(mate.fit)!! to mate.ship.shipTypeId
-            else -> return MiningUi(note = "No fit has synced yet, so there is nothing to work a cycle out from.")
+            else -> {
+                val note = "No fit has synced yet, so there is nothing to work a cycle out from."
+                // The ship alone still tells a gas hull: the Mine estimates it with scoops rather than with another ship.
+                val hull = ownShip?.shipTypeId ?: mate?.ship?.shipTypeId ?: return MiningUi(note = note)
+                return MiningUi(note = note, estimate = runCatching { fitter.gasEstimate(hull, levels) }.getOrNull())
+            }
         }
-        val skills: Skills? = state.private?.skills ?: state.public?.skills ?: mate?.skills
-        val levels = skills?.skills?.associate { it.skillId to it.activeLevel }.orEmpty()
         return fitter.profile(fit, shipType, levels)
     }
 }
@@ -155,8 +179,29 @@ class MiningFitter(val cache: DogmaCache) {
         val ship = types[shipType] ?: return MiningUi(note = "EVE's ship data could not be loaded. Try again with a connection.")
         val high = mods.high.mapNotNull { (id, qty) -> types[id]?.let { it to qty } }
         val upgrades = mods.low.flatMap { (id, qty) -> val t = types[id]; if (t?.a(Dogma.MINING_AMOUNT_BONUS) != null && t.a(Dogma.MINING_AMOUNT) == null) List(qty) { t } else emptyList() }
-        val p = MiningCalc.profile(ship, high, upgrades, levels, types.filterKeys { it in Dogma.SKILLS })
-            ?: return MiningUi(note = "${ship.name} has no mining lasers, strip miners, harvesters or gas scoops fitted.")
+        val skillTypes = types.filterKeys { it in Dogma.SKILLS }
+        val p = MiningCalc.profile(ship, high, upgrades, levels, skillTypes)
+            ?: return MiningUi(note = "${ship.name} has no mining lasers, strip miners, harvesters or gas scoops fitted.",
+                // Only when every fitted module's type loaded: offline, a real scoop that could not be read is not "none fitted".
+                estimate = if ((mods.high.keys + mods.low.keys).all { it in types }) gasEstimate(ship, levels, skillTypes) else null)
         return MiningUi(p)
+    }
+
+    /** [gasEstimate] for a hull by its type id. */
+    suspend fun gasEstimate(shipType: Long, levels: Map<Long, Int>): MiningProfile? {
+        val types = cache.getAll(listOf(shipType) + Dogma.SKILLS)
+        return gasEstimate(types[shipType] ?: return null, levels, types.filterKeys { it in Dogma.SKILLS })
+    }
+
+    /**
+     * A gas hull (one with any gas yield or cycle bonus, like the Venture and Prospect) with two Gas Cloud Scoop Is, the
+     * usual gas fit that leaves a high slot for a cloak or probe launcher, as many running as Gas Cloud Harvesting allows.
+     * Null for any other hull, or a pilot who can't run a scoop.
+     */
+    suspend fun gasEstimate(ship: DogmaType, levels: Map<Long, Int>, skillTypes: Map<Long, DogmaType>): MiningProfile? {
+        if (Dogma.HULL_BONUSES.none { (it.target == Dogma.Target.GasYield || it.target == Dogma.Target.GasCycle) && (ship.a(it.id) ?: 0.0) != 0.0 }) return null
+        val slots = ship.a(Dogma.HIGH_SLOTS)?.toInt()?.takeIf { it > 0 } ?: return null
+        val scoop = cache.get(Dogma.GAS_CLOUD_SCOOP_I) ?: return null
+        return MiningCalc.profile(ship, listOf(scoop to minOf(slots, 2)), emptyList(), levels, skillTypes)?.takeIf { it.kind == Harvest.Gas }
     }
 }
