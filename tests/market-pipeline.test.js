@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog,miningTypes,THERA_REGION,HUBS} from '../scripts/market-pipeline.mjs';
+import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog,miningTypes,theraNames,THERA_REGION,HUBS} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -157,4 +157,11 @@ test('Thera is read for mining goods only, apart from the hubs', () => {
   assert.deepEqual(miningTypes(meta).sort((a, b) => a - b), [34, 1230, 16265, 16272, 28434, 30377, 62516], 'raw, compressed and minerals, each once');
   assert.deepEqual(miningTypes({}), []);
   assert.equal(THERA_REGION, 11000031);assert.ok(!HUBS.includes(THERA_REGION), 'not a hub: Trade, Build and Sell never route to it');
+});
+
+test('the Thera log line names the mining goods with buy orders and those with sell orders only', () => {
+  const meta = {gas:[{n:'Fullerite-C50', ore:30370, comp:62396}], ores:[{n:'Veldspar', ore:1230}], types:{34:{n:'Tritanium'}}};
+  const types = {30370:{s:[[1, 2]], b:[[3, 4]]}, 62396:{s:[[1, 2]], b:[]}, 34:{s:[], b:[[1, 1]]}, 999:{s:[[1, 1]], b:[]}};
+  assert.equal(theraNames(meta, types), 'Thera buy orders: Fullerite-C50, Tritanium; sell orders only: Compressed Fullerite-C50, type 999');
+  assert.equal(theraNames({}, {}), 'Thera buy orders: none; sell orders only: none');
 });
