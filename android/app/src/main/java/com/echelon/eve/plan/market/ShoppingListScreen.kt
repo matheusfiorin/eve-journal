@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -68,7 +69,8 @@ internal fun ShoppingListPage(ui: MarketUi, catalog: MarketCatalog, actions: Mar
     EchelonCard(padding = false) {
         ui.list.forEachIndexed { i, line ->
             if (i > 0) Hairline()
-            Line(line, catalog.item(line.type), name(line.type), ui.hubs, ui.books[line.type].orEmpty(), actions)
+            // Keyed by item, so removing a line doesn't hand its field (and what was typed there) to the next one.
+            key(line.type) { Line(line, catalog.item(line.type), name(line.type), ui.hubs, ui.books[line.type].orEmpty(), actions) }
         }
     }
     val reading = ui.list.any { l -> ui.books[l.type].orEmpty().values.any { it == BookState.Loading } }
@@ -151,8 +153,10 @@ private fun Quantity(units: Long, name: String, onUnits: (Long) -> Unit) {
         text,
         { typed ->
             val digits = typed.filter(Char::isDigit).take(10)
-            text = digits
-            digits.toLongOrNull()?.takeIf { it > 0 }?.let(onUnits)
+            val wanted = digits.toLongOrNull()?.takeIf { it > 0 }
+            // Past the most the list keeps, the field shows that most, the units the total is priced for.
+            text = if (wanted != null && wanted > ShoppingStore.MAX_UNITS) ShoppingStore.MAX_UNITS.toString() else digits
+            wanted?.coerceAtMost(ShoppingStore.MAX_UNITS)?.let(onUnits)
         },
         Modifier.width(96.dp).semantics { contentDescription = "Units of $name" },
         singleLine = true, label = { Text("Units") },

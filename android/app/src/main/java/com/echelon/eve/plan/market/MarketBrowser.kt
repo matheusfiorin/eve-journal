@@ -87,6 +87,7 @@ class MarketBrowser(
     /** Where a search scans the catalog: off the main thread, since the scope is the screen's. */
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     private val store: ShoppingStore = ShoppingStore.Memory(),
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val _ui = MutableStateFlow(MarketUi(list = store.read()))
     private val bookReads = Semaphore(BOOK_READS)
@@ -124,9 +125,11 @@ class MarketBrowser(
     /** Opens an item by its type id (a link from another screen); the name comes from the catalog when it is in. */
     fun openItem(id: Long, fallbackName: String = "Item") = push(MarketPage.Item(id, _ui.value.catalog?.item(id)?.name ?: fallbackName))
 
+    /** Opens the shopping list; when it is already in the stack (an item opened from it), goes back to it instead. */
     fun openList() {
         clearSearch()
-        push(MarketPage.ShoppingList)
+        val at = _ui.value.stack.indexOf(MarketPage.ShoppingList)
+        if (at >= 0) popTo(at) else push(MarketPage.ShoppingList)
     }
 
     /**
@@ -165,6 +168,8 @@ class MarketBrowser(
         val stack = _ui.value.stack
         if (index !in stack.indices || index == stack.lastIndex) return
         _ui.update { it.copy(stack = stack.take(index + 1)) }
+        // Back on the list: an item added on the way (from its prices) is read now.
+        if (stack[index] == MarketPage.ShoppingList) loadBooks(_ui.value.list.map { it.type }, force = false)
     }
 
     /** One step back: out of search first, then up the stack. False when there was nowhere to go. */
@@ -222,7 +227,10 @@ class MarketBrowser(
         if (page == MarketPage.ShoppingList) loadBooks(_ui.value.list.map { it.type }, force = false)
     }
 
-    /** Reads each item's sell orders at every hub; one already read (or being read) is kept unless [force]. */
+    /**
+     * Reads each item's sell orders at every hub. One being read is left alone; one read within the order cache's five
+     * minutes is kept unless [force]; a failed or older one is read again.
+     */
     private fun loadBooks(types: List<Long>, force: Boolean) {
         val held = _ui.value.books
         val todo = types.distinct().filter { t ->
@@ -230,7 +238,7 @@ class MarketBrowser(
             when {
                 states != null && states.values.any { it == BookState.Loading } -> false
                 force -> true
-                else -> states == null || states.values.any { it == BookState.Failed }
+                else -> states == null || states.values.any { it == BookState.Failed || (it is BookState.Ready && now() - it.book.at >= MarketPrices.ORDER_TTL) }
             }
         }
         if (todo.isEmpty()) return

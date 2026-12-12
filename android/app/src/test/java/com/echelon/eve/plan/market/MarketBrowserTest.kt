@@ -204,4 +204,29 @@ class MarketBrowserTest {
         b.settle { done(it) && bookCalls.size == 11 }
         assertEquals(listOf(27102L, 34L, 27100L, 35L), forgotten.toList())
     }
+
+    @Test fun anItemAddedOnTheWayIsReadBackOnTheListAndTheListIsNotStackedTwice() = runBlocking {
+        // Books read "now" stay fresh, so only the new item is read when the list comes back.
+        val fresh = MarketSource(catalog = { MarketFixtures.catalog }, quotes = { emptyMap() }, books = { type ->
+            bookCalls += type
+            MarketHub.ALL.associate { h -> h.key to Result.success(HubBook(h, emptyList(), MarketFixtures.READ)) }
+        })
+        val b = MarketBrowser(fresh, scope, searchDelayMillis = 0, store = ShoppingStore.Memory(listOf(ShoppingLine(34, 1))), now = { MarketFixtures.READ })
+        b.start()
+        b.settle { it.catalog != null }
+        b.openList()
+        fun done(s: MarketUi) = s.list.all { l -> s.books[l.type]?.values?.none { it == BookState.Loading } == true }
+        b.settle(::done)
+        b.openItem(MarketFixtures.highwall)
+        b.add(27102)
+        b.openList()
+        assertEquals(listOf(MarketPage.Groups, MarketPage.ShoppingList), b.ui.value.stack)
+        b.settle { done(it) && bookCalls.size == 2 }
+        assertEquals(listOf(34L, 27102L), bookCalls.toList())
+
+        b.openItem(MarketFixtures.highwall)
+        assertTrue(b.back())
+        assertEquals(MarketPage.ShoppingList, b.ui.value.page)
+        assertEquals(2, bookCalls.size)
+    }
 }
