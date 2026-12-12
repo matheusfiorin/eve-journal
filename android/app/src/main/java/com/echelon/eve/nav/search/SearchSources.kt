@@ -5,11 +5,14 @@ import com.echelon.eve.core.model.SolarSystem
 import com.echelon.eve.ui.format.secLabel
 
 // What the global search can find, in the website's source order (ui/shell.js sources()): screens, then actions, then
-// solar systems. Each source is a function of plain data, so the index is tested without the registry, the container
+// solar systems, then (the app's own) market items. Each source is a function of plain data, so the index is tested without the registry, the container
 // or the network (secLabel lives beside Compose colours, but runs in JVM tests); FeatureRegistry.searchScreens (SearchScreens.kt) is the one place that reads the registry.
 
 /** One registered screen as the search sees it: plain data, so the index can be tested without the registry. */
 data class ScreenEntry(val destination: String, val tab: String, val key: String, val title: String)
+
+/** One market item as the search sees it: its type id, name and market groups from the top down (plan/market makes these). */
+data class MarketEntry(val typeId: Long, val name: String, val groups: List<String>)
 
 object SearchSources {
     /** Between a system's region and its security in the hint. */
@@ -51,12 +54,21 @@ object SearchSources {
             val hint = regionName(s.region)?.takeIf { it.isNotBlank() }?.let { it + DOT + sec } ?: sec
             SearchItem(SearchKind.System, SearchTarget.System(s.id), s.name, hint, s.sec)
         }
+
+    /**
+     * Every market item, hint "Market · <group above> › <group>", in the order given. They come after the systems, so a
+     * system and an item with the same score list the system first, and an empty query lists neither.
+     */
+    fun items(entries: List<MarketEntry>): List<SearchItem> = entries.map { e ->
+        val where = e.groups.takeLast(2).joinToString(" › ")
+        SearchItem(SearchKind.Item, SearchTarget.Item(e.typeId), e.name, if (where.isEmpty()) "Market" else "Market$DOT$where")
+    }
 }
 
-/** The searchable items in the website's source order: screens, actions, systems. */
-class SearchIndex(val screens: List<SearchItem>, val actions: List<SearchItem>, val systems: List<SearchItem>) {
+/** The searchable items in the website's source order: screens, actions, systems, then market items. */
+class SearchIndex(val screens: List<SearchItem>, val actions: List<SearchItem>, val systems: List<SearchItem>, val items: List<SearchItem> = emptyList()) {
     /** Built once: equal scores keep this order (Search.rank's sort is stable). */
-    val all: List<SearchItem> = screens + actions + systems
+    val all: List<SearchItem> = screens + actions + systems + items
 
     fun rank(query: String, recents: List<String> = emptyList()): SearchResults = Search.rank(query, all, recents)
 

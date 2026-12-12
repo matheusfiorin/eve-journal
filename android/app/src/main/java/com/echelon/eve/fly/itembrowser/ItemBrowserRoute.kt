@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.AppContainer
 import com.echelon.eve.core.esi.eveNames
 import com.echelon.eve.core.model.Pilot
+import com.echelon.eve.nav.Destination
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import java.util.WeakHashMap
@@ -62,5 +63,6 @@ fun ItemBrowserRoute(ctx: ScreenContext) {
         onHit = browser::open,
         onCrumb = browser::popTo,
         onRetry = browser::retry,
+        onMarket = { id -> ctx.open(Destination.Plan, "market", id.toString()) },
     ))
 }
