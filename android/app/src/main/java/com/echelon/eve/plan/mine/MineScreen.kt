@@ -95,8 +95,8 @@ data class MineUi(
     val open: Long? = null, val canSend: Boolean = false, val sent: String? = null,
 )
 
-/** [sleeper] starts a Sleeper timer for a wormhole gas site, carrying the gas to pull first (its name, "Fullerite-C320"). */
-class MineActions(val settings: (MineSettings) -> Unit = {}, val open: (Long?) -> Unit = {}, val sendTo: (Long) -> Unit = {}, val retry: () -> Unit = {}, val sleeper: (String) -> Unit = {})
+/** [sleeper] starts a Sleeper timer of the planner's length (minutes) for a wormhole gas site, carrying the gas to pull first ("Fullerite-C320"), or none when unpriced. */
+class MineActions(val settings: (MineSettings) -> Unit = {}, val open: (Long?) -> Unit = {}, val sendTo: (Long) -> Unit = {}, val retry: () -> Unit = {}, val sleeper: (String?, Double) -> Unit = { _, _ -> })
 
 private val ROMAN = listOf("0", "I", "II", "III", "IV", "V")
 private val SHIPS = listOf(32880L to "Venture", 17480L to "Procurer", 17478L to "Retriever", 17476L to "Covetor")
@@ -302,13 +302,14 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
             if (w.sites.isNotEmpty() && w.sites.none { it.priced }) Text("No hub buy orders for Fullerites right now, so sites are not valued.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
         }
         val row: @Composable (WhSite) -> Unit = { site ->
-            val lead = site.clouds.firstOrNull()
+            // Unpriced, the clouds are in m³ order only, so no cloud is named as the one to pull first.
+            val lead = site.clouds.firstOrNull()?.takeIf { site.priced }
             ListRow(site.name.removeSuffix(" Reservoir"),
                 supporting = listOfNotNull(lead?.let { "Pull ${gasShort(it.name)} first" }, "${"%,d".format(Math.round(site.before.m3))} m³ before Sleepers",
                     if (site.sitesPerHold > 1) "${site.sitesPerHold} sites per hold" else plural(site.holds, "hold") + " to clear").joinToString(" · "),
                 meta = site.classes,
                 trailing = { Column(horizontalAlignment = Alignment.End) { Text(if (site.priced) short(site.before.isk) else "—", style = Echelon.type.num, color = if (site.priced) c.ok else c.textFaint); Text("ISK", style = Echelon.type.label, color = c.textMuted) } },
-                onClick = lead?.let { { actions.sleeper(it.name) } }, supportingLines = 2)
+                onClick = { actions.sleeper(lead?.name, w.sleepersMinutes) }, supportingLines = 2)
         }
         val (top, rest) = w.sites.take(3) to w.sites.drop(3)
         if (top.isNotEmpty()) EchelonCard(padding = false) { top.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } }

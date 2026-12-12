@@ -20,7 +20,9 @@ import com.echelon.eve.fly.fly
 import com.echelon.eve.fly.timers.Fullerite
 import com.echelon.eve.fly.timers.GasSleepers
 import com.echelon.eve.fly.timers.MiningProfile
+import com.echelon.eve.fly.timers.TimerDraft
 import com.echelon.eve.fly.timers.TimerKind
+import com.echelon.eve.fly.cockpit.CockpitControl
 import com.echelon.eve.nav.LocalAppContainer
 import com.echelon.eve.nav.ScreenContext
 import com.echelon.eve.plan.PlanEngine
@@ -103,11 +105,19 @@ fun MineRoute(ctx: ScreenContext) {
         open = { open = it },
         sendTo = { id -> scope.launch { sent = "Sending…"; sent = c.sendWaypoints(pilot, listOf(id)).fold({ "Autopilot set: ${plural(it, "waypoint")}." }, { it.message ?: "EVE did not take the route." }) } },
         retry = { tries++ },
-        // A shared Sleeper timer (the wingmate sees it too, as from the cockpit) carrying the site's lead gas.
-        sleeper = { gas ->
-            val t = c.fly.timers.start(pilot, TimerKind.Sleeper, GasSleepers.DEFAULT_MS)
-            Fullerite.entries.firstOrNull { it.title == gas }?.let { c.fly.timers.setGas(t.id, it) }
-            sent = "Sleeper timer started with ${gas.removePrefix("Fullerite-")}. It is in Fly → Timers."
+        // A shared Sleeper timer (the wingmate sees it too, as from the cockpit) carrying the site's lead gas and the
+        // planner's Sleeper time. A gas timer already counting is kept, so a second tap never starts a second alarm.
+        sleeper = { gas, minutes ->
+            val store = c.fly.timers
+            val fullerite = gas?.let { g -> Fullerite.entries.firstOrNull { it.title == g } }
+            val running = CockpitControl.gasTimer(store.timers.value.values, pilot, System.currentTimeMillis())
+            sent = if (running != null) {
+                fullerite?.let { store.setGas(running.id, it) }
+                "Your gas timer is already running${fullerite?.let { ", now with ${it.short}" } ?: ""}. Stop it in Fly → Timers to start again."
+            } else {
+                store.start(pilot, TimerDraft(TimerKind.Sleeper, (minutes * 60_000).toLong(), shared = true, system = store.here(pilot), warnings = listOf(GasSleepers.WARN_MS), gas = fullerite))
+                "Sleeper timer started${fullerite?.let { " with ${it.short}" } ?: ""}. It is in Fly → Timers."
+            }
         },
     ))
 }
