@@ -146,5 +146,15 @@ class SearchTest {
         assertEquals("settings", SearchTarget.Settings.id)
         assertEquals("action:refresh", SearchTarget.Action("refresh").id)
         assertEquals("system:30000142", SearchTarget.System(30000142).id)
+        assertEquals("item:27102", SearchTarget.Item(27102).id)
+    }
+
+    @Test fun anEmptyQueryListsNoMarketItemsButAQueryFindsThem() {
+        val implant = SearchItem(SearchKind.Item, SearchTarget.Item(27102), "Inherent Implants 'Highwall' Mining MX-1003", "Market · Hardwiring › Industry Implants")
+        val withItems = items + implant
+        assertEquals(labels(Search.rank("", items)), labels(Search.rank("", withItems)))
+        assertEquals(listOf(implant.label), labels(Search.rank("highwall", withItems)))
+        // A picked item comes back in the recents like any other pick.
+        assertEquals(listOf(implant), Search.rank("", withItems, recents = listOf("item:27102")).recent)
     }
 }

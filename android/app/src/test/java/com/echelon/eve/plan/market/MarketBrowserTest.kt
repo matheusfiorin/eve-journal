@@ -136,4 +136,97 @@ class MarketBrowserTest {
         b.openItem(MarketFixtures.catalog.item(34)!!)
         assertEquals(2, b.ui.value.stack.size)
     }
+
+    private val bookCalls = java.util.concurrent.CopyOnWriteArrayList<Long>()
+    private fun listSource(theraFails: Boolean = false) = MarketSource(
+        catalog = { MarketFixtures.catalog }, quotes = { emptyMap() }, forget = { forgotten += it },
+        books = { type ->
+            bookCalls += type
+            val held = MarketFixtures.books[type].orEmpty()
+            MarketHub.ALL.associate { h ->
+                val state = held[h.key]
+                h.key to if (theraFails && h == MarketHub.THERA || state !is BookState.Ready) Result.failure(IllegalStateException("ESI 503")) else Result.success(state.book)
+            }
+        },
+    )
+
+    @Test fun anItemAddedFromItsPricesIsKeptAndItsUnitsChange() = runBlocking {
+        val store = ShoppingStore.Memory()
+        val b = MarketBrowser(listSource(), scope, searchDelayMillis = 0, store = store)
+        b.add(27102)
+        b.add(27102)
+        assertEquals(listOf(ShoppingLine(27102, 1)), store.read())
+        b.setUnits(27102, 5)
+        b.setUnits(34, 1000)
+        assertEquals(listOf(ShoppingLine(27102, 5), ShoppingLine(34, 1000)), store.read())
+        b.setUnits(34, 0)
+        assertEquals(1L, b.ui.value.onList(34)?.units)
+        b.remove(27102)
+        assertEquals(listOf(ShoppingLine(34, 1)), store.read())
+        assertEquals(store.read(), b.ui.value.list)
+
+        // A new browser (the screen opened again) starts from what was stored.
+        val again = MarketBrowser(listSource(), scope, searchDelayMillis = 0, store = store)
+        assertEquals(listOf(ShoppingLine(34, 1)), again.ui.value.list)
+    }
+
+    @Test fun aFullListTakesNoNewItem() = runBlocking {
+        val store = ShoppingStore.Memory((1L..ShoppingStore.MAX_LINES).map { ShoppingLine(it, 1) })
+        val b = MarketBrowser(listSource(), scope, searchDelayMillis = 0, store = store)
+        assertTrue(b.ui.value.listFull)
+        b.add(27102)
+        assertNull(b.ui.value.onList(27102))
+        b.setUnits(1, 7)
+        assertEquals(7L, b.ui.value.onList(1)?.units)
+    }
+
+    @Test fun openingTheListReadsEachItemOnceAndRefreshReadsAgain() = runBlocking {
+        val b = MarketBrowser(listSource(theraFails = true), scope, searchDelayMillis = 0, store = ShoppingStore.Memory(MarketFixtures.list))
+        b.start()
+        b.settle { it.catalog != null }
+        b.openList()
+        assertEquals(MarketPage.ShoppingList, b.ui.value.page)
+        fun done(s: MarketUi) = s.list.all { l -> s.books[l.type]?.values?.none { it == BookState.Loading } == true }
+        val read = b.settle(::done)
+        assertEquals(BookState.Ready(MarketFixtures.jitaHighwallBook), read.books.getValue(27102L)["jita"])
+        assertEquals(BookState.Failed, read.books.getValue(27102L)["thera"])
+        assertEquals(3, bookCalls.size)
+
+        // Back to the groups and in again: Thera failed, so each item is read again; then nothing more.
+        assertTrue(b.back())
+        b.openList()
+        b.settle { done(it) && bookCalls.size == 6 }
+        // An item added while the list is open is read straight away.
+        b.setUnits(35, 10)
+        b.settle { done(it) && bookCalls.size == 7 }
+
+        b.refreshList()
+        b.settle { done(it) && bookCalls.size == 11 }
+        assertEquals(listOf(27102L, 34L, 27100L, 35L), forgotten.toList())
+    }
+
+    @Test fun anItemAddedOnTheWayIsReadBackOnTheListAndTheListIsNotStackedTwice() = runBlocking {
+        // Books read "now" stay fresh, so only the new item is read when the list comes back.
+        val fresh = MarketSource(catalog = { MarketFixtures.catalog }, quotes = { emptyMap() }, books = { type ->
+            bookCalls += type
+            MarketHub.ALL.associate { h -> h.key to Result.success(HubBook(h, emptyList(), MarketFixtures.READ)) }
+        })
+        val b = MarketBrowser(fresh, scope, searchDelayMillis = 0, store = ShoppingStore.Memory(listOf(ShoppingLine(34, 1))), now = { MarketFixtures.READ })
+        b.start()
+        b.settle { it.catalog != null }
+        b.openList()
+        fun done(s: MarketUi) = s.list.all { l -> s.books[l.type]?.values?.none { it == BookState.Loading } == true }
+        b.settle(::done)
+        b.openItem(MarketFixtures.highwall)
+        b.add(27102)
+        b.openList()
+        assertEquals(listOf(MarketPage.Groups, MarketPage.ShoppingList), b.ui.value.stack)
+        b.settle { done(it) && bookCalls.size == 2 }
+        assertEquals(listOf(34L, 27102L), bookCalls.toList())
+
+        b.openItem(MarketFixtures.highwall)
+        assertTrue(b.back())
+        assertEquals(MarketPage.ShoppingList, b.ui.value.page)
+        assertEquals(2, bookCalls.size)
+    }
 }

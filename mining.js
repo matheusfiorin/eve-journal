@@ -107,13 +107,59 @@ export function wormholeGas({values, rate, hold, volumes = new Map(), sleepers =
     }).sort((a, b) => b.perM3 - a.perM3 || a.m3 - b.m3);
     const m3 = clouds.reduce((t, c) => t + c.m3, 0);
     let room = Math.min(rate * sleepers, hold, m3), isk = 0;
-    const take = room;
-    for (const c of clouds) { const part = Math.min(room, c.m3); isk += part * c.perM3; room -= part; }
+    const take = room, load = [];
+    for (const c of clouds) { const part = Math.min(room, c.m3); if (part > 0) load.push([c.n, part]); isk += part * c.perM3; room -= part; }
     const seconds = take / rate;
     return {n:site.n, band:site.band, classes:site.classes, clouds, m3, isk:clouds.reduce((t, c) => t + c.isk, 0), priced:clouds.some(c => c.perM3 > 0),
-      before:{m3:take, isk, seconds}, iskHour:seconds ? isk / seconds * 3600 : 0, clearSeconds:m3 / rate, holds:Math.ceil(m3 / hold),
+      before:{m3:take, isk, seconds, load}, iskHour:seconds ? isk / seconds * 3600 : 0, clearSeconds:m3 / rate, holds:Math.ceil(m3 / hold),
       sitesPerHold:Math.max(1, Math.floor(hold / take))};
   }).sort((a, b) => b.before.isk - a.before.isk || b.isk - a.isk || a.n.localeCompare(b.n));
+}
+
+// Where to sell wormhole gas: Thera's market against Jita's. thera is a market.js book of Thera alone (meta.thera), book the
+// scanned hubs'; Jita counts every station in the Jita system. Per gas, each market's buy orders after sales tax, richest
+// first (the pipeline keeps orders within 2% of a station's best price together, a few stations per region).
+export const JITA = 30000142;
+export function gasBids(gases, {thera, book, salesTax = 0.075}) {
+  const side = orders => {
+    const list = (orders || []).map(o => ({perUnit:o.price * (1 - salesTax), units:o.volume, at:o.loc}));
+    return list.length ? {perUnit:list[0].perUnit, units:list.reduce((t, o) => t + o.units, 0), at:list[0].at, orders:list} : null;
+  };
+  return gases.map(o => ({n:o.n, vol:o.vol, thera:side(thera?.items.get(o.ore)?.buys),
+    jita:side(book?.items.get(o.ore)?.buys.filter(b => book.stations.get(b.loc)?.system === JITA))}));
+}
+// A load ([[gas, m³]…]) sold into each market's buy orders, richest first. short: the orders take fewer units than the
+// load holds (the rest sells lower or waits); missing: gases in the load that market has no buyer for.
+export function sellLoad(load, bids) {
+  const byName = new Map(bids.map(b => [b.n, b])), side = key => {
+    let isk = 0, short = false;
+    const missing = [];
+    for (const [n, m3] of load) {
+      const b = byName.get(n), o = b?.[key];
+      if (!o || !(b.vol > 0)) { missing.push(n); continue; }
+      let left = m3 / b.vol;
+      for (const order of o.orders) { const part = Math.min(left, order.units); isk += part * order.perUnit; left -= part; if (left <= 0) break; }
+      if (left > 1e-9) short = true;
+    }
+    return {isk, short, priced:missing.length < load.length, missing};
+  };
+  return {thera:side('thera'), jita:side('jita')};
+}
+// The Thera connection that opens nearest to Jita (EVE-Scout signatures): the haul from Thera to Jita. jumps is the
+// shortest route and lowsec whether it crosses low-sec; safeJumps the high-sec-only route, null when there is none.
+export function theraToJita(g, signatures) {
+  if (!Array.isArray(signatures) || !g.systems.has(JITA)) return null;
+  const route = paths(g, JITA, {safe:false}), safe = paths(g, JITA, {safe:true}), out = [];
+  for (const s of signatures) {
+    if (s?.signature_type !== 'wormhole' || s.out_system_name !== 'Thera' || !g.systems.has(s.in_system_id)) continue;
+    const list = route.path(s.in_system_id);
+    if (!list) continue;
+    const hs0 = secClass(g.systems.get(s.in_system_id).sec) === 'hi' ? safe.path(s.in_system_id) : null;
+    const hs = hs0 && hs0.every(id => secClass(g.systems.get(id).sec) === 'hi') ? hs0 : null;
+    out.push({system:g.systems.get(s.in_system_id), jumps:list.length - 1, safeJumps:hs ? hs.length - 1 : null, size:s.max_ship_size ?? null, hours:s.remaining_hours ?? null,
+      lowsec:list.some(id => secClass(g.systems.get(id).sec) !== 'hi')});
+  }
+  return out.sort((a, b) => a.jumps - b.jumps)[0] || null;
 }
 
 // Harvest cycle time on each hull, as a share of the module's: Procurer -2%/level, Retriever -2%/level and -12.5% role,

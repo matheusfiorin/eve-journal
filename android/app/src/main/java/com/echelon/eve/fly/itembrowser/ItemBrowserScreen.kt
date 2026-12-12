@@ -59,6 +59,8 @@ data class ItemBrowserActions(
     val onHit: (SearchHit) -> Unit = {},
     val onCrumb: (Int) -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** Opens the item's prices at Jita 4-4 and Thera; null hides the button (no market screen to open). */
+    val onMarket: ((Long) -> Unit)? = null,
 )
 
 /**
@@ -194,6 +196,9 @@ private fun Detail(d: ItemDetail, trained: Map<Long, Int>, actions: ItemBrowserA
         if (d.marketPath.isNotEmpty()) Text("Market: " + d.marketPath.joinToString(" › "), style = Echelon.type.label, color = c.textFaint)
         if (d.description.isNotBlank()) Text(d.description, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
         d.group?.let { g -> SecondaryButton("More in ${g.name}", { actions.onGroup(g) }) }
+        // Only an item on the market has a price there.
+        val market = actions.onMarket
+        if (market != null && d.marketPath.isNotEmpty()) SecondaryButton("Market prices", { market(d.id) })
     }
     if (d.requiredSkills.isNotEmpty()) {
         SectionHeader("Required skills")

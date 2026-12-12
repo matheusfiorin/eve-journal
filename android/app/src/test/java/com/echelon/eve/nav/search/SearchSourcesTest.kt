@@ -5,13 +5,15 @@ import com.echelon.eve.core.model.MarketSnapshot
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.SolarSystem
 import com.echelon.eve.core.model.UniverseDoc
+import com.echelon.eve.plan.market.MarketFixtures
+import com.echelon.eve.plan.market.searchEntries
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What the global search indexes: screens and Settings, the shell's actions, and every solar system. */
+/** What the global search indexes: screens and Settings, the shell's actions, every solar system and every market item. */
 class SearchSourcesTest {
     private fun system(id: Long, name: String, sec: Double = 0.5, region: Long = 10000002) = SolarSystem(id, name, sec, region, emptyList(), 0, null)
     private val regions = mapOf(10000002L to "The Forge", 10000043L to "Domain")
@@ -166,5 +168,21 @@ class SearchSourcesTest {
         assertEquals(listOf("Jita" to "The Forge · 0.9", "Amarr" to "Domain · 1.0", "1DQ1-A" to "-0.4"), items.map { it.label to it.hint })
         assertEquals(-0.3818, items[2].sec!!, 1e-9)
         assertEquals(listOf("system:30004759"), SearchIndex(emptyList(), emptyList(), items).rank("1dq").all.map { it.id })
+    }
+
+    // ---- market items ----
+
+    @Test fun marketItemsSayWhereTheySitOnTheMarketAndComeLast() {
+        val items = SearchSources.items(MarketFixtures.catalog.searchEntries())
+        assertEquals(5, items.size)
+        val highwall = items.first { it.id == "item:27102" }
+        assertEquals("Inherent Implants 'Highwall' Mining MX-1003", highwall.label)
+        assertEquals("Market · Hardwiring › Industry Implants", highwall.hint)
+        assertEquals("Market · Minerals", items.first { it.id == "item:34" }.hint)
+        assertTrue(items.all { it.kind == SearchKind.Item })
+        assertEquals("Market", SearchSources.items(listOf(MarketEntry(1, "Loose", emptyList()))).single().hint)
+
+        val index = SearchIndex(emptyList(), emptyList(), SearchSources.systems(listOf(system(30000142, "Tritanium Gate", 0.9))) { "The Forge" }, items)
+        assertEquals(listOf("system:30000142", "item:34"), index.rank("tritanium").all.map { it.id })
     }
 }
