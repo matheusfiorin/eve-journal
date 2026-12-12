@@ -92,7 +92,7 @@ class HubTest {
         assertEquals(listOf(
             "card nextup",
             "Activities: explore, mining, planets, industry, fitting",
-            "Market: trade, sell, haul",
+            "Market: market, trade, sell, haul",
             "Navigation: map",
             "Wing: crew, goals",
         ), shape(hubBlocks(registry.entries(Destination.Plan))))

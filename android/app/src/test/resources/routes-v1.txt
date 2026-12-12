@@ -124,3 +124,6 @@ Plan/planets
 Plan/planets/40009081
 # Plan › Fitting, registered in Plan (plan/PlanFeature.kt)
 Plan/fitting
+# Plan › Market (plan/market), registered in Plan (plan/PlanFeature.kt): the argument is an item's type id
+Plan/market
+Plan/market/34
