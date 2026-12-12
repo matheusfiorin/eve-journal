@@ -93,6 +93,29 @@ export const SLEEPER_SECONDS = 15 * 60;
 // Wormhole systems (Thera included) are J-space: ids 31000000 to 31999999. The map holds none of them.
 export const isWormhole = id => Number.isSafeInteger(id) && id >= 31000000 && id <= 31999999;
 
+// Unit volume of each Fullerite (EVE University; ESI's own volume, when the pipeline gives one, wins).
+export const FULLERITE_M3 = {'Fullerite-C28':2, 'Fullerite-C32':5, 'Fullerite-C50':1, 'Fullerite-C60':1, 'Fullerite-C70':1, 'Fullerite-C72':2, 'Fullerite-C84':2, 'Fullerite-C320':5, 'Fullerite-C540':10};
+// Each wormhole gas site at a harvesting rate (m³/s) and hold (m³): the cloud to pull first (most ISK per m³), what is in
+// the hold when the Sleepers arrive, how long the whole site takes and how many holds it fills. values: name → oreValue();
+// volumes: name → m³ per unit. Best ISK before the Sleepers first (then the richer site); ISK per hour is while harvesting, before the Sleepers.
+export function wormholeGas({values, rate, hold, volumes = new Map(), sleepers = SLEEPER_SECONDS, sites = WH_GAS_SITES}) {
+  if (!(rate > 0) || !(hold > 0)) return [];
+  return sites.map(site => {
+    const clouds = site.gas.map(([n, units]) => {
+      const v = values.get(n), vol = volumes.get(n) || FULLERITE_M3[n], perM3 = v?.perM3 > 0 ? v.perM3 : 0;
+      return {n, units, m3:units * vol, perM3, perUnit:perM3 * vol, how:v?.how ?? null, at:v?.at ?? null, isk:units * vol * perM3};
+    }).sort((a, b) => b.perM3 - a.perM3 || a.m3 - b.m3);
+    const m3 = clouds.reduce((t, c) => t + c.m3, 0);
+    let room = Math.min(rate * sleepers, hold, m3), isk = 0;
+    const take = room;
+    for (const c of clouds) { const part = Math.min(room, c.m3); isk += part * c.perM3; room -= part; }
+    const seconds = take / rate;
+    return {n:site.n, band:site.band, classes:site.classes, clouds, m3, isk:clouds.reduce((t, c) => t + c.isk, 0), priced:clouds.some(c => c.perM3 > 0),
+      before:{m3:take, isk, seconds}, iskHour:seconds ? isk / seconds * 3600 : 0, clearSeconds:m3 / rate, holds:Math.ceil(m3 / hold),
+      sitesPerHold:Math.max(1, Math.floor(hold / take))};
+  }).sort((a, b) => b.before.isk - a.before.isk || b.isk - a.isk || a.n.localeCompare(b.n));
+}
+
 // Harvest cycle time on each hull, as a share of the module's: Procurer -2%/level, Retriever -2%/level and -12.5% role,
 // Covetor -3%/level and -30% role (Mining Barge); the Venture's Mining Frigate -5%/level is for gas scoops only.
 const HARVEST = {17480:l => 1 - 0.02 * l, 17478:l => (1 - 0.02 * l) * 0.875, 17476:l => (1 - 0.03 * l) * 0.70};

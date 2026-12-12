@@ -90,3 +90,26 @@ test('wormhole gas sites hold two Fullerites each, and J-space is told apart by 
  assert.equal(isWormhole(31000005),true,'Thera');assert.equal(isWormhole(30000142),false,'Jita');assert.equal(isWormhole(undefined),false);
  assert.equal(SLEEPER_SECONDS,900);
 });
+test('a wormhole gas site: richest cloud first, what fits before the Sleepers, holds and ISK per hour',async()=>{
+ const {wormholeGas,WH_GAS_SITES}=await import('../mining.js');
+ const v=(n,perM3)=>[n,{n,perM3,perUnit:0,how:'raw',at:60003760}];
+ const values=new Map([v('Fullerite-C320',20000),v('Fullerite-C540',8000),v('Fullerite-C50',100),v('Fullerite-C60',300)]);
+ assert.deepEqual(wormholeGas({values,rate:0,hold:10000}),[],'no harvester, no plan');
+ const list=wormholeGas({values,rate:2,hold:10000});
+ assert.equal(list.length,WH_GAS_SITES.length);
+ const vital=list.find(s=>s.n==='Vital Core Reservoir');
+ assert.deepEqual(vital.clouds.map(c=>c.n),['Fullerite-C320','Fullerite-C540'],'more ISK per m³ first, whatever the cloud size');
+ assert.equal(vital.m3,2000*5+24000*10);assert.equal(vital.before.m3,1800,'2 m³/s for 15 minutes');
+ assert.equal(vital.before.isk,1800*20000);assert.equal(vital.iskHour,2*3600*20000);
+ assert.equal(vital.holds,25);assert.equal(vital.clearSeconds,250000/2);assert.equal(vital.sitesPerHold,5);
+ assert.deepEqual(list.slice(0,2).map(s=>s.n),['Instrumental Core Reservoir','Vital Core Reservoir'],'best ISK before the Sleepers first, then the richer site');
+ const capped=wormholeGas({values,rate:20,hold:5000}).find(s=>s.n==='Vital Core Reservoir');
+ assert.equal(capped.before.m3,5000,'a full hold ends the run before the Sleepers');
+ const barren=list.find(s=>s.n==='Barren Perimeter Reservoir');
+ assert.deepEqual(barren.clouds.map(c=>c.n),['Fullerite-C60','Fullerite-C50']);
+ assert.equal(barren.before.isk,1800*300,'the first cloud alone fills the window');
+ const unpriced=list.find(s=>s.n==='Bountiful Frontier Reservoir');
+ assert.equal(unpriced.priced,false);assert.equal(unpriced.before.isk,0);
+ const esi=wormholeGas({values,rate:2,hold:10000,volumes:new Map([['Fullerite-C320',4]])}).find(s=>s.n==='Vital Core Reservoir');
+ assert.equal(esi.clouds[0].m3,8000,'ESI volume wins over the table');
+});
