@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,combatTypes} from '../scripts/market-pipeline.mjs';
+import {aggregate,recipes,starters,universe,npcSellers,highsecRegions,surveyQueue,mergeRegion,ores,harvestables,ICE,GAS,FULLERITES,combatTypes,marketCatalog} from '../scripts/market-pipeline.mjs';
 import {decayRisk,decayTraffic,history} from '../worker/activity.js';
 import {pipelineToken} from '../worker/index.js';
 const day=n=>new Date(Date.now()-n*86400000).toISOString().slice(0,10);
@@ -108,6 +108,8 @@ test('ice and gas carry their compressed form and reprocessing output, and an un
  assert.deepEqual(ice,[{n:'Clear Icicle',ore:16262,comp:28434,vol:1000,portion:1,m:[[16274,69]],grades:{16262:0}}]);
  assert.deepEqual(harvestables(GAS,types,[]),[{n:'Amber Mykoserocin',ore:25275,comp:undefined,vol:10,portion:1,m:[],grades:{25275:0}}]);
  assert.equal(GAS.length,16);assert.ok(GAS.includes('Vermillion Cytoserocin'));
+ assert.equal(FULLERITES.length,9);assert.ok(FULLERITES.includes('Fullerite-C320'));
+ assert.deepEqual(harvestables(FULLERITES,new Map([t(30377,'Fullerite-C320',{volume:5}),t(62379,'Compressed Fullerite-C320',{volume:0.5})]),[]),[{n:'Fullerite-C320',ore:30377,comp:62379,vol:5,portion:1,m:[],grades:{30377:0}}],'wormhole gas carries its compressed form');
 });
 test('kill history decays over a day and a week and fills missed hours',()=>{
  const t0=Date.UTC(2026,10,1);
@@ -139,4 +141,14 @@ test('missing ESI activity carries the previous kill and traffic sums forward',(
 test('the pipeline and the Worker pin the same ESI compatibility date',async()=>{
  const {ESI_COMPAT:pipeline}=await import('../scripts/market-pipeline.mjs'),{ESI_COMPAT:worker}=await import('../worker/index.js');
  assert.equal(pipeline,worker);
+});
+test('marketCatalog lists published market items by name with only the groups on their way to the root',()=>{
+ const types=[{_key:10228,name:{en:'Zainou Beancounter Industry BX-802'},published:true,marketGroupID:1520},{_key:22107,name:{en:'Genolution Core Augmentation CA-1'},published:true,marketGroupID:1520},
+  {_key:3,name:{en:'Unpublished'},published:false,marketGroupID:1520},{_key:4,name:{en:'Not on the market'},published:true},{_key:5,name:{en:'Lost group'},published:true,marketGroupID:9999},{_key:6,name:'Plain Name',published:true,marketGroupId:20}];
+ const marketGroups=[{_key:24,name:{en:'Implants & Boosters'}},{_key:27,name:{en:'Implants'},parentGroupID:24},{_key:1520,name:{en:'Hardwiring'},parentGroupID:27},{_key:20,name:{en:'Unused parent?'},parentGroupID:404},{_key:777,name:{en:'Empty group'},parentGroupID:24}];
+ assert.deepEqual(marketCatalog(types,marketGroups),{
+  types:[[22107,'Genolution Core Augmentation CA-1',1520],[6,'Plain Name',20],[10228,'Zainou Beancounter Industry BX-802',1520]],
+  groups:{1520:['Hardwiring',27],27:['Implants',24],24:['Implants & Boosters',0],20:['Unused parent?',0]}
+ });
+ assert.deepEqual(marketCatalog(types,[]),{types:[],groups:{}},'no group tree, no catalog rows');
 });

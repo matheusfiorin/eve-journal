@@ -199,8 +199,11 @@
   // mining.js
   var mining_exports = {};
   __export(mining_exports, {
+    FULLERITE_M3: () => FULLERITE_M3,
     SHIPS: () => SHIPS,
     SKILL: () => SKILL,
+    SLEEPER_SECONDS: () => SLEEPER_SECONDS,
+    WH_GAS_SITES: () => WH_GAS_SITES,
     canFly: () => canFly,
     faction: () => faction,
     fields: () => fields,
@@ -209,11 +212,13 @@
     harvestRate: () => harvestRate,
     holdOf: () => holdOf,
     iceAt: () => iceAt,
+    isWormhole: () => isWormhole,
     ledger: () => ledger,
     oreValue: () => oreValue,
     oresAt: () => oresAt,
     refineYield: () => refineYield,
     sites: () => sites,
+    wormholeGas: () => wormholeGas,
     yieldRate: () => yieldRate
   });
   var SKILL = { mining: 3386, astrogeology: 3410, miningFrigate: 32918, miningBarge: 17940, reprocessing: 3385, reprocessingEfficiency: 3389, simpleOre: 60377, coherentOre: 60378, iceHarvesting: 16281, gasHarvesting: 25544, iceProcessing: 18025 };
@@ -278,6 +283,52 @@
       ...Object.keys(MYKO).filter((f) => MYKO[f].includes(regionName)).map((f) => `${f} Mykoserocin`),
       ...s < 0.5 ? Object.keys(CYTO).filter((f) => CYTO[f] === regionName).map((f) => `${f} Cytoserocin`) : []
     ];
+  }
+  var WH_GAS_SITES = [
+    { n: "Barren Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C60", 6e3], ["Fullerite-C50", 12e3]] },
+    { n: "Token Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C70", 6e3], ["Fullerite-C60", 12e3]] },
+    { n: "Minor Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C72", 6e3], ["Fullerite-C70", 12e3]] },
+    { n: "Ordinary Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C84", 6e3], ["Fullerite-C72", 12e3]] },
+    { n: "Sizable Perimeter Reservoir", band: "Perimeter", classes: "C1 to C4", gas: [["Fullerite-C50", 6e3], ["Fullerite-C84", 12e3]] },
+    { n: "Bountiful Frontier Reservoir", band: "Frontier", classes: "C3 to C6", gas: [["Fullerite-C32", 4e3], ["Fullerite-C28", 2e4]] },
+    { n: "Vast Frontier Reservoir", band: "Frontier", classes: "C3 to C6", gas: [["Fullerite-C28", 4e3], ["Fullerite-C32", 2e4]] },
+    { n: "Instrumental Core Reservoir", band: "Core", classes: "C5, C6 and shattered", gas: [["Fullerite-C540", 2e3], ["Fullerite-C320", 24e3]] },
+    { n: "Vital Core Reservoir", band: "Core", classes: "C5, C6 and shattered", gas: [["Fullerite-C320", 2e3], ["Fullerite-C540", 24e3]] }
+  ];
+  var SLEEPER_SECONDS = 15 * 60;
+  var isWormhole = (id) => Number.isSafeInteger(id) && id >= 31e6 && id <= 31999999;
+  var FULLERITE_M3 = { "Fullerite-C28": 2, "Fullerite-C32": 5, "Fullerite-C50": 1, "Fullerite-C60": 1, "Fullerite-C70": 1, "Fullerite-C72": 2, "Fullerite-C84": 2, "Fullerite-C320": 5, "Fullerite-C540": 10 };
+  function wormholeGas({ values, rate, hold, volumes = /* @__PURE__ */ new Map(), sleepers = SLEEPER_SECONDS, sites: sites2 = WH_GAS_SITES }) {
+    if (!(rate > 0) || !(hold > 0)) return [];
+    return sites2.map((site) => {
+      const clouds = site.gas.map(([n, units]) => {
+        const v = values.get(n), vol = volumes.get(n) || FULLERITE_M3[n], perM3 = v?.perM3 > 0 ? v.perM3 : 0;
+        return { n, units, m3: units * vol, perM3, perUnit: perM3 * vol, how: v?.how ?? null, at: v?.at ?? null, isk: units * vol * perM3 };
+      }).sort((a, b) => b.perM3 - a.perM3 || a.m3 - b.m3);
+      const m3 = clouds.reduce((t, c) => t + c.m3, 0);
+      let room = Math.min(rate * sleepers, hold, m3), isk2 = 0;
+      const take = room;
+      for (const c of clouds) {
+        const part = Math.min(room, c.m3);
+        isk2 += part * c.perM3;
+        room -= part;
+      }
+      const seconds = take / rate;
+      return {
+        n: site.n,
+        band: site.band,
+        classes: site.classes,
+        clouds,
+        m3,
+        isk: clouds.reduce((t, c) => t + c.isk, 0),
+        priced: clouds.some((c) => c.perM3 > 0),
+        before: { m3: take, isk: isk2, seconds },
+        iskHour: seconds ? isk2 / seconds * 3600 : 0,
+        clearSeconds: m3 / rate,
+        holds: Math.ceil(m3 / hold),
+        sitesPerHold: Math.max(1, Math.floor(hold / take))
+      };
+    }).sort((a, b) => b.before.isk - a.before.isk || b.isk - a.isk || a.n.localeCompare(b.n));
   }
   var HARVEST = { 17480: (l) => 1 - 0.02 * l, 17478: (l) => (1 - 0.02 * l) * 0.875, 17476: (l) => (1 - 0.03 * l) * 0.7 };
   function harvestRate(shipId, level, kind) {

@@ -41,11 +41,11 @@ import com.echelon.eve.ui.theme.Spacing
 
 /**
  * A list row (the web's .opp): an optional leading slot (portrait, icon, security badge), a title, one supporting line
- * ([supportingLines] lets a row that needs it wrap to two), an optional [meta] line in the small label face, and a
- * trailing slot (a figure, a tag). Its minimum height follows its lines (48 dp for a title alone, 56 with more), set
- * with heightIn so it grows with the font scale. With [onClick] it shows a chevron unless [trailing] is set; pair it
- * with Modifier.sharedContainer for list → detail. Rows don't take part in the staggered entrance: the card or page
- * section around them does.
+ * ([supportingLines] lets a row that needs it wrap to two, and [titleLines] does the same for a long title such as an
+ * item name), an optional [meta] line in the small label face, and a trailing slot (a figure, a tag). Its minimum
+ * height follows its lines (48 dp for a title alone, 56 with more), set with heightIn so it grows with the font scale.
+ * With [onClick] it shows a chevron unless [trailing] is set; pair it with Modifier.sharedContainer for list → detail.
+ * Rows don't take part in the staggered entrance: the card or page section around them does.
  */
 @Composable
 fun ListRow(
@@ -57,6 +57,7 @@ fun ListRow(
     trailing: (@Composable RowScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     supportingLines: Int = 1,
+    titleLines: Int = 1,
 ) {
     val c = Echelon.colors
     val interaction = remember { MutableInteractionSource() }
@@ -68,7 +69,7 @@ fun ListRow(
     ) {
         if (leading != null) Box(contentAlignment = Alignment.Center) { leading() }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = titleLines.coerceAtLeast(1), overflow = TextOverflow.Ellipsis)
             if (supporting != null) Text(supporting, Modifier.padding(top = Spacing.xxs), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = supportingLines.coerceAtLeast(1), overflow = TextOverflow.Ellipsis)
             if (meta != null) Text(meta, style = Echelon.type.label, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

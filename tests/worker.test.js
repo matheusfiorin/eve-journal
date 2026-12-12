@@ -708,6 +708,27 @@ test('the universe version changes only when the map or the static meta changes;
  await ingest({region:0,data:{types:{},ores:[{n:'Scordite',ore:1228}]}});const v3=await version();assert.notEqual(v3,v2);
  assert.deepEqual((await(await app.request(`/api/market/universe?v=${v3}`)).json()).meta.ores,[{n:'Scordite',ore:1228}]);
 });
+test('the market catalog is stored only when it changed and served as a versioned document',async()=>{
+ const {app,ingest}=await marketApp();
+ assert.equal((await app.request('/api/market/catalog')).status,404,'nothing stored yet');
+ const catalog={groups:{1520:['Hardwiring',27],27:['Implants',0]},types:[[22107,'Genolution Core Augmentation CA-1',1520]]};
+ const first=await ingest({doc:'catalog',data:structuredClone(catalog)});assert.equal(first.status,200);assert.deepEqual(await first.json(),{stored:'catalog',changed:true});
+ const res=await app.request('/api/market/catalog');assert.equal(res.status,200);
+ const body=await res.json();assert.match(body.version,/^[\w-]{16}$/);assert.deepEqual(body,{version:body.version,...catalog});
+ assert.equal(res.headers.get('ETag'),`"c-${body.version}"`);assert.match(res.headers.get('Cache-Control'),/max-age=300/);
+ assert.equal((await app.request('/api/market/catalog',{headers:{'If-None-Match':res.headers.get('ETag')}})).status,304);
+ assert.match((await app.request(`/api/market/catalog?v=${body.version}`)).headers.get('Cache-Control'),/immutable/);
+ const at=app.env.DB.raw.prepare("SELECT updated_at FROM market_docs WHERE name = 'catalog'").get().updated_at;
+ assert.deepEqual(await(await ingest({doc:'catalog',data:structuredClone(catalog)})).json(),{stored:'catalog',changed:false},'same content: no write');
+ assert.equal(app.env.DB.raw.prepare("SELECT updated_at FROM market_docs WHERE name = 'catalog'").get().updated_at,at);
+ await ingest({doc:'catalog',data:{...catalog,types:[...catalog.types,[10228,'Zainou Beancounter Industry BX-802',1520]]}});
+ assert.notEqual((await(await app.request('/api/market/catalog')).json()).version,body.version,'new content, new version');
+ for(const data of [null,{groups:{},types:{}},{groups:{x:['A',0]},types:[]},{groups:{},types:[[1,'',2]]},{groups:{},types:[[1,'A']]},{groups:{1:['A',-1]},types:[]},{groups:{'':['A',0]},types:[]}])
+  assert.equal((await ingest({doc:'catalog',data})).status,400,JSON.stringify(data));
+ assert.equal((await app.request('/api/market/ingest',{method:'POST',body:JSON.stringify({doc:'catalog',data:catalog})})).status,401,'only the pipeline stores it');
+ const tag=(await app.request('/api/market?v=2')).headers.get('ETag');await ingest({doc:'catalog',data:{...catalog,types:[]}});
+ assert.equal((await app.request('/api/market?v=2',{headers:{'If-None-Match':tag}})).status,304,'a new catalog is not a new market view');
+});
 test('joinObjects splices JSON objects without parsing them',()=>{
  assert.deepEqual(JSON.parse(joinObjects('{"a":1}',null,'{}',' {"b":[1,2]} ','{"a":3}')),{a:3,b:[1,2]});assert.equal(joinObjects(),'{}');
 });

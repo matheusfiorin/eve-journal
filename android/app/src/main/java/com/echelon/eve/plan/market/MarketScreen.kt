@@ -144,7 +144,7 @@ private fun Group(catalog: MarketCatalog, id: Int, actions: MarketActions) {
     if (subgroups.isNotEmpty()) Rows(subgroups) { g -> ListRow(g.name, onClick = { actions.onGroup(g) }) }
     if (items.isNotEmpty()) {
         if (subgroups.isNotEmpty()) SectionHeader("Items", count = items.size)
-        Rows(items) { item -> ListRow(item.name, leading = { TypeIcon(item.id, size = 32.dp, name = item.name) }, onClick = { actions.onItem(item) }) }
+        Rows(items) { item -> ListRow(item.name, leading = { TypeIcon(item.id, size = 32.dp, name = item.name) }, onClick = { actions.onItem(item) }, titleLines = 2) }
     }
 }
 
@@ -156,7 +156,8 @@ private fun SearchResults(ui: MarketUi, catalog: MarketCatalog, actions: MarketA
     }
     Rows(ui.hits) { item ->
         val where = catalog.path(item.group).takeLast(2).joinToString(" › ") { it.name }
-        ListRow(item.name, supporting = where.ifEmpty { null }, leading = { TypeIcon(item.id, size = 32.dp, name = item.name) }, onClick = { actions.onItem(item) })
+        // Item names run long and differ at the end (MX-1001, MX-1003), so they get two lines.
+        ListRow(item.name, supporting = where.ifEmpty { null }, leading = { TypeIcon(item.id, size = 32.dp, name = item.name) }, onClick = { actions.onItem(item) }, titleLines = 2)
     }
 }
 
