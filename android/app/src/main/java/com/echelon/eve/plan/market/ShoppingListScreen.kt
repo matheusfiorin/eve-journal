@@ -109,19 +109,20 @@ private fun Total(t: HubTotal, name: (Long) -> String) {
 @Composable
 private fun Line(line: ShoppingLine, item: CatalogItem?, name: String, hubs: List<MarketHub>, books: Map<String, BookState>, actions: MarketActions) {
     val c = Echelon.colors
-    Row(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    // The name gets the full width: implant names run long and differ only at the end (MX-1001, MX-1003).
+    Column(Modifier.fillMaxWidth().padding(start = Spacing.md, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(
-            Modifier.weight(1f).then(if (item != null) Modifier.clickable(role = Role.Button) { actions.onItem(item) } else Modifier),
+            Modifier.fillMaxWidth().padding(end = Spacing.sm).then(if (item != null) Modifier.clickable(role = Role.Button) { actions.onItem(item) } else Modifier),
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically,
         ) {
             TypeIcon(line.type, size = 32.dp, name = name)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(name, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(hubs.joinToString(" · ") { hub -> lineCost(hub, line, books[hub.key]) }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-            }
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        Quantity(line.units, name) { actions.onUnits(line.type, it) }
-        IconButton({ actions.onRemove(line.type) }) { Icon(EchelonIcons.Close, "Remove $name", Modifier.size(18.dp), tint = c.textMuted) }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(hubs.joinToString(" · ") { hub -> lineCost(hub, line, books[hub.key]) }, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+            Quantity(line.units, name) { actions.onUnits(line.type, it) }
+            IconButton({ actions.onRemove(line.type) }) { Icon(EchelonIcons.Close, "Remove $name", Modifier.size(18.dp), tint = c.textMuted) }
+        }
     }
 }
 
