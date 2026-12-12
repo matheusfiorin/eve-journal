@@ -22,6 +22,7 @@ class MarketBrowserTest {
 
     private val quoteCalls = AtomicInteger()
     private val forgotten = java.util.concurrent.CopyOnWriteArrayList<Long>()
+    private val historyCalls = AtomicInteger()
     private fun source(catalogFails: Boolean = false, theraFails: Boolean = false) = MarketSource(
         catalog = { if (catalogFails) throw IllegalStateException("offline") else MarketFixtures.catalog },
         quotes = { _ ->
@@ -29,6 +30,7 @@ class MarketBrowserTest {
             mapOf("jita" to Result.success(MarketFixtures.jita), "thera" to if (theraFails) Result.failure(IllegalStateException("ESI 503")) else Result.success(MarketFixtures.thera))
         },
         forget = { forgotten += it },
+        history = { hub, _ -> historyCalls.incrementAndGet(); if (hub == MarketHub.THERA && theraFails) throw IllegalStateException("ESI 503") else MarketFixtures.jitaHistory },
     )
 
     private suspend fun MarketBrowser.settle(check: (MarketUi) -> Boolean): MarketUi = withTimeout(5_000) { ui.first { check(it) } }
@@ -87,6 +89,20 @@ class MarketBrowserTest {
         assertEquals(2, quoteCalls.get())
         // Refresh drops the cached orders first, so it reads new ones.
         assertEquals(listOf(27102L), forgotten.toList())
+    }
+
+    @Test fun historyIsReadOncePerHubAndAFailedHubAgainOnRefresh() = runBlocking {
+        val b = MarketBrowser(source(theraFails = true), scope, searchDelayMillis = 0)
+        b.start(); b.settle { it.catalog != null }
+        b.openItem(MarketFixtures.highwall)
+        val read = b.settle { s -> s.history[27102L]?.let { h -> h.size == 2 && h.values.none { it == HistoryState.Loading } } == true }
+        assertEquals(HistoryState.Ready(MarketFixtures.jitaHistory), read.history.getValue(27102L)["jita"])
+        assertEquals(HistoryState.Failed, read.history.getValue(27102L)["thera"])
+        assertEquals(2, historyCalls.get())
+        b.refresh(27102L)
+        b.settle { s -> historyCalls.get() == 3 && s.history[27102L]?.values?.none { it == HistoryState.Loading } == true }
+        // Only Thera, which failed, was read again.
+        assertEquals(3, historyCalls.get())
     }
 
     @Test fun aFailedCatalogSaysSoAndRetryLoadsIt() = runBlocking {

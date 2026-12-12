@@ -19,6 +19,8 @@ class MarketSource(
     val quotes: suspend (type: Long) -> Map<String, Result<HubQuote>>,
     /** Drops what is cached for an item, so Refresh reads new orders rather than the five-minute copy. */
     val forget: (type: Long) -> Unit = {},
+    /** The last month of trading for an item in a hub's region. */
+    val history: suspend (hub: MarketHub, type: Long) -> HistorySummary = { _, _ -> throw UnsupportedOperationException() },
 )
 
 /** A page of the Market screen: the top-level groups, one group, or one item. */
@@ -36,6 +38,13 @@ sealed interface QuoteState {
     data class Failed(val note: String) : QuoteState
 }
 
+/** An item's last month at one hub's region: still reading, read, or not read. */
+sealed interface HistoryState {
+    data object Loading : HistoryState
+    data class Ready(val summary: HistorySummary) : HistoryState
+    data object Failed : HistoryState
+}
+
 data class MarketUi(
     val catalog: MarketCatalog? = null,
     val loading: Boolean = false,
@@ -44,6 +53,7 @@ data class MarketUi(
     val query: String = "",
     val hits: List<CatalogItem> = emptyList(),
     val quotes: Map<Long, Map<String, QuoteState>> = emptyMap(),
+    val history: Map<Long, Map<String, HistoryState>> = emptyMap(),
     val hubs: List<MarketHub> = MarketHub.ALL,
 ) {
     val page: MarketPage get() = stack.last()
@@ -135,13 +145,28 @@ class MarketBrowser(
     fun refresh(id: Long) {
         source.forget(id)
         loadQuotes(id, force = true)
+        loadHistory(id)
+    }
+
+    /** Reads each hub's history once per item (it changes daily); a failed hub is read again on the next try. */
+    private fun loadHistory(id: Long) {
+        val held = _ui.value.history[id].orEmpty()
+        val hubs = _ui.value.hubs.filter { h -> held[h.key].let { it == null || it == HistoryState.Failed } }
+        if (hubs.isEmpty()) return
+        _ui.update { it.copy(history = it.history + (id to (it.history[id].orEmpty() + hubs.associate { h -> h.key to HistoryState.Loading }))) }
+        hubs.forEach { hub ->
+            scope.launch {
+                val got = try { HistoryState.Ready(source.history(hub, id)) } catch (e: CancellationException) { throw e } catch (_: Exception) { HistoryState.Failed }
+                _ui.update { it.copy(history = it.history + (id to (it.history[id].orEmpty() + (hub.key to got)))) }
+            }
+        }
     }
 
     private fun push(page: MarketPage) {
         val current = _ui.value.page
         if (current == page || (current is MarketPage.Item && page is MarketPage.Item && current.id == page.id)) return
         _ui.update { it.copy(stack = it.stack + page) }
-        if (page is MarketPage.Item) loadQuotes(page.id, force = false)
+        if (page is MarketPage.Item) { loadQuotes(page.id, force = false); loadHistory(page.id) }
     }
 
     private fun loadQuotes(id: Long, force: Boolean) {
