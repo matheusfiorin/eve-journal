@@ -149,6 +149,20 @@ class PlanSnapshotTest {
         com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine, open = 30000133, canSend = true),
             com.echelon.eve.plan.mine.MineActions(), scroll = false)
     }
+    /** A Prospect in J-space: the wormhole gas card leads, timed from the real fit. */
+    @Test fun mineWormholeGas() = paparazzi.echelon {
+        fun cloud(n: String, units: Int, vol: Double, perM3: Double) = com.echelon.eve.plan.mine.WhCloud(n, units, units * vol, perM3, perM3 * vol, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", units * vol * perM3)
+        fun site(n: String, band: String, classes: String, a: com.echelon.eve.plan.mine.WhCloud, b: com.echelon.eve.plan.mine.WhCloud, before: Double, isk: Double) =
+            com.echelon.eve.plan.mine.WhSite(n, band, classes, listOf(a, b), a.m3 + b.m3, a.isk + b.isk, true, com.echelon.eve.plan.mine.WhTake(900.0, before, 900.0), before * 4, (a.m3 + b.m3) * 60 / 60.0, 1, 5)
+        val gas = com.echelon.eve.plan.mine.WormholeGas(show = true, inWormhole = true, ship = com.echelon.eve.plan.mine.WhShip("Prospect", "2× Gas Cloud Scoop II", 60.0, 5000.0, fromFit = true), sites = listOf(
+            site("Vital Core Reservoir", "Core", "C5, C6 and shattered", cloud("Fullerite-C320", 2000, 5.0, 9250.0), cloud("Fullerite-C540", 24000, 10.0, 1100.0), 8_325_000.0, 0.0),
+            site("Instrumental Core Reservoir", "Core", "C5, C6 and shattered", cloud("Fullerite-C320", 24000, 5.0, 9250.0), cloud("Fullerite-C540", 2000, 10.0, 1100.0), 8_325_000.0, 0.0),
+            site("Ordinary Perimeter Reservoir", "Perimeter", "C1 to C4", cloud("Fullerite-C84", 6000, 2.0, 1400.0), cloud("Fullerite-C72", 12000, 2.0, 700.0), 1_260_000.0, 0.0),
+            site("Barren Perimeter Reservoir", "Perimeter", "C1 to C4", cloud("Fullerite-C60", 6000, 1.0, 60.0), cloud("Fullerite-C50", 12000, 1.0, 40.0), 54_000.0, 0.0),
+        ))
+        com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true,
+            sent = "Sleeper timer started with C320. It is in Fly → Timers."), com.echelon.eve.plan.mine.MineActions(), scroll = false)
+    }
     @Test fun build() = paparazzi.echelon {
         com.echelon.eve.plan.build.BuildScreen(com.echelon.eve.plan.build.BuildUi("Fiofka", com.echelon.eve.plan.build.BuildSettings(budget = "50m"), PlanFixtures.starts, PlanFixtures.build, open = 1,
             names = mapOf(2456L to "Hobgoblin I Blueprint", 60003760L to "Jita IV - Moon 4 - Caldari Navy Assembly Plant"), mateName = "Decxus"), com.echelon.eve.plan.build.BuildActions(), scroll = false)
