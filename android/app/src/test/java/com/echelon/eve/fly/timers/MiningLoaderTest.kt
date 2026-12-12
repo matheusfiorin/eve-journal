@@ -70,6 +70,14 @@ class MiningLoaderTest {
         assertEquals(mapOf(22542L to 1), m.low)
     }
 
+    @Test fun readsTheSlotNamesEsiSendsAsTheWorkerStoresThem() {
+        // A Prospect with one scoop and a cloak in the highs, the other scoop in the cargo (ESI's flag names, as in the Worker's fit).
+        val rows = EchelonJson.parseToJsonElement("""[[25266,"HiSlot0",1],[11578,"HiSlot1",1],[22542,"LoSlot0",1],[25266,"Cargo",1],[33474,"MobileDepotHold",1],[3170,"RigSlot0",1],[1234,"HiSlot9",1]]""") as JsonArray
+        val m = fitModules(rows)
+        assertEquals(mapOf(25266L to 1, 11578L to 1), m.high)
+        assertEquals(mapOf(22542L to 1), m.low)
+    }
+
     @Test fun newlyFetchedTypesReplaceAnExistingDiskSnapshotAndSurviveRestart() = runTest {
         val file = java.io.File(tmp.root, "replace-dogma.json")
         fun response(id: Long) = buildJsonObject { db.getValue(id).forEach { (k, v) -> put(k, v) }; put("volume", 1.0) }

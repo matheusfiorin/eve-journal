@@ -96,6 +96,17 @@ class DogmaCache(private val fetch: suspend (Long) -> JsonObject?, private val f
     companion object { const val MONTH = 30L * 24 * 3_600_000 }
 }
 
+/**
+ * An inventory flag as a number. ESI's assets (and so the Worker's stored fit) name the flag ("HiSlot0", "LoSlot3");
+ * older rows and tests carry EVE's number (27, 14). Only the high and low slots matter here; any other name is null.
+ */
+internal fun slotFlag(p: JsonPrimitive?): Int? {
+    p ?: return null
+    p.intOrNull?.let { return it }
+    val m = Regex("^(HiSlot|LoSlot)([0-7])$").find(p.contentOrNull ?: return null) ?: return null
+    return (if (m.groupValues[1] == "HiSlot") 27 else 11) + m.groupValues[2].toInt()
+}
+
 /** The fit rows' type ids by slot class: [type, flag, quantity] with EVE's inventory flags. */
 data class FitModules(val high: Map<Long, Int>, val low: Map<Long, Int>)
 
@@ -104,7 +115,7 @@ fun fitModules(items: JsonArray): FitModules {
     items.forEach { row ->
         val r = row as? JsonArray ?: return@forEach
         val type = (r.getOrNull(0) as? JsonPrimitive)?.longOrNull ?: return@forEach
-        val flag = (r.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: return@forEach
+        val flag = slotFlag(r.getOrNull(1) as? JsonPrimitive) ?: return@forEach
         val qty = ((r.getOrNull(2) as? JsonPrimitive)?.intOrNull ?: 1).coerceAtLeast(1)
         // HiSlot0..7 = 27..34, LoSlot0..7 = 11..18. A charge shares its module's flag and is told apart later: it has no mining amount.
         when (flag) { in 27..34 -> high.merge(type, qty, Int::plus); in 11..18 -> low.merge(type, qty, Int::plus) }
