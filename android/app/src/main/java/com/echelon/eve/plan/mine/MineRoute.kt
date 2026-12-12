@@ -45,7 +45,7 @@ import kotlinx.serialization.json.put
  * A pilot as mine.plan reads them: skills, location, current ship and the 30-day mining ledger (own or shared), and the
  * fitted ship's mining profile from its real fit ([fit], from Fly → Timers' MiningCalc) when one could be worked out.
  */
-internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?, fit: MiningProfile? = null): JsonObject = buildJsonObject {
+internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?, fit: MiningProfile? = null, estimated: Boolean = false): JsonObject = buildJsonObject {
     put("name", p.displayName)
     val skills: Skills? = state?.private?.skills ?: state?.public?.skills ?: wing?.skills
     skills?.let { put("skills", PlanJson.encodeToJsonElement(Skills.serializer(), it)) }
@@ -58,7 +58,7 @@ internal fun minerJson(p: Pilot, state: PilotState?, wing: WingPilot?, fit: Mini
         wing?.mining != null -> put("ledger", buildJsonObject { put("permission", true); put("value", wing.mining) })
     }
     fit?.takeIf { it.perMinute > 0 && it.holdM3 > 0 }?.let {
-        put("fit", buildJsonObject { put("kind", it.kind.name.lowercase()); put("ship", it.shipName); put("summary", it.summary); put("perMinute", it.perMinute); put("hold", it.holdM3) })
+        put("fit", buildJsonObject { put("kind", it.kind.name.lowercase()); put("ship", it.shipName); put("summary", it.summary); put("perMinute", it.perMinute); put("hold", it.holdM3); if (estimated) put("estimated", true) })
     }
 }
 
@@ -67,9 +67,11 @@ suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
     val args = buildJsonObject {
         put("from", s.from); put("maxJumps", s.maxJumps); put("lowsec", s.lowsec); s.ship?.let { put("ship", it) }
         // The fit's mining profile, read fresh each time (the ship may have changed; dogma is cached on disk): the wormhole gas card times the real fit.
-        val fit = fly.mining.load(pilot).profile
+        // With no gas module fitted on a gas hull, the hull with scoops, marked as an estimate (not another ship).
+        val mining = fly.mining.load(pilot)
+        val fit = mining.profile ?: mining.estimate
         val state = pilots.state(pilot)
-        put("me", minerJson(pilot, state, wing.of(pilot), fit))
+        put("me", minerJson(pilot, state, wing.of(pilot), fit, estimated = mining.profile == null && fit != null))
         // EVE-Scout's Thera connections, only when the wormhole gas card shows (J-space or a gas fit): the haul from Thera
         // to Jita. Without an answer the card says the haul is not known rather than picking a market.
         val here = locationOf(state, wing.of(pilot))?.solarSystemId

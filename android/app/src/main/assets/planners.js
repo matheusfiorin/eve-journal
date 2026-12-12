@@ -2791,7 +2791,7 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
      * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
      * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, wormholeGas, ledgers, together}; ice and gas are
      *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
-     *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
+     *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit, estimated}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
      *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
      *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
      *   {read, site, m3, thera:{isk, short, priced, missing}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, safeJumps, lowsec, size, hours}|null,
@@ -2868,11 +2868,11 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const volumes = new Map((m.gas || []).filter((o) => o.vol > 0).map((o) => [o.n, o.vol]));
         const base = { show: inWormhole || Boolean(gasFit), inWormhole, ship: null, needs: null, sleepersMinutes: SLEEPER_SECONDS / 60, sites: [] };
         let ship = null;
-        if (gasFit) ship = { name: gasFit.ship, summary: gasFit.summary ?? null, rate: gasFit.perMinute, hold: gasFit.hold, fromFit: true };
+        if (gasFit) ship = { name: gasFit.ship, summary: gasFit.summary ?? null, rate: gasFit.perMinute, hold: gasFit.hold, fromFit: true, estimated: gasFit.estimated === true };
         else {
           const h = harvestPlan(g2, null, { kind: "gas", values: /* @__PURE__ */ new Map(), level: me.level, known: me.known, ship: mine1.ship });
           if (!h.ship) return { ...base, needs: h.needs };
-          ship = { name: SHIPS[h.ship].name, summary: null, rate: h.rate * 60, hold: h.hold, fromFit: false };
+          ship = { name: SHIPS[h.ship].name, summary: null, rate: h.rate * 60, hold: h.hold, fromFit: false, estimated: true };
         }
         const raw = new Map((m.gas || []).map((o) => [o.n, oreValue({ ...o, comp: void 0, m: [] }, b, { salesTax: me.salesTax, level: me.level })]));
         const list3 = wormholeGas({ values: raw, rate: ship.rate / 60, hold: ship.hold, volumes });

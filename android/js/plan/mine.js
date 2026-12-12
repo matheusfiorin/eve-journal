@@ -33,7 +33,7 @@ export const api = ({graph, meta, book}) => ({
    * {from, maxJumps, lowsec, ship:'auto'|id, me:{name, skills, location, ship, ledger:{permission, value}}, mate?:{…}}
    * → {ready, priced, me:{ship, rate, hold, start, sites}, mate?:{…}, ships, train, ores, ice, gas, wormholeGas, ledgers, together}; ice and gas are
    *   {ready, ship:{id, name, rate, hold}|null, needs, fields:[{name, perM3, perUnit, how, at, iskHour, region, system, jumps, lowsec}]}
-   *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
+   *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit, estimated}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
    *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
    *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
    *   {read, site, m3, thera:{isk, short, priced, missing}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, safeJumps, lowsec, size, hours}|null,
@@ -80,11 +80,11 @@ export const api = ({graph, meta, book}) => ({
       const volumes = new Map((m.gas || []).filter(o => o.vol > 0).map(o => [o.n, o.vol]));
       const base = {show:inWormhole || Boolean(gasFit), inWormhole, ship:null, needs:null, sleepersMinutes:SLEEPER_SECONDS / 60, sites:[]};
       let ship = null;
-      if (gasFit) ship = {name:gasFit.ship, summary:gasFit.summary ?? null, rate:gasFit.perMinute, hold:gasFit.hold, fromFit:true};
+      if (gasFit) ship = {name:gasFit.ship, summary:gasFit.summary ?? null, rate:gasFit.perMinute, hold:gasFit.hold, fromFit:true, estimated:gasFit.estimated === true};
       else {
         const h = harvestPlan(g, null, {kind:'gas', values:new Map(), level:me.level, known:me.known, ship:mine1.ship});
         if (!h.ship) return {...base, needs:h.needs};
-        ship = {name:SHIPS[h.ship].name, summary:null, rate:h.rate * 60, hold:h.hold, fromFit:false};
+        ship = {name:SHIPS[h.ship].name, summary:null, rate:h.rate * 60, hold:h.hold, fromFit:false, estimated:true};
       }
       // Raw prices only: a gas ship can't compress (only a Porpoise, Orca or Rorqual's gas compressor can), so compressed
       // gas is the sell panel's option, not the sites' value.

@@ -29,7 +29,9 @@ class MiningLoaderTest {
     }
 
     private val db = mapOf(
-        32880L to esi(32880, "Venture", 25, 50.0, 1556 to 5000.0, 207 to 2.0, 1842 to 5.0, 3237 to -5.0, 3239 to 100.0),
+        32880L to esi(32880, "Venture", 25, 50.0, 1556 to 5000.0, 207 to 2.0, 1842 to 5.0, 3237 to -5.0, 3239 to 100.0, 14 to 3.0),
+        587L to esi(587, "Rifter", 25, 140.0, 14 to 4.0),
+        11578L to esi(11578, "Covert Ops Cloaking Device II", 330, 0.0),
         25266L to esi(25266, "Gas Cloud Scoop I", 737, 0.0, 77 to 10.0, 73 to 30_000.0, 182 to 25544.0),
         22542L to esi(22542, "Mining Laser Upgrade I", 546, 0.0, 434 to 5.0),
         3386L to esi(3386, "Mining", 1218, 0.0, 434 to 5.0),
@@ -104,6 +106,24 @@ class MiningLoaderTest {
         val none = loader.profile(com.echelon.eve.fly.RawFit(32880, JsonArray(emptyList())), 32880, emptyMap())
         assertNull(none.profile)
         assertTrue(none.note!!.contains("no mining"))
+    }
+
+    @Test fun aGasHullWithNoScoopFittedGetsAnEstimateWithTwoScoops() = runTest {
+        val cache = DogmaCache({ id -> db[id] ?: esi(id, "Skill $id", 1218, 0.0) }, null)
+        val fitter = MiningFitter(cache)
+        val levels = mapOf(Dogma.MINING to 4, Dogma.GAS_CLOUD_HARVESTING to 4, Dogma.MINING_FRIGATE to 3)
+        // The scoop swapped for a cloak: no real profile, so nothing to time, but the Mine gets the hull with two scoops.
+        val cloaked = fitter.profile(com.echelon.eve.fly.RawFit(32880, EchelonJson.parseToJsonElement("""[[11578,"HiSlot0",1],[25266,"Cargo",1]]""") as JsonArray), 32880, levels)
+        assertNull(cloaked.profile)
+        assertEquals("2× Gas Cloud Scoop I", cloaked.estimate!!.summary)
+        assertEquals("Cycle 0:26 · hold full in 53 min", miningLine(cloaked.estimate!!))
+        // Gas Cloud Harvesting caps it; without the skill, or on a hull with no gas bonus, there is no estimate.
+        assertEquals("1× Gas Cloud Scoop I", fitter.gasEstimate(32880, levels + (Dogma.GAS_CLOUD_HARVESTING to 1))!!.summary)
+        assertNull(fitter.gasEstimate(32880, emptyMap()))
+        assertNull(fitter.gasEstimate(587, levels))
+        // A real scoop fitted is the profile, not an estimate.
+        val real = fitter.profile(com.echelon.eve.fly.RawFit(32880, EchelonJson.parseToJsonElement("""[[25266,"HiSlot0",1],[11578,"HiSlot1",1]]""") as JsonArray), 32880, levels)
+        assertEquals("1× Gas Cloud Scoop I", real.profile!!.summary); assertNull(real.estimate)
     }
 
     // ---- the timer's meta, the ring and the notification bar ----

@@ -90,7 +90,7 @@ data class WhSell(
     val read: String? = null, val site: String, val m3: Double = 0.0, val thera: WhMarket = WhMarket(), val jita: WhMarket = WhMarket(), val gain: Double = 0.0,
     val pick: String? = null, val route: WhExit? = null, val routeKnown: Boolean = false, val gases: List<WhGasPrice> = emptyList(), val compressed: WhCompressed? = null,
 )
-@Serializable data class WhShip(val name: String, val summary: String? = null, val rate: Double, val hold: Double, val fromFit: Boolean = false)
+@Serializable data class WhShip(val name: String, val summary: String? = null, val rate: Double, val hold: Double, val fromFit: Boolean = false, val estimated: Boolean = false)
 /** Gas in wormholes: shown in J-space or when the fitted ship harvests gas. [ship] is the fit's own numbers when [WhShip.fromFit]. */
 @Serializable
 data class WormholeGas(val show: Boolean = false, val inWormhole: Boolean = false, val ship: WhShip? = null, val needs: String? = null, val sleepersMinutes: Double = 15.0, val sites: List<WhSite> = emptyList(), val sell: WhSell? = null)
@@ -309,7 +309,10 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
             if (ship == null) { Text("$pilot needs ${w.needs ?: "Gas Cloud Harvesting I"} first.", style = MaterialTheme.typography.bodyMedium, color = c.textMuted); return@PrimaryPanel }
             Text(listOfNotNull(ship.name, ship.summary).joinToString(" · "), style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold", style = Echelon.type.num, color = c.text)
-            if (!ship.fromFit) Text("Estimated: no gas fit has synced for $pilot, so this uses the best gas ship they can fly.", style = MaterialTheme.typography.bodySmall, color = c.warn)
+            when {
+                !ship.fromFit -> Text("Estimated: no gas fit has synced for $pilot, so this uses the best gas ship they can fly.", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                ship.estimated -> Text("Estimated: no gas scoop is fitted on $pilot's ${ship.name} right now, so this assumes ${ship.summary ?: "gas scoops"}.", style = MaterialTheme.typography.bodySmall, color = c.warn)
+            }
             Text("Sleepers arrive about $minutes minutes after you land. Tap the site you warp to and the Sleeper timer starts with its gas.",
                 style = MaterialTheme.typography.bodySmall, color = c.textMuted)
             if (w.sites.isNotEmpty() && w.sites.none { it.priced }) Text("No hub buy orders for Fullerites right now, so sites are not valued.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
