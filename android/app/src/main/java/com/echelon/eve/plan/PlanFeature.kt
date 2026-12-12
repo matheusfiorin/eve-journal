@@ -10,6 +10,7 @@ import com.echelon.eve.plan.crew.CrewRoute
 import com.echelon.eve.plan.explore.ExploreRoute
 import com.echelon.eve.plan.goals.GoalsRoute
 import com.echelon.eve.plan.haul.HaulRoute
+import com.echelon.eve.plan.market.MarketRoute
 import com.echelon.eve.plan.mine.MineRoute
 import com.echelon.eve.plan.planets.PlanetsRoute
 import com.echelon.eve.plan.sell.SellRoute
@@ -35,7 +36,7 @@ object PlanFeature : Feature {
         registry.register(destination, SubScreen("planets", "Planets", "Colonies, extractors and storage", EchelonIcons.Gauge, 25, section = ACTIVITIES) { PlanetsRoute(it) })
         registry.register(destination, SubScreen("industry", "Build", "Which blueprint to buy and build", EchelonIcons.Plan, 30, section = ACTIVITIES) { BuildRoute(it) })
         registry.register(destination, SubScreen("fitting", "Fitting", "EHP, DPS, capacitor and speed of a fit", EchelonIcons.Fly, 35, section = ACTIVITIES) { FittingRoute(it) })
-        registry.register(destination, SubScreen("market", "Market", "Item prices at Jita and Thera", EchelonIcons.Search, 38, section = MARKET) { com.echelon.eve.plan.market.MarketRoute(it) })
+        registry.register(destination, SubScreen("market", "Market", "Item prices at Jita and Thera", EchelonIcons.Search, 38, section = MARKET) { MarketRoute(it) })
         registry.register(destination, SubScreen("trade", "Trade", "Trade and haul opportunities", EchelonIcons.Swap, 40, section = MARKET) { TradeRoute(it) })
         registry.register(destination, SubScreen("sell", "Sell", "The best markets for a cargo", EchelonIcons.Plan, 50, section = MARKET) { SellRoute(it) })
         registry.register(destination, SubScreen("haul", "Haul routes", "Safest, balanced and shortest routes", EchelonIcons.Route, 60, section = MARKET) { HaulRoute(it) })

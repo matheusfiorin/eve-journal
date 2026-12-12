@@ -19,7 +19,7 @@ fun MarketRoute(ctx: ScreenContext) {
     val container = LocalAppContainer.current
     val scope = rememberCoroutineScope()
     val browser = remember(container) {
-        container?.let { c -> MarketBrowser(MarketSource(catalog = { MarketPrices.catalog(c) }, quotes = { MarketPrices.quotes(c, it) }), scope) }
+        container?.let { c -> MarketBrowser(MarketSource(catalog = { MarketPrices.catalog(c) }, quotes = { MarketPrices.quotes(c, it) }, forget = MarketPrices::forget), scope) }
     }
     if (browser == null) { MarketScreen(MarketUi(), MarketActions()); return }
     val ui by browser.ui.collectAsStateWithLifecycle()

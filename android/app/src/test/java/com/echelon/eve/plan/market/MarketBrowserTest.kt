@@ -21,12 +21,14 @@ class MarketBrowserTest {
     @After fun tearDown() = scope.cancel()
 
     private val quoteCalls = AtomicInteger()
+    private val forgotten = java.util.concurrent.CopyOnWriteArrayList<Long>()
     private fun source(catalogFails: Boolean = false, theraFails: Boolean = false) = MarketSource(
         catalog = { if (catalogFails) throw IllegalStateException("offline") else MarketFixtures.catalog },
         quotes = { _ ->
             quoteCalls.incrementAndGet()
             mapOf("jita" to Result.success(MarketFixtures.jita), "thera" to if (theraFails) Result.failure(IllegalStateException("ESI 503")) else Result.success(MarketFixtures.thera))
         },
+        forget = { forgotten += it },
     )
 
     private suspend fun MarketBrowser.settle(check: (MarketUi) -> Boolean): MarketUi = withTimeout(5_000) { ui.first { check(it) } }
@@ -83,6 +85,8 @@ class MarketBrowserTest {
         b.refresh(27102L)
         b.settle { s -> quoteCalls.get() == 2 && s.quotes[27102L]?.values?.none { it is QuoteState.Loading } == true }
         assertEquals(2, quoteCalls.get())
+        // Refresh drops the cached orders first, so it reads new ones.
+        assertEquals(listOf(27102L), forgotten.toList())
     }
 
     @Test fun aFailedCatalogSaysSoAndRetryLoadsIt() = runBlocking {
@@ -110,5 +114,10 @@ class MarketBrowserTest {
         val read = b.settle { s -> s.quotes[34L]?.values?.none { it is QuoteState.Loading } == true }
         assertTrue(read.quotes.getValue(34L)["thera"] is QuoteState.Failed)
         gate.complete(Unit)
+        // Once the list is in, the page takes the item's real name, and opening the same item again stacks nothing.
+        val named = b.settle { it.catalog != null }
+        assertEquals(MarketPage.Item(34, "Tritanium"), named.page)
+        b.openItem(MarketFixtures.catalog.item(34)!!)
+        assertEquals(2, b.ui.value.stack.size)
     }
 }

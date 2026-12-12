@@ -69,9 +69,10 @@ fun MarketScreen(ui: MarketUi, actions: MarketActions, modifier: Modifier = Modi
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text),
     )
     val catalog = ui.catalog
+    val itemPage = (ui.page as? MarketPage.Item)?.takeIf { !ui.inSearch }
     when {
         // An item opened from a link shows its prices even while the list is still loading.
-        ui.page is MarketPage.Item && !ui.inSearch -> { Breadcrumb(ui.stack, actions.onCrumb); Item(ui, ui.page as MarketPage.Item, actions) }
+        itemPage != null -> { Breadcrumb(ui.stack, actions.onCrumb); Item(ui, itemPage, actions) }
         catalog == null && ui.note != null -> ErrorState("Market not loaded", ui.note) { SecondaryButton("Try again", actions.onRetry) }
         catalog == null -> SkeletonRows(rows = 6, label = "Reading the market list…")
         ui.inSearch -> SearchResults(ui, catalog, actions)
