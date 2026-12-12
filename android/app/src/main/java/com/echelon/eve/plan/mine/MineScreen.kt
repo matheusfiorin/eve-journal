@@ -311,7 +311,7 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
             Text("${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold", style = Echelon.type.num, color = c.text)
             when {
                 !ship.fromFit -> Text("Estimated: no gas fit has synced for $pilot, so this uses the best gas ship they can fly.", style = MaterialTheme.typography.bodySmall, color = c.warn)
-                ship.estimated -> Text("Estimated: no gas scoop is fitted on $pilot's ${ship.name} right now, so this assumes ${ship.summary ?: "gas scoops"}.", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                ship.estimated -> Text("Estimated: no gas scoop shows in $pilot's synced fit for the ${ship.name}, so this assumes ${ship.summary ?: "gas scoops"}.", style = MaterialTheme.typography.bodySmall, color = c.warn)
             }
             Text("Sleepers arrive about $minutes minutes after you land. Tap the site you warp to and the Sleeper timer starts with its gas.",
                 style = MaterialTheme.typography.bodySmall, color = c.textMuted)

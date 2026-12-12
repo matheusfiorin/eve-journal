@@ -181,7 +181,9 @@ class MiningFitter(val cache: DogmaCache) {
         val upgrades = mods.low.flatMap { (id, qty) -> val t = types[id]; if (t?.a(Dogma.MINING_AMOUNT_BONUS) != null && t.a(Dogma.MINING_AMOUNT) == null) List(qty) { t } else emptyList() }
         val skillTypes = types.filterKeys { it in Dogma.SKILLS }
         val p = MiningCalc.profile(ship, high, upgrades, levels, skillTypes)
-            ?: return MiningUi(note = "${ship.name} has no mining lasers, strip miners, harvesters or gas scoops fitted.", estimate = gasEstimate(ship, levels, skillTypes))
+            ?: return MiningUi(note = "${ship.name} has no mining lasers, strip miners, harvesters or gas scoops fitted.",
+                // Only when every fitted module's type loaded: offline, a real scoop that could not be read is not "none fitted".
+                estimate = if ((mods.high.keys + mods.low.keys).all { it in types }) gasEstimate(ship, levels, skillTypes) else null)
         return MiningUi(p)
     }
 
@@ -197,7 +199,7 @@ class MiningFitter(val cache: DogmaCache) {
      * Null for any other hull, or a pilot who can't run a scoop.
      */
     suspend fun gasEstimate(ship: DogmaType, levels: Map<Long, Int>, skillTypes: Map<Long, DogmaType>): MiningProfile? {
-        if (Dogma.HULL_BONUSES.none { (it.target == Dogma.Target.GasYield || it.target == Dogma.Target.GasCycle) && ship.a(it.id) != null }) return null
+        if (Dogma.HULL_BONUSES.none { (it.target == Dogma.Target.GasYield || it.target == Dogma.Target.GasCycle) && (ship.a(it.id) ?: 0.0) != 0.0 }) return null
         val slots = ship.a(Dogma.HIGH_SLOTS)?.toInt()?.takeIf { it > 0 } ?: return null
         val scoop = cache.get(Dogma.GAS_CLOUD_SCOOP_I) ?: return null
         return MiningCalc.profile(ship, listOf(scoop to minOf(slots, 2)), emptyList(), levels, skillTypes)?.takeIf { it.kind == Harvest.Gas }
