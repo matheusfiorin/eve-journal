@@ -138,6 +138,30 @@ test('the market is conditional: the same ETag is a 304', async t => {
   assert.equal((await api(s, '/api/market?v=2', null, {headers:{'If-None-Match':etag}})).status, 304);
 });
 
+// The Market screen (plan/market): the item list from the Worker, revalidated on its ETag, then one item's orders and
+// daily history from public ESI. The Highwall implant has Jita orders on both sides and history; Thera's region has none.
+test('the market catalog is conditional, and ESI serves an item\'s orders by side and its history', async t => {
+  const ok = async (r, path) => { const got = await r; assert.equal(got.status, 200, path); return got.json(); };
+  const s = await fake(t), r = await api(s, '/api/market/catalog');
+  const etag = r.headers.get('etag'), catalog = await ok(r, 'catalog');
+  assert.ok(etag);
+  assert.equal(typeof catalog.version, 'string');
+  const highwall = catalog.types.find(([id]) => id === 27102);
+  assert.ok(highwall, 'the implant is in the catalog');
+  for (let g = highwall[2]; g; g = catalog.groups[g][1]) assert.ok(catalog.groups[g], `group ${g} is listed`);
+  assert.equal((await api(s, '/api/market/catalog', null, {headers:{'If-None-Match':etag}})).status, 304);
+  const orders = side => ok(fetch(`${s.url}/_esi/markets/10000002/orders/${ESI_Q}&type_id=27102&order_type=${side}&page=1`), side);
+  const all = await orders('all'), buy = await orders('buy'), sell = await orders('sell');
+  assert.ok(buy.length > 0 && buy.every(o => o.is_buy_order));
+  assert.ok(sell.length > 0 && sell.every(o => !o.is_buy_order));
+  assert.equal(all.length, buy.length + sell.length);
+  assert.deepEqual(await ok(fetch(`${s.url}/_esi/markets/11000031/orders/${ESI_Q}&type_id=27102&order_type=all&page=1`), 'thera'), []);
+  const history = await ok(fetch(`${s.url}/_esi/markets/10000002/history/${ESI_Q}&type_id=27102`), 'history');
+  assert.ok(history.length > 0 && history.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d.date) && Date.parse(d.date) < Date.now() && d.average > 0 && d.volume > 0));
+  assert.deepEqual(await ok(fetch(`${s.url}/_esi/markets/11000031/history/${ESI_Q}&type_id=27102`), 'no history'), []);
+  assert.equal(await s.log('unknown-paths.log'), '');
+});
+
 test('journal changes come back on the next pull', async t => {
   const s = await fake(t), {session} = await signIn(s);
   const goal = {id:'goal-e2e', title:'Fly a cruiser', pilot:'Both pilots', done:false};

@@ -15,6 +15,7 @@ export const SCHEME = 'echelon-e2e';
 const DAY = 86400000, SESSION_MS = 7 * DAY;
 const CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 const MARKET_TAG = '"e2e-market-1"';
+const CATALOG_TAG = '"c-e2e-1"';
 // A 1x1 PNG in the app's surface green: every portrait, icon, render and logo (the app draws its own ring around it).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQcDcDAAFAAKYlsxhGAAAAAElFTkSuQmCC', 'base64');
 const IMAGE = /^\/_images\/(characters|corporations|alliances|types)\/\d+\/(portrait|logo|icon|render|bp|bpc|relic)$/;
@@ -125,7 +126,13 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     // the faction warfare state of the warzone's systems.
     if (p === 'sovereignty/map/') return json(e.sovereignty);
     if (p === 'fw/systems/') return json(e.fwSystems);
-    if (/^markets\/\d+\/orders\/$/.test(p)) return json(e.buyOrders[`${p.split('/')[1]}:${q.get('type_id')}`] || [], 200, {'X-Pages':'1'});
+    // A region's orders for one type, as ESI answers: order_type buy or sell keeps that side, all (the Market screen) both.
+    if (/^markets\/\d+\/orders\/$/.test(p)) {
+      const side = q.get('order_type'), rows = e.orders[`${p.split('/')[1]}:${q.get('type_id')}`] || [];
+      return json(rows.filter(o => side === 'buy' ? o.is_buy_order : side === 'sell' ? !o.is_buy_order : true), 200, {'X-Pages':'1'});
+    }
+    // A region's daily history for one type (the Market screen's last 30 days): none for a type the fixtures don't price.
+    if (/^markets\/\d+\/history\/$/.test(p)) return json(e.marketHistory[`${p.split('/')[1]}:${q.get('type_id')}`] || []);
     // typeDetails adds what the item database reads on a few types: description, market group, mass and dogma.
     if (/^universe\/types\/\d+\/$/.test(p)) return known(e.names[id] && id < 500000 ? id : undefined, () => ({type_id:id, name:e.names[id], group_id:(e.types[id] || [1])[0], capacity:e.capacity[id] || 0, volume:1, ...(e.packaged[id] ? {packaged_volume:e.packaged[id]} : {}), ...e.typeDetails[id]}));
     if (/^universe\/groups\/\d+\/$/.test(p)) return known(e.groups[id], g => ({group_id:id, ...g}));
@@ -145,6 +152,8 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
   }
 
   const market = req => req.headers['if-none-match'] === MARKET_TAG ? new Answer(304, null, {ETag:MARKET_TAG}) : json(fx('market'), 200, {ETag:MARKET_TAG});
+  // The Market screen's item list (worker/index.js /api/market/catalog): conditional on its ETag like the Worker's.
+  const catalog = req => req.headers['if-none-match'] === CATALOG_TAG ? new Answer(304, null, {ETag:CATALOG_TAG}) : json(fx('market-catalog'), 200, {ETag:CATALOG_TAG});
 
   // Worker routes that need a session, by "METHOD path".
   const SESSION = new Set(['GET /api/session', 'POST /api/sync', 'GET /api/wing', 'GET /api/live', 'GET /api/corp', 'GET /api/assets', 'GET /api/journal', 'POST /api/journal', 'GET /api/mail',
@@ -191,6 +200,7 @@ export async function startServer({port = 8787, host = '127.0.0.1', out = OUT, f
     if (m === 'GET' && p === '/api/public/pilots') return json(fx('public-pilots'));
     if (m === 'GET' && p === '/api/market') return market(req);
     if (m === 'GET' && p === '/api/market/universe') return json(fx('universe'));
+    if (m === 'GET' && p === '/api/market/catalog') return catalog(req);
     // The wing room is a WebSocket, out of scope here: answer like the Worker without an upgrade, and refuse one.
     if (m === 'GET' && p === '/api/wing/socket') return req.headers.upgrade === 'websocket' ? fail(503, 'The wing room is not part of the e2e backend.') : fail(426, 'Open this with a WebSocket.');
     // Chrome asks for it when the Custom Tab loads /auth/start.

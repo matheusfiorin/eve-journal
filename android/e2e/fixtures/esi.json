@@ -320,7 +320,7 @@
    ]
   }
  ],
- "buyOrders": {
+ "orders": {
   "10000002:34": [
    {
     "order_id": 9001,
@@ -412,6 +412,64 @@
     "range": "station",
     "is_buy_order": true,
     "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:27102": [
+   {
+    "order_id": 9101,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 36250000,
+    "volume_remain": 3,
+    "volume_total": 3,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-3h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9102,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 36900000,
+    "volume_remain": 5,
+    "volume_total": 5,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-20h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9103,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 34500000,
+    "volume_remain": 2,
+    "volume_total": 2,
+    "min_volume": 1,
+    "range": "region",
+    "is_buy_order": true,
+    "issued": "{now-6h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9104,
+    "type_id": 27102,
+    "location_id": 60000001,
+    "system_id": 30000144,
+    "price": 35000000,
+    "volume_remain": 1,
+    "volume_total": 1,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-2h}",
     "duration": 90
    }
   ]
@@ -740,5 +798,41 @@
    "types": [],
    "parent_group_id": 4
   }
+ },
+ "marketHistory": {
+  "10000002:27102": [
+   {
+    "date": "{day now-96h}",
+    "average": 35800000,
+    "highest": 36500000,
+    "lowest": 35100000,
+    "volume": 9,
+    "order_count": 11
+   },
+   {
+    "date": "{day now-72h}",
+    "average": 36100000,
+    "highest": 36800000,
+    "lowest": 35600000,
+    "volume": 12,
+    "order_count": 12
+   },
+   {
+    "date": "{day now-48h}",
+    "average": 36300000,
+    "highest": 37000000,
+    "lowest": 35900000,
+    "volume": 8,
+    "order_count": 10
+   },
+   {
+    "date": "{day now-24h}",
+    "average": 36200000,
+    "highest": 36700000,
+    "lowest": 35800000,
+    "volume": 10,
+    "order_count": 12
+   }
+  ]
  }
 }
