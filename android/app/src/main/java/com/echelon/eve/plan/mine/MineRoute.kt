@@ -116,8 +116,12 @@ fun MineRoute(ctx: ScreenContext) {
     val names by c.eveNames.names.collectAsStateWithLifecycle()
     LaunchedEffect(here) { if (here != null && GasSleepers.isJSpace(here)) c.eveNames.resolve(listOf(here)) }
     val starts = remember(here, market.data, names) { mineStarts(here, here?.let { market.data?.systems?.get(it)?.name ?: names[it] }) }
-    // Keyed on where the pilot is too: after a move (into Thera, out to a hub) the start follows them.
-    var settings by remember(pilot, here) { mutableStateOf(MineSettings(from = starts.first().first)) }
+    var settings by remember(pilot) { mutableStateOf(MineSettings(from = starts.first().first)) }
+    // After a move (into Thera, out to a hub), or once the map names where they are, the start follows the pilot, unless
+    // they had picked another start by hand. Range, low-sec and ship stay as they set them.
+    var home by remember(pilot) { mutableStateOf(starts.first().first) }
+    val newHome = starts.first().first
+    LaunchedEffect(pilot, newHome) { if (newHome != home) { if (settings.from == home) settings = settings.copy(from = newHome); home = newHome } }
     var result by remember(pilot) { mutableStateOf<MineResult?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<Long?>(null) }

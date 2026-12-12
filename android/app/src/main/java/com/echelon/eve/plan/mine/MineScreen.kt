@@ -282,7 +282,7 @@ private fun HarvestCard(label: String, h: Harvest, pilot: String, s: MineSetting
             ship == null -> { Text(label, style = Echelon.type.label, color = c.textMuted); muted("$pilot needs ${h.needs} first.") }
             h.fields.isEmpty() -> {
                 Text("$label · ${ship.name}", style = Echelon.type.label, color = c.textMuted)
-                muted("None with hub prices within ${plural(s.maxJumps, "jump")}${if (s.lowsec) "" else " of high-sec"}.")
+                muted(if (GasSleepers.isJSpace(s.from)) "None from a wormhole: pick a known-space start to place these." else "None with hub prices within ${plural(s.maxJumps, "jump")}${if (s.lowsec) "" else " of high-sec"}.")
             }
             else -> {
                 ListRow("$label · ${ship.name}", supporting = "${Math.round(ship.rate)} m³/min · ${"%,d".format(Math.round(ship.hold))} m³ hold")
