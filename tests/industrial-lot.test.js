@@ -106,6 +106,30 @@ test('copy capacity cannot be pooled across distinct instances',()=>{
   assert.equal(result.totals.elapsedSeconds,null);assert.equal(result.jobs[0].startSeconds,null);
 });
 
+test('unknown job runs cannot hide a definite copy shortage or invent exact totals',()=>{
+  for(const [runsRemaining,runs] of [[1,[2,null]],[0,[null]],[2,[null,1,null]]]){
+    const result=estimate(p=>{
+      p.blueprints=[{id:'copy-a',kind:'bpc',mePercent:0,tePercent:0,runsRemaining}];
+      p.jobs=runs.map((count,i)=>({id:'job-'+i,blueprintId:'copy-a',runs:count}));
+    });
+    assert.equal(result.status,'incomplete');
+    assert.ok(codes(result).includes('unknown_runs'));
+    assert.ok(codes(result).includes('insufficient_blueprint_runs'));
+    assert.equal(result.blueprints[0].usedRuns,null);assert.equal(result.blueprints[0].remainingRuns,null);
+    assert.deepEqual(result.totals,{runs:null,units:null,materials:null,slotSeconds:null,elapsedSeconds:null});
+    assert.ok(result.jobs.every(row=>row.slotIndex===null));
+  }
+});
+
+test('a copy that could fit an unknown job has no proven shortage',()=>{
+  const result=estimate(p=>{
+    Object.assign(p.blueprints[0],{kind:'bpc',runsRemaining:2});
+    p.jobs.push({id:'job-b',blueprintId:'original-a',runs:null});
+  });
+  assert.deepEqual(codes(result),['unknown_runs']);
+  assert.equal(result.blueprints[0].remainingRuns,null);assert.equal(result.totals.runs,null);
+});
+
 test('an original does not consume licensed runs',()=>{
   const result=estimate(p=>{p.jobs[0].runs=10000;});
   assert.equal(result.status,'estimated');assert.equal(result.blueprints[0].usedRuns,10000);assert.equal(result.blueprints[0].remainingRuns,null);
