@@ -106,8 +106,12 @@ export const api = ({graph, meta, book}) => ({
       const price = o => o && {perUnit:o.perUnit, units:o.units};
       // The same load compressed: what each market pays for it and the hold it takes (ESI's volume, else a tenth).
       const gasOf = new Map((m.gas || []).map(o => [o.n, o])), c = sellLoad(top.before.load, bids, {compressed:true});
-      const compM3 = top.before.load.reduce((t, [n, m3]) => { const o = gasOf.get(n); return t + (o?.vol > 0 ? m3 / o.vol * (m.types?.[o.comp]?.v || o.vol / 10) : 0); }, 0);
-      const compressed = c.thera.priced || c.jita.priced ? {thera:c.thera, jita:c.jita, m3:compM3, best:Math.max(c.thera.isk, c.jita.isk) - Math.max(r.thera.isk, r.jita.isk)} : null;
+      // A gas with no compressed type, or no volume on record, keeps its raw m³.
+      const compM3 = top.before.load.reduce((t, [n, m3]) => { const o = gasOf.get(n); return t + (o?.vol > 0 && o.comp ? m3 / o.vol * (m.types?.[o.comp]?.v || o.vol / 10) : m3); }, 0);
+      // Compressed over raw only between markets that take the whole load, so both sides sell the same units.
+      const whole = x => x.priced && !x.short && !x.missing.length, bestOf = s => Math.max(-Infinity, ...[s.thera, s.jita].filter(whole).map(x => x.isk));
+      const best = bestOf(c) - bestOf(r);
+      const compressed = c.thera.priced || c.jita.priced ? {thera:c.thera, jita:c.jita, m3:compM3, best:Number.isFinite(best) ? best : 0} : null;
       return {read:m.thera.generatedAt ?? null, site:top.n, m3:top.before.m3, thera:r.thera, jita:r.jita, gain, pick, routeKnown:known,
         route:route && {exit:out(route.system), jumps:route.jumps, safeJumps:route.safeJumps, lowsec:route.lowsec, size:route.size, hours:route.hours},
         compressed,

@@ -326,7 +326,7 @@ private fun WormholeGasCard(w: WormholeGas, pilot: String, actions: MineActions)
         }
         val (top, rest) = w.sites.take(3) to w.sites.drop(3)
         if (top.isNotEmpty()) EchelonCard(padding = false) { top.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } }
-        w.sell?.takeIf { it.thera.priced || it.jita.priced }?.let { SellGas(it) }
+        w.sell?.takeIf { it.thera.priced || it.jita.priced || it.compressed != null }?.let { SellGas(it) }
         if (rest.isNotEmpty()) CollapsibleSection("Other gas sites", count = rest.size) { EchelonCard(padding = false) { rest.forEachIndexed { i, site -> if (i > 0) Hairline(); row(site) } } }
     }
 }

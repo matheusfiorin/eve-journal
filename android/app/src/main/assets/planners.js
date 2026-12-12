@@ -2891,9 +2891,11 @@ ${blocks.map((b) => b.join("\n")).join("\n\n")}`.trimEnd();
         const gasOf = new Map((m.gas || []).map((o) => [o.n, o])), c = sellLoad(top.before.load, bids, { compressed: true });
         const compM3 = top.before.load.reduce((t, [n, m3]) => {
           const o = gasOf.get(n);
-          return t + (o?.vol > 0 ? m3 / o.vol * (m.types?.[o.comp]?.v || o.vol / 10) : 0);
+          return t + (o?.vol > 0 && o.comp ? m3 / o.vol * (m.types?.[o.comp]?.v || o.vol / 10) : m3);
         }, 0);
-        const compressed = c.thera.priced || c.jita.priced ? { thera: c.thera, jita: c.jita, m3: compM3, best: Math.max(c.thera.isk, c.jita.isk) - Math.max(r.thera.isk, r.jita.isk) } : null;
+        const whole = (x) => x.priced && !x.short && !x.missing.length, bestOf = (s) => Math.max(-Infinity, ...[s.thera, s.jita].filter(whole).map((x) => x.isk));
+        const best2 = bestOf(c) - bestOf(r);
+        const compressed = c.thera.priced || c.jita.priced ? { thera: c.thera, jita: c.jita, m3: compM3, best: Number.isFinite(best2) ? best2 : 0 } : null;
         return {
           read: m.thera.generatedAt ?? null,
           site: top.n,

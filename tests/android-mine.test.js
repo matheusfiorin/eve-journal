@@ -82,4 +82,7 @@ test('wormhole gas: sites are valued raw; compressed gas is the sell panel\'s op
   assert.equal(c.jita.isk, 180 * 60000 * 0.925);assert.equal(c.thera.priced, false, 'Thera has no compressed buyer');
   assert.equal(c.m3, 90, '180 units at 0.5 m³');assert.equal(c.best, 180 * 10000 * 0.925, 'compressed in Jita over raw in Jita');
   assert.deepEqual(w.sell.gases[0].jitaComp, {perUnit:60000 * 0.925, units:1e6});
+  const thin = [{data:{...forge[0].data, types:{...forge[0].data.types, 62001:{d:1, s:[], b:[[60003760, 60000, 100]]}}}}];
+  const t2 = api({graph:() => g, meta:() => meta, book:() => book([...m.regions, ...thin])})['mine.plan']({...args, me:{...args.me, location:31000005, fit:{kind:'gas', ship:'Prospect', perMinute:60, hold:5000}}, signatures:[]}).wormholeGas.sell.compressed;
+  assert.deepEqual([t2.jita.short, t2.best], [true, 0], 'a buyer that takes only part of the load is not compared with raw');
 });
