@@ -96,12 +96,12 @@ class DogmaCache(private val fetch: suspend (Long) -> JsonObject?, private val f
     companion object { const val MONTH = 30L * 24 * 3_600_000 }
 }
 
+private val SLOT_NAME = Regex("^(HiSlot|LoSlot)([0-7])$")
+
 /**
  * An inventory flag as a number. ESI's assets (and so the Worker's stored fit) name the flag ("HiSlot0", "LoSlot3");
  * older rows and tests carry EVE's number (27, 14). Only the high and low slots matter here; any other name is null.
  */
-private val SLOT_NAME = Regex("^(HiSlot|LoSlot)([0-7])$")
-
 internal fun slotFlag(p: JsonPrimitive?): Int? {
     p ?: return null
     p.intOrNull?.let { return it }
