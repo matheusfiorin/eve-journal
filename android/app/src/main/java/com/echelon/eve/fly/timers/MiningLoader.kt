@@ -100,14 +100,16 @@ class DogmaCache(private val fetch: suspend (Long) -> JsonObject?, private val f
  * An inventory flag as a number. ESI's assets (and so the Worker's stored fit) name the flag ("HiSlot0", "LoSlot3");
  * older rows and tests carry EVE's number (27, 14). Only the high and low slots matter here; any other name is null.
  */
+private val SLOT_NAME = Regex("^(HiSlot|LoSlot)([0-7])$")
+
 internal fun slotFlag(p: JsonPrimitive?): Int? {
     p ?: return null
     p.intOrNull?.let { return it }
-    val m = Regex("^(HiSlot|LoSlot)([0-7])$").find(p.contentOrNull ?: return null) ?: return null
+    val m = SLOT_NAME.find(p.contentOrNull ?: return null) ?: return null
     return (if (m.groupValues[1] == "HiSlot") 27 else 11) + m.groupValues[2].toInt()
 }
 
-/** The fit rows' type ids by slot class: [type, flag, quantity] with EVE's inventory flags. */
+/** The fit rows' type ids by slot class: [type, flag, quantity], the flag read by [slotFlag]. */
 data class FitModules(val high: Map<Long, Int>, val low: Map<Long, Int>)
 
 fun fitModules(items: JsonArray): FitModules {
