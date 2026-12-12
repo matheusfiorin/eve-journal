@@ -837,6 +837,22 @@ function validateIngest(body){
   if(data.types!==undefined&&(!plain(data.types)||Object.keys(data.types).length>INGEST_TYPES))throw new ServiceError('Region types have the wrong shape.');
  }
 }
+// The pipeline's market catalog (scripts/market-pipeline.mjs marketCatalog): {groups:{id:[name,parent]}, types:[[id,name,group]]}.
+export const CATALOG_TYPES=40000,CATALOG_GROUPS=5000;
+function validateCatalog(data){
+ const id=v=>Number.isSafeInteger(v)&&v>=0,text=v=>typeof v==='string'&&v.length>0&&v.length<=200;
+ if(!plain(data)||!plain(data.groups)||!Array.isArray(data.types))throw new ServiceError('The market catalog has the wrong shape.');
+ if(data.types.length>CATALOG_TYPES||Object.keys(data.groups).length>CATALOG_GROUPS)throw new ServiceError('The market catalog is too large.');
+ for(const [key,g] of Object.entries(data.groups))if(!id(Number(key))||!Array.isArray(g)||g.length!==2||!text(g[0])||!id(g[1]))throw new ServiceError('A market catalog group has the wrong shape.');
+ for(const t of data.types)if(!Array.isArray(t)||t.length!==3||!id(t[0])||!text(t[1])||!id(t[2]))throw new ServiceError('A market catalog item has the wrong shape.');
+}
+// Stored only when its content changed, so the version (and the app's cached copy) stays put between pipeline runs.
+async function saveCatalog(env,data){
+ validateCatalog(data);
+ const text=JSON.stringify(data),version=(await hash(text)).slice(0,16);
+ const r=await env.DB.prepare("INSERT INTO market_docs (name, version, data, updated_at) VALUES ('catalog', ?, ?, ?) ON CONFLICT(name) DO UPDATE SET version = excluded.version, data = excluded.data, updated_at = excluded.updated_at WHERE market_docs.version <> excluded.version").bind(version,text,Date.now()).run();
+ return r.meta.changes>0;
+}
 // How old each part of the stored data is, for the freshness check: ages in seconds, never names, ids or locations.
 // Market data older than 3 h, the activity sample older than 2 h, or a connected pilot not synced for an hour is a 503.
 export const FRESH={market:3*3600000,activity:2*3600000,pilot:3600000};
@@ -945,6 +961,7 @@ async function route(request,env,ctx,fetchImpl){
   const bytes=await readBytes(request,1900000,'Market snapshot is too large.'); // D1 rows top out at 2 MB
   await requirePipeline(request,env,url,bytes);
   let body;try{body=JSON.parse(new TextDecoder().decode(bytes));}catch{throw new ServiceError('Market snapshot is not JSON.');}
+  if(body?.doc==='catalog')return response({stored:'catalog',changed:await saveCatalog(env,body.data)});
   validateIngest(body);
   const data=body.data,now=Date.now();
   if(body.region===0){
@@ -974,6 +991,16 @@ async function route(request,env,ctx,fetchImpl){
   if(etagMatch(request,tag))return notModified(headers);
   const map=await env.DB.prepare('SELECT data FROM market_snapshots WHERE region_id = 1').first();
   return jsonText(`{"version":${JSON.stringify(doc.version)},"universe":${map?.data||'null'},"meta":${doc.data}}`,200,headers);
+ }
+ // Every published market item and the market group tree, for the app's Market search. Changes only with CCP's static
+ // data: the app keeps its copy and revalidates with If-None-Match; ?v=<version> is cached for a year.
+ if(url.pathname==='/api/market/catalog'&&request.method==='GET'){
+  await limit(env,request,'RATE_MARKET');
+  const doc=await env.DB.prepare("SELECT version, data FROM market_docs WHERE name = 'catalog'").first();
+  if(!doc)throw new ServiceError('The market catalog is not stored yet.',404);
+  const tag=`"c-${doc.version}"`,headers={ETag:tag,'Cache-Control':url.searchParams.get('v')===doc.version?'public, max-age=31536000, immutable':'public, max-age=300'};
+  if(etagMatch(request,tag))return notModified(headers);
+  return jsonText(`{"version":${JSON.stringify(doc.version)},${doc.data.trim().slice(1)}`,200,headers);
  }
  if(url.pathname==='/api/market'&&request.method==='GET'){
   await limit(env,request,'RATE_MARKET');
@@ -1130,7 +1157,7 @@ async function route(request,env,ctx,fetchImpl){
  throw new ServiceError('Not found.',404);
 }
 // Route names for logs: only the fixed paths, so a request for any other path (which may carry anything) logs as 'other'.
-const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/mail','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
+const LOGGED=new Set(['/health','/health/freshness','/auth/start','/auth/callback','/api/public/pilots','/api/market/regions','/api/market/survey','/api/market/ingest','/api/mobile/redeem','/api/market/universe','/api/market/catalog','/api/market','/api/wing','/api/waypoints','/api/wing/ticket','/api/wing/socket','/api/wing/timers','/api/push/register','/api/push/unregister','/api/live','/api/corp','/api/assets','/api/sell-station','/api/contract-items','/api/mail','/api/journal','/api/session/revoke','/api/session','/api/sync','/api/disconnect','/api/forget']);
 export async function handleRequest(request,env,ctx={},fetchImpl=fetch){
  const started=Date.now();
  const result=await handle(request,env,ctx,fetchImpl);

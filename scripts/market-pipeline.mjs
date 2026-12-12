@@ -157,19 +157,45 @@ export function universe({mapSolarSystems, mapStargates, npcStations, stationOpe
   const constellations = Object.fromEntries(mapConstellations.filter(c => constellationsUsed.has(c._key)).map(c => [c._key, [sdeName(c.name), c.regionID]]));
   return {systems, stations, regions, constellations};
 }
-async function sde(files) {
+async function sde(files, optional = []) {
   const response = await fetch(SDE, {headers:HEADERS, signal:AbortSignal.timeout(300000)});
   if (!response.ok) throw new Error(`SDE download: HTTP ${response.status}`);
   const zip = join(await mkdtemp(join(tmpdir(), 'sde-')), 'sde.zip');
   await writeFile(zip, Buffer.from(await response.arrayBuffer()));
   const entries = execFileSync('unzip', ['-Z1', zip]).toString().split('\n').map(n => n.trim());
-  return Object.fromEntries(files.map(file => {
+  return Object.fromEntries([...files, ...optional].map(file => {
     const entry = entries.find(n => n === `${file}.jsonl` || n.endsWith(`/${file}.jsonl`));
+    if (!entry && optional.includes(file)) return [file, null];
     if (!entry) throw new Error(`${file}.jsonl is missing from the SDE`);
     return [file, execFileSync('unzip', ['-p', zip, entry], {maxBuffer:1024 * 1024 * 1024}).toString().split('\n').filter(Boolean).map(line => JSON.parse(line))];
   }));
 }
 const byKey = rows => new Map(rows.map(row => [row._key, row]));
+// Every published item on the market, for the app's Market search: [id, name, market group] rows sorted by name, and the
+// market group tree as id -> [name, parent id or 0]. Only groups on the way to a listed item are kept. Static data only,
+// so it costs no ESI calls; the Worker keeps it as its own versioned document (market_docs 'catalog').
+export function marketCatalog(types, marketGroups) {
+  const groups = new Map((marketGroups || []).map(g => [g._key, g]));
+  const rows = [];
+  for (const t of types) {
+    const group = t.marketGroupID ?? t.marketGroupId, name = sdeName(t.name);
+    if (!t.published || !group || !groups.has(group) || !name) continue;
+    rows.push([t._key, name, group]);
+  }
+  rows.sort((a, b) => a[1].localeCompare(b[1], 'en') || a[0] - b[0]);
+  const kept = {};
+  const keep = id => {
+    for (let at = id, hops = 0; at && !kept[at] && hops < 20; hops++) {
+      const g = groups.get(at);
+      if (!g) break;
+      const parent = g.parentGroupID ?? g.parentGroupId ?? 0;
+      kept[at] = [sdeName(g.name) || `Group ${at}`, groups.has(parent) ? parent : 0];
+      at = parent;
+    }
+  };
+  for (const [, , group] of rows) keep(group);
+  return {groups:kept, types:rows};
+}
 // Belt ores found in high- and low-sec, with their compressed form, grades and reprocessing output per portion.
 export const BELT_ORES = ['Veldspar', 'Scordite', 'Pyroxeres', 'Plagioclase', 'Omber', 'Kernite', 'Jaspet', 'Hemorphite', 'Hedbergite'];
 const GRADES = {'II-Grade':0.05, 'III-Grade':0.10, 'IV-Grade':0.15};
@@ -216,9 +242,9 @@ async function main() {
 
   const meta = {generatedAt:new Date().toISOString(), types:{}, recipes:{}, regions:{}}, report = [];
   meta.starters = [];
-  let map = null;
+  let map = null, catalog = null;
   try {
-    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations']);
+    const data = await sde(['blueprints', 'types', 'groups', 'categories', 'mapSolarSystems', 'mapStargates', 'npcStations', 'stationOperations', 'stationServices', 'mapAsteroidBelts', 'typeMaterials', 'mapRegions', 'mapConstellations'], ['marketGroups']);
     try {
       map = universe(data);
       const linked = Object.values(map.systems).filter(s => s[3].length).length;
@@ -227,6 +253,8 @@ async function main() {
     meta.recipes = recipes(data.blueprints, wanted);
     const prices = new Map((await esi('/markets/prices/')).body.map(p => [p.type_id, {average:p.average_price || p.adjusted_price || 0, adjusted:p.adjusted_price}]));
     const types = byKey(data.types);
+    if (data.marketGroups) catalog = marketCatalog(data.types, data.marketGroups);
+    else console.log('::warning title=Market catalog::marketGroups.jsonl is missing from the SDE.');
     meta.starters = starters(data.blueprints, types, byKey(data.groups), byKey(data.categories), prices);
     meta.ores = ores(types, data.typeMaterials);
     meta.ice = harvestables(ICE, types, data.typeMaterials);
@@ -330,6 +358,13 @@ async function main() {
   }
   const stored = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({region:0, data:meta})});
   if (!stored.ok) throw new Error(`Metadata upload failed: HTTP ${stored.status} ${await stored.text()}`);
+  // The catalog changes only with the static data; the Worker writes it only when its content changed. A failure here
+  // leaves the last catalog in place and the rest of the run stands.
+  if (catalog) {
+    const sent = await api('/api/market/ingest', {method:'POST', body:JSON.stringify({doc:'catalog', data:catalog})});
+    if (sent.ok) report.push(`catalog ${catalog.types.length} items/${Object.keys(catalog.groups).length} groups`);
+    else console.log(`::warning title=Market catalog::Upload failed: HTTP ${sent.status} ${await sent.text()}`);
+  }
   // Annotations show up in the run summary, so a failed scan is visible without opening the log.
   console.log(`::notice title=Market snapshot::${wanted.size} watchlist items, ${Object.keys(meta.recipes).length} recipes, ${meta.starters.length} starter blueprints, ${(meta.ores || []).length} ores, ${(meta.ice || []).length} ice, ${(meta.gas || []).length} gas, ${meta.combat?.sb.length ?? 0} smartbombs/${meta.combat?.dictor.length ?? 0} interdictors, ${scan.length} items scanned, ${pilotSystems.length} pilot locations${stats.limited ? `, ${stats.limited} rate-limit waits` : ''}. ${report.join('; ')}`);
 }
