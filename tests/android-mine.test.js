@@ -62,7 +62,7 @@ test('wormhole gas: sell in Thera or haul to Jita through the nearest Thera exit
   const s = run({thera}, sigs).wormholeGas.sell;
   assert.equal(s.site, 'Instrumental Core Reservoir');assert.equal(s.m3, 900);assert.equal(s.read, '2026-12-12T12:00:00.000Z');
   assert.equal(s.thera.isk, 180 * 45000 * 0.925);assert.equal(s.jita.isk, 180 * 50000 * 0.925);assert.equal(s.gain, 180 * 5000 * 0.925);
-  assert.deepEqual(s.route, {exit:{id:30003504, name:'Niarja', sec:s.route.exit.sec, region:s.route.exit.region}, jumps:2, lowsec:false, size:'large', hours:14});
+  assert.deepEqual(s.route, {exit:{id:30003504, name:'Niarja', sec:s.route.exit.sec, region:s.route.exit.region}, jumps:2, safeJumps:2, lowsec:false, size:'large', hours:14});
   assert.equal(s.pick, 'jita', 'Jita pays more and an exit is open');
   assert.deepEqual(s.gases.map(x => [x.name, x.thera?.perM3 ?? null, x.jita.perM3]), [['Fullerite-C320', 45000 * 0.925 / 5, 50000 * 0.925 / 5]], 'only the gas the load carries');
   assert.equal(run({thera}, []).wormholeGas.sell.pick, 'thera', 'no Thera exit open: sell in Thera');

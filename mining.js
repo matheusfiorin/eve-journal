@@ -117,44 +117,49 @@ export function wormholeGas({values, rate, hold, volumes = new Map(), sleepers =
 }
 
 // Where to sell wormhole gas: Thera's market against Jita's. thera is a market.js book of Thera alone (meta.thera), book the
-// scanned hubs'; Jita counts every station in the Jita system. Per gas, the richest buy order after sales tax and how many
-// units it takes (the pipeline keeps orders within 2% of the best price together).
-export const THERA = 31000005, JITA = 30000142;
+// scanned hubs'; Jita counts every station in the Jita system. Per gas, each market's buy orders after sales tax, richest
+// first (the pipeline keeps orders within 2% of a station's best price together, a few stations per region).
+export const JITA = 30000142;
 export function gasBids(gases, {thera, book, salesTax = 0.075}) {
-  const bid = order => order ? {perUnit:order.price * (1 - salesTax), units:order.volume, at:order.loc} : null;
-  return gases.map(o => ({n:o.n, vol:o.vol, thera:bid(thera?.items.get(o.ore)?.buys[0]),
-    jita:bid(book?.items.get(o.ore)?.buys.find(b => book.stations.get(b.loc)?.system === JITA))}));
+  const side = orders => {
+    const list = (orders || []).map(o => ({perUnit:o.price * (1 - salesTax), units:o.volume, at:o.loc}));
+    return list.length ? {perUnit:list[0].perUnit, units:list.reduce((t, o) => t + o.units, 0), at:list[0].at, orders:list} : null;
+  };
+  return gases.map(o => ({n:o.n, vol:o.vol, thera:side(thera?.items.get(o.ore)?.buys),
+    jita:side(book?.items.get(o.ore)?.buys.filter(b => book.stations.get(b.loc)?.system === JITA))}));
 }
-// A load ([[gas, m³]…]) sold at each market. short: the best buy orders take fewer units than the load holds (the rest
-// sells lower or waits), so the total is the most that market pays at its top price.
+// A load ([[gas, m³]…]) sold into each market's buy orders, richest first. short: the orders take fewer units than the
+// load holds (the rest sells lower or waits); missing: gases in the load that market has no buyer for.
 export function sellLoad(load, bids) {
   const byName = new Map(bids.map(b => [b.n, b])), side = key => {
-    let isk = 0, short = false, priced = false;
+    let isk = 0, short = false;
+    const missing = [];
     for (const [n, m3] of load) {
-      const b = byName.get(n), o = b?.[key], units = b?.vol > 0 ? m3 / b.vol : 0;
-      if (!o) continue;
-      priced = true; isk += Math.min(units, o.units) * o.perUnit; if (units > o.units) short = true;
+      const b = byName.get(n), o = b?.[key];
+      if (!o || !(b.vol > 0)) { missing.push(n); continue; }
+      let left = m3 / b.vol;
+      for (const order of o.orders) { const part = Math.min(left, order.units); isk += part * order.perUnit; left -= part; if (left <= 0) break; }
+      if (left > 1e-9) short = true;
     }
-    return {isk, short, priced};
+    return {isk, short, priced:missing.length < load.length, missing};
   };
   return {thera:side('thera'), jita:side('jita')};
 }
-// The Thera connection that opens nearest to Jita (EVE-Scout signatures): the haul from Thera to Jita.
+// The Thera connection that opens nearest to Jita (EVE-Scout signatures): the haul from Thera to Jita. jumps is the
+// shortest route and lowsec whether it crosses low-sec; safeJumps the high-sec-only route, null when there is none.
 export function theraToJita(g, signatures) {
-  const exits = (signatures || []).filter(s => s.out_system_name === 'Thera');
-  return shortcutsTo(g, JITA, exits)[0] || null;
-}
-function shortcutsTo(g, to, signatures) {
-  if (!g.systems.has(to)) return [];
-  const route = paths(g, to, {safe:false}), out = [];
+  if (!Array.isArray(signatures) || !g.systems.has(JITA)) return null;
+  const route = paths(g, JITA, {safe:false}), safe = paths(g, JITA, {safe:true}), out = [];
   for (const s of signatures) {
-    if (s.signature_type !== 'wormhole' || !g.systems.has(s.in_system_id)) continue;
+    if (s?.signature_type !== 'wormhole' || s.out_system_name !== 'Thera' || !g.systems.has(s.in_system_id)) continue;
     const list = route.path(s.in_system_id);
     if (!list) continue;
-    out.push({system:g.systems.get(s.in_system_id), jumps:list.length - 1, size:s.max_ship_size ?? null, hours:s.remaining_hours ?? null,
+    const hs0 = secClass(g.systems.get(s.in_system_id).sec) === 'hi' ? safe.path(s.in_system_id) : null;
+    const hs = hs0 && hs0.every(id => secClass(g.systems.get(id).sec) === 'hi') ? hs0 : null;
+    out.push({system:g.systems.get(s.in_system_id), jumps:list.length - 1, safeJumps:hs ? hs.length - 1 : null, size:s.max_ship_size ?? null, hours:s.remaining_hours ?? null,
       lowsec:list.some(id => secClass(g.systems.get(id).sec) !== 'hi')});
   }
-  return out.sort((a, b) => a.jumps - b.jumps);
+  return out.sort((a, b) => a.jumps - b.jumps)[0] || null;
 }
 
 // Harvest cycle time on each hull, as a share of the module's: Procurer -2%/level, Retriever -2%/level and -12.5% role,

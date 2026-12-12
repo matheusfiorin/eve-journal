@@ -365,8 +365,9 @@ async function main() {
   // Thera, a fixed public place like the hubs (not a pilot's whereabouts): mining goods only. A failure leaves meta.thera
   // out and the Mine falls back to the hubs alone.
   try {
-    meta.thera = await readRegion(THERA_REGION, miningTypes(meta), 'Thera', 'Thera', true);
-    report.push(`Thera ${Object.keys(meta.thera.types).length} mining items`);
+    const thera = await readRegion(THERA_REGION, miningTypes(meta), 'Thera', 'Thera', true), n = Object.keys(thera.types).length;
+    // An empty read (ESI down, or no ore list this run) is no market: leave it out rather than show Thera with no buyers.
+    if (n) { meta.thera = thera; report.push(`Thera ${n} mining items`); } else console.log('::warning title=Thera market::No mining item had an order in Thera this run.');
   } catch (error) { console.log(`::warning title=Thera market::${error.message}`); }
   if (map) {
     const names = new Map();

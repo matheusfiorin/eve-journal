@@ -73,9 +73,9 @@ suspend fun AppContainer.minePlan(pilot: Pilot, s: MineSettings): MineResult? {
         // EVE-Scout's Thera connections, only when the wormhole gas card shows (J-space or a gas fit): the haul from Thera
         // to Jita. Without an answer the card says the haul is not known rather than picking a market.
         val here = locationOf(state, wing.of(pilot))?.solarSystemId
-        if ((here != null && here in 31_000_000L..31_999_999L) || fit?.kind == com.echelon.eve.fly.timers.Harvest.Gas) {
+        if ((here != null && here in 31_000_000L..31_999_999L) || (fit?.kind == com.echelon.eve.fly.timers.Harvest.Gas && fit.perMinute > 0 && fit.holdM3 > 0)) {
             runCatching { EchelonJson.parseToJsonElement(EveScout.signatures(this@minePlan)) }
-                .onSuccess { put("signatures", it) }
+                .onSuccess { if (it is kotlinx.serialization.json.JsonArray) put("signatures", it) }
                 .onFailure { if (it is kotlin.coroutines.cancellation.CancellationException) throw it }
         }
         val mate = pilot.wingmate

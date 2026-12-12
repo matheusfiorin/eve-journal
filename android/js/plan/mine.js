@@ -36,7 +36,7 @@ export const api = ({graph, meta, book}) => ({
    *   wormholeGas is {show, inWormhole, ship:{name, summary, rate, hold, fromFit}|null, needs, sleepersMinutes, sites:[wormholeGas() rows]};
    *   show when the pilot is in J-space or their fitted ship harvests gas. me.fit (optional) is the app's MiningCalc profile.
    *   wormholeGas.sell (null until the pipeline has read Thera) compares selling the best site's load in Thera with Jita:
-   *   {read, site, m3, thera:{isk, short, priced}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, lowsec, size, hours}|null,
+   *   {read, site, m3, thera:{isk, short, priced, missing}, jita:{…}, gain, pick:'thera'|'jita'|null, route:{exit, jumps, safeJumps, lowsec, size, hours}|null,
    *   routeKnown, gases:[{name, thera:{perUnit, perM3, units}|null, jita:{…}|null}]}. signatures: EVE-Scout's, for the route.
    */
   'mine.plan': ({from, maxJumps = 5, lowsec = false, ship: choice = null, me: meIn, mate: mateIn = null, signatures = null}) => {
@@ -94,13 +94,13 @@ export const api = ({graph, meta, book}) => ({
       if (!top || !m.thera?.types) return null;
       const bids = gasBids((m.gas || []).filter(o => o.vol > 0), {thera:bookOf([{data:m.thera}]), book:b, salesTax:me.salesTax});
       const used = new Set(top.before.load.map(([n]) => n)), r = sellLoad(top.before.load, bids);
-      const route = signatures ? theraToJita(g, signatures) : null, gain = r.jita.isk - r.thera.isk;
+      const known = Array.isArray(signatures), route = known ? theraToJita(g, signatures) : null, gain = r.jita.isk - r.thera.isk;
       let pick = null;
       if (!r.jita.priced) pick = r.thera.priced ? 'thera' : null;
-      else if (signatures) pick = route && (gain > 0 || !r.thera.priced) ? 'jita' : r.thera.priced ? 'thera' : null;
+      else if (known) pick = route && (gain > 0 || !r.thera.priced) ? 'jita' : r.thera.priced ? 'thera' : null;
       const price = o => o && {perUnit:o.perUnit, units:o.units};
-      return {read:m.thera.generatedAt ?? null, site:top.n, m3:top.before.m3, thera:r.thera, jita:r.jita, gain, pick, routeKnown:Boolean(signatures),
-        route:route && {exit:out(route.system), jumps:route.jumps, lowsec:route.lowsec, size:route.size, hours:route.hours},
+      return {read:m.thera.generatedAt ?? null, site:top.n, m3:top.before.m3, thera:r.thera, jita:r.jita, gain, pick, routeKnown:known,
+        route:route && {exit:out(route.system), jumps:route.jumps, safeJumps:route.safeJumps, lowsec:route.lowsec, size:route.size, hours:route.hours},
         gases:bids.filter(x => used.has(x.n)).map(x => ({name:x.n, thera:price(x.thera) && {...price(x.thera), perM3:x.thera.perUnit / x.vol}, jita:price(x.jita) && {...price(x.jita), perM3:x.jita.perUnit / x.vol}}))};
     };
     const oreNames = new Set(m.ores.map(o => o.n));

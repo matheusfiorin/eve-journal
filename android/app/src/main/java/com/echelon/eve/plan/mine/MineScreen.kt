@@ -80,8 +80,8 @@ data class WhSite(
 )
 @Serializable data class WhPrice(val perUnit: Double, val units: Double = 0.0, val perM3: Double = 0.0)
 @Serializable data class WhGasPrice(val name: String, val thera: WhPrice? = null, val jita: WhPrice? = null)
-@Serializable data class WhMarket(val isk: Double = 0.0, val short: Boolean = false, val priced: Boolean = false)
-@Serializable data class WhExit(val exit: Sys, val jumps: Int, val lowsec: Boolean = false, val size: String? = null, val hours: Double? = null)
+@Serializable data class WhMarket(val isk: Double = 0.0, val short: Boolean = false, val priced: Boolean = false, val missing: List<String> = emptyList())
+@Serializable data class WhExit(val exit: Sys, val jumps: Int, val safeJumps: Int? = null, val lowsec: Boolean = false, val size: String? = null, val hours: Double? = null)
 /** The best site's load before the Sleepers sold in Thera or hauled to Jita through the Thera exit nearest Jita (EVE-Scout). */
 @Serializable
 data class WhSell(
@@ -336,7 +336,7 @@ private fun SellGas(s: WhSell) {
     EchelonCard {
         Text("Sell in Thera or Jita", style = Echelon.type.overline, color = c.textMuted)
         Text(when (s.pick) {
-            "jita" -> "Haul to Jita for ${short(s.gain)} ISK more"
+            "jita" -> if (s.thera.priced) "Haul to Jita for ${short(s.gain)} ISK more" else "Haul to Jita"
             "thera" -> if (s.jita.priced && s.gain > 0) "Sell in Thera: no exit to Jita is open" else "Sell in Thera"
             else -> "Thera or Jita"
         }, style = Echelon.type.screenTitle, color = c.text)
@@ -344,8 +344,11 @@ private fun SellGas(s: WhSell) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(name, style = MaterialTheme.typography.bodyMedium, color = c.text)
-                    if (m.short) Text("Its buy orders take only part of the load at this price", style = MaterialTheme.typography.bodySmall, color = c.warn)
-                    else if (!m.priced) Text("No buy orders", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+                    if (!m.priced) Text("No buy orders", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
+                    else {
+                        if (m.missing.isNotEmpty()) Text("No buyer for ${m.missing.joinToString(", ") { gasShort(it) }}", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                        if (m.short) Text("Its buy orders take only part of the load", style = MaterialTheme.typography.bodySmall, color = c.warn)
+                    }
                 }
                 Text(if (m.priced) short(m.isk) else "—", style = Echelon.type.num, color = if (m.priced) c.ok else c.textFaint)
             }
@@ -354,12 +357,12 @@ private fun SellGas(s: WhSell) {
         market("Jita", s.jita)
         val route = s.route
         Text(when {
-            route != null -> "Nearest Thera exit to Jita: ${route.exit.name} (${String.format(java.util.Locale.US, "%.1f", secShown(route.exit.sec))}), ${plural(route.jumps, "jump")}${if (route.lowsec) " through low-sec" else ""}" +
+            route != null -> "Nearest Thera exit to Jita: ${route.exit.name} (${String.format(java.util.Locale.US, "%.1f", secShown(route.exit.sec))}), ${plural(route.jumps, "jump")}${if (route.lowsec) " through low-sec" + (route.safeJumps?.let { " (${plural(it, "jump")} in high-sec)" } ?: "") else ""}" +
                 listOfNotNull(route.size?.let { "$it ships" }, route.hours?.let { "${Math.round(it)} h left" }).joinToString("") { " · $it" }
             s.routeKnown -> "EVE-Scout shows no Thera exit to known space right now."
             else -> "EVE-Scout did not answer, so the haul to Jita is not known."
         }, style = MaterialTheme.typography.bodySmall, color = if (route?.lowsec == true) c.warn else c.textMuted)
-        Text("For the ${"%,d".format(Math.round(s.m3))} m³ you pull at ${s.site.removeSuffix(" Reservoir")} before the Sleepers, after sales tax, at each market's best buy price.",
+        Text("For the ${"%,d".format(Math.round(s.m3))} m³ you pull at ${s.site.removeSuffix(" Reservoir")} before the Sleepers, sold into each market's buy orders after sales tax.",
             style = MaterialTheme.typography.bodySmall, color = c.textFaint)
     }
 }
