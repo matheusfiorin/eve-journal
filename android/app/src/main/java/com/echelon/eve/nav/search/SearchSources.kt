@@ -2,7 +2,6 @@ package com.echelon.eve.nav.search
 
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.core.model.SolarSystem
-import com.echelon.eve.plan.market.MarketCatalog
 import com.echelon.eve.ui.format.secLabel
 
 // What the global search can find, in the website's source order (ui/shell.js sources()): screens, then actions, then
@@ -11,6 +10,9 @@ import com.echelon.eve.ui.format.secLabel
 
 /** One registered screen as the search sees it: plain data, so the index can be tested without the registry. */
 data class ScreenEntry(val destination: String, val tab: String, val key: String, val title: String)
+
+/** One market item as the search sees it: its type id, name and market groups from the top down (plan/market makes these). */
+data class MarketEntry(val typeId: Long, val name: String, val groups: List<String>)
 
 object SearchSources {
     /** Between a system's region and its security in the hint. */
@@ -54,17 +56,12 @@ object SearchSources {
         }
 
     /**
-     * Every item in the market catalog, hint "Market · <group above> › <group>", in the catalog's order. They come after
-     * the systems, so a system and an item with the same score list the system first, and an empty query lists neither.
+     * Every market item, hint "Market · <group above> › <group>", in the order given. They come after the systems, so a
+     * system and an item with the same score list the system first, and an empty query lists neither.
      */
-    fun items(catalog: MarketCatalog): List<SearchItem> {
-        val hints = HashMap<Int, String>()
-        return catalog.items.map { item ->
-            val hint = hints.getOrPut(item.group) {
-                catalog.path(item.group).takeLast(2).joinToString(" › ") { it.name }.let { if (it.isEmpty()) "Market" else "Market$DOT$it" }
-            }
-            SearchItem(SearchKind.Item, SearchTarget.Item(item.id), item.name, hint)
-        }
+    fun items(entries: List<MarketEntry>): List<SearchItem> = entries.map { e ->
+        val where = e.groups.takeLast(2).joinToString(" › ")
+        SearchItem(SearchKind.Item, SearchTarget.Item(e.typeId), e.name, if (where.isEmpty()) "Market" else "Market$DOT$where")
     }
 }
 

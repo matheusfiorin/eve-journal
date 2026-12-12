@@ -40,7 +40,7 @@ data class SearchState(
  * [items] is the index (screens, actions and, once the market is in, systems); every change to it, to the recents,
  * to the query or to [systems] ranks again, so systems arriving while a query is typed show up under it.
  *
- * Ranking ~8,000 systems takes a few milliseconds, so it runs on [compute] and has no debounce; inputs that arrive
+ * Ranking ~28,000 entries (8,000 systems, 20,000 market items) takes milliseconds, so it runs on [compute] and has no debounce; inputs that arrive
  * while a ranking runs are merged, so only the newest is ranked next.
  *
  * [state] runs for as long as [scope] lives, so give the session the scope of the search screen's own ViewModel, not
