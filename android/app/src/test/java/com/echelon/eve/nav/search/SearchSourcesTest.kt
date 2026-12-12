@@ -167,4 +167,20 @@ class SearchSourcesTest {
         assertEquals(-0.3818, items[2].sec!!, 1e-9)
         assertEquals(listOf("system:30004759"), SearchIndex(emptyList(), emptyList(), items).rank("1dq").all.map { it.id })
     }
+
+    // ---- market items ----
+
+    @Test fun marketItemsSayWhereTheySitOnTheMarketAndComeLast() {
+        val items = SearchSources.items(com.echelon.eve.plan.market.MarketFixtures.catalog)
+        assertEquals(5, items.size)
+        val highwall = items.first { it.id == "item:27102" }
+        assertEquals("Inherent Implants 'Highwall' Mining MX-1003", highwall.label)
+        assertEquals("Market · Hardwiring › Industry Implants", highwall.hint)
+        assertEquals("Market · Minerals", items.first { it.id == "item:34" }.hint)
+        assertTrue(items.all { it.kind == SearchKind.Item })
+
+        val system = SolarSystem(30000142, "Tritanium Gate", 0.9, 10000002, emptyList(), 0, null)
+        val index = SearchIndex(emptyList(), emptyList(), SearchSources.systems(listOf(system)) { "The Forge" }, items)
+        assertEquals(listOf("system:30000142", "item:34"), index.rank("tritanium").all.map { it.id })
+    }
 }

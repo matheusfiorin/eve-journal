@@ -8,7 +8,7 @@ import java.util.Locale
 // screens, actions and solar systems in one box. The index (what is searchable) and the screen come in later steps.
 
 /** What a result is. Equal scores keep the items' own order, so the index lists screens, then actions, then systems. */
-enum class SearchKind { Screen, Action, System }
+enum class SearchKind { Screen, Action, System, Item }
 
 /**
  * Where a result leads, as plain data: the screen decides how to open it, the recents store keeps [id], and tests
@@ -22,6 +22,8 @@ sealed interface SearchTarget {
     /** A one-step action ("refresh", "fly-as:2117…"); the shell or a feature runs it. */
     data class Action(val action: String) : SearchTarget { override val id get() = "action:$action" }
     data class System(val systemId: Long) : SearchTarget { override val id get() = "system:$systemId" }
+    /** A market item; opening it shows its prices (Plan › Market, with the type id as the screen's argument). */
+    data class Item(val typeId: Long) : SearchTarget { override val id get() = "item:$typeId" }
 }
 
 /**
@@ -87,7 +89,7 @@ object Search {
 
     /**
      * Ranks [items] for [query], as paletteRender does. An empty query lists the [recents] (ids, newest first; ids no
-     * longer in [items] are skipped) and then every screen and action, never systems. A query keeps the items that
+     * longer in [items] are skipped) and then every screen and action, never systems or market items. A query keeps the items that
      * score, best first; equal scores keep [items]' order. Both are cut at [limit].
      */
     fun rank(query: String, items: List<SearchItem>, recents: List<String> = emptyList(), limit: Int = LIMIT): SearchResults {
@@ -98,7 +100,7 @@ object Search {
             val byId = HashMap<String, SearchItem>().apply { items.forEach { putIfAbsent(it.id, it) } }
             val recent = recents.distinct().mapNotNull { byId[it] }.take(minOf(RECENTS, cap))
             val seen = recent.mapTo(HashSet()) { it.id }
-            val rest = items.filter { it.kind != SearchKind.System && it.id !in seen }.take(cap - recent.size)
+            val rest = items.filter { (it.kind == SearchKind.Screen || it.kind == SearchKind.Action) && it.id !in seen }.take(cap - recent.size)
             return SearchResults(query, recent, rest)
         }
         val scored = items.mapNotNull { item -> score(q, item.folded).takeIf { it > 0 }?.let { it to item } }
