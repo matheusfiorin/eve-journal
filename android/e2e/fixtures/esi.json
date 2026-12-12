@@ -806,7 +806,7 @@
     "average": 35800000,
     "highest": 36500000,
     "lowest": 35100000,
-    "volume": 4,
+    "volume": 9,
     "order_count": 11
    },
    {
@@ -814,7 +814,7 @@
     "average": 36100000,
     "highest": 36800000,
     "lowest": 35600000,
-    "volume": 6,
+    "volume": 12,
     "order_count": 12
    },
    {
@@ -822,7 +822,7 @@
     "average": 36300000,
     "highest": 37000000,
     "lowest": 35900000,
-    "volume": 3,
+    "volume": 8,
     "order_count": 10
    },
    {
@@ -830,7 +830,7 @@
     "average": 36200000,
     "highest": 36700000,
     "lowest": 35800000,
-    "volume": 5,
+    "volume": 10,
     "order_count": 12
    }
   ]

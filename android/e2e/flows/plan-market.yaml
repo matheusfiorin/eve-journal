@@ -11,7 +11,6 @@ tags: [plan]
 # server-log: POST /api/mobile/redeem 200 pilot=2124810474
 # server-log: GET /api/market/catalog 200
 # server-log: GET /_esi/markets/10000002/orders/ 200
-# server-log: GET /_esi/markets/10000002/history/ 200
 ---
 - runFlow: common/launch.yaml
 - runFlow:
@@ -36,19 +35,21 @@ tags: [plan]
     timeout: 15000
 - assertVisible: "Inherent Implants 'Highwall' Mining MX-1001"
 - tapOn: "Inherent Implants 'Highwall' Mining MX-1003"
+# The search field keeps focus above the page: put the keyboard away so the hub cards have the whole screen.
+- hideKeyboard
 # Jita 4-4: the cheapest sell order at the station (not the cheaper one elsewhere in The Forge) and the best buy order.
 - extendedWaitUntil:
     visible: "Sell from"
     timeout: 30000
-- assertVisible: "36,250,000.00 ISK"
+- assertVisible: "36,250,000\\.00 ISK"
 - assertVisible: "Buy up to"
-- assertVisible: "34,500,000.00 ISK"
+- assertVisible: "34,500,000\\.00 ISK"
 - assertVisible: "2 sell · 1 buy"
 - scrollUntilVisible:
-    element: "Last 30 days · all of The Forge"
+    element: "Average price"
     direction: DOWN
     timeout: 20000
-- assertVisible: "Average price"
+- assertVisible: "Last 30 days · all of The Forge"
 # Thera: nobody sells or buys it there.
 - scrollUntilVisible:
     element: "No orders"
@@ -56,10 +57,11 @@ tags: [plan]
     timeout: 20000
 - assertVisible: "Nobody is buying or selling this here right now\\."
 - takeScreenshot: plan-market-item
-# Onto the shopping list, then the list itself: its total at Jita 4-4 and the note that Thera doesn't sell it.
+# Onto the shopping list (its button sits above the hub cards), then the list itself: its total at Jita 4-4 and the
+# note that Thera doesn't sell it.
 - scrollUntilVisible:
     element: "Add to shopping list"
-    direction: DOWN
+    direction: UP
     timeout: 20000
 - tapOn: "Add to shopping list"
 - extendedWaitUntil:
@@ -72,7 +74,7 @@ tags: [plan]
 - extendedWaitUntil:
     visible: "Not sold here: Inherent Implants 'Highwall' Mining MX-1003"
     timeout: 30000
-- assertVisible: "36,250,000.00 ISK"
+- assertVisible: "36,250,000\\.00 ISK"
 - assertVisible: ".*Thera not sold.*"
 - takeScreenshot: plan-market-list
 # The item database opens an item's market prices: the Rifter has one buy order at Jita 4-4 and no history.
@@ -92,6 +94,6 @@ tags: [plan]
     visible: "Buy up to"
     timeout: 30000
 - assertVisible: "Rifter"
-- assertVisible: "300,000.00 ISK"
+- assertVisible: "300,000\\.00 ISK"
 - assertVisible: "No sell orders"
 - takeScreenshot: plan-market-from-items
