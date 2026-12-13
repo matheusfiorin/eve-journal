@@ -1,0 +1,14 @@
+{
+ "9200000003": {
+  "body": "<font size=\"12\" color=\"#bfffffff\">Form up in <b>Jita</b> at 20:00.<br><br>Doctrine: <a href=\"https://example.com/doctrine\">the fit list</a>.<br>Ping <a href=\"showinfo:1377//2124810474\">Fiofka</a> with questions.</font>",
+  "truncated": false
+ },
+ "9200000002": {
+  "body": "Thanks for the help.<br>Your share is in the hangar.",
+  "truncated": false
+ },
+ "9200000001": {
+  "body": "<p>Belt run on Saturday.</p><p><i>Bring a Venture.</i></p>",
+  "truncated": true
+ }
+}

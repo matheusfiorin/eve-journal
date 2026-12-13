@@ -1,0 +1,1856 @@
+{
+ "now": 1795000000000,
+ "calls": [
+  {
+   "label": "a valid entry keeps extras and gets the stored key order",
+   "name": "journal.validateEntry",
+   "args": {
+    "entry": {
+     "mood": "proud",
+     "body": "We made it.",
+     "title": " Jita run ",
+     "date": "2026-12-02",
+     "pilot": "Fiofka",
+     "id": "e-x",
+     "updatedAt": 1795000000000
+    }
+   },
+   "expected": {
+    "entry": {
+     "id": "e-x",
+     "title": " Jita run ",
+     "pilot": "Fiofka",
+     "date": "2026-12-02",
+     "body": "We made it.",
+     "updatedAt": 1795000000000,
+     "mood": "proud"
+    }
+   }
+  },
+  {
+   "label": "a title over 160 characters is refused",
+   "name": "journal.validateEntry",
+   "args": {
+    "entry": {
+     "id": "e-a",
+     "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "pilot": "Fiofka",
+     "date": "2026-12-01",
+     "body": "Notes for First trip into low-sec.",
+     "category": "Adventure",
+     "updatedAt": 1794999999000
+    }
+   },
+   "expected": {
+    "error": "Invalid record in backup."
+   }
+  },
+  {
+   "label": "an impossible date is refused",
+   "name": "journal.validateEntry",
+   "args": {
+    "entry": {
+     "id": "e-a",
+     "title": "First trip into low-sec",
+     "pilot": "Fiofka",
+     "date": "2026-02-30",
+     "body": "Notes for First trip into low-sec.",
+     "category": "Adventure",
+     "updatedAt": 1794999999000
+    }
+   },
+   "expected": {
+    "error": "Invalid journal entry."
+   }
+  },
+  {
+   "label": "an empty body is refused",
+   "name": "journal.validateEntry",
+   "args": {
+    "entry": {
+     "id": "e-a",
+     "title": "First trip into low-sec",
+     "pilot": "Fiofka",
+     "date": "2026-12-01",
+     "body": "   ",
+     "category": "Adventure",
+     "updatedAt": 1794999999000
+    }
+   },
+   "expected": {
+    "error": "Invalid journal entry."
+   }
+  },
+  {
+   "label": "duplicate ids are refused",
+   "name": "journal.validate",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-a",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ]
+   },
+   "expected": {
+    "error": "Duplicate record IDs in backup."
+   }
+  },
+  {
+   "label": "an edit is stamped after the prior stamp even with a slow clock",
+   "name": "journal.editedAt",
+   "args": {
+    "prior": {
+     "updatedAt": 1795000005000
+    },
+    "now": 1795000000000
+   },
+   "expected": 1795000005001
+  },
+  {
+   "label": "a new entry is stamped now",
+   "name": "journal.editedAt",
+   "args": {
+    "prior": null,
+    "now": 1795000000000
+   },
+   "expected": 1795000000000
+  },
+  {
+   "label": "search matches titles and notes, newest first",
+   "name": "journal.filter",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-c",
+      "title": "Lost a Heron in Tama",
+      "pilot": "Fiofka",
+      "date": "2026-12-08",
+      "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+      "category": "Lesson learned",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "query": "heron"
+   },
+   "expected": [
+    {
+     "id": "e-c",
+     "title": "Lost a Heron in Tama",
+     "pilot": "Fiofka",
+     "date": "2026-12-08",
+     "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+     "category": "Lesson learned",
+     "updatedAt": 1794999999000
+    }
+   ]
+  },
+  {
+   "label": "pilot and focus combine",
+   "name": "journal.filter",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-c",
+      "title": "Lost a Heron in Tama",
+      "pilot": "Fiofka",
+      "date": "2026-12-08",
+      "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+      "category": "Lesson learned",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "pilot": "Fiofka",
+    "category": "Adventure"
+   },
+   "expected": [
+    {
+     "id": "e-a",
+     "title": "First trip into low-sec",
+     "pilot": "Fiofka",
+     "date": "2026-12-01",
+     "body": "Notes for First trip into low-sec.",
+     "category": "Adventure",
+     "updatedAt": 1794999999000
+    }
+   ]
+  },
+  {
+   "label": "no filter lists everything newest first",
+   "name": "journal.filter",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-c",
+      "title": "Lost a Heron in Tama",
+      "pilot": "Fiofka",
+      "date": "2026-12-08",
+      "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+      "category": "Lesson learned",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ]
+   },
+   "expected": [
+    {
+     "id": "e-c",
+     "title": "Lost a Heron in Tama",
+     "pilot": "Fiofka",
+     "date": "2026-12-08",
+     "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+     "category": "Lesson learned",
+     "updatedAt": 1794999999000
+    },
+    {
+     "id": "e-b",
+     "title": "Wing fleet night",
+     "pilot": "Both pilots",
+     "date": "2026-12-05",
+     "body": "Notes for Wing fleet night.",
+     "category": "Fleet",
+     "updatedAt": 1794999999000
+    },
+    {
+     "id": "e-a",
+     "title": "First trip into low-sec",
+     "pilot": "Fiofka",
+     "date": "2026-12-01",
+     "body": "Notes for First trip into low-sec.",
+     "category": "Adventure",
+     "updatedAt": 1794999999000
+    },
+    {
+     "id": "e-d",
+     "title": "Decxus builds a Venture",
+     "pilot": "Decxus",
+     "date": "2026-11-20",
+     "body": "Notes for Decxus builds a Venture.",
+     "category": "Industry",
+     "updatedAt": 1794999999000
+    }
+   ]
+  },
+  {
+   "label": "first sync: Fiofka sends her entries and the Both pilots one",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {},
+     "known": {}
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": [
+    {
+     "kind": "entry",
+     "id": "e-a",
+     "base": 0,
+     "record": {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     }
+    },
+    {
+     "kind": "entry",
+     "id": "e-b",
+     "base": 0,
+     "record": {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    }
+   ]
+  },
+  {
+   "label": "first sync: Decxus sends only his",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {},
+     "known": {}
+    },
+    "pilotId": 2124815118,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": [
+    {
+     "kind": "entry",
+     "id": "e-d",
+     "base": 0,
+     "record": {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    }
+   ]
+  },
+  {
+   "label": "a pilot not on this phone: their entry goes with the pilot flying here",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {},
+     "known": {}
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474
+    },
+    "flying": 2124810474
+   },
+   "expected": [
+    {
+     "kind": "entry",
+     "id": "e-d",
+     "base": 0,
+     "record": {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    }
+   ]
+  },
+  {
+   "label": "pending counts every pilot on this phone",
+   "name": "journal.pending",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-d",
+      "title": "Decxus builds a Venture",
+      "pilot": "Decxus",
+      "date": "2026-11-20",
+      "body": "Notes for Decxus builds a Venture.",
+      "category": "Industry",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {},
+     "known": {}
+    },
+    "pilotIds": [
+     2124810474,
+     2124815118
+    ],
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": 3
+  },
+  {
+   "label": "applied changes become the agreed versions",
+   "name": "journal.applied",
+   "args": {
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {}
+    },
+    "applied": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 5
+     },
+     {
+      "kind": "entry",
+      "id": "e-b",
+      "rev": 6
+     }
+    ],
+    "sent": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "base": 0,
+      "record": {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Notes for First trip into low-sec.",
+       "category": "Adventure",
+       "updatedAt": 1794999999000
+      }
+     },
+     {
+      "kind": "entry",
+      "id": "e-b",
+      "base": 0,
+      "record": {
+       "id": "e-b",
+       "title": "Wing fleet night",
+       "pilot": "Both pilots",
+       "date": "2026-12-05",
+       "body": "Notes for Wing fleet night.",
+       "category": "Fleet",
+       "updatedAt": 1794999999000
+      }
+     }
+    ],
+    "pilotId": 2124810474
+   },
+   "expected": {
+    "cursor": {
+     "2124810474": 7
+    },
+    "known": {
+     "entry:e-a": {
+      "rev": 5,
+      "owner": 2124810474,
+      "fp": "1gxznyg"
+     },
+     "entry:e-b": {
+      "rev": 6,
+      "owner": 2124810474,
+      "fp": "6m7rlp"
+     }
+    }
+   }
+  },
+  {
+   "label": "nothing changed since: nothing to send",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": []
+  },
+  {
+   "label": "an edit is sent at the agreed rev",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": [
+    {
+     "kind": "entry",
+     "id": "e-a",
+     "base": 5,
+     "record": {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000000
+     }
+    }
+   ]
+  },
+  {
+   "label": "a delete is sent as a null record",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": [
+    {
+     "kind": "entry",
+     "id": "e-a",
+     "base": 5,
+     "record": null
+    }
+   ]
+  },
+  {
+   "label": "a goal or pref in the meta is ignored",
+   "name": "journal.changes",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      },
+      "goal:g1": {
+       "rev": 3,
+       "owner": 0,
+       "fp": "x"
+      },
+      "pref:haul:1": {
+       "rev": 4,
+       "owner": 1,
+       "fp": "y"
+      }
+     }
+    },
+    "pilotId": 2124810474,
+    "owners": {
+     "Fiofka": 2124810474,
+     "Decxus": 2124815118
+    },
+    "flying": 2124810474
+   },
+   "expected": []
+  },
+  {
+   "label": "an unchanged entry takes the website edit",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 8,
+      "record": {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Edited on the website.",
+       "category": "Adventure",
+       "updatedAt": 1795000000010
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [
+     "copy-1"
+    ],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the website.",
+      "category": "Adventure",
+      "updatedAt": 1795000000010
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 8,
+       "owner": 2124810474,
+       "fp": "1fh6zrv"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "both sides edited: the website keeps the id, the phone keeps a conflict copy",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 8,
+      "record": {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Edited on the website.",
+       "category": "Adventure",
+       "updatedAt": 1795000000010
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [
+     "copy-1"
+    ],
+    "now": 1795000000100
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the website.",
+      "category": "Adventure",
+      "updatedAt": 1795000000010
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "copy-1",
+      "title": "First trip into low-sec (conflict copy)",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000100
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 8,
+       "owner": 2124810474,
+       "fp": "1fh6zrv"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 1
+   }
+  },
+  {
+   "label": "deleted on the website, unchanged here: deleted here",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 9,
+      "record": null
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [
+     "copy-1"
+    ],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 9,
+       "owner": 2124810474,
+       "fp": "-"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "deleted on the website, edited here: the edit stays",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 9,
+      "record": null
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [
+     "copy-1"
+    ],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Edited on the phone.",
+      "category": "Adventure",
+      "updatedAt": 1795000000000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 9,
+       "owner": 2124810474,
+       "fp": "-"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "a new entry from the website arrives; goals and prefs are dropped",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-c",
+      "rev": 10,
+      "record": {
+       "id": "e-c",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     },
+     {
+      "kind": "goal",
+      "id": "g1",
+      "rev": 11,
+      "record": {
+       "id": "g1",
+       "title": "Goal",
+       "pilot": "Both pilots",
+       "done": false
+      }
+     },
+     {
+      "kind": "pref",
+      "id": "haul:2124810474",
+      "rev": 12,
+      "record": {
+       "id": "haul:2124810474",
+       "stops": [],
+       "value": "",
+       "volume": "",
+       "avoid": "",
+       "updatedAt": 1
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [
+     "copy-1"
+    ],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-c",
+      "title": "Lost a Heron in Tama",
+      "pilot": "Fiofka",
+      "date": "2026-12-08",
+      "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+      "category": "Lesson learned",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      },
+      "entry:e-c": {
+       "rev": 10,
+       "owner": 2124810474,
+       "fp": "ml0un8"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "a record this phone would not accept is left out",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-x",
+      "rev": 13,
+      "record": {
+       "id": "e-x",
+       "title": "",
+       "pilot": "Fiofka",
+       "date": "not a date",
+       "body": ""
+      }
+     },
+     {
+      "kind": "entry",
+      "id": "e-y",
+      "rev": 14,
+      "record": {
+       "id": "e-z",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "an older rev than the agreed one is skipped",
+   "name": "journal.remote",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "records": [
+     {
+      "kind": "entry",
+      "id": "e-a",
+      "rev": 4,
+      "record": {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Edited on the website.",
+       "category": "Adventure",
+       "updatedAt": 1795000000010
+      }
+     }
+    ],
+    "pilotId": 2124810474,
+    "ids": [],
+    "now": 1795000000000
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "meta": {
+     "cursor": {
+      "2124810474": 7
+     },
+     "known": {
+      "entry:e-a": {
+       "rev": 5,
+       "owner": 2124810474,
+       "fp": "1gxznyg"
+      },
+      "entry:e-b": {
+       "rev": 6,
+       "owner": 2124810474,
+       "fp": "6m7rlp"
+      }
+     }
+    },
+    "copies": 0
+   }
+  },
+  {
+   "label": "an entry the server says is the other pilot's is handed over",
+   "name": "journal.handOver",
+   "args": {
+    "meta": {
+     "cursor": {},
+     "known": {}
+    },
+    "denied": [
+     {
+      "kind": "entry",
+      "id": "e-d"
+     },
+     {
+      "kind": "goal",
+      "id": "g1"
+     }
+    ],
+    "owner": 2124815118
+   },
+   "expected": {
+    "cursor": {},
+    "known": {
+     "entry:e-d": {
+      "rev": 0,
+      "owner": 2124815118,
+      "fp": ""
+     }
+    }
+   }
+  },
+  {
+   "label": "merge keeps newer copies and adds new entries",
+   "name": "journal.merge",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "incoming": {
+     "version": 1,
+     "goals": [
+      {
+       "id": "g1",
+       "title": "Goal",
+       "pilot": "Both pilots",
+       "done": false
+      }
+     ],
+     "entries": [
+      {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Older copy.",
+       "category": "Adventure",
+       "updatedAt": 1794999995000
+      },
+      {
+       "id": "e-c",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     ]
+    }
+   },
+   "expected": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-c",
+      "title": "Lost a Heron in Tama",
+      "pilot": "Fiofka",
+      "date": "2026-12-08",
+      "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+      "category": "Lesson learned",
+      "updatedAt": 1794999999000
+     }
+    ]
+   }
+  },
+  {
+   "label": "merge summary counts the entries",
+   "name": "journal.mergeSummary",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     },
+     {
+      "id": "e-b",
+      "title": "Wing fleet night",
+      "pilot": "Both pilots",
+      "date": "2026-12-05",
+      "body": "Notes for Wing fleet night.",
+      "category": "Fleet",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "incoming": {
+     "version": 1,
+     "goals": [
+      {
+       "id": "g1",
+       "title": "Goal",
+       "pilot": "Both pilots",
+       "done": false
+      }
+     ],
+     "entries": [
+      {
+       "id": "e-a",
+       "title": "First trip into low-sec",
+       "pilot": "Fiofka",
+       "date": "2026-12-01",
+       "body": "Older copy.",
+       "category": "Adventure",
+       "updatedAt": 1794999995000
+      },
+      {
+       "id": "e-c",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     ]
+    }
+   },
+   "expected": {
+    "added": 1,
+    "newer": 0,
+    "kept": 1
+   }
+  },
+  {
+   "label": "a file that is not a backup is refused",
+   "name": "journal.merge",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "incoming": {
+     "version": 2,
+     "goals": [],
+     "entries": []
+    }
+   },
+   "expected": {
+    "error": "This is not a Flight Journal v1 backup."
+   }
+  },
+  {
+   "label": "a file the website would refuse for its goals is refused here too",
+   "name": "journal.mergeSummary",
+   "args": {
+    "entries": [
+     {
+      "id": "e-a",
+      "title": "First trip into low-sec",
+      "pilot": "Fiofka",
+      "date": "2026-12-01",
+      "body": "Notes for First trip into low-sec.",
+      "category": "Adventure",
+      "updatedAt": 1794999999000
+     }
+    ],
+    "incoming": {
+     "version": 1,
+     "goals": [
+      {
+       "id": "g1",
+       "title": "Goal",
+       "pilot": "Both pilots"
+      }
+     ],
+     "entries": [
+      {
+       "id": "e-c",
+       "title": "Lost a Heron in Tama",
+       "pilot": "Fiofka",
+       "date": "2026-12-08",
+       "body": "Lost a Heron in Tama to 3 attackers.\nhttps://zkillboard.com/kill/123456/\n\nWhat happened, and what would I do differently?",
+       "category": "Lesson learned",
+       "updatedAt": 1794999999000
+      }
+     ]
+    }
+   },
+   "expected": {
+    "error": "Invalid goal."
+   }
+  }
+ ]
+}

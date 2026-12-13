@@ -51,6 +51,34 @@ class CorpAlertsTest {
         assertEquals(Health.Reinforced, AlertFixture.tower(hours = 3.0, state = "reinforced").health())
     }
 
+    @Test fun armorAndHullVulnerableAreUnderAttack() {
+        for (state in listOf("armor_vulnerable", "hull_vulnerable")) {
+            val s = AlertFixture.structure(days = 20.0, state = state)
+            assertTrue(state, s.isReinforced()); assertTrue(state, s.isVulnerable())
+            assertEquals(state, Health.Reinforced, s.health())
+        }
+        assertFalse("a running timer is reinforced, not yet vulnerable", AlertFixture.structure(state = "armor_reinforce").isVulnerable())
+        assertFalse(AlertFixture.structure(state = "shield_vulnerable").isVulnerable())
+    }
+
+    @Test fun aVulnerableStructureRaisesAnAlert() {
+        val names = AlertNames(system = { if (it == 30000142L) "Jita" else null })
+        val run = evaluateAlerts(listOf(AlertFixture.snap(structures = listOf(AlertFixture.structure(10, 20.0, "hull_vulnerable")))), all, emptySet(), names)
+        val a = run.alerts.single()
+        assertEquals(AlertKind.Reinforced, a.kind); assertEquals("reinforced:98000001:structure:10:hull_vulnerable", a.key)
+        assertEquals("Structure under attack", a.title); assertTrue(a.body.contains("hull vulnerable")); assertTrue(a.critical)
+        assertEquals("Corp/structures/10", a.route)
+    }
+
+    @Test fun theTimerRunningOutIsANewAlert() {
+        val reinforced = evaluateAlerts(listOf(AlertFixture.snap(structures = listOf(AlertFixture.structure(10, 20.0, "armor_reinforce")))), all, emptySet())
+        val fight = evaluateAlerts(listOf(AlertFixture.snap(structures = listOf(AlertFixture.structure(10, 20.0, "armor_vulnerable")))), all, reinforced.fired)
+        assertEquals(listOf("reinforced:98000001:structure:10:armor_vulnerable"), fight.alerts.map { it.key })
+        assertTrue(fight.alerts.single().body.contains("armor vulnerable"))
+        val again = evaluateAlerts(listOf(AlertFixture.snap(structures = listOf(AlertFixture.structure(10, 20.0, "armor_vulnerable")))), all, fight.fired)
+        assertTrue("still vulnerable an hour later: silent", again.alerts.isEmpty())
+    }
+
     @Test fun eachKindFiresOnItsOwnThreshold() {
         val snap = AlertFixture.snap(listOf(AlertFixture.tower(1, 9.0), AlertFixture.tower(2, 100.0)), listOf(AlertFixture.structure(10, 1.0), AlertFixture.structure(11, 9.0, "armor_reinforce")))
         val run = evaluateAlerts(listOf(snap), all, emptySet())

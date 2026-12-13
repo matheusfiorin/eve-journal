@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -68,6 +71,7 @@ import com.echelon.eve.ui.format.plural
 import com.echelon.eve.ui.format.secColor
 import com.echelon.eve.ui.format.secLabel
 import com.echelon.eve.ui.theme.Echelon
+import com.echelon.eve.ui.theme.Layout
 import com.echelon.eve.ui.theme.Spacing
 import kotlinx.coroutines.launch
 
@@ -161,7 +165,10 @@ fun TimersScreen(
 @Composable
 private fun TimersBoard(pilot: Pilot?, timers: Collection<WingTimer>, now: Long, actions: TimerActions, modifier: Modifier, scroll: Boolean, map: TimerMap, formOpen: Boolean?, selected: String?) {
     Column(
-        modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(Spacing.gutter).navigationBarsPadding(),
+        // The shell's Scaffold already pads for the bottom bar and the system bars: only a side navigation bar is kept clear here.
+        modifier.fillMaxSize().then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal))
+            .padding(start = Layout.gutter, end = Layout.gutter, top = Layout.pageTop, bottom = Layout.pageBottom),
         verticalArrangement = Arrangement.spacedBy(Spacing.lg),
     ) {
         if (pilot == null) {
@@ -206,8 +213,6 @@ private fun TimersBoard(pilot: Pilot?, timers: Collection<WingTimer>, now: Long,
                 )
             }
         }
-        Spacer(Modifier.size(Spacing.lg))
-
         sheet?.let { s ->
             ModalBottomSheet(onDismissRequest = { sheet = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Echelon.colors.surface1) {
                 Column(Modifier.padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {

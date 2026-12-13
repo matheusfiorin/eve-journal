@@ -27,7 +27,7 @@ export const MARKET={universe:UNIVERSE,meta:{region:0,updatedAt:Date.now()-60000
   {region:10000043,updatedAt:Date.now()-600000,data:{name:'Domain',stations:{[AMARR]:[30002187,'Amarr VIII (Oris) - Emperor Family Academy']},types:{34:{d:2e6,s:[[AMARR,6,1e5]],b:[[AMARR,7,1e5]]},691:{d:1,s:[[AMARR,2800000,5]],b:[]}}}}]};
 // A ?v=2 client gets the market without the static universe document, which the response names by version; an older
 // Worker (state.legacyMarket) ignores v=2 and sends everything inline, as MARKET.
-const STATIC_KEYS=['ores','combat','skills'];
+const STATIC_KEYS=['ores','ice','gas','combat','skills'];
 export const universeDoc=version=>({version,universe:UNIVERSE,meta:Object.fromEntries(STATIC_KEYS.map(k=>[k,MARKET.meta.data[k]]))});
 const splitMarket=version=>({...MARKET,universe:null,universeVersion:version,meta:{...MARKET.meta,data:Object.fromEntries(Object.entries(MARKET.meta.data).filter(([k])=>!STATIC_KEYS.includes(k)))}});
 const iso=hours=>new Date(Date.now()+hours*3600000).toISOString();
@@ -210,9 +210,12 @@ export async function tab(page,name){
  const id=VIEW[name]||name,dest=DEST[id];
  if(isMobile(page)){const item=page.locator(`#tabbar [data-dest="${dest}"]`);if(await item.count())await item.click();else{await page.locator('#tabbar-more').click();await page.locator(`#drawer [data-go="${id}"]`).click();}}
  else await page.locator(`.rail [data-dest="${dest}"]`).click();
- const sub=page.locator(`#viewbar [data-go="${id}"]`);
- if(await sub.count()&&await sub.getAttribute('aria-selected')!=='true')await sub.click();
- await expect(page.locator(`#${id}`)).toBeVisible();
+ // A lazy screen draws its sub-view tabs only once its code loads, so look for the sub-view tab again until the view shows.
+ const sub=page.locator(`#viewbar [data-go="${id}"]`),view=page.locator(`#${id}`);
+ await expect(async()=>{
+  if(await sub.count()&&await sub.getAttribute('aria-selected',{timeout:1000})!=='true')await sub.click({timeout:1000});
+  await expect(view).toBeVisible({timeout:1000});
+ }).toPass({timeout:15000});
 }
 export async function openDesk(page){const f=page.locator('#journal-form');if(!await f.isVisible())await page.locator('#new-entry').click();return f;}
 export async function addEntry(page,{title='First expedition',body='We found a quiet wormhole.',pilot='Fiofka',category='Adventure',date='2026-10-30'}={}){

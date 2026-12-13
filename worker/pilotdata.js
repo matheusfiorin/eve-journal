@@ -5,7 +5,7 @@
 const num = v => Number.isFinite(v) ? v : undefined;
 const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined && o[k] !== null).map(k => [k, o[k]]));
 
-export const MAX_ORDERS = 100, MAX_HISTORY = 60, MAX_CONTRACTS = 100, MAX_LOSSES = 25, NEW_LOSSES = 10, MAX_BLUEPRINTS = 400, MAX_PLANETS = 12, MAX_STANDINGS = 120, MAX_FIT = 150, MAX_STACKS = 300;
+export const MAX_ORDERS = 100, MAX_HISTORY = 60, MAX_CONTRACTS = 100, MAX_LOSSES = 25, MAX_KILLS = 25, NEW_LOSSES = 10, MAX_BLUEPRINTS = 400, MAX_PLANETS = 12, MAX_STANDINGS = 120, MAX_FIT = 150, MAX_STACKS = 300;
 
 export const compactOrders = list => list.slice(0, MAX_ORDERS).map(o => pick(o, ['order_id', 'type_id', 'location_id', 'region_id', 'is_buy_order', 'price', 'volume_remain', 'volume_total', 'issued', 'duration', 'range', 'escrow']));
 // An order's history entry: kept when it was issued or ran out in the last 30 days, newest first.
@@ -64,19 +64,33 @@ export const stacksCover = (stored, stations) => [...stations].filter(Number.isS
 /** A station or structure id a pilot may name as pickup: NPC stations 60,000,000 to 64,000,000, player structures above 1e12. */
 export const isStationId = n => Number.isSafeInteger(n) && ((n >= 60000000 && n <= 64000000) || n > 1e12);
 
-// ── Losses ──
+// ── Killmails ──
 export function summarizeKill(k) {
   const final = (k.attackers || []).find(a => a.final_blow) || {};
   return {id: k.killmail_id, hash: k.killmail_hash, time: k.killmail_time, ship: k.victim?.ship_type_id, system: k.solar_system_id, attackers: (k.attackers || []).length,
     ...(final.corporation_id ? {corp: final.corporation_id} : {}), ...(num(k.victim?.damage_taken) !== undefined ? {damage: k.victim.damage_taken} : {})};
 }
 /**
+ * A kill the pilot was on as an attacker: the loss summary plus the victim (pilot, corp) and the pilot's own part
+ * (damage dealt, ship flown, final blow). The full killmail (every attacker and item) is public, so the app reads it
+ * from ESI by id and hash when it is opened; only this summary rides in the snapshot.
+ */
+export function summarizeAttack(k, id) {
+  const me = (k.attackers || []).find(a => a.character_id === id) || {}, v = k.victim || {};
+  return {...summarizeKill(k), ...pick(v, ['character_id', 'corporation_id', 'alliance_id']),
+    ...(num(me.damage_done) !== undefined ? {dealt: me.damage_done} : {}), ...(me.ship_type_id ? {flew: me.ship_type_id} : {}), ...(me.final_blow ? {final: true} : {})};
+}
+/**
  * list: ESI's recent killmail references, or undefined when they did not change. The newest 10 not yet looked at are read
- * (public, cached forever by ESI, so each is read once); `wait` is what is left when the budget ran out. A kill the pilot
- * got is remembered by id (`seen`) so it is not read again.
+ * (public, cached forever by ESI, so each is read once); `wait` is what is left when the budget ran out. A kill whose
+ * victim is the pilot is a loss; one the pilot attacked is a kill; anything else ESI answered is remembered by id
+ * (`seen`) so it is not read again. A value stored before kills were kept (no `kills`) does not count its `seen` as
+ * known, so those kills are read once more and land in `kills`.
  */
 export async function stepKillmails(list, old, {id, get, room}) {
-  const losses = [...(old?.losses || [])], seen = [...(old?.seen || [])], known = new Set([...losses.map(l => l.id), ...seen]);
+  const upgraded = Array.isArray(old?.kills);
+  const losses = [...(old?.losses || [])], kills = [...(upgraded ? old.kills : [])], seen = [...(upgraded ? old?.seen || [] : [])];
+  const known = new Set([...losses.map(l => l.id), ...kills.map(k => k.id), ...seen]);
   let wait = list ? list.slice(0, NEW_LOSSES).filter(k => !known.has(k.killmail_id)).map(k => [k.killmail_id, k.killmail_hash]) : [...(old?.wait || [])];
   const done = new Set();
   for (const [kid, hash] of wait) {
@@ -84,10 +98,98 @@ export async function stepKillmails(list, old, {id, get, room}) {
     let k;
     try { k = await get(kid, hash); } catch { wait = [...wait.filter(w => w[0] !== kid), [kid, hash]]; break; }
     done.add(kid);
-    if (k?.victim?.character_id === id) losses.push(summarizeKill({...k, killmail_id: kid, killmail_hash: hash})); else seen.push(kid);
+    const full = {...k, killmail_id: kid, killmail_hash: hash};
+    if (k?.victim?.character_id === id) losses.push(summarizeKill(full));
+    else if ((k?.attackers || []).some(a => a.character_id === id)) kills.push(summarizeAttack(full, id));
+    else seen.push(kid);
   }
-  losses.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
-  return {losses: losses.slice(0, MAX_LOSSES), seen: seen.slice(-60), wait: wait.filter(w => !done.has(w[0]))};
+  const newest = (a, b) => Date.parse(b.time) - Date.parse(a.time);
+  losses.sort(newest);kills.sort(newest);
+  return {losses: losses.slice(0, MAX_LOSSES), kills: kills.slice(0, MAX_KILLS), seen: seen.slice(-60), wait: wait.filter(w => !done.has(w[0]))};
+}
+
+// ── EVE mail (read only) ──
+export const MAX_MAILS = 50, MAX_LABELS = 30, MAX_LISTS = 30, MAX_RECIPIENTS = 10, MAX_MAIL_BODY = 65536;
+const RECIPIENT = new Set(['alliance', 'character', 'corporation', 'mailing_list']);
+/** ESI's mail headers cut to what the inbox shows: [id, type] recipients, at most ten; the subject at most 200 characters. */
+export const compactMails = list => (Array.isArray(list) ? list : []).filter(m => Number.isSafeInteger(m?.mail_id)).slice(0, MAX_MAILS).map(m => ({
+  id: m.mail_id, ...(Number.isSafeInteger(m.from) ? {from: m.from} : {}), subject: String(m.subject ?? '').slice(0, 200), ...(m.timestamp ? {time: m.timestamp} : {}),
+  labels: (m.labels || []).filter(Number.isSafeInteger).slice(0, 10), read: m.is_read === true,
+  to: (m.recipients || []).filter(r => Number.isSafeInteger(r?.recipient_id) && RECIPIENT.has(r.recipient_type)).slice(0, MAX_RECIPIENTS).map(r => [r.recipient_id, r.recipient_type])}));
+export const compactLabels = got => (Array.isArray(got?.labels) ? got.labels : []).filter(l => Number.isSafeInteger(l?.label_id)).slice(0, MAX_LABELS)
+  .map(l => ({id: l.label_id, name: String(l.name ?? '').slice(0, 40), unread: Number.isSafeInteger(l.unread_count) ? l.unread_count : 0, ...(typeof l.color === 'string' && /^#[0-9a-f]{6}$/i.test(l.color) ? {color: l.color} : {})}));
+export const compactLists = list => (Array.isArray(list) ? list : []).filter(l => Number.isSafeInteger(l?.mailing_list_id)).slice(0, MAX_LISTS).map(l => ({id: l.mailing_list_id, name: String(l.name ?? '').slice(0, 60)}));
+/**
+ * list: ESI's newest mail headers (up to 50), or undefined when they did not change. Labels (with unread counts) and the
+ * mailing lists the pilot is on (their names cannot be looked up anywhere else) are read again when the headers changed or
+ * were never read, while the budget allows; otherwise the stored ones stand. Bodies are never kept: the app asks for one
+ * when it is opened (GET /api/mail).
+ */
+export async function stepMail(list, old, {getLabels, getLists, room}) {
+  const mails = list === undefined ? old?.mails || [] : compactMails(list);
+  let labels = old?.labels, lists = old?.lists;
+  const stale = list !== undefined || !Array.isArray(labels) || !Array.isArray(lists);
+  if (stale && room() >= 1) { try { labels = compactLabels(await getLabels()); } catch { /* the stored ones stand */ } }
+  if (stale && room() >= 1) { try { lists = compactLists(await getLists()); } catch { /* the stored ones stand */ } }
+  // A list that could not be read stays out, so the next sync asks for it again.
+  return {mails, ...(Array.isArray(labels) ? {labels} : {}), ...(Array.isArray(lists) ? {lists} : {})};
+}
+
+// ── Contacts (read only) ──
+export const MAX_CONTACTS = 1024, MAX_CONTACT_LABELS = 64;
+const CONTACT = new Set(['character', 'corporation', 'alliance', 'faction']);
+/** ESI's contacts (its first page, up to 1024) cut to what the list shows; the standing is rounded to two places. */
+export const compactContacts = list => (Array.isArray(list) ? list : []).filter(c => Number.isSafeInteger(c?.contact_id) && CONTACT.has(c.contact_type) && Number.isFinite(c.standing))
+  .slice(0, MAX_CONTACTS).map(c => {
+    const labels = (c.label_ids || []).filter(Number.isSafeInteger).slice(0, 10);
+    return {id: c.contact_id, type: c.contact_type, standing: Math.max(-10, Math.min(10, Math.round(c.standing * 100) / 100)), ...(labels.length ? {labels} : {}),
+      ...(c.is_watched === true ? {watched: true} : {}), ...(c.is_blocked === true ? {blocked: true} : {})};
+  });
+export const compactContactLabels = list => (Array.isArray(list) ? list : []).filter(l => Number.isSafeInteger(l?.label_id)).slice(0, MAX_CONTACT_LABELS)
+  .map(l => ({id: l.label_id, name: String(l.label_name ?? '').slice(0, 40)}));
+/**
+ * list: ESI's contacts, or undefined when they did not change. The labels are read again when the contacts changed or were
+ * never read, while the budget allows; otherwise the stored ones stand. A label list that could not be read stays out, so the
+ * next sync asks for it again.
+ */
+export async function stepContacts(list, old, {getLabels, room}) {
+  const contacts = list === undefined ? old?.contacts || [] : compactContacts(list);
+  let labels = old?.labels;
+  if ((list !== undefined || !Array.isArray(labels)) && room() >= 1) { try { labels = compactContactLabels(await getLabels()); } catch { /* the stored ones stand */ } }
+  return {contacts, ...(Array.isArray(labels) ? {labels} : {})};
+}
+
+// ── Calendar (read only) ──
+export const MAX_EVENTS = 50, MAX_EVENT_TEXT = 4000, EVENT_DETAILS_PER_SYNC = 10;
+const RESPONSE = new Set(['accepted', 'declined', 'tentative', 'not_responded']);
+const OWNER = new Set(['eve_server', 'corporation', 'faction', 'character', 'alliance']);
+/** ESI's upcoming events (the next 50) cut to what the list shows; the title at most 200 characters. */
+export const compactEvents = list => (Array.isArray(list) ? list : []).filter(e => Number.isSafeInteger(e?.event_id) && typeof e.event_date === 'string' && Number.isFinite(Date.parse(e.event_date)))
+  .slice(0, MAX_EVENTS).map(e => ({id: e.event_id, date: e.event_date, title: String(e.title ?? '').slice(0, 200),
+    response: RESPONSE.has(e.event_response) ? e.event_response : 'not_responded', ...(e.importance === 1 ? {important: true} : {})}));
+/** One event's detail: how long it runs (minutes), who owns it, and its text (EVE's HTML-ish markup, at most 4000 characters). */
+export const compactEventDetail = d => ({...(Number.isSafeInteger(d?.duration) && d.duration >= 0 ? {duration: d.duration} : {}),
+  ...(Number.isSafeInteger(d?.owner_id) ? {owner: {id: d.owner_id, name: String(d.owner_name ?? '').slice(0, 100), type: OWNER.has(d.owner_type) ? d.owner_type : 'character'}} : {}),
+  text: String(d?.text ?? '').slice(0, MAX_EVENT_TEXT)});
+/**
+ * list: ESI's next 50 events, or undefined when they did not change. Each event keeps the detail read before while its date
+ * and title stand; the others are read, at most ten a sync and while the budget allows, and `pending` says some are left for
+ * the next sync. An event ESI no longer finds (404) is kept with `detail: false` and not asked for again until it changes.
+ */
+export async function stepCalendar(list, old, {get, room}) {
+  const before = new Map((old?.events || []).map(e => [e.id, e]));
+  const events = (list === undefined ? old?.events || [] : compactEvents(list)).map(e => {
+    const was = before.get(e.id);
+    return was && was.detail !== undefined && was.date === e.date && was.title === e.title ? {...e, detail: was.detail} : {...e};
+  });
+  let read = 0;
+  for (const e of events) {
+    if (e.detail !== undefined) continue;
+    if (read >= EVENT_DETAILS_PER_SYNC || room() < 1) break;
+    read++;
+    try { e.detail = compactEventDetail(await get(e.id)); } catch (error) { if (error?.upstream === 404) e.detail = false; else break; }
+  }
+  return {events, ...(events.some(e => e.detail === undefined) ? {pending: true} : {})};
 }
 
 // ── Planets ──

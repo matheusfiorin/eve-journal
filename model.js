@@ -173,3 +173,45 @@ export function compactNumber(value) {
   for (const [n, unit] of [[1e12,'T'],[1e9,'B'],[1e6,'M'],[1e3,'k']]) if (abs >= n) return `${(value / n).toFixed(abs / n >= 100 ? 0 : 1)}${unit}`;
   return Math.round(value).toLocaleString('en-US');
 }
+
+// Text the website and the Android planners share (ui/shared.js re-exports these), so both print the same words.
+// One duration style everywhere ("1d 6h", "5h 20m", "40 min"), from seconds.
+export const duration = sec => {
+  const m = Math.max(1, Math.round(sec / 60)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d}d ${h % 24}h` : h ? `${h}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m} min`;
+};
+export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// Time until a date, in the shared duration style.
+export const left = (date, now = Date.now()) => { const ms = new Date(date).getTime() - now; return !Number.isFinite(ms) ? 'Not scheduled' : ms <= 0 ? 'Finished' : duration(ms / 1000); };
+export function format(value, kind) {
+  if (!Number.isFinite(value)) return '—';
+  if (kind === 'isk') return `${compactNumber(value)} ISK`;
+  if (kind === 'pct') return `${Math.round(value)}%`;
+  if (kind === 'h') return value >= 24 ? `${Math.floor(value / 24)}d ${Math.round(value % 24)}h` : `${Math.round(value)}h`;
+  return Math.round(value).toLocaleString();
+}
+// Wing → Goals totals, shared with the Android app. pilots: [{name, title, worth, sp, holdings:[{type, quantity, value}]}],
+// worth unset when neither wallet nor assets are known; catOf(type) names an asset category. The top 10 holdings come
+// from each pilot's top 10, grouped by category in the order the categories first appear.
+export function wingWorth(pilots = [], catOf = () => null) {
+  const sum = values => values.filter(Number.isFinite).reduce((a, b) => a + b, 0);
+  const top = pilots.flatMap(p => [...(p.holdings || [])].sort((a, b) => b.value - a.value).slice(0, 10).map(r => ({...r, owner:p.name}))).sort((a, b) => b.value - a.value).slice(0, 10);
+  const groups = [];
+  for (const r of top) { const cat = catOf(r.type) || 'Other'; let g = groups.find(x => x.cat === cat); if (!g) groups.push(g = {cat, rows:[]}); g.rows.push(r); }
+  return {total:sum(pilots.map(p => p.worth)), sp:sum(pilots.map(p => p.sp)), missing:pilots.filter(p => !Number.isFinite(p.worth)).map(p => p.name), groups,
+    pilots:pilots.map(({name, title, worth, sp}) => ({name, title, worth, sp}))};
+}
+const SP_MARKS = [100e6, 50e6, 20e6, 10e6, 5e6, 2e6, 1e6, 5e5], WORTH_MARKS = [1e9, 500e6, 250e6, 100e6, 75e6, 50e6, 25e6, 10e6];
+// The highest mark passed, not every mark, so the list stays short. pilots: [{name, sp, fives:[ids of skills trained to
+// V]}]; skillName(id); worth: combined net worth; goals: the journal's goals, of which the last four done show, newest first.
+export function milestones({pilots = [], skillName = String, worth, goals = []} = {}) {
+  const out = [], wingMark = WORTH_MARKS.find(m => worth >= m);
+  if (wingMark) out.push({who:'wing', text:`The wing passed ${compactNumber(wingMark)} ISK.`});
+  for (const p of pilots) {
+    const mark = SP_MARKS.find(m => p.sp >= m), who = String(p.name ?? '').toLowerCase();
+    if (mark) out.push({who, pilot:p.name, text:`${p.name} reached ${compactNumber(mark)} skill points.`});
+    for (const id of (p.fives || []).slice(0, 3)) out.push({who, pilot:p.name, text:`${p.name} trained ${skillName(id)} V.`});
+  }
+  for (const g of goals.filter(g => g.done).slice(-4).reverse()) out.push({who:'wing', text:`Goal done: ${g.title}.`});
+  return out;
+}

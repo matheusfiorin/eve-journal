@@ -131,7 +131,7 @@ private fun PipRing(t: WingTimer?, now: Long, modifier: Modifier) {
             val w = (size.minDimension * .075f).coerceAtLeast(3.dp.toPx())
             val inset = w / 2 + w
             val arc = Size(size.width - inset * 2, size.height - inset * 2)
-            if (nearing) drawCircle(col.copy(alpha = .10f + .18f * breathAt(breath.value, if (heat!!.last > .5f) 2 else 1)), radius = size.minDimension / 2, center = center)
+            if (nearing) drawCircle(col.copy(alpha = .25f + .65f * breathAt(breath.value, if (heat!!.last > .5f) 2 else 1)), radius = size.minDimension / 2 - .5.dp.toPx(), center = center, style = Stroke(1.dp.toPx()))
             drawArc(c.surface3, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
             if (done) drawArc(col, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
             else if (left > 0f) drawArc(col, -90f, -360f * left, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))

@@ -1,0 +1,89 @@
+appId: com.echelon.eve.e2e
+name: Fitting works out Fiofka's current fit, then a new fit on a picked hull
+tags: [plan]
+# Plan › Fitting reads Fiofka's current fit (the ship and fit of her snapshot, or the wing summary's copy: the same Heron
+# "Our first explorer" in both) as EFT text, looks its names up (universe/ids), then builds the dogma pack from public
+# ESI (universe/categories/16 and its skill groups, universe/types and groups, dogma/attributes) and runs the web's
+# fitting engine on it in the planner bridge. The fixtures give the Heron and its modules no dogma, so the engine finds
+# no slot for the modules (they go to cargo, out of the numbers) and every figure of the hull is 0: those zeros are an
+# artefact of thin fixtures, not data, so the current fit is checked by its names only. The Rifter has speed, CPU,
+# powergrid, shield and mass (esi.json typeDetails), so its figures are checked. The character type (1373) is not in the
+# fixtures, so both fits say one item was left out.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Plan/fitting
+# The fit's title comes from the synced ship's name, the hull's name from the dogma pack, the note from the engine's
+# missing types.
+- extendedWaitUntil:
+    visible: "Our first explorer"
+    timeout: 60000
+- assertVisible: "Heron"
+- assertVisible: "Current fit"
+- assertVisible: "One item EVE couldn.t read is left out of the numbers\\."
+# The fit's two Hobgoblins, listed by the engine under Drones at the end of the page.
+- scrollUntilVisible:
+    element: "Hobgoblin I"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: plan-fitting-current
+# New fit: the hull picker lists Ship's one group from ESI (universe/categories/6, Frigate with three types), then its
+# types; picking the Rifter starts an empty fit on it.
+- scrollUntilVisible:
+    element: "New fit"
+    direction: UP
+    timeout: 20000
+# The button is disabled while a fit is worked out (a sync that lands re-reads it).
+- extendedWaitUntil:
+    notVisible: "Working out the fit…"
+    timeout: 30000
+- tapOn: "New fit"
+- extendedWaitUntil:
+    visible: "New fit: pick a hull"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "3 types"
+    timeout: 20000
+- tapOn: "Frigate"
+- extendedWaitUntil:
+    visible: "Coercer"
+    timeout: 20000
+- assertVisible: "Rifter"
+- tapOn:
+    text: "Rifter"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    notVisible: "New fit: pick a hull"
+    timeout: 15000
+# The Rifter's own numbers: a new fit has no title, so the current fit's is gone.
+- extendedWaitUntil:
+    visible: "Rifter"
+    timeout: 30000
+- assertNotVisible: "Our first explorer"
+- scrollUntilVisible:
+    element: "450 HP"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "365 m/s"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "1,067,000 kg"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "0 / 130 tf"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "0 / 41 MW"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: plan-fitting

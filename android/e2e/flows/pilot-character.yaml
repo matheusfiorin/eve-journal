@@ -1,0 +1,72 @@
+appId: com.echelon.eve.e2e
+name: Pilot profile, clones and skill queue as Fiofka
+tags: [pilot]
+# Each screen is opened by its route and checked on what only the signed-in pilot's data can show: the private snapshot
+# (GET /api/session) for attributes, skill points, clones and the queue, public ESI for the profile and the names.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+# Profile: ESI's public character (security 0.5, born 1 Jan 2026), then the private snapshot's attributes (willpower 23)
+# and total SP. 125,000 is the private figure; the public snapshot says 333,000, so this proves the session was read.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/profile
+- extendedWaitUntil:
+    visible: "Security Status: 0\\.50"
+    timeout: 30000
+- assertVisible: "Born 1 Jan 2026 \\(.*\\)"
+- extendedWaitUntil:
+    visible: "23"
+    timeout: 30000
+- scrollUntilVisible:
+    element: "125,000"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "5,000"
+# The employment history comes from corporationhistory, its corporation named by POST universe/names.
+- scrollUntilVisible:
+    element: "Joined 1 Jan 2026"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "E2E Test Corporation"
+- takeScreenshot: pilot-profile
+# Clones: the jump clone, home station and active implant from the private snapshot, their places and implant named by
+# ESI. The clone's implant list opens on a tap: the implant's name then shows a second time.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/clones
+- extendedWaitUntil:
+    visible: "Staging"
+    timeout: 30000
+- assertVisible: "Amarr VIII \\(Oris\\) - Emperor Family Academy"
+- assertVisible: "1 implant"
+- assertVisible: "Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+- assertVisible: "Ocular Filter - Basic"
+- assertNotVisible:
+    text: "Ocular Filter - Basic"
+    index: 1
+- tapOn: "Staging"
+- scrollUntilVisible:
+    element:
+      text: "Ocular Filter - Basic"
+      index: 1
+    direction: DOWN
+    timeout: 15000
+- takeScreenshot: pilot-clones
+# Skill queue: Gunnery V trains now, Spaceship Command III waits behind it (only the private queue has it), and the
+# skill points tile reads the private 125k, not the public 333k.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/skills
+- extendedWaitUntil:
+    visible: "Spaceship Command III"
+    timeout: 30000
+- assertVisible: "Gunnery V"
+- assertVisible: "125k"
+- takeScreenshot: pilot-skills

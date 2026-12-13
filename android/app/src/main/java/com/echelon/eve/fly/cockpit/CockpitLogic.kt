@@ -98,5 +98,22 @@ data class QuickTimer(val kind: TimerKind, val durationMs: Long, val reuse: Wing
     }
 }
 
+/** How long a first tap on a guarded quick timer stays armed, waiting for the second tap that restarts it. */
+const val RESTART_ARM_MS = 3_000L
+
+/**
+ * True when a tap on this quick timer would throw away a Sleeper countdown still in progress (running or paused). The
+ * Sleeper timer is shared with the wingmate and the time since the first warp-in can't be got back, so a stray tap must
+ * not reset it. A mining cycle restarts on one tap: that is its job.
+ */
+fun QuickTimer.guarded(now: Long): Boolean = kind == TimerKind.Sleeper && reuse?.done(now) == false
+
+/**
+ * Whether a tap at [now] may (re)start this quick timer: always when it is not [guarded], else only within
+ * [RESTART_ARM_MS] of the tap that armed it ([armedAt], null when nothing is armed).
+ */
+fun QuickTimer.restartAllowed(now: Long, armedAt: Long?): Boolean =
+    !guarded(now) || (armedAt != null && now >= armedAt && now - armedAt < RESTART_ARM_MS)
+
 /** The cockpit's quick timers, in button order. */
 val QUICK_KINDS = listOf(TimerKind.Mining, TimerKind.Sleeper)

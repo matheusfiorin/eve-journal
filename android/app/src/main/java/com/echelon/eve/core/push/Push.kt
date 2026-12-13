@@ -81,6 +81,17 @@ data class PushText(val title: String, val body: String, val updates: Boolean = 
                 "session.start" -> PushText("$who started ${aOrAn(activityWord(data["activity"] ?: "wing"))} session", "Open the Wing screen to join in", updates = true, open = OPEN_WING)
                 "session.add" -> PushText("$who added ${data["amount"]?.toDoubleOrNull()?.let { iskShort(it) } ?: "ISK"} to the session", "See the total on the Wing screen", updates = true, open = OPEN_WING)
                 "session.end" -> PushText("$who ended the session", "The summary is on the Wing screen", updates = true, open = OPEN_WING)
+                "queue-empty" -> PushText("$who's skill queue is empty", data["text"] ?: "Add skills to keep training", open = "Pilot/skills")
+                "queue-ending" -> PushText("$who's skill queue ending", data["text"] ?: "Queue ends soon", open = "Pilot/skills")
+                "order-filled" -> PushText("Order filled", data["text"] ?: "$who's order completed", open = "Pilot/orders")
+                "order-expired" -> PushText("Order expired", data["text"] ?: "$who's order expired", open = "Pilot/orders")
+                "outbid" -> PushText("Order outbid", data["text"] ?: "$who was outbid", open = "Pilot/orders")
+                "contract-accepted" -> PushText("Contract accepted", data["text"] ?: "$who's contract was accepted", open = "Pilot/contracts")
+                "contract-completed" -> PushText("Contract completed", data["text"] ?: "$who's contract completed", open = "Pilot/contracts")
+                "contract-expiring" -> PushText("Contract expiring", data["text"] ?: "$who's contract expires soon", open = "Pilot/contracts")
+                "job-ready" -> PushText("Job ready", data["text"] ?: "$who's industry job is ready", open = "Pilot/jobs")
+                "loss" -> PushText("Ship lost", data["text"] ?: "$who lost a ship", open = "Pilot/killmails")
+                "extractor-expired" -> PushText("Extractor expired", data["text"] ?: "$who's extractor ran out", open = "Plan/planets")
                 else -> null
             }
         }
@@ -125,6 +136,27 @@ class EchelonMessagingService : FirebaseMessagingService() {
 
     override fun onMessageReceived(message: RemoteMessage) {
         val text = PushText.ofMessage(message.data, message.notification?.title, message.notification?.body) ?: return
-        WingNotifications.show(this, text, message.data["id"] ?: message.messageId ?: "wing")
+        val tag = message.data["id"] ?: message.messageId ?: "wing"
+        val kind = message.data["type"] ?: message.data["kind"] ?: ""
+        if (PILOT_ALERT_KINDS.contains(kind)) {
+            com.echelon.eve.fly.alerts.PilotAlerts.show(
+                this,
+                com.echelon.eve.fly.alerts.PilotAlerts.channelForKind(kind),
+                text.title,
+                text.body,
+                tag,
+                text.open,
+            )
+        } else {
+            WingNotifications.show(this, text, tag)
+        }
+    }
+
+    companion object {
+        private val PILOT_ALERT_KINDS = setOf(
+            "queue-empty", "queue-ending", "order-filled", "order-expired", "outbid",
+            "contract-accepted", "contract-completed", "contract-expiring",
+            "job-ready", "loss", "extractor-expired",
+        )
     }
 }

@@ -57,16 +57,15 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** "Fly/cockpit" from a widget, tile or notification: the shell opens that sub-screen once. */
+    /** "Fly/cockpit" from a widget, tile or notification: the shell resolves it (nav/Routes.kt) and opens it once, in its tab. */
     private val openRoute = androidx.compose.runtime.mutableStateOf<com.echelon.eve.nav.SubRoute?>(null)
 
     private fun readOpen(intent: Intent?) {
-        val target = intent?.getStringExtra(EXTRA_OPEN) ?: return
-        val parts = target.split('/', limit = 3).takeIf { it.size >= 2 } ?: return
-        val (d, key) = parts
-        if (com.echelon.eve.nav.Destination.entries.none { it.name == d }) return
-        openRoute.value = com.echelon.eve.nav.SubRoute(d, key, parts.getOrNull(2)) // "Corp/structures/<id>": the third part is the screen's argument
-        intent.removeExtra(EXTRA_OPEN)
+        // "Corp/structures/<id>": the third part is the screen's argument. Only the shape is checked here: whether the
+        // destination and key still exist (or are an alias of a screen that moved) is the shell's registry's answer.
+        val route = com.echelon.eve.nav.Routes.parse(intent?.getStringExtra(EXTRA_OPEN)) ?: return
+        openRoute.value = route
+        intent?.removeExtra(EXTRA_OPEN)
     }
 
     companion object {

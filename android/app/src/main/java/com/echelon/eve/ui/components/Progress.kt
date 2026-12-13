@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -50,25 +49,20 @@ private fun rememberCompletionSheen(complete: Boolean): Float {
 }
 
 /**
- * A 6 dp bar on surface-3: animates to [progress] (0–1) on a spring, with a soft glow under the fill. The default
- * accent fill warms from Ion toward Flare along its length (the brand gradient); a given [color] is used flat. When it
- * reaches 1 while on screen, a sheen runs along it once (a goal met, a job delivered).
+ * A 6 dp bar on surface-3: animates to [progress] (0–1) on a spring, a flat fill in [color] (the accent by default),
+ * no glow. When it reaches 1 while on screen, a sheen runs along it once (a goal met, a job delivered).
  */
 @Composable
 fun ProgressBar(progress: Float, modifier: Modifier = Modifier, color: Color = Echelon.colors.accent, track: Color = Echelon.colors.surface3, height: Dp = 6.dp) {
-    val c = Echelon.colors
     val target = progress.coerceIn(0f, 1f)
     val p by animateFloatAsState(target, motionSpec(Springs.value()), label = "progress")
     val sheen = rememberCompletionSheen(target >= 1f)
-    val brand = color == c.accent
     Canvas(modifier.fillMaxWidth().height(height).semantics { progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f) }) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = r)
         if (p > 0f) {
             val w = size.width * p
-            val fill = if (brand) Brush.horizontalGradient(listOf(color, lerp(color, c.flare, .55f * p)), 0f, w) else Brush.horizontalGradient(listOf(color, color))
-            drawRoundRect(color.copy(alpha = .22f), topLeft = Offset(0f, -2f), size = Size(w, size.height + 4f), cornerRadius = CornerRadius(size.height))
-            drawRoundRect(fill, size = Size(w, size.height), cornerRadius = r)
+            drawRoundRect(color, size = Size(w, size.height), cornerRadius = r)
             if (sheen < 1f) {
                 val x = -w * .3f + sheen * w * 1.6f
                 drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .7f), Color.Transparent), x - w * .15f, x + w * .15f), size = Size(w, size.height), cornerRadius = r)
@@ -79,7 +73,7 @@ fun ProgressBar(progress: Float, modifier: Modifier = Modifier, color: Color = E
 
 /**
  * A ring (skill training, fuel left, cycle progress): [progress] 0–1 drawn clockwise from the top, with [content] in the
- * middle (a figure or a countdown). The arc's head carries a small bright cap, like a plotted position.
+ * middle (a figure or a countdown). Flat, no glow; the arc's head carries a small bright cap, like a plotted position.
  */
 @Composable
 fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Dp = 64.dp, stroke: Dp = 5.dp, color: Color = Echelon.colors.accent, track: Color = Echelon.colors.surface3, content: @Composable BoxScope.() -> Unit = {}) {
@@ -89,7 +83,6 @@ fun ProgressRing(progress: Float, modifier: Modifier = Modifier, size: Dp = 64.d
             val w = stroke.toPx(); val inset = w / 2; val arc = Size(this.size.width - w, this.size.height - w)
             drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(w))
             if (p > 0f) {
-                drawArc(color.copy(alpha = .18f), -90f, 360f * p, false, Offset(inset, inset), arc, style = Stroke(w * 2.2f, cap = StrokeCap.Round))
                 drawArc(color, -90f, 360f * p, false, Offset(inset, inset), arc, style = Stroke(w, cap = StrokeCap.Round))
                 if (p < 1f) {
                     val a = Math.toRadians((-90.0 + 360.0 * p)); val rad = arc.width / 2
