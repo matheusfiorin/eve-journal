@@ -6,15 +6,6 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.produceState
@@ -31,10 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.echelon.eve.AppContainer
@@ -45,14 +33,9 @@ import com.echelon.eve.core.model.SolarSystem
 import com.echelon.eve.core.wing.WingTimer
 import com.echelon.eve.fly.fly
 import com.echelon.eve.nav.LocalAppContainer
+import com.echelon.eve.nav.RowLive
 import com.echelon.eve.nav.ScreenContext
-import com.echelon.eve.ui.EchelonIcons
-import com.echelon.eve.ui.components.Countdown
-import com.echelon.eve.ui.components.EchelonCard
-import com.echelon.eve.ui.components.ProgressRing
 import com.echelon.eve.ui.components.rememberNow
-import com.echelon.eve.ui.theme.Echelon
-import com.echelon.eve.ui.theme.Spacing
 
 /**
  * Where a pilot is, as this phone knows without asking EVE: their own synced snapshot's location, else the wing
@@ -161,33 +144,22 @@ fun TimersRoute(ctx: ScreenContext) {
 }
 
 
-/** The hub card wired to the app: the next timer and its system, counting down. */
+/** The Timers row on the Fly hub, wired to the app: the next timer and its system, counting down. */
 @Composable
-fun TimersHubCard(ctx: ScreenContext, onOpen: () -> Unit) {
+fun timersLive(): RowLive {
     val container = LocalAppContainer.current
     val now = rememberNow()
     val timers = container?.fly?.timers?.timers?.collectAsStateWithLifecycle()?.value?.values.orEmpty()
     val systems = container?.market?.state?.collectAsStateWithLifecycle()?.value?.data?.systems.orEmpty()
-    TimersCard(timers, now, systems, onOpen)
+    return timersRow(timers, now, systems)
 }
 
 /**
- * The hub card: "Gas site in Tama · 3 running" with a ring sweeping down around the next end's countdown, or how to
- * start one. Stateless, for the hub and its goldens.
+ * The Timers row's live line: "Gas site in Tama · 3 running" with the next end counting down on the right, or the
+ * row's own summary while nothing runs. Pure, for tests.
  */
-@Composable
-fun TimersCard(timers: Collection<WingTimer>, now: Long, systems: Map<Long, SolarSystem>, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun timersRow(timers: Collection<WingTimer>, now: Long, systems: Map<Long, SolarSystem>): RowLive {
     val board = TimerBoard.of(timers, now)
-    val next = board.next
-    val c = Echelon.colors
-    // The hub's own card (nav.HubCard: formation corner, press feedback, entrance), with the next end as its trailing figure.
-    com.echelon.eve.nav.HubCard(
-        "Timers", next?.let { "${it.title(systems)} · ${board.runningCount} running" } ?: "Gas sites, mining cycles, despawn and cyno", EchelonIcons.Timer, onOpen, modifier,
-        trailing = if (next == null) null else ({
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Countdown(next.endsAt, now = now, style = Echelon.type.num)
-                ProgressRing(1f - next.progress(now), size = 22.dp, stroke = 3.dp, color = ownerColor(next))
-            }
-        }),
-    )
+    val next = board.next ?: return RowLive()
+    return RowLive.countdown(next.endsAt, now, supporting = "${next.title(systems)} · ${board.runningCount} running")
 }

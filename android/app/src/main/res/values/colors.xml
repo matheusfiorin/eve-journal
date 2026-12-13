@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The Formation palette (ui/theme/Tokens.kt) for the window, the launcher icon and the splash, before Compose draws. -->
-    <color name="bg">#090C18</color>
-    <color name="accent">#A58CFF</color>
-    <color name="flare">#FF7AC6</color>
+    <!-- The Hull palette (ui/theme/Tokens.kt) for the window and the splash, before Compose draws. -->
+    <color name="bg">#1D2125</color>
+    <color name="accent">#D7DEE3</color>
+    <!-- No second brand hue on the hull: kept equal to the accent. -->
+    <color name="flare">#D7DEE3</color>
     <color name="fiofka">#F0BB5C</color>
     <color name="decxus">#5CD3DE</color>
-    <color name="line_strong">#3A4270</color>
+    <color name="line_strong">#4A545C</color>
+
+    <!-- The home-screen widgets ("Hull instrument"): a flat hull, hairline rules, cool inks, one caution amber. The pilot's
+         own colour (fiofka, decxus above) is set from code (fly.widgets.widgetPilotColor). -->
+    <color name="widget_hull">#F01D2125</color>
+    <color name="widget_rule">#3A4249</color>
+    <color name="widget_rule_faint">#2E3439</color>
+    <color name="widget_ink">#E4EAEE</color>
+    <color name="widget_ink2">#C9D1D6</color>
+    <color name="widget_ink_dim">#9AA5AC</color>
+    <color name="widget_caution">#E8A33D</color>
+    <!-- Text on the security block, whose fill is EVE's security colour (ui/format/Security.kt secColor). -->
+    <color name="widget_sec_ink">#10161A</color>
 </resources>

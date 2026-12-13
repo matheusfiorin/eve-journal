@@ -1,0 +1,53 @@
+appId: com.echelon.eve.e2e
+name: EVE Mail for a pilot without the mail scope, and the pilot alert switches
+tags: [pilot]
+# server-log: POST /api/mobile/redeem 200 pilot=2124815118
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Decxus
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/mail
+# Decxus never granted the mail scope (session.json operations.mail.permission false): the screen says so and how to
+# fix it, instead of an empty inbox.
+- extendedWaitUntil:
+    visible: "Decxus has not allowed Echelon to read EVE mail\\. Reconnect them in Settings to grant it\\."
+    timeout: 30000
+- takeScreenshot: pilot-mail-no-scope
+# The mail and calendar alerts are this phone's settings (fly/alerts/PilotAlertSettings.kt), under Settings, reached
+# from the settings button of a tab root's top bar: Back from a screen opened by its route lands on its tab's hub
+# (nav/Routes.kt openInTab). Both kinds start on; turning one off asks for nothing.
+- back
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 10000
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Calendar events"
+    direction: DOWN
+    timeout: 20000
+- assertVisible:
+    checked: true
+    containsDescendants: ["New EVE mail"]
+- assertVisible:
+    checked: true
+    containsDescendants: ["Calendar events"]
+# One tap only: the switch's state changes after Maestro's settle check, which would otherwise tap it back on.
+- tapOn:
+    text: "New EVE mail"
+    retryTapIfNoChange: false
+# Maestro never matched "checked: false" on this row in CI, though the row is unchecked on screen; so the row turning off
+# shows as the checked row leaving (it was there a step ago, so this cannot pass by matching nothing).
+- extendedWaitUntil:
+    notVisible:
+      checked: true
+      containsDescendants: ["New EVE mail"]
+    timeout: 10000
+- assertVisible:
+    checked: true
+    containsDescendants: ["Calendar events"]
+- takeScreenshot: pilot-alert-settings

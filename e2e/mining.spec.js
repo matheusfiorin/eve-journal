@@ -21,6 +21,7 @@ test('mining ranks nearby belts by ISK per hour with kills, traffic, ships and t
  // Ships, ore values and the ledger live behind the summary's buttons.
  await mining.getByRole('button',{name:'Compare ships'}).click();await expect(drawer.locator('tbody tr')).toHaveCount(4);await expect(drawer).toContainText('Train Mining Frigate I');await page.keyboard.press('Escape');
  await mining.getByRole('button',{name:'Ore values'}).click();await expect(drawer.locator('tbody tr')).toHaveCount(3);await page.keyboard.press('Escape');
+ await mining.getByRole('button',{name:'Ice and gas'}).click();await expect(drawer).toContainText('The pipeline lists ice on its next run');await expect(drawer).toContainText('The pipeline lists gas on its next run');await page.keyboard.press('Escape');
  await mining.getByRole('button',{name:'Mining ledger'}).click();await expect(drawer).toContainText('2 days in the last 30');await expect(drawer).toContainText('Perimeter');
  await drawer.getByRole('button',{name:'See mining income'}).click();await expect(page.locator('#ledger')).toBeVisible();await tab(page,'mining');
  await mining.getByRole('button',{name:'Decxus’s spots'}).click();await expect(drawer).toContainText('Perimeter');await page.keyboard.press('Escape');

@@ -1,0 +1,51 @@
+appId: com.echelon.eve.e2e
+name: Pilot contacts list names and standings, and the search filters them
+tags: [pilot]
+# The contacts come in Fiofka's own snapshot (GET /api/session, operations.contacts; Decxus has not granted them) as
+# bare ids: each name on screen comes from POST /_esi/universe/names/ (esi.json "names"), else the row would read
+# "Alliance 99000777".
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/contacts
+# Every contact, by label (Wing, then Reds) and then those with none, each with its standing as EVE writes it.
+- extendedWaitUntil:
+    visible: "E2E Alliance"
+    timeout: 30000
+- assertVisible: "Standing \\+5\\.0"
+- scrollUntilVisible:
+    element: "E2E Opponents"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Standing -10\\.0"
+- scrollUntilVisible:
+    element: "Caldari State"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "E2E Neutral"
+    direction: DOWN
+    timeout: 20000
+# The search keeps the contacts whose name contains the text, any case: only E2E Neutral (standing 0.0) is left, and
+# E2E Alliance, near the top whatever the search does, goes.
+- scrollUntilVisible:
+    element: "Search contacts or labels"
+    direction: UP
+    timeout: 20000
+- tapOn: "Search contacts or labels"
+- inputText: "neutral"
+- extendedWaitUntil:
+    notVisible: "E2E Alliance"
+    timeout: 15000
+- assertVisible: "E2E Neutral"
+- assertVisible: "Standing 0\\.0"
+- assertNotVisible: "E2E Opponents"
+- assertNotVisible: "Caldari State"
+- assertNotVisible: "Standing \\+5\\.0"
+- takeScreenshot: pilot-contacts

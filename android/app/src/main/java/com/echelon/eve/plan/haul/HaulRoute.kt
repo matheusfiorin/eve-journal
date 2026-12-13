@@ -48,7 +48,7 @@ internal object LiveKills {
 
     suspend fun region(c: AppContainer, id: Long): JsonArray {
         synchronized(cache) { cache[id]?.takeIf { System.currentTimeMillis() - it.first < 300_000 }?.let { return it.second } }
-        val text = c.http.newCall(Request.Builder().url("https://zkillboard.com/api/regionID/$id/pastSeconds/3600/").header("Accept", "application/json").build()).await().use { r ->
+        val text = c.http.newCall(Request.Builder().url("${com.echelon.eve.BuildConfig.ZKILL_BASE}/api/regionID/$id/pastSeconds/3600/").header("Accept", "application/json").build()).await().use { r ->
             if (!r.isSuccessful) throw IllegalStateException("zKillboard answered ${r.code}")
             r.body.string()
         }

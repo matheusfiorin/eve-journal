@@ -55,9 +55,13 @@ fun conditions(snap: CorpSnapshot, names: AlertNames = AlertNames()): Map<AlertK
             CorpAlert(AlertKind.Reinforced, "${bucket(AlertKind.Reinforced, corp)}tower:${t.id}", "Tower reinforced",
                 "${names.type(t.type) ?: "A tower"}${place(t.system, names)} is reinforced, possibly under attack.", "Corp/starbases/${t.id}", critical = true)
         } + structures.orEmpty().filter { it.isReinforced() }.map { s ->
-            CorpAlert(AlertKind.Reinforced, "${bucket(AlertKind.Reinforced, corp)}structure:${s.id}:${s.state}", "Structure reinforced",
-                "${s.name ?: names.type(s.type) ?: "A structure"}${if (s.name == null) place(s.system, names) else ""} is in ${if (s.state == "hull_reinforce") "hull" else "armor"} reinforcement, possibly under attack.",
-                "Corp/structures/${s.id}", critical = true)
+            // Each phase is its own key: armor reinforced, then armor vulnerable (the timer ran out, the fight is now), then hull.
+            val who = "${s.name ?: names.type(s.type) ?: "A structure"}${if (s.name == null) place(s.system, names) else ""}"
+            val layer = if (s.state.orEmpty().startsWith("hull")) "hull" else "armor"
+            if (s.isVulnerable()) CorpAlert(AlertKind.Reinforced, "${bucket(AlertKind.Reinforced, corp)}structure:${s.id}:${s.state}", "Structure under attack",
+                "$who is $layer vulnerable: its reinforcement timer ran out and it can be attacked now.", "Corp/structures/${s.id}", critical = true)
+            else CorpAlert(AlertKind.Reinforced, "${bucket(AlertKind.Reinforced, corp)}structure:${s.id}:${s.state}", "Structure reinforced",
+                "$who is in $layer reinforcement, possibly under attack.", "Corp/structures/${s.id}", critical = true)
         }
     return mapOf(AlertKind.TowerFuel to towerFuel, AlertKind.StructureFuel to structureFuel, AlertKind.Reinforced to reinforced)
 }

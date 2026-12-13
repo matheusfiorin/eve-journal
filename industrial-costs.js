@@ -20,7 +20,7 @@ function integer(value,min,path){
 function site(value,path){if(value!=null&&!token(value))fail('invalid_cost_input',path);return value??null;}
 function instant(value,path){
   if(value==null)return null;
-  const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+  const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3})?(Z|[+-](0\d|1[0-3]):[0-5]\d|[+-]14:00)$/;
   if(typeof value!=='string'||!iso.test(value)||!Number.isFinite(Date.parse(value)))fail('invalid_timestamp',path);
   const date=Date.parse(value.slice(0,10)+'T00:00:00Z');
   if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==value.slice(0,10))fail('invalid_timestamp',path);
@@ -182,7 +182,7 @@ function valueLot(snapshot,plan,valuation,version){
   for(const required of physical.totals.materials){
     const row=input.materials.get(required.typeId),path=`materials.${required.typeId}`,available=row?.ownedQuantity??null;
     let owned=null,purchased=null,purchaseCents=null,opportunityCents=null;
-    if(available===null)issue('unknown_owned_quantity',path+'.ownedQuantity');
+    if(available===null){unknownOrigin=true;issue('unknown_owned_quantity',path+'.ownedQuantity');}
     else{
       owned=Math.min(required.quantity,available);purchased=required.quantity-owned;
       const allocation={typeId:required.typeId,requiredQuantity:required.quantity,ownedQuantityUsed:owned,purchaseQuantity:purchased,inventorySite:owned>0?row.inventorySite:null};
@@ -198,7 +198,7 @@ function valueLot(snapshot,plan,valuation,version){
   }
   for(const bp of physical.blueprints){
     const row=input.blueprints.get(bp.id),path=`blueprints.${bp.id}`,from=row?.origin??null;let full=null,consumed=null,cash=null,retained=null;
-    if(from===null)issue('unknown_blueprint_origin',path+'.origin');
+    if(from===null){unknownOrigin=true;issue('unknown_blueprint_origin',path+'.origin');}
     else{
       if(from==='owned')origin(row.inventorySite,path+'.inventorySite');else origin(row.value?.site??null,path+'.value.site');
       full=quote(row.value,path+'.value',`blueprint:${bp.id}`,from==='owned'?'net-sale':'acquisition',1);

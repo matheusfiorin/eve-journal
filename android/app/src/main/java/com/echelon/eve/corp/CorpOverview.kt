@@ -10,16 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,51 +35,85 @@ import com.echelon.eve.ui.components.ErrorState
 import com.echelon.eve.ui.components.EveImages
 import com.echelon.eve.ui.components.Hairline
 import com.echelon.eve.ui.components.PrimaryButton
-import com.echelon.eve.ui.components.PrimaryPanel
 import com.echelon.eve.ui.motion.RollingNumber
 import com.echelon.eve.ui.components.SecondaryButton
-import com.echelon.eve.ui.components.SectionHeader
-import com.echelon.eve.ui.components.SecurityBadge
 import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.StatusDot
-import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.components.TypeIcon
 import com.echelon.eve.ui.format.ago
 import com.echelon.eve.ui.format.duration
 import com.echelon.eve.ui.format.plural
-import com.echelon.eve.ui.motion.entrance
 import com.echelon.eve.ui.motion.rememberHaptics
 import com.echelon.eve.ui.theme.Echelon
 import com.echelon.eve.ui.theme.Radii
 import com.echelon.eve.ui.theme.Spacing
 import com.echelon.eve.ui.theme.formationShape
-import kotlinx.coroutines.delay
 import java.util.Locale
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import com.echelon.eve.ui.components.EchelonPage
+import com.echelon.eve.ui.components.PageSection
+import com.echelon.eve.ui.format.readable
+import com.echelon.eve.ui.format.secBand
+import com.echelon.eve.ui.format.secLabel
+import com.echelon.eve.ui.format.secText
+import com.echelon.eve.ui.theme.Dimens
+import com.echelon.eve.ui.theme.Layout
 
-// The Corp overview: the console you glance at. The corporation's mark and ticker, its treasury on a rolling counter,
-// health rings for towers and structures, every fuel tank as a liquid gauge, and what to do about the sections a role
-// is missing for.
+// The Corp overview: the console you glance at, as flat sections (Hull instrument). The corporation's mark and ticker,
+// its treasury on a rolling counter, a systems check of towers and structures, every fuel tank as a dense row with a flat
+// bar, and what to do about the sections a role is missing for.
 
-/** A section the source pilot's in-game role can't read, and what to do about it. */
-data class RoleNote(val section: String, val text: String)
+/**
+ * What a missing role or scope locks: the sections ([sections], in screen order) and one sentence for all of them, so
+ * five sections that all need Director read as one note, not the same advice five times.
+ */
+data class RoleNote(val sections: List<String>, val text: String) {
+    /** The sections as a phrase: "Starbases", "Starbases and Assets", "Starbases, Structures and Assets". */
+    val section: String get() = if (sections.size == 1) sections[0] else sections.dropLast(1).joinToString(", ") + " and " + sections.last()
+}
 
 private val SECTION_LABELS = listOf<Pair<String, (CorpSnapshot) -> Section<*>>>(
     "Starbases" to { it.starbases }, "Structures" to { it.structures }, "Wallet" to { it.wallets }, "Division names" to { it.divisions },
     "Members" to { it.members }, "Corp jobs" to { it.jobs }, "Customs offices" to { it.customs }, "Assets" to { it.assets },
 )
 
-/** One note per section that has no data because of a missing role or scope: it says which role and who can fix it. */
-fun roleNotes(snap: CorpSnapshot): List<RoleNote> = SECTION_LABELS.mapNotNull { (label, pick) ->
-    val s = pick(snap)
-    val e = s.error ?: return@mapNotNull null
-    val stale = if (s.value != null) " Showing the last copy that could be read." else ""
-    RoleNote(label, when {
-        e.startsWith("needs role") -> "needs the in-game role ${e.removePrefix("needs role ")}. Ask a director to give ${snap.source ?: "the pilot"} that role, or connect a pilot who has it.$stale"
-        e.startsWith("needs permission") -> "needs the corporation permission. Reconnect a pilot in Settings and allow it.$stale"
-        else -> "could not be read: $e.$stale"
-    })
+/** One note per cause of missing data (a role, the scope, an error): which sections it locks, which role, and who can fix it. */
+fun roleNotes(snap: CorpSnapshot): List<RoleNote> {
+    // (section, error, whether an older copy still shows) for every section with an error, in screen order.
+    val locked = SECTION_LABELS.mapNotNull { (label, pick) -> pick(snap).let { s -> s.error?.let { Triple(label, it, s.value != null) } } }
+    return locked.groupBy { it.second to it.third }.map { (key, group) ->
+        val (e, stale) = key
+        val many = group.size > 1
+        val tail = if (stale) " Showing the last copy that could be read." else ""
+        RoleNote(group.map { it.first }, when {
+            e.startsWith("needs role") -> "${if (many) "need" else "needs"} the in-game role ${e.removePrefix("needs role ")}. Ask a director to give ${snap.source ?: "the pilot"} that role, or connect a pilot who has it.$tail"
+            e.startsWith("needs permission") -> "${if (many) "need" else "needs"} the corporation permission. Reconnect a pilot in Settings and allow it.$tail"
+            else -> "could not be read: $e.$tail"
+        })
+    }
 }
+
+/** What is under attack now, as "tower:<id>" and "structure:<id>"; an unread section adds nothing. */
+fun CorpSnapshot.underAttack(): Set<String> =
+    starbases.value.orEmpty().filter { it.isReinforced() }.map { "tower:${it.id}" }.toSet() + structures.value.orEmpty().filter { it.isReinforced() }.map { "structure:${it.id}" }
+
+/**
+ * The towers and structures the overview has already buzzed for. It lives as long as the app (screen state starts
+ * empty on every visit, which is what made the overview buzz each time it opened); [add] is true only when something
+ * not seen before is under attack.
+ */
+class UnderAttackMemory {
+    private val seen = mutableSetOf<String>()
+    @Synchronized fun add(keys: Set<String>): Boolean = seen.addAll(keys)
+}
+internal val SeenUnderAttack = UnderAttackMemory()
 
 /** Towers and structures counted by health; null when the section was never read (a missing role). */
 fun CorpSnapshot.towerHealth(): HealthCount? = starbases.value?.map { it.health() }?.tally()
@@ -101,12 +132,12 @@ fun WalletOdometer(value: Double, modifier: Modifier = Modifier, compact: Boolea
     }
 }
 
-/** The corporation's logo on a cut-cornered frame; the ticker shows until (and without) the image. */
+/** The corporation's logo on a square frame with a 1 dp hairline; the ticker shows until (and without) the image. */
 @Composable
 fun CorpMark(corporationId: Long, ticker: String, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 56.dp) {
     val c = Echelon.colors
-    val shape = formationShape(cut = 10.dp, radius = Radii.control)
-    Box(modifier.size(size).clip(shape).background(c.surfaceSunk).border(1.dp, c.accentLine, shape), contentAlignment = Alignment.Center) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Radii.control)
+    Box(modifier.size(size).clip(shape).background(c.surfaceSunk).border(1.dp, c.line, shape), contentAlignment = Alignment.Center) {
         Text(ticker.take(3).ifBlank { "C" }, style = Echelon.type.overline, color = c.textFaint)
         if (corporationId > 0) AsyncImage(EveImages.corpLogo(corporationId, size), null, Modifier.matchParentSize().padding(3.dp), contentScale = ContentScale.Fit)
     }
@@ -125,104 +156,118 @@ internal fun CorpFrame(load: Load<CorpSnapshot>, onRetry: () -> Unit, content: @
     }
 }
 
-/** A coloured count with its word ("3 OK"), the legend under a ring. */
-@Composable
-private fun Legend(count: HealthCount?, none: String) {
-    val c = Echelon.colors
-    if (count == null || count.total == 0) { Text(if (count == null) "Locked" else none, style = Echelon.type.label, color = c.textFaint); return }
-    androidx.compose.foundation.layout.FlowRow(Modifier.widthIn(max = 150.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(Health.Ok to "OK", Health.Low to "low", Health.Reinforced to "reinf.").forEach { (h, w) ->
-            if (count.of(h) > 0) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(h.color()))
-                Text("${count.of(h)} $w", style = Echelon.type.numSmall, color = c.textMuted)
-            }
-        }
-    }
-}
-
 // ── The full overview ──
 
 /**
- * The console: header (mark, name, ticker, members, treasury, data age and source pilot), the two health rings, the
- * fuel bay (one liquid gauge per tower and structure, reinforced ones pulsing red), what a missing role blocks, and a
- * way into the refuel planner. [open] takes a Corp sub-screen key and an optional item id.
+ * The console, as flat sections (no panel, no card around a list): a compact header (mark, name, ticker and members)
+ * over the treasury, the main figure, with the data's age and source pilot; the systems check (towers, structures) and
+ * the fuel bay (every tower and structure, reinforced first) as 56 dp rows between hairlines, each with its state as a
+ * shape and a word; the way into the refuel planner; and what a missing role blocks, as quiet rows. [open] takes a
+ * Corp sub-screen key and an optional item id.
  */
 @Composable
 fun CorpOverviewScreen(
     load: Load<CorpSnapshot>, info: CorpInfo?, names: CorpNames, now: Long, onRetry: () -> Unit, open: (String, String?) -> Unit,
     modifier: Modifier = Modifier, scroll: Boolean = true,
-) = CorpPage(modifier, scroll) {
+) = EchelonPage(modifier, scroll) {
     CorpFrame(load, onRetry) { snap ->
         val c = Echelon.colors
         val towers = snap.towerHealth(); val structures = snap.structureHealth()
         val haptics = rememberHaptics()
-        val alarm = (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0)
+        val attacked = remember(snap) { snap.underAttack() }
         val inspecting = LocalInspectionMode.current
-        LaunchedEffect(alarm) { if (alarm > 0 && !inspecting) haptics.reject() }
+        // Buzz for news only: a tower or structure newly under attack, not every visit while one stays reinforced.
+        LaunchedEffect(attacked) { if (!inspecting && SeenUnderAttack.add(attacked)) haptics.reject() }
 
-        PrimaryPanel {
+        PageSection {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                CorpMark(snap.corporationId, info?.ticker.orEmpty())
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("STATION · CORPORATION", style = Echelon.type.overline, color = c.accentStrong)
-                    Text(corpTitle(snap, info), style = Echelon.type.screenTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        info?.ticker?.takeIf { it.isNotBlank() }?.let { Tag("[$it]", tone = Tone.Accent) }
-                        Text(plural(snap.memberCount, "member"), style = MaterialTheme.typography.bodySmall, color = c.textMuted)
-                    }
+                CorpMark(snap.corporationId, info?.ticker.orEmpty(), size = 48.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    Text(corpTitle(snap, info), Modifier.semantics { heading() }, style = Echelon.type.screenTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(info?.ticker?.takeIf { it.isNotBlank() }?.let { "[$it]" }, plural(snap.memberCount, "member")).joinToString(" · "),
+                        style = Echelon.type.bodyDense, color = c.textMuted, maxLines = 1)
                 }
             }
-            Hairline()
-            Text("TREASURY · ALL DIVISIONS", style = Echelon.type.overline, color = c.textMuted)
-            snap.walletTotal()?.let { WalletOdometer(it) } ?: Text("Needs the Accountant role", style = MaterialTheme.typography.bodyMedium, color = c.textFaint)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusDot(if (snap.partial) Tone.Warn else Tone.Ok, live = !snap.partial)
-                Text("Synced ${ago(snap.updatedAt, now)}${snap.source?.let { " · read by $it" } ?: ""}${if (snap.partial) " · still filling in" else ""}", style = Echelon.type.label, color = c.textMuted)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text("Treasury, all divisions", style = Echelon.type.overline, color = c.textMuted)
+                snap.walletTotal()?.let { WalletOdometer(it) } ?: Text("Needs the Accountant role", style = MaterialTheme.typography.bodyMedium, color = c.textFaint)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusDot(if (snap.partial) Tone.Warn else Tone.Ok, live = !snap.partial)
+                    Text("Synced ${ago(snap.updatedAt, now)}${snap.source?.let { " · read by $it" } ?: ""}${if (snap.partial) " · still filling in" else ""}", style = Echelon.type.label, color = c.textFaint)
+                }
             }
         }
 
-        SectionHeader("Systems check")
-        EchelonCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                RingColumn("Towers", towers, "no towers", 0, onClick = { open("starbases", null) })
-                RingColumn("Structures", structures, "no structures", 220, onClick = { open("structures", null) })
+        PageSection("Systems check") {
+            FlatRows {
+                SystemsRow("Towers", towers, "No towers") { open("starbases", null) }
+                Hairline()
+                SystemsRow("Structures", structures, "No structures") { open("structures", null) }
             }
         }
 
         val bay = fuelBay(snap, names)
-        if (bay.isNotEmpty()) {
-            SectionHeader("Fuel bay", subtitle = "Notch: the alert line. Under it, the tower or structure is low.")
-            EchelonCard(padding = false) {
+        if (bay.isNotEmpty()) PageSection("Fuel bay", trailing = "Fuel left") {
+            FlatRows {
                 bay.forEachIndexed { i, row ->
                     if (i > 0) Hairline()
-                    FuelRow(row, names) { open(if (row.tower) "starbases" else "structures", row.id.toString()) }
+                    // Keyed by item: a new reading that reorders the bay keeps each bar's level and pulse with its row.
+                    key(row.id, row.tower) { FuelRow(row, names) { open(if (row.tower) "starbases" else "structures", row.id.toString()) } }
                 }
             }
+            Text("The notch on a bar marks low fuel.", style = Echelon.type.label, color = c.textFaint)
             PrimaryButton("Plan a refuel", { open("refuel", null) }, Modifier.fillMaxWidth())
         }
 
         val notes = roleNotes(snap)
-        if (notes.isNotEmpty()) {
-            SectionHeader("Locked sections", subtitle = "What this corporation's data needs from a pilot.")
-            EchelonCard(tone = Tone.Warn) {
+        if (notes.isNotEmpty()) PageSection("Locked sections") {
+            FlatRows {
                 notes.forEachIndexed { i, n ->
                     if (i > 0) Hairline()
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
-                        Icon(EchelonIcons.Alert, null, Modifier.size(18.dp).padding(top = 2.dp), tint = c.warn)
-                        Text("${n.section} ${n.text}", style = MaterialTheme.typography.bodySmall, color = c.text)
-                    }
+                    LockedRow(n)
                 }
             }
         }
     }
 }
 
+/** Rows flush between hairlines, one above the first and one under the last (the rows bring their own padding). */
 @Composable
-private fun RingColumn(label: String, count: HealthCount?, none: String, delayMillis: Int, onClick: () -> Unit) {
-    Column(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(Radii.control)).clickable(onClickLabel = "Open $label", role = Role.Button, onClick = onClick).padding(Spacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        HealthRing(count ?: HealthCount(), label.uppercase(), delayMillis = delayMillis)
-        Legend(count, none)
+private fun FlatRows(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) { Hairline(); content(); Hairline() }
+}
+
+/** "1 reinforced · 1 low · 2 OK", worst first; [none] when there are none, "Locked" when the section can't be read. */
+internal fun healthBreakdown(count: HealthCount?, none: String): String = when {
+    count == null -> "Locked: needs a role"
+    count.total == 0 -> none
+    else -> listOf(Health.Reinforced, Health.Low, Health.Ok).filter { count.of(it) > 0 }.joinToString(" · ") { "${count.of(it)} ${if (it == Health.Ok) "OK" else it.word().lowercase()}" }
+}
+
+/**
+ * The systems check's row for towers or structures: the count and what state they are in, the worst state as a shape
+ * and a word, a hairline edge in its colour; a tap opens the list. Read aloud as the ring was ("Towers: 2 ok, 1 low").
+ */
+@Composable
+private fun SystemsRow(label: String, count: HealthCount?, none: String, onClick: () -> Unit) {
+    val c = Echelon.colors
+    val worst = count?.takeIf { it.total > 0 }?.let { attentionHealth(it, null) }
+    val spoken = count?.let { k -> listOf(Health.Ok, Health.Low, Health.Reinforced).filter { k.of(it) > 0 }.joinToString(", ") { "${k.of(it)} ${it.name.lowercase()}" }.ifBlank { "none" } } ?: "locked"
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).stateEdge(worst)
+            .clickable(onClickLabel = "Open $label", role = Role.Button, onClick = onClick)
+            .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$label: $spoken" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Text(label, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
+                Text(healthBreakdown(count, none), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            worst?.let { StateMark(it) }
+            Text(count?.total?.toString() ?: "–", style = Echelon.type.numStrip, color = if (count == null) c.textFaint else c.text, maxLines = 1)
+        }
+        Icon(EchelonIcons.Chevron, null, Modifier.size(Dimens.iconSmall), tint = c.textFaint)
     }
 }
 
@@ -240,37 +285,79 @@ fun fuelBay(snap: CorpSnapshot, names: CorpNames): List<FuelRowData> {
     val structures = snap.structures.value.orEmpty().map { s ->
         val left = s.fuelDaysLeft
         FuelRowData(s.id, false, s.type, s.name ?: names.type(s.type), s.system, s.health(), left?.let { (it / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat() },
-            when { s.isReinforced() -> "Reinforced"; left == null -> "No fuel"; left <= 0 -> "Out of fuel"; else -> duration(left * 86400) }, (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
+            when { s.isVulnerable() -> stateWord(s.state); s.isReinforced() -> "Reinforced"; left == null -> "No fuel"; left <= 0 -> "Out of fuel"; else -> duration(left * 86400) }, (Thresholds.STRUCTURE_DAYS / Thresholds.STRUCTURE_GAUGE_DAYS).toFloat())
     }
     return (towers + structures).sortedWith(compareBy({ it.health != Health.Reinforced }, { it.health != Health.Low }, { it.fraction ?: Float.MAX_VALUE }))
 }
 
+/**
+ * A fuel bay row, 56 dp: the type's icon, the name and where it is (the security figure in EVE's colour), the state as
+ * a shape and a word, the time left in tabular figures, and under them a flat bar with the alert line's notch. A low row
+ * has an amber edge; a reinforced one a red edge and wash that breathe (still with reduced motion).
+ */
 @Composable
 private fun FuelRow(row: FuelRowData, names: CorpNames, onClick: () -> Unit) {
     val c = Echelon.colors
-    Column(Modifier.fillMaxWidth().reinforcedPulse(row.health == Health.Reinforced).clickable(onClickLabel = "Open ${row.title}", role = Role.Button, onClick = onClick).padding(horizontal = Spacing.lg, vertical = Spacing.md),
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            TypeIcon(row.type, size = 36.dp, contentDescription = names.type(row.type))
-            Column(Modifier.weight(1f)) {
-                Text(row.title, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    names.sec(row.system)?.let { SecurityBadge(it) }
-                    Text(names.system(row.system), style = MaterialTheme.typography.bodySmall, color = c.textMuted, maxLines = 1)
-                }
+    val stateColor = if (row.health == Health.Ok) c.textFaint else row.health.color()
+    val sec = names.sec(row.system)
+    val system = names.system(row.system)
+    // The state's word beside the time left; a readout that is itself a state ("Reinforced", "Offline") stands alone.
+    val marked = row.readout.firstOrNull()?.isDigit() == true || (row.health != Health.Ok && row.readout != row.health.word())
+    // Read aloud once, as one sentence: the icon, the name, the place, the state, the time left and the bar say it in parts.
+    val spoken = buildList {
+        add(row.title)
+        names.type(row.type).takeIf { it != row.title }?.let { add(it) }
+        add(if (sec != null) "$system, security ${secLabel(sec)}, ${secBand(sec).label}" else system)
+        if (marked) add(row.health.word())
+        add(row.readout)
+    }.joinToString(", ")
+    val place = buildAnnotatedString {
+        withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.SemiBold)) { append(row.title) }
+        withStyle(SpanStyle(color = c.textMuted)) { append(" · ") }
+        if (sec != null) withStyle(SpanStyle(color = readable(secText(sec), c.surface3), fontFeatureSettings = "tnum")) { append(secLabel(sec)); append(" ") }
+        withStyle(SpanStyle(color = c.textMuted)) { append(system) }
+    }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).stateEdge(row.health, pulse = true)
+            .clickable(onClickLabel = "Open ${row.title}", role = Role.Button, onClick = onClick)
+            .padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        TypeIcon(row.type, size = Dimens.navTile, name = names.types[row.type])
+        Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(place, Modifier.weight(1f), style = Echelon.type.bodyDense, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (marked) StateMark(row.health)
+                Text(row.readout, style = Echelon.type.num, color = if (row.health == Health.Ok) c.text else stateColor, maxLines = 1)
             }
-            Text(row.readout, style = Echelon.type.num, color = row.health.color(), maxLines = 1)
+            FuelBar(row.fraction ?: 0f, stateColor, mark = row.mark)
         }
-        LiquidGauge(row.fraction ?: 0f, row.health.color(), mark = row.mark, label = "${row.title}: ${row.readout}")
     }
 }
+
+/** A section a missing role or scope locks: quiet, a lock, the section's name and what would open it. */
+@Composable
+private fun LockedRow(note: RoleNote) {
+    val c = Echelon.colors
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Dimens.rowTwoLine).semantics(mergeDescendants = true) {}.padding(horizontal = Layout.rowPaddingH, vertical = Layout.rowPaddingV),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Icon(EchelonIcons.Lock, null, Modifier.padding(top = 2.dp).size(Dimens.iconSmall), tint = c.textFaint)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(note.section, style = MaterialTheme.typography.titleSmall, color = c.text)
+            Text(note.text.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+        }
+    }
+}
+
 
 // ── The hub card ──
 
 /**
- * The hub's top card: the overview in miniature (mark, ticker, members, treasury, two small rings and a sentence
- * saying what needs attention). Tapping opens the full overview. It does nothing until a snapshot exists, and then
- * it is the first thing on the Corp tab.
+ * The overview in miniature (mark, ticker, members, treasury, two small rings and a sentence saying what needs
+ * attention); tapping it should open the full overview. It was the Corp hub's top card: the Corp tab now opens on the
+ * full console (its home, CorpFeature), so nothing in the app shows it today; kept for a hub or widget that wants it.
  */
 @Composable
 fun CorpOverviewCard(load: Load<CorpSnapshot>, info: CorpInfo?, now: Long, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -296,20 +383,22 @@ fun CorpOverviewCard(load: Load<CorpSnapshot>, info: CorpInfo?, now: Long, onOpe
                         snap.walletTotal()?.let { WalletOdometer(it, compact = true) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                        HealthRing(towers ?: HealthCount(), "TOWERS", size = 60.dp, stroke = 6.dp)
-                        HealthRing(structures ?: HealthCount(), "STRUCTURES", size = 60.dp, stroke = 6.dp, delayMillis = 160)
+                        HealthRing(towers ?: HealthCount(), "Towers", size = 60.dp, stroke = 6.dp)
+                        HealthRing(structures ?: HealthCount(), "Structures", size = 60.dp, stroke = 6.dp, delayMillis = 160)
                     }
                 }
-                Text(attentionLine(snap, towers, structures, now), style = Echelon.type.label, color = if (attentionTone(towers, structures) == Tone.Ok) c.textMuted else if (attentionTone(towers, structures) == Tone.Danger) c.danger else c.warn)
+                val worst = attentionHealth(towers, structures)
+                Text(attentionLine(snap, towers, structures, now), style = Echelon.type.label, color = if (worst == Health.Ok) c.textMuted else worst.color())
             }
         }
     }
 }
 
-private fun attentionTone(towers: HealthCount?, structures: HealthCount?) = when {
-    (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0) > 0 -> Tone.Danger
-    (towers?.low ?: 0) + (structures?.low ?: 0) > 0 -> Tone.Warn
-    else -> Tone.Ok
+/** The worst health among the counts: its colour is the summary line's (the same as the rings and the screens). */
+fun attentionHealth(towers: HealthCount?, structures: HealthCount?) = when {
+    (towers?.reinforced ?: 0) + (structures?.reinforced ?: 0) > 0 -> Health.Reinforced
+    (towers?.low ?: 0) + (structures?.low ?: 0) > 0 -> Health.Low
+    else -> Health.Ok
 }
 
 /** One sentence: what needs attention, or that all is well, and how old the reading is. */

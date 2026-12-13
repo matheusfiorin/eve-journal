@@ -42,7 +42,7 @@ import com.echelon.eve.ui.theme.Echelon
 
 /**
  * Pull-to-refresh with the Formation indicator: a disc that drops in with the pull while its arc plots toward a full
- * ring (a tick haptic when it crosses the threshold), then spins in the brand gradient while [isRefreshing]. The
+ * ring (a tick haptic when it crosses the threshold), then spins in the accent while [isRefreshing]. The
  * dart in the middle points the way the content will move. Reduced motion keeps the disc but not the spin.
  */
 @Composable

@@ -44,6 +44,7 @@ import com.echelon.eve.ui.components.SkeletonRows
 import com.echelon.eve.ui.components.Tag
 import com.echelon.eve.ui.components.Tone
 import com.echelon.eve.ui.components.color
+import com.echelon.eve.ui.format.IskKeyboard
 import com.echelon.eve.ui.format.Kind
 import com.echelon.eve.ui.format.format
 import com.echelon.eve.ui.format.parseIsk
@@ -136,7 +137,7 @@ fun HaulScreen(ui: HaulUi, now: Long, actions: HaulActions, modifier: Modifier =
         }
         LinkButton("+ Add a stop", { actions.form(f.copy(stops = f.stops.dropLast(1) + "" + f.stops.last())) })
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.padding(top = Spacing.sm)) {
-            Field("Cargo value (ISK)", f.value, { actions.form(f.copy(value = it)) }, Modifier.weight(1f), number = true,
+            Field("Cargo value (ISK)", f.value, { actions.form(f.copy(value = it)) }, Modifier.weight(1f), isk = true,
                 hint = parseIsk(f.value)?.takeIf { it > 0 }?.let { format(it.toDouble(), Kind.Isk) })
             Field("Volume (m³)", f.volume, { actions.form(f.copy(volume = it)) }, Modifier.weight(1f), number = true)
         }
@@ -228,10 +229,10 @@ private fun Result(ui: HaulUi, r: HaulResult, now: Long, actions: HaulActions) {
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, number: Boolean = false, hint: String? = null) {
+private fun Field(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, number: Boolean = false, isk: Boolean = false, hint: String? = null) {
     val c = Echelon.colors
     OutlinedTextField(value, onChange, modifier, singleLine = true, label = { Text(label) }, supportingText = hint?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
+        keyboardOptions = if (isk) IskKeyboard else KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = c.accent, unfocusedBorderColor = c.line, focusedTextColor = c.text, unfocusedTextColor = c.text))
 }
 

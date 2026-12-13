@@ -96,6 +96,46 @@ test('changed 304 metadata schedules unconditional recovery after expiry instead
   assert.equal(checked.status,'collected');assert.equal(checked.report.revalidated,1);assert.equal(checked.packet.pages[0].bodyRetrievedAt,recovered.packet.pages[0].bodyRetrievedAt);
 });
 
+test('failed publication after an incompatible 304 keeps recovery unconditional until a book is committed',async t=>{
+  const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);
+  f.set(BASE+301000);await f.run(async()=>response(null,{},BASE+301000,304));
+  f.set(BASE+601000);
+  const write=async(path,...args)=>{if(dirname(path)===join(f.root,'books'))throw Error('injected');return writeFile(path,...args);};
+  const failed=await f.run(async()=>response([order(2)],{},BASE+601000),{writeFileImpl:write});
+  assert.equal(failed.status,'retained');assert.deepEqual(await current(f.root),saved);
+  f.set(BASE+901000);let sent;
+  const recovered=await f.run(async(url,options)=>{sent=options.headers;return response([order(3)],{},BASE+901000);});
+  assert.equal(sent['If-None-Match'],undefined);assert.equal(recovered.status,'collected');
+  assert.deepEqual(JSON.parse(await readFile(join(f.root,'holds.json'),'utf8')).reload,{});
+});
+
+test('failure to clear recovery state after publication keeps the new book and reports the warning',async t=>{
+  const f=await fixture(t);await f.run(async()=>response());f.set(BASE+301000);
+  await f.run(async()=>response(null,{},BASE+301000,304));f.set(BASE+601000);
+  const write=async(path,...args)=>{if(basename(path).startsWith('holds.json.'))throw Error('injected');return writeFile(path,...args);};
+  const result=await f.run(async()=>response([order(2)],{},BASE+601000),{writeFileImpl:write});
+  assert.equal(result.status,'collected');assert.ok(codes(result).includes('hold_write_failed'));
+  const cached=await f.run(async()=>assert.fail('Published book must still be usable'));
+  assert.equal(cached.status,'cached');assert.equal(cached.packet.pages[0].orders[0].order_id,2);
+});
+
+test('a delayed validation preserves corrected HTTP age on disk reuse',async t=>{
+  const f=await fixture(t),first=await f.run(async()=>{f.set(BASE+5000);return response([order()],{age:'60'});});
+  assert.equal(first.packet.pages[0].expiresAt,new Date(BASE+240000).toISOString());
+  f.set(BASE+200000);const reused=await f.run(async()=>assert.fail('Unexpired cache must remain valid'));
+  assert.equal(reused.report.requests,0);assert.deepEqual(reused.packet,first.packet);
+});
+
+test('a short-lived middle page stops pagination and defers through the latest page expiry',async t=>{
+  const f=await fixture(t);
+  const result=await f.run(async url=>{
+    const page=Number(new URL(url).searchParams.get('page'));
+    return response([order(page)],{'x-pages':'3',expires:new Date(BASE+(page===2?2000:300000)).toUTCString()});
+  });
+  assert.equal(result.report.requests,2);assert.ok(codes(result).includes('near_expiry'));
+  assert.equal(result.report.notBefore,new Date(BASE+300000).toISOString());assert.equal(result.packet,null);
+});
+
 test('changing page counts, generations or duplicate IDs never replace a complete generation',async t=>{
   for(const kind of ['count','generation','duplicate']){
     const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
@@ -240,6 +280,15 @@ test('additive nested metadata does not inherit order-price or ID units merely b
   assert.equal(result.status,'collected');assert.deepEqual(result.packet.pages[0].orders[0].future_metadata,extra);
 });
 
+test('cached descriptors cannot extend HTTP expiry or substitute another validator',async t=>{
+  for(const patch of [{expiresAt:new Date(BASE+900000).toISOString()},{etag:'"other"'},{pageCount:2},{lastModifiedAt:new Date(BASE-2000).toISOString()}]){
+    const f=await fixture(t);await f.run(async()=>response());const path=await pointer(f.root),doc=JSON.parse(await readFile(path));
+    Object.assign(doc.pages[0],patch);await writeFile(path,JSON.stringify(doc));f.set(BASE+301000);
+    let sent;const result=await f.run(async(url,options)=>{sent=options.headers;return response([order(2)],{},BASE+301000);});
+    assert.equal(result.status,'collected');assert.ok(codes(result).includes('cache_rejected'));assert.equal(sent['If-None-Match'],undefined);
+  }
+});
+
 test('a corrupted cached body is re-downloaded without a conditional validator and atomically repaired',async t=>{
   const f=await fixture(t),first=await f.run(async()=>response()),sha=first.packet.pages[0].bodySha256;
   await writeFile(join(f.root,'blobs',sha+'.body'),'invalid-cache');f.set(BASE+301000);
@@ -267,6 +316,18 @@ test('expiry during local blob writes still prevents replacing the previous comp
   const write=async(path,...args)=>{await writeFile(path,...args);if(dirname(path)===join(f.root,'blobs'))f.set(BASE+602000);};
   const result=await f.run(async()=>response([order(2)],{},BASE+301000),{writeFileImpl:write});
   assert.equal(result.status,'retained');assert.ok(codes(result).includes('near_expiry'));assert.deepEqual(await current(f.root),saved);
+});
+
+for(const code of ['near_expiry','cache_lock_changed'])test('pending pointer must still be publishable at rename: '+code,async t=>{
+  const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+  const write=async(path,...args)=>{
+    await writeFile(path,...args);
+    if(dirname(path)!==join(f.root,'books'))return;
+    if(code==='near_expiry')f.set(BASE+602000);else await writeFile(join(f.root,'collector.lock'),'other-owner');
+  };
+  const result=await f.run(async()=>response([order(2)],{},BASE+301000),{writeFileImpl:write});
+  assert.equal(result.status,'retained');assert.ok(codes(result).includes(code));assert.deepEqual(await current(f.root),saved);
+  assert.equal((await readdir(join(f.root,'books'))).some(name=>name.endsWith('.pending')),false);
 });
 
 test('an existing lock is never stolen or deleted, and a changed lock owner cannot publish',async t=>{

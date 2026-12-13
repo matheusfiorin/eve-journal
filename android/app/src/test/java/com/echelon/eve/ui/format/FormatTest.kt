@@ -54,6 +54,18 @@ class FormatTest {
         assertEquals(null, parseIsk("lots"))
     }
 
+    // A Brazilian keyboard types "1,5b" for one and a half billion: the comma is the decimal mark there, not a thousands separator.
+    @Test fun parseIskReadsTheDecimalMarkFromWhereItStands() {
+        val cases = listOf(
+            "1,5b" to 1_500_000_000L, "1,5m" to 1_500_000L, "1.5b" to 1_500_000_000L, "50m" to 50_000_000L, "12,50k" to 12_500L, "12,5k" to 12_500L,
+            "1.234.567" to 1_234_567L, "1,234,567" to 1_234_567L, "1.234,5k" to 1_234_500L, "1,234.5k" to 1_234_500L, "1.234.567,89" to 1_234_568L,
+            "1,000" to 1_000L, "1.5" to 2L, ".5k" to 500L, "2,5b" to 2_500_000_000L, "1 000 000" to 1_000_000L,
+            "1\u00a0234,5k" to 1_234_500L, "3 ISK" to 3L,
+        )
+        for ((text, want) in cases) assertEquals("parseIsk(\"$text\")", want, parseIsk(text))
+        for (bad in listOf("", ".", ",", "1.2.3,4,5", "1,5.2.3", "1,5x", "-5m")) assertEquals("parseIsk(\"$bad\")", null, parseIsk(bad))
+    }
+
     @Test fun securityMatchesTheWeb() {
         // sec, shown, band, colour, text colour
         val cases = listOf(
