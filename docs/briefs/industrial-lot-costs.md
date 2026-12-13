@@ -56,6 +56,9 @@ Each supplied quote has these fields; missing observations prevent its amount fr
   quantity. Total quotes support multi-price depth without inventing an average. Zero is valid only when explicit.
 - `site`, `observedAt`, `validUntil`: retain the declared place and original observation/validity window.
 
+Valuation and quote timestamps accept UTC or offsets through ±14:00, with up to three fractional digits.
+Reject finer precision because truncation to milliseconds can make a future observation appear current.
+
 Evidence must satisfy `observedAt <= asOf < validUntil` with `observedAt < validUntil`. Unknown, future or expired
 evidence does not become zero and its observation time is not advanced. These are declared validity assumptions,
 not verified server TTLs or a transactional execution guarantee. Market observations remain independent of SDE dates.
@@ -117,7 +120,9 @@ This verifies declared coverage only, not actual gates, volume, cargo capacity, 
 route set is an explicit no-haul declaration only when all required origins already match the manufacturing site.
 The declared quote must cover the current quantities and origin split; changes to ownership/location allocations
 can require re-quoting even when the physical key is unchanged. V1 checks reachability, not transport pricing/capacity.
-Unknown coverage prevents using the logistics amount. Product-sale fees/revenue are not automatically priced here;
+An unknown material split or blueprint origin leaves route coverage unresolved. The logistics amount and all three
+lot totals stay null even with a declared zero fee. Independent job fees remain available for inspection.
+Product-sale fees/revenue are not automatically priced here;
 later sale/ranking calculations must account for the complete selling scenario without double counting.
 
 ## Illustrative arithmetic (synthetic)

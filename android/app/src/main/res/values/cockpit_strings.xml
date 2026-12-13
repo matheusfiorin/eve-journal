@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cockpit_widget_name">Cockpit</string>
-    <string name="cockpit_widget_description">The next timer, where you are, and the next mining cycle in one tap.</string>
+    <string name="cockpit_widget_description">Your timers, where you are, and the next mining cycle in one tap.</string>
     <string name="cockpit_widget_idle">No timer running</string>
-    <string name="cockpit_widget_cycle">Next mining cycle</string>
-    <string name="cockpit_widget_open">Cockpit</string>
+    <string name="cockpit_widget_title">Timers</string>
+    <string name="cockpit_widget_open">Open Cockpit ›</string>
+    <string name="cockpit_widget_mining">Mining cycle</string>
+    <string name="cockpit_widget_start">Start the next mining cycle</string>
     <string name="cockpit_tile_label">Mining cycle</string>
     <string name="cockpit_activity_label">Cockpit</string>
     <string name="gas_tile_label">Gas timer</string>

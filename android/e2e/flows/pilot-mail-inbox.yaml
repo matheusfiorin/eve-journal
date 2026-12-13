@@ -1,0 +1,60 @@
+appId: com.echelon.eve.e2e
+name: Read Fiofka's EVE mail by label and open a mail
+tags: [pilot]
+# Each opened mail's body is fetched from the backend (GET /api/mail?id=…, fly/mail/MailData.kt MailReader), once for
+# the mail opened from the [Corp] label and once for the mail opened by its route.
+# server-log: POST /api/mobile/redeem 200 pilot=2124810474
+# server-log: GET /api/mail 200 pilot=2124810474
+# server-log: GET /api/mail 200 pilot=2124810474
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/mail
+# The inbox comes from Fiofka's own snapshot (session.json operations.mail): it opens on the Inbox label, whose chip
+# carries ESI's unread count, with the two mails labelled Inbox.
+- extendedWaitUntil:
+    visible: "Fleet tonight at 20:00"
+    timeout: 30000
+- assertVisible: "Inbox · 1"
+# The other Inbox mail's row names its sender, Decxus, resolved from the sender's id.
+- assertVisible: "Ore split from Sunday"
+- assertVisible: ".*Decxus.*"
+# The [Corp] label holds only the corp mail: the other Inbox mail leaves the list.
+- tapOn: "\\[Corp\\] · 1"
+- extendedWaitUntil:
+    notVisible: "Ore split from Sunday"
+    timeout: 10000
+- assertVisible: "Fleet tonight at 20:00"
+# Open it: the reader replaces the list, says who got it (the corporation, named) and its labels, then shows the body
+# from mail.json as text, the markup dropped.
+- tapOn: "Fleet tonight at 20:00"
+- extendedWaitUntil:
+    visible: "Form up in Jita at 20:00\\.[\\s\\S]*Doctrine: the fit list\\.[\\s\\S]*Ping Fiofka with questions\\."
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: "\\[Corp\\] · 1"
+    timeout: 10000
+- assertVisible: "Fleet tonight at 20:00"
+- assertVisible: "E2E Test Corporation"
+- assertVisible: "Inbox"
+- assertVisible: "\\[Corp\\]"
+- takeScreenshot: pilot-mail-reader
+# A notification's route opens one mail directly ("Pilot/mail/<id>"): the mailing-list mail, sent to E2E Miners, whose
+# body the backend marks as cut short.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/mail/9200000001
+- extendedWaitUntil:
+    visible: "Belt run on Saturday\\.[\\s\\S]*Bring a Venture\\."
+    timeout: 30000
+- assertVisible: "Mining op this weekend"
+- assertVisible: "E2E Miners"
+- assertVisible: "The mail is longer than this; open it in EVE to read the rest\\."
+- takeScreenshot: pilot-mail-inbox

@@ -1,0 +1,63 @@
+{
+ "version": "e2e-1",
+ "groups": {
+  "4": [
+   "Ships",
+   0
+  ],
+  "1361": [
+   "Frigates",
+   4
+  ],
+  "64": [
+   "Minmatar",
+   1361
+  ],
+  "24": [
+   "Implants & Boosters",
+   0
+  ],
+  "27": [
+   "Implants",
+   24
+  ],
+  "1500": [
+   "Mining Implants",
+   27
+  ],
+  "475": [
+   "Manufacture & Research",
+   0
+  ],
+  "533": [
+   "Materials",
+   475
+  ],
+  "1857": [
+   "Minerals",
+   533
+  ]
+ },
+ "types": [
+  [
+   27100,
+   "Inherent Implants 'Highwall' Mining MX-1001",
+   1500
+  ],
+  [
+   27102,
+   "Inherent Implants 'Highwall' Mining MX-1003",
+   1500
+  ],
+  [
+   587,
+   "Rifter",
+   64
+  ],
+  [
+   34,
+   "Tritanium",
+   1857
+  ]
+ ]
+}

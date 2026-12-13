@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The "Cockpit" app shortcut icon: a gauge arc with its needle, in the accent colour. -->
+<!-- The "Cockpit" app shortcut icon: a gauge arc with its needle, in the hull's strong line colour (the launcher draws it on a light disc). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="20" android:viewportHeight="20">
-    <path android:pathData="M3,14A7,7 0,1 1,17 14" android:strokeColor="#FFA58CFF" android:strokeWidth="1.6" android:strokeLineCap="round" />
-    <path android:pathData="M10,14L13.5,8.5" android:strokeColor="#FFA58CFF" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M3,14A7,7 0,1 1,17 14" android:strokeColor="#FF4A545C" android:strokeWidth="1.6" android:strokeLineCap="round" />
+    <path android:pathData="M10,14L13.5,8.5" android:strokeColor="#FF4A545C" android:strokeWidth="1.6" android:strokeLineCap="round" />
 </vector>

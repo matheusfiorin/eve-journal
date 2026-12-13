@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timer_widget_name">Timer</string>
+    <string name="timer_widget_description">The next timer to end, big, with pause and resume, or the next mining cycle in one tap.</string>
+    <string name="timer_widget_pause">Pause the timer</string>
+    <string name="timer_widget_resume">Resume the timer</string>
+    <!-- The idle face's time in the layout and the picker's preview (the mining cycle's default length); the widget sets the real one. -->
+    <string name="timer_widget_preview_time" translatable="false">3:00</string>
+</resources>

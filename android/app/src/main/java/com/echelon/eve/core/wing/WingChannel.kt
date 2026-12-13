@@ -238,8 +238,9 @@ class WingChannel(
             if (!current(webSocket)) return
             if (response?.code == 401 || response?.code == 403) {
                 synchronized(lock) { socket = null; socketOpen = false; openedAt = null; refusedToken = who.second }
-                _status.value = Status.Unauthorized
+                // Drop the token before anyone sees Unauthorized, so a reader of the status never finds it still held.
                 if (response.code == 401) onUnauthorized(who.second)
+                _status.value = Status.Unauthorized
                 return
             }
             scheduleRetry(t.message ?: "connection lost")

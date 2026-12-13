@@ -1,0 +1,433 @@
+{
+ "pilots": [
+  {
+   "characterId": 2124810474,
+   "name": "Fiofka",
+   "sharing": true,
+   "shareLevel": 3,
+   "fetchedAt": "{now+0h}",
+   "skills": {
+    "total_sp": 125000,
+    "unallocated_sp": 5000,
+    "skills": [
+     {
+      "skill_id": 3300,
+      "trained_skill_level": 4,
+      "active_skill_level": 3,
+      "skillpoints_in_skill": 90510
+     },
+     {
+      "skill_id": 3327,
+      "trained_skill_level": 2,
+      "active_skill_level": 2,
+      "skillpoints_in_skill": 1415
+     }
+    ]
+   },
+   "wallet": 12500000.25,
+   "assets": {
+    "items": 3,
+    "locations": 1,
+    "truncated": false,
+    "types": [
+     [
+      34,
+      1000
+     ],
+     [
+      605,
+      1
+     ],
+     [
+      9899,
+      1
+     ]
+    ]
+   },
+   "ship": {
+    "ship_type_id": 605,
+    "ship_name": "Our first explorer",
+    "ship_item_id": 1001
+   },
+   "location": {
+    "solar_system_id": 30000142,
+    "station_id": 60003760
+   },
+   "jobs": [
+    {
+     "job_id": 1,
+     "activity_id": 1,
+     "blueprint_type_id": 1234,
+     "product_type_id": 605,
+     "runs": 2,
+     "status": "active",
+     "start_date": "{now-24h}",
+     "end_date": "{now+24h}",
+     "station_id": 60003760,
+     "cost": 125000
+    },
+    {
+     "job_id": 2,
+     "activity_id": 5,
+     "blueprint_type_id": 1234,
+     "product_type_id": 1234,
+     "runs": 4,
+     "licensed_runs": 300,
+     "status": "active",
+     "start_date": "{now-48h}",
+     "end_date": "{now-0.1h}",
+     "station_id": 60003760
+    }
+   ],
+   "stacks": {
+    "60003760": [
+     [
+      34,
+      50000
+     ],
+     [
+      35,
+      12000
+     ],
+     [
+      587,
+      3
+     ],
+     [
+      9899,
+      2
+     ]
+    ]
+   },
+   "fit": {
+    "ship": 1001,
+    "items": [
+     [
+      5004,
+      "HiSlot0",
+      1
+     ],
+     [
+      5004,
+      "HiSlot1",
+      1
+     ],
+     [
+      5005,
+      "HiSlot2",
+      1
+     ],
+     [
+      5008,
+      "HiSlot2",
+      30
+     ],
+     [
+      5002,
+      "MedSlot0",
+      1
+     ],
+     [
+      5003,
+      "MedSlot1",
+      1
+     ],
+     [
+      5001,
+      "LoSlot0",
+      1
+     ],
+     [
+      5006,
+      "RigSlot0",
+      1
+     ],
+     [
+      5006,
+      "RigSlot1",
+      1
+     ],
+     [
+      5007,
+      "DroneBay",
+      2
+     ]
+    ]
+   },
+   "blueprints": {
+    "count": 1,
+    "types": [
+     [
+      1234,
+      1,
+      0,
+      2,
+      4,
+      0,
+      60003760
+     ]
+    ]
+   },
+   "planets": {
+    "pending": false,
+    "planets": [
+     {
+      "id": 40000001,
+      "type": "lava",
+      "system": 30000142,
+      "level": 3,
+      "num": 9,
+      "updated": "{now-30h}",
+      "pins": {
+       "ext": [
+        [
+         2268,
+         "{now+10h}",
+         1,
+         300,
+         1800
+        ]
+       ],
+       "fac": [],
+       "store": [],
+       "links": 4
+      }
+     },
+     {
+      "id": 40000003,
+      "type": "storm",
+      "system": 30002187,
+      "level": 4,
+      "num": 12,
+      "updated": "{now-30h}",
+      "pins": {
+       "ext": [
+        [
+         2309,
+         "{now+72h}",
+         2,
+         500,
+         1800
+        ]
+       ],
+       "fac": [
+        124,
+        124
+       ],
+       "store": [
+        [
+         2309,
+         2400
+        ],
+        [
+         2390,
+         600
+        ]
+       ],
+       "links": 6,
+       "cap": 12000,
+       "vault": [
+        [
+         2309,
+         2400
+        ],
+        [
+         2390,
+         600
+        ]
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "characterId": 2124815118,
+   "name": "Decxus",
+   "sharing": true,
+   "shareLevel": 3,
+   "fetchedAt": "{now+0h}",
+   "skills": {
+    "total_sp": 125000,
+    "unallocated_sp": 5000,
+    "skills": [
+     {
+      "skill_id": 3300,
+      "trained_skill_level": 4,
+      "active_skill_level": 3,
+      "skillpoints_in_skill": 90510
+     },
+     {
+      "skill_id": 3327,
+      "trained_skill_level": 2,
+      "active_skill_level": 2,
+      "skillpoints_in_skill": 1415
+     }
+    ]
+   },
+   "wallet": 41500000.5,
+   "assets": {
+    "items": 3,
+    "locations": 1,
+    "truncated": false,
+    "types": [
+     [
+      34,
+      1000
+     ],
+     [
+      605,
+      1
+     ],
+     [
+      9899,
+      1
+     ]
+    ]
+   },
+   "ship": {
+    "ship_type_id": 605,
+    "ship_name": "Second explorer",
+    "ship_item_id": 2002
+   },
+   "location": {
+    "solar_system_id": 30000142,
+    "station_id": 60003760
+   },
+   "jobs": [
+    {
+     "job_id": 11,
+     "activity_id": 1,
+     "blueprint_type_id": 1234,
+     "product_type_id": 605,
+     "runs": 2,
+     "status": "active",
+     "start_date": "{now-24h}",
+     "end_date": "{now+24h}",
+     "station_id": 60003760,
+     "cost": 125000
+    },
+    {
+     "job_id": 12,
+     "activity_id": 5,
+     "blueprint_type_id": 1234,
+     "product_type_id": 1234,
+     "runs": 4,
+     "licensed_runs": 300,
+     "status": "active",
+     "start_date": "{now-48h}",
+     "end_date": "{now-0.1h}",
+     "station_id": 60003760
+    }
+   ],
+   "stacks": {
+    "60003760": [
+     [
+      34,
+      8000
+     ],
+     [
+      1230,
+      30000
+     ]
+    ]
+   },
+   "fit": {
+    "ship": 2002,
+    "items": [
+     [
+      5004,
+      "HiSlot0",
+      1
+     ],
+     [
+      5004,
+      "HiSlot1",
+      1
+     ],
+     [
+      5005,
+      "HiSlot2",
+      1
+     ],
+     [
+      5008,
+      "HiSlot2",
+      30
+     ],
+     [
+      5002,
+      "MedSlot0",
+      1
+     ],
+     [
+      5003,
+      "MedSlot1",
+      1
+     ],
+     [
+      5001,
+      "LoSlot0",
+      1
+     ],
+     [
+      5006,
+      "RigSlot0",
+      1
+     ],
+     [
+      5006,
+      "RigSlot1",
+      1
+     ],
+     [
+      5007,
+      "DroneBay",
+      2
+     ]
+    ]
+   },
+   "blueprints": {
+    "count": 1,
+    "types": [
+     [
+      1234,
+      1,
+      0,
+      2,
+      4,
+      0,
+      60003760
+     ]
+    ]
+   },
+   "planets": {
+    "pending": false,
+    "planets": [
+     {
+      "id": 40000002,
+      "type": "barren",
+      "system": 30000144,
+      "level": 3,
+      "num": 9,
+      "updated": "{now-30h}",
+      "pins": {
+       "ext": [
+        [
+         2268,
+         "{now+10h}",
+         1,
+         300,
+         1800
+        ]
+       ],
+       "fac": [],
+       "store": [],
+       "links": 4
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

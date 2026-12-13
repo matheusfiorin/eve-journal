@@ -31,6 +31,10 @@ or insufficient licensed runs yields an incomplete estimate. Only instances refe
 Unrelated skill observations are not copied into the result. Missing required skill levels remain unknown, while an
 explicit zero proves insufficiency. Skill observations establish declared prerequisites; they do not derive modifiers.
 
+Each job requires at least one run. If the known runs plus one per unknown job exceed a copy's capacity, the planner
+reports both `insufficient_blueprint_runs` and `unknown_runs`. This lower bound only establishes a shortage.
+Exact usage and remaining runs for that copy stay unknown, as do lot totals and the schedule.
+
 Multiplier basis points are integer factors 1..10000: **10000 means 1x**, and **9600 means 0.96x**. They cover all
 declared non-blueprint effects for one pilot/facility profile; ME/TE are applied separately once. No facility, rig,
 implant, skill or Alpha/Omega default is inferred. A profile requiring precision finer than one basis point cannot

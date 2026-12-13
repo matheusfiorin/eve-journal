@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The skill training widget: 3×1, resizable (no narrower than the portrait and a short skill name). The app pushes
+     changes while it runs; the 30-minute update reads the snapshot again when it does not (fly.widgets.PilotWidgets). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/skill_widget_description"
+    android:initialLayout="@layout/skill_widget"
+    android:minWidth="180dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="160dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/skill_widget"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

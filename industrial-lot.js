@@ -89,16 +89,16 @@ export function planIndustrialLot(snapshot,plan){
   for(const [id,runs] of [...usage].sort(([a],[b])=>compare(a,b))){
     const bp=input.blueprints.get(id),path=`blueprints.${id}`;
     if(!bp){issue('missing_blueprint_instance',path);continue;}
-    const usedRuns=runs.includes(null)?null:sum(runs,path+'.usedRuns');let remainingRuns=null;
+    // Each job needs at least one run. The lower bound can prove a shortage even when exact usage is unknown.
+    const minimumRuns=runs.reduce((total,count)=>total+BigInt(count??1),0n);
+    const usedRuns=runs.includes(null)?null:safe(minimumRuns,path+'.usedRuns');let remainingRuns=null;
     if(bp.kind===null)issue('unknown_blueprint_kind',path+'.kind');
     if(bp.mePercent===null)issue('unknown_me',path+'.mePercent');
     if(bp.tePercent===null)issue('unknown_te',path+'.tePercent');
     if(bp.kind==='bpc'){
       if(bp.runsRemaining===null)issue('unknown_blueprint_runs',path+'.runsRemaining');
-      else if(usedRuns!==null){
-        if(usedRuns>bp.runsRemaining)issue('insufficient_blueprint_runs',path+'.runsRemaining');
-        else remainingRuns=bp.runsRemaining-usedRuns;
-      }
+      else if(minimumRuns>BigInt(bp.runsRemaining))issue('insufficient_blueprint_runs',path+'.runsRemaining');
+      else if(usedRuns!==null)remainingRuns=bp.runsRemaining-usedRuns;
     }
     result.blueprints.push({...bp,usedRuns,remainingRuns});
   }

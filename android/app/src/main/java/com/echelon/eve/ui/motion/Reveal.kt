@@ -3,7 +3,6 @@ package com.echelon.eve.ui.motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -23,8 +22,8 @@ import com.echelon.eve.ui.theme.LocalReduceMotion
 //  - develop: content that replaces a skeleton is "developed" top to bottom behind a bright scanline (the skeleton's
 //    own shimmer, finishing its pass), while the container's height morphs from the skeleton's to the content's
 //    (LoadingCrossfade). No pop: the rows appear where the bars were.
-//  - parallaxHeader: a screen's hero or header panel drifts up at half the scroll speed, shrinks a hair and fades as
-//    the content scrolls over it. Read in the draw phase only (graphicsLayer), so scrolling never recomposes.
+//  - parallaxHeader: a screen's header panel drifts up at half the scroll speed, shrinks a hair and fades as the
+//    content scrolls over it. Read in the draw phase only (graphicsLayer), so scrolling never recomposes.
 // Reduced motion: develop becomes a plain fade (no scanline), parallax stays put. Screenshots show the end state.
 
 /** The develop's clip line at [p] (0–1): the fraction of the height already shown. Pure, for tests. */
@@ -46,15 +45,6 @@ fun Modifier.develop(color: Color? = null): Modifier = composed {
         val fade = 1f - p
         drawRect(line.copy(alpha = .10f * fade), topLeft = Offset(0f, (y - 18f * density).coerceAtLeast(0f)), size = size.copy(height = 18f * density))
         drawLine(line.copy(alpha = .7f * fade), Offset(0f, y), Offset(size.width, y), 1.5f * density)
-    }
-}
-
-/** Parallax for a header that is the first row of a lazy list. */
-fun Modifier.parallaxHeader(list: LazyListState, depth: Float = .5f): Modifier = composed {
-    if (LocalReduceMotion.current) return@composed this
-    graphicsLayer {
-        val off = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
-        parallax(off, size.height, depth)
     }
 }
 

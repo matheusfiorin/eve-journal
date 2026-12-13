@@ -27,6 +27,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # write: only the step that pushes recorded goldens to a paparazzi/<branch> side branch uses it (same-repo pull requests).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -59,6 +62,24 @@ jobs:
           # The run number keeps every build newer than the last, so a push build and a tagged release install over each other.
           VERSION_CODE: ${{ github.run_number }}
         run: ./gradlew --no-configuration-cache :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:verifyPaparazziDebug
+      # An intended UI change fails verifyPaparazziDebug. For a pull request from this repository, record the new goldens and
+      # push them to paparazzi/<branch> (never to the pull request itself), so they can be looked at and taken into the PR.
+      - name: Record new goldens on a side branch (pull requests from this repository)
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        working-directory: android
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          # Only when a screenshot itself failed: another failing test is no reason to record.
+          if [ -z "$(ls -A app/build/paparazzi/failures 2>/dev/null)" ]; then echo "No screenshot failed."; exit 0; fi
+          ./gradlew --no-configuration-cache :app:recordPaparazziDebug || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A app/src/test/snapshots
+          if git diff --cached --quiet; then echo "No golden changed."; exit 0; fi
+          git commit -q -m "Paparazzi goldens recorded by CI for $HEAD_REF"
+          git push -f origin "HEAD:refs/heads/paparazzi/$HEAD_REF"
+          echo "Recorded goldens: branch paparazzi/$HEAD_REF" >> "$GITHUB_STEP_SUMMARY"
       - name: Keep the screenshot diffs when a test fails
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -80,6 +101,202 @@ jobs:
           name: echelon-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  # Runs the app on emulators against the fake backend (docs/briefs/android-e2e-ci.md), in parallel with build (FR-010):
+  # 3 shards side by side, each with its own emulator, e2e APK and a third of the flows (run.mjs --shard: every flow runs in
+  # exactly one shard, retry, recordings and checks as before); e2e-merge puts their outputs back into one e2e-output.
+  e2e:
+    name: e2e (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      MAESTRO_VERSION: 2.13.0
+      E2E_APK: android/app/build/outputs/apk/e2e/app-e2e.apk
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      # The e2e build type (T003) points every host at the fake backend; its unit tests (once, in shard 1) check that it does.
+      - name: E2E APK and e2e unit tests
+        working-directory: android
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = 1 ]; then ./gradlew --no-configuration-cache :app:assembleE2e :app:testE2eUnitTest --tests 'com.echelon.eve.e2e.*'
+          else ./gradlew --no-configuration-cache :app:assembleE2e; fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Maestro (pinned, checksum verified)
+        run: |
+          base="https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION"
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "$base/maestro.zip"
+          curl -fsSL -o "$RUNNER_TEMP/checksums.txt" "$base/checksums_sha256.txt"
+          want=$(grep -E ' \*?maestro\.zip$' "$RUNNER_TEMP/checksums.txt" | awk '{print $1}')
+          echo "$want  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      # The AVD with a booted snapshot, cached per API level, image, arch, device profile and runner image.
+      - id: avd
+        run: echo "key=avd-35-google_apis-x86_64-pixel_6-$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - name: AVD cache
+        id: avd-cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: ${{ steps.avd.outputs.key }}
+      - name: Create AVD and snapshot (cache miss only)
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+      # Its logs (server.log, unknown-paths.log) and stdout land in android/e2e/out, which the runner scans and uploads.
+      - name: Fake backend
+        run: |
+          mkdir -p android/e2e/out
+          nohup node android/e2e/server.mjs > android/e2e/out/server.out 2>&1 &
+          for _ in $(seq 1 40); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/favicon.ico)" = 404 ] && exit 0; sleep 0.5; done
+          cat android/e2e/out/server.out; exit 1
+      # Animations off; the snapshot is not saved back. The step stops at 20 min so the output is still uploaded.
+      - name: Flows
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: |
+            adb install -r -g "$E2E_APK"
+            node android/e2e/run.mjs --shard ${{ matrix.shard }}/3
+      - name: This shard's output (report, Maestro, logcat, server logs, recordings of failed attempts, demos)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-output-${{ matrix.shard }}
+          path: android/e2e/out
+          retention-days: 1
+          if-no-files-found: warn
+
+  # The shards' outputs as one e2e-output (android/e2e/merge.mjs: flows and demos side by side, each shard's server logs
+  # under shards/<k>, report.json merged; a shard that left none fails its "shards" check) for e2e-artifacts and e2e-report.
+  e2e-merge:
+    needs: e2e
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      # The demo-<flow> and e2e-failure-<flow> artifacts e2e-artifacts uploads (artifacts.json).
+      artifacts: ${{ steps.report.outputs.artifacts }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Missing for a shard that stopped before uploading; merge.mjs reports that shard as lost.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          pattern: e2e-output-*
+          path: ${{ runner.temp }}/shards
+      - run: node android/e2e/merge.mjs android/e2e/out "$RUNNER_TEMP/shards/e2e-output-1" "$RUNNER_TEMP/shards/e2e-output-2" "$RUNNER_TEMP/shards/e2e-output-3"
+      - name: Artifacts to upload
+        id: report
+        if: always()
+        run: echo "artifacts=$(cat android/e2e/out/artifacts.json 2>/dev/null || echo '[]')" >> "$GITHUB_OUTPUT"
+      - name: E2E output (report, Maestro, logcat, server logs, recordings of failed attempts, demos)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-output
+          path: android/e2e/out
+          retention-days: 7
+          if-no-files-found: warn
+
+  # One artifact per demo flow (demo-<flow>, 14 days, FR-007) and per failed or flaky flow (e2e-failure-<flow>, every
+  # attempt's screenshot, Maestro output, recording, logcat and server log; 7 days, FR-006/FR-008). upload-artifact takes
+  # one fixed name per step, so e2e-merge lists them and this job uploads each one from the merged e2e-output.
+  e2e-artifacts:
+    needs: e2e-merge
+    if: always() && needs.e2e-merge.outputs.artifacts != '' && needs.e2e-merge.outputs.artifacts != '[]'
+    name: artifact ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.e2e-merge.outputs.artifacts) }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2e-output
+          path: out
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.name }}
+          path: out/${{ matrix.path }}
+          retention-days: ${{ matrix.days }}
+          if-no-files-found: error
+
+  # The PR report (FR-009, android/e2e/report.mjs): on a pull request from this repository, one comment found by the
+  # marker <!-- echelon-android-e2e --> and updated in place, with each flow's result, the demo and failure artifact
+  # links and the Paparazzi snapshots the PR changes. Pushes, manual runs and fork PRs get the same text in this job's
+  # summary only (a dry run). The only job allowed to write to pull requests; actions: read lists the run's artifacts.
+  e2e-report:
+    needs: [e2e, e2e-merge, e2e-artifacts]
+    if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    steps:
+      # Full history: the snapshot list is git diff <base>...<head>.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      # Missing when the e2e job stopped before uploading; the report then says so.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
+        with:
+          name: e2e-output
+          path: ${{ runner.temp }}/e2e-output
+      - name: PR comment (a dry run in the summary unless this is a PR from this repository)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # The shards' result, or e2e-merge's when every shard passed (a lost shard or a flow with no result fails it).
+          E2E_RESULT: ${{ needs.e2e.result != 'success' && needs.e2e.result || needs.e2e-merge.result }}
+        run: node android/e2e/report.mjs "$RUNNER_TEMP/e2e-output"
 
   release:
     # Only for v* tags, and only when the signing secrets exist (forks and fresh clones have none).
