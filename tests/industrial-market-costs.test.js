@@ -65,6 +65,27 @@ test('v2 recomputes market material quantities while preserving economic, cash a
   assert.equal(result.marketEvidence[0].valuation.quote.kind,'esi-orders-with-declared-charges');
 });
 
+test('v2 keeps exact per-unit costs for multiple runs and multiple outputs per run',()=>{
+  const f=fixture();f.s.tables.blueprints.rows[0].manufacturing.products[0].quantity=3;f.p.jobs[0].runs=2;
+  f.c.contextKey=marketLotCostContext(f.s,f.p);approve(f,{'purchase-34':{feesCents:1}});
+  const result=evaluate(f);
+  assert.equal(result.status,'estimated');assert.equal(result.physical.totals.units,6);
+  assert.deepEqual(result.perUnit,{
+    economicCost:{numeratorCents:12201,denominatorUnits:6},
+    cashOutlay:{numeratorCents:10701,denominatorUnits:6},
+    capitalCommitted:{numeratorCents:62201,denominatorUnits:6}
+  });
+});
+
+test('per-unit cash remains independent of unresolved opportunity value and stale contexts',()=>{
+  const f=ready();f.c.materials[0].opportunity.scenario.charges.feesCents=null;
+  assert.deepEqual(evaluate(f).perUnit,{economicCost:null,cashOutlay:{numeratorCents:4500,denominatorUnits:1},capitalCommitted:null});
+  f.p.jobs[0].runs=2;
+  assert.deepEqual(evaluate(f).perUnit,{economicCost:null,cashOutlay:null,capitalCommitted:null});
+  f.p.jobs[0].runs=null;f.c.contextKey=marketLotCostContext(f.s,f.p);
+  assert.deepEqual(evaluate(f).perUnit,{economicCost:null,cashOutlay:null,capitalCommitted:null});
+});
+
 test('a preview exposes exact charge and allocation contexts without accepting an unconfirmed amount',()=>{
   const result=evaluate(fixture());assert.equal(result.status,'incomplete');assert.equal(result.totals.economicCostCents,null);
   for(const row of result.marketEvidence){assert.ok(row.expectedAllocationKey);assert.ok(row.valuation.chargeContextKey);assert.notEqual(row.valuation.grossCents,null);}
@@ -83,7 +104,7 @@ test('all-declared v2 valuations retain v1 arithmetic without changing declared 
   f.c.materials[0].opportunity=declared('owned-34','material:34','net-sale',10,150,saleSite);
   const second=evaluate(f),old=structuredClone(f.c);old.version=1;old.contextKey=lotCostContext(f.s,f.p);
   const first=valueIndustrialLot(f.s,f.p,old);assert.deepEqual(second.totals,first.totals);assert.deepEqual(second.evidence,first.evidence);
-  assert.deepEqual(second.marketEvidence,[]);assert.equal(first.marketEvidence,undefined);
+  assert.deepEqual(second.marketEvidence,[]);assert.equal(first.marketEvidence,undefined);assert.equal(Object.hasOwn(first,'perUnit'),false);
 });
 
 test('declared and market material sources can be mixed explicitly without a fallback on failed markets',()=>{
@@ -152,6 +173,17 @@ test('unknown and uncovered alternative-sale transport cannot produce accepted o
   const f=ready(f=>{f.c.materials[0].inventorySite=null;});assert.ok(codes(evaluate(f)).includes('unknown_market_origin'));
 });
 
+test('same-site opportunity transport requires explicit zero and preserves independent purchase cash',()=>{
+  const f=fixture(),row=f.c.materials[0];row.inventorySite=saleSite;row.opportunity.transport.from=saleSite;
+  approve(f,{'owned-34':{alternativeTransportCents:50}});
+  const result=evaluate(f),entry=result.evidence.find(q=>q.id==='owned-34');
+  assert.ok(codes(result).includes('market_transport_mismatch'));assert.equal(entry.accepted,false);
+  assert.equal(entry.evaluatedTotalCents,1450);assert.equal(result.materials[0].opportunityCents,null);
+  assert.equal(result.totals.cashOutlayCents,4500);assert.equal(result.logistics.cashOutlayCents,200);
+  row.opportunity.scenario.charges.alternativeTransportCents=null;assert.equal(evaluate(f).status,'incomplete');
+  row.opportunity.scenario.charges.alternativeTransportCents=0;assert.equal(evaluate(f).status,'estimated');
+});
+
 test('acquisition cannot take alternative-sale route declarations or bypass production-origin coverage',()=>{
   const f=fixture();f.c.materials[0].purchase.transport={from:saleSite,to:'factory'};reject(()=>evaluate(f),'unsupported_market_transport');
   const g=ready();g.c.logistics.routes=[{from:'stock',to:'factory'}];const result=evaluate(g);
@@ -177,6 +209,17 @@ test('missing books/scenarios/evidence IDs remain unresolved observations rather
   for(const [field,value] of [['book',null],['scenario',null],['id',null]]){
     const f=ready(f=>{f.c.materials[0].purchase[field]=value;});const result=evaluate(f);
     assert.equal(result.materials[0].purchaseCents,null);assert.equal(result.totals.cashOutlayCents,null);
+  }
+});
+
+test('missing market inputs leave a rejected ledger entry linked to the unresolved role',()=>{
+  for(const field of ['book','scenario']){
+    const f=ready();f.c.materials[0].opportunity[field]=null;const result=evaluate(f);
+    const entry=result.evidence.find(row=>row.id==='owned-34');
+    assert.equal(entry.accepted,false);assert.equal(entry.marketEvidenceId,'owned-34');
+    assert.equal(entry.totalCents,null);assert.equal(entry.evaluatedTotalCents,null);
+    assert.equal(result.marketEvidence.find(row=>row.id===entry.marketEvidenceId).valuation,null);
+    assert.equal(result.totals.cashOutlayCents,4500);
   }
 });
 
@@ -248,6 +291,8 @@ test('the bridge bounds aggregate quote work instead of multiplying per-book lim
     f.c.materials.push({typeId:id,ownedQuantity:1,inventorySite:'stock',purchase:envelope('purchase-'+id,book(id)),opportunity:envelope('owned-'+id,book(id),true)});
   }
   f.c.contextKey=marketLotCostContext(f.s,f.p);reject(()=>evaluate(f),'market_work_limit');
+  for(const row of f.c.materials){row.purchase.book=null;row.opportunity.scenario=null;}
+  reject(()=>evaluate(f),'market_work_limit');
 });
 
 test('unsafe source-money arithmetic fails rather than returning a rounded or infinite financial amount',()=>{
