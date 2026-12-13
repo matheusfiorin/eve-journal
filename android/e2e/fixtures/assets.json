@@ -1,0 +1,35 @@
+{
+ "fetchedAt": "{now-0.2h}",
+ "cached": true,
+ "truncated": false,
+ "items": 3,
+ "locations": [
+  {
+   "id": 60003760,
+   "kind": "station",
+   "name": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+   "count": 3,
+   "items": [
+    {
+     "item_id": 1001,
+     "type_id": 605,
+     "quantity": 1,
+     "flag": "Hangar",
+     "singleton": true
+    },
+    {
+     "item_id": 1002,
+     "type_id": 34,
+     "quantity": 1000,
+     "flag": "Hangar"
+    },
+    {
+     "item_id": 1003,
+     "type_id": 9899,
+     "quantity": 1,
+     "flag": "Hangar"
+    }
+   ]
+  }
+ ]
+}

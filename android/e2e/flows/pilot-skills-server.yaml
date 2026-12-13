@@ -1,0 +1,47 @@
+appId: com.echelon.eve.e2e
+name: All skills by group and server status as Fiofka
+tags: [pilot]
+# All skills reads the skill category and its groups from ESI and counts what the private snapshot has trained; one
+# group opens to its skill and the skill to its detail. Server status reads ESI's status.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/skillbrowser
+# 2 of the 3 skills are trained (Gunnery and Spaceship Command): the counts come from the private snapshot, so wait
+# for them before opening a group (a later reload would close it again).
+- extendedWaitUntil:
+    visible: "2 / 3"
+    timeout: 30000
+- assertVisible: "Spaceship Command"
+- assertVisible: "Production"
+- assertVisible: "0 / 1 trained"
+# The group opens on a tap and loads its skill from universe/types; "Rank 1" shows only on a skill's row (the group
+# card has the same name, so the row is tapped by it).
+- tapOn: "Gunnery"
+- extendedWaitUntil:
+    visible: "Rank 1"
+    timeout: 20000
+- tapOn: "Rank 1"
+# The skill's detail: 90,510 SP in it and trained to IV, from the private snapshot.
+- extendedWaitUntil:
+    visible: "90\\.5k"
+    timeout: 15000
+- assertVisible: "IV"
+- takeScreenshot: pilot-skillbrowser
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/server
+# 25,432 players in the fixture, shown short.
+- extendedWaitUntil:
+    visible: "25\\.4k pilots online"
+    timeout: 30000
+- assertVisible: "Tranquility Online"
+- assertVisible: "e2e"
+- takeScreenshot: pilot-server

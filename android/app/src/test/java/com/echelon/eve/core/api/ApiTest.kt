@@ -137,6 +137,15 @@ class ApiTest {
         assertTrue(sessions.has(FIO))
     }
 
+    @Test fun anUnreadableStoredLoginAsksToConnectAgain() {
+        val words = "Stored EVE authorization could not be read. Connect this pilot again."
+        assertEquals(Problem.Kind.Expired, ApiError.Http(502, words).kind)
+        assertEquals(Problem.Kind.Outage, ApiError.Http(502, "EVE service is temporarily unavailable.").kind)
+        assertEquals(Problem(Problem.Kind.Expired, words), Problem.ofLastError(words))
+        assertNull(Problem.ofLastError("Some EVE data could not be refreshed."))
+        assertNull(Problem.ofLastError(null))
+    }
+
     @Test fun offlineIsAnOutage() = runTest {
         val dead = EchelonApi("http://127.0.0.1:1/", OkHttpClient())
         val e = runCatching { dead.publicPilots() }.exceptionOrNull()

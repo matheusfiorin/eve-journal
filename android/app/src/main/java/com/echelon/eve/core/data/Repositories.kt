@@ -71,7 +71,7 @@ class PilotRepository(private val api: EchelonApi, private val sessions: Session
             val record = if (force) api.sync(token) else api.session(token)
             if (record.characterId != p.id) { sessions.drop(p.id, token); return null to Problem(Problem.Kind.Expired, "The backend returned a different pilot. Connect again.") }
             sessions.extend(p.id, token, record.expires)
-            record to null
+            record to Problem.ofLastError(record.lastError)
         } catch (e: ApiError) {
             // Keep what was on screen during an outage; an expired sign-in has nothing to keep.
             (if (e is ApiError.Expired) null else state(p).private) to Problem.of(e)

@@ -48,6 +48,33 @@ test('acquisition uses exact depth and explicit charges without an invented aver
   assert.equal(Object.hasOwn(result.quote,'unitCents'),false);assert.equal(result.quote.site,'station-'+station.id);
 });
 
+test('gross VWAP preserves fractional cents across levels and excludes fees and transport',()=>{
+  for(const basis of ['acquisition','net-sale']){
+    const is_buy_order=basis==='net-sale',packet=book([order(1,{is_buy_order,price:1.01,volume_remain:2}),
+      order(2,{is_buy_order,price:1.02,volume_remain:1})]),input=request({basis,quantity:3});
+    const before=quoteIndustrialOrders(packet,input),after=price(packet,input,{feesCents:5,alternativeTransportCents:is_buy_order?7:0});
+    assert.deepEqual(before.fillsVwap,{numeratorCents:304,denominatorUnits:3});assert.equal(before.totalCents,null);
+    assert.deepEqual(after.fillsVwap,before.fillsVwap);assert.equal(after.totalCents,is_buy_order?292:309);
+    assert.equal(Object.hasOwn(after.quote,'unitCents'),false);
+  }
+});
+
+test('partial VWAP covers only eligible fills and never prices the unfilled quantity',()=>{
+  const packet=book([order(1,{price:1,volume_remain:1}),order(2,{price:2,volume_remain:3}),
+    order(3,{price:0.5,location_id:60000002})]);
+  const result=price(packet);
+  assert.deepEqual(result.fillsVwap,{numeratorCents:700,denominatorUnits:4});
+  assert.equal(result.depth.shortfallQuantity,6);assert.equal(result.grossCents,null);
+  assert.equal(result.totalCents,null);assert.equal(result.quote,null);
+  assert.equal(price(book([])).fillsVwap,null);assert.equal(price(packet,request({asOf:expiry})).fillsVwap,null);
+});
+
+test('unresolved buy range withholds VWAP even when other orders cover the whole sale',()=>{
+  const packet=book([order(1,{is_buy_order:true,price:3,location_id:60000002,system_id:30000002,range:'1'}),order(2,{is_buy_order:true})]);
+  const result=price(packet,request({basis:'net-sale'}));
+  assert.equal(result.depth.filledQuantity,10);assert.equal(result.fillsVwap,null);assert.equal(result.quote,null);
+});
+
 test('net sale values owned materials after declared fees and alternative-sale transport',()=>{
   const packet=book([order(1,{is_buy_order:true,price:3,volume_remain:4}),order(2,{is_buy_order:true,price:2,volume_remain:6})]);
   const result=price(packet,request({basis:'net-sale'}),{feesCents:120,alternativeTransportCents:80});
@@ -273,6 +300,15 @@ test('unexpected fields, malformed charges and distance rows fail explicitly',()
     assert.throws(()=>price(book(),request(edit)),IndustrialMarketError);
   }
   for(const edit of [{feesCents:1.1},{feesCents:-1},{feesCents:'1'},{rate:0.03},{kind:'esi'}])assert.throws(()=>price(book(),request(),edit),IndustrialMarketError);
+});
+
+test('sparse distance declarations fail with a typed market error',()=>{
+  fails(()=>price(book(),request({distanceProfile:{id:'bad',distances:Array(1)}})),'invalid_market_input');
+});
+
+test('native field names count towards the same text budget as values',()=>{
+  const extension={['x'.repeat(2*1024*1024)]:1};
+  fails(()=>normalizeIndustrialOrderBook(book([order(1,{extension})])),'work_limit');
 });
 
 test('bounded work and native extension validation reject oversized or non-JSON inputs',()=>{

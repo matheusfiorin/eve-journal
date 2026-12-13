@@ -6,6 +6,8 @@ import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.echelon.eve.core.api.EchelonApi
+import com.echelon.eve.core.api.e2eCleartextHost
+import com.echelon.eve.core.api.e2eOnly
 import com.echelon.eve.core.auth.AuthManager
 import com.echelon.eve.core.auth.DataStoreBlobStore
 import com.echelon.eve.core.auth.KeystoreCipher
@@ -51,10 +53,12 @@ class AppContainer(context: Context, val apiBase: String = BuildConfig.API_BASE)
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS)
         .cache(Cache(File(app.cacheDir, "http"), 32L * 1024 * 1024))
+        // The e2e build only: every client (images, ESI, the wing socket) reaches the fake backend and nothing else.
+        .e2eOnly(BuildConfig.E2E_HOST)
         .build()
 
     val sessions = SessionStore(DataStoreBlobStore(app), KeystoreCipher())
-    val api = EchelonApi(apiBase, http, DiskConditionalCache(File(app.cacheDir, "conditional")), onUnauthorized = { token -> scope.launch { sessions.dropToken(token) } })
+    val api = EchelonApi(apiBase, http, DiskConditionalCache(File(app.cacheDir, "conditional")), cleartextHost = e2eCleartextHost(), onUnauthorized = { token -> scope.launch { sessions.dropToken(token) } })
     val auth = AuthManager(api, sessions)
     val prefs: Prefs = DataStorePrefs(app)
     val selectedPilot: StateFlow<Pilot?> = prefs.selectedPilot.stateIn(scope, SharingStarted.Eagerly, null)

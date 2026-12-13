@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +56,8 @@ import java.time.format.FormatStyle
 fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit, zone: ZoneId = ZoneId.systemDefault()) {
     val c = Echelon.colors
     var confirm by remember { mutableStateOf<Pilot?>(null) }
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+    Column(Modifier.fillMaxSize()) {
+        // The bar pads for the status bar itself and draws its ground under it.
         BackBar("Settings", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.navigationBars).fillMaxWidth().wrapContentWidth().widthIn(max = Spacing.maxContent).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -70,7 +70,7 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
             EchelonCard {
                 Text("Background", style = Echelon.type.label, color = c.textMuted)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    listOf(Backdrop.Space to "Starfield", Backdrop.Plain to "Grid", Backdrop.Oled to "Black").forEach { (b, label) ->
+                    listOf(Backdrop.Plain to "Hull", Backdrop.Space to "Starfield", Backdrop.Oled to "Black").forEach { (b, label) ->
                         ChoiceChip(label, state.theme.backdrop == b, { actions.setTheme(state.theme.copy(backdrop = b)) })
                     }
                 }
@@ -84,14 +84,18 @@ fun SettingsScreen(state: ShellState, actions: ShellActions, onBack: () -> Unit,
 
             com.echelon.eve.corp.CorpAlertSettingsSection()
 
+            com.echelon.eve.fly.alerts.PilotAlertSettingsSection()
+
+            com.echelon.eve.fly.logbook.LogbookSettingsSection()
+
             SectionHeader("About")
             EchelonCard {
-                Wordmark(size = 40.dp, tagline = "THE WING CONSOLE")
+                Wordmark(size = 40.dp, tagline = "The wing console")
                 Text("For Fiofka and Decxus, flying in formation.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                 KeyValueRow("Version", state.version.ifBlank { "—" })
                 KeyValueRow("Backend", state.backendHost.ifBlank { "—" })
                 Hairline()
-                Text("Fonts: Oxanium, Saira and JetBrains Mono, under the SIL Open Font License.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
+                Text("Font: Archivo, under the SIL Open Font License.", style = MaterialTheme.typography.bodySmall, color = c.textMuted)
                 Text("Data from EVE ESI. Not affiliated with CCP Games. © 2014 CCP hf. All rights reserved. “EVE”, “EVE Online”, “CCP”, and all related logos and images are trademarks or registered trademarks of CCP hf.", style = MaterialTheme.typography.bodySmall, color = c.textFaint)
             }
         }

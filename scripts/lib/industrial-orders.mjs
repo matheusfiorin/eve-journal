@@ -34,11 +34,11 @@ async function boundedFile(path,max){
   const stat=await lstat(path);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>max)fail('invalid_cache_file');
   const bytes=await readFile(path);if(bytes.length>max)fail('size_limit');return bytes;
 }
-async function atomic(path,bytes,write){
+async function atomic(path,bytes,write,beforeRename){
   const pending=path+'.'+randomUUID()+'.pending';
   try{
     await write(pending,bytes,{flag:'wx',mode:0o600});
-    for(let attempt=0;;attempt++)try{await rename(pending,path);break;}catch(error){
+    for(let attempt=0;;attempt++)try{if(beforeRename)await beforeRename();await rename(pending,path);break;}catch(error){
       if(!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt===5)throw error;
       await new Promise(done=>setTimeout(done,10*2**attempt));
     }
@@ -121,6 +121,12 @@ async function cachedBook(path,root,query,limits){
     if(!plain(entry)||!HASH.test(entry.bodySha256??'')||!safe(entry.bytes,1)||entry.bytes>limits.pageBytes
       ||!plain(entry.headers)||Object.keys(entry.headers).some(key=>!HEADER_NAMES.includes(key))||Object.values(entry.headers).some(value=>typeof value!=='string'||value.length>4096)
       ||entry.etag!==null&&!etag(entry.etag))fail('invalid_cached_book');
+    // Corrected expiry is min(Date + lifetime, request start + lifetime - Age), independent of receipt time.
+    const start=Date.parse(entry.validationStartedAt),headers=entry.headers;
+    if(!Number.isFinite(start)||entry.etag!==(headers.etag??null)||entry.pageCount!==integerHeader(headers['x-pages'])
+      ||entry.responseCompatibilityDate!==headers['x-compatibility-date'])fail('invalid_cached_book');
+    const times=cacheTimes(headers,start,Date.parse(entry.validatedAt));
+    if(entry.lastModifiedAt!==times.lastModifiedAt||entry.expiresAt!==times.expiresAt)fail('invalid_cached_book');
     total+=entry.bytes;if(total>limits.totalBytes)fail('size_limit');
     const bytes=await boundedFile(join(root,'blobs',entry.bodySha256+'.body'),limits.pageBytes);
     if(bytes.length!==entry.bytes||sha(bytes)!==entry.bodySha256)fail('cache_digest_mismatch');
@@ -151,11 +157,11 @@ export async function collectIndustrialOrders(options={}){
   const lockPath=join(root,'collector.lock'),owner=randomUUID();let lock;
   try{lock=await open(lockPath,'wx',0o600);}catch(error){if(error.code==='EEXIST')fail('cache_busy');throw error;}
   const started=performance.now(),report={requests:0,downloaded:0,revalidated:0,reused:0,bytes:0,startedAt:null,finishedAt:null,notBefore:null,issues:[]};
-  let prior=null,state=null,lastClock=-Infinity,attemptExpiry=0,lastRequest=-Infinity;
+  let prior=null,state=null,lastClock=-Infinity,attemptExpiry=0,pageExpiry=Infinity,lastRequest=-Infinity;
   const clock=()=>{const value=now();if(!(value instanceof Date)||!Number.isFinite(value.getTime())||value.getTime()<lastClock)fail('invalid_clock');return lastClock=value.getTime();};
   const result=(status,packet)=>{report.finishedAt=iso(lastClock);return {version:1,status,query,packet,report};};
   const assertOwner=async()=>{if((await boundedFile(lockPath,128)).toString('utf8')!==owner)fail('cache_lock_changed');};
-  const persist=async()=>{await assertOwner();await atomic(statePath,Buffer.from(JSON.stringify(state)+'\n'),writeFileImpl);};
+  const persist=async()=>{await assertOwner();await atomic(statePath,Buffer.from(JSON.stringify(state)+'\n'),writeFileImpl,assertOwner);};
   const cooldown=()=>Math.max(Date.parse(state?.notBefore??'')||0,Date.parse(state?.queries[key]??'')||0);
   const defer=async(until,global=false)=>{
     if(!Number.isSafeInteger(until)||until>253402300799999)fail('invalid_rate_headers');
@@ -192,6 +198,7 @@ export async function collectIndustrialOrders(options={}){
       if(report.requests>=limits.requests)fail('request_limit');
       await pause(Math.max(0,limits.intervalMs-(performance.now()-lastRequest)));
       const controller=new AbortController(),resourceStart=performance.now(),requestStart=clock();let response,reader,complete=false;
+      if(pageExpiry-requestStart<=limits.minFreshnessMs)fail('near_expiry');
       const bound=async(operation,ms)=>{
         const totalLeft=remaining(),resourceLeft=limits.resourceMs-(performance.now()-resourceStart);
         if(totalLeft<=0)fail('collection_timeout');if(resourceLeft<=0)fail('request_timeout');
@@ -269,8 +276,8 @@ export async function collectIndustrialOrders(options={}){
     if(cooldown()>clock()){report.notBefore=iso(cooldown());fail('rate_hold');}
     const entries=[],old=new Map(prior?.entries.map(entry=>[entry.query.page,entry])??[]);let expected=1,totalRows=0,totalBytes=0;
     for(let page=1;page<=expected;page++){
-      if(entries.length&&Date.parse(entries[0].expiresAt)-clock()<=limits.minFreshnessMs)fail('near_expiry');
       const entry=await request(page,state.reload[key]?null:old.get(page));if(page===1)expected=entry.pageCount;
+      pageExpiry=Math.min(pageExpiry,Date.parse(entry.expiresAt));
       if(entry.pageCount!==expected)fail('changing_page_count');if(entries.length&&entry.lastModifiedAt!==entries[0].lastModifiedAt)fail('mixed_page_generation');
       entries.push(entry);totalRows+=entry.orders.length;totalBytes+=entry.bytes;
       if(totalRows>limits.orders||totalBytes>limits.totalBytes)fail('size_limit');
@@ -285,12 +292,17 @@ export async function collectIndustrialOrders(options={}){
     }
     const document={version:1,contractSha256:PROFILE,query,pages:entries.map(({body,orders,...entry})=>entry)};
     // Complete and read-back-verified bodies precede the sole pointer replacement; partial pages stay unreachable.
-    if(state.reload[key]){delete state.reload[key];await persist();}
-    await assertOwner();
-    if(remaining()<=0)fail('collection_timeout');
-    if(Date.parse(ready.book.source.validUntil)-clock()<=limits.minFreshnessMs)fail('near_expiry');
     const metadata=Buffer.from(JSON.stringify(document)+'\n');if(metadata.length>512*1024)fail('metadata_size_limit');
-    await atomic(pointer,metadata,writeFileImpl);
+    await atomic(pointer,metadata,writeFileImpl,async()=>{
+      await assertOwner();
+      if(remaining()<=0)fail('collection_timeout');
+      if(pageExpiry-clock()<=limits.minFreshnessMs)fail('near_expiry');
+    });
+    // A failed rename must leave the previous book flagged for unconditional recovery.
+    if(state.reload[key]){
+      delete state.reload[key];
+      try{await persist();}catch{report.issues.push({code:'hold_write_failed'});}
+    }
     return result('collected',ready.packet);
   }catch(error){
     if(!Number.isFinite(lastClock))throw error;

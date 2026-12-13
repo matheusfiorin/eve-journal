@@ -1,0 +1,838 @@
+{
+ "status": {
+  "players": 25432,
+  "server_version": "e2e",
+  "start_time": "{now-6h}"
+ },
+ "names": {
+  "34": "Tritanium",
+  "35": "Pyerite",
+  "587": "Rifter",
+  "605": "Heron",
+  "691": "Rifter Blueprint",
+  "1230": "Veldspar",
+  "1234": "Heron Blueprint",
+  "2268": "Aqueous Liquids",
+  "2309": "Ionic Solutions",
+  "2390": "Electrolytes",
+  "2456": "Hobgoblin I Blueprint",
+  "3300": "Gunnery",
+  "3327": "Spaceship Command",
+  "3380": "Industry",
+  "5001": "Overdrive Injector System II",
+  "5002": "5MN Quad LiF Restrained Microwarpdrive",
+  "5003": "Medium Shield Extender I",
+  "5004": "Gas Cloud Scoop I",
+  "5005": "Core Probe Launcher I",
+  "5006": "Small Polycarbon Engine Housing II",
+  "5007": "Hobgoblin I",
+  "5008": "Nanite Repair Paste",
+  "9899": "Ocular Filter - Basic",
+  "16236": "Coercer",
+  "17470": "Concentrated Veldspar",
+  "500001": "Caldari State",
+  "1000044": "Test Flight Academy",
+  "30000142": "Jita",
+  "30000144": "Perimeter",
+  "30002187": "Amarr",
+  "30002813": "Tama",
+  "60003760": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+  "60008494": "Amarr VIII (Oris) - Emperor Family Academy",
+  "98999901": "E2E Test Corporation",
+  "2124810474": "Fiofka",
+  "2124815118": "Decxus",
+  "9000000101": "E2E Victim",
+  "9000000102": "E2E Raider",
+  "98999902": "E2E Opponents",
+  "99000777": "E2E Alliance",
+  "98999903": "E2E Neutral",
+  "3001": "125mm Gatling AutoCannon I"
+ },
+ "types": {
+  "34": [
+   18,
+   4
+  ],
+  "35": [
+   18,
+   4
+  ],
+  "587": [
+   25,
+   6
+  ],
+  "605": [
+   25,
+   6
+  ],
+  "5001": [
+   700,
+   7
+  ],
+  "5002": [
+   700,
+   7
+  ],
+  "5003": [
+   700,
+   7
+  ],
+  "5004": [
+   700,
+   7
+  ],
+  "5005": [
+   700,
+   7
+  ],
+  "5006": [
+   700,
+   7
+  ],
+  "5007": [
+   702,
+   18
+  ],
+  "5008": [
+   701,
+   8
+  ],
+  "9899": [
+   300,
+   20
+  ],
+  "16236": [
+   25,
+   6
+  ]
+ },
+ "capacity": {
+  "605": 400,
+  "16236": 375
+ },
+ "packaged": {
+  "34": 0.01,
+  "35": 0.01,
+  "587": 2500,
+  "1230": 0.1,
+  "9899": 0.1,
+  "16236": 5000
+ },
+ "groups": {
+  "18": {
+   "name": "Mineral",
+   "category_id": 4
+  },
+  "25": {
+   "name": "Frigate",
+   "types": [
+    587,
+    605,
+    16236
+   ],
+   "published": true,
+   "category_id": 6
+  },
+  "255": {
+   "name": "Gunnery",
+   "types": [
+    3300
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "257": {
+   "name": "Spaceship Command",
+   "types": [
+    3327
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "268": {
+   "name": "Production",
+   "types": [
+    3380
+   ],
+   "published": true,
+   "category_id": 16
+  },
+  "300": {
+   "name": "Cyber Learning",
+   "category_id": 20
+  },
+  "700": {
+   "name": "Module",
+   "category_id": 7
+  },
+  "701": {
+   "name": "Hybrid Charge",
+   "category_id": 8
+  },
+  "702": {
+   "name": "Combat Drone",
+   "category_id": 18
+  }
+ },
+ "categories": {
+  "4": {
+   "name": "Material",
+   "groups": [
+    18
+   ],
+   "published": true
+  },
+  "6": {
+   "name": "Ship",
+   "groups": [
+    25
+   ],
+   "published": true
+  },
+  "7": {
+   "name": "Module",
+   "groups": [
+    700
+   ],
+   "published": true
+  },
+  "8": {
+   "name": "Charge",
+   "groups": [
+    701
+   ],
+   "published": true
+  },
+  "16": {
+   "name": "Skill",
+   "groups": [
+    255,
+    257,
+    268
+   ]
+  },
+  "18": {
+   "name": "Drone",
+   "groups": [
+    702
+   ],
+   "published": true
+  },
+  "20": {
+   "name": "Implant",
+   "groups": [
+    300
+   ],
+   "published": true
+  }
+ },
+ "prices": [
+  {
+   "type_id": 34,
+   "average_price": 5,
+   "adjusted_price": 4
+  },
+  {
+   "type_id": 35,
+   "average_price": 10,
+   "adjusted_price": 9
+  },
+  {
+   "type_id": 605,
+   "average_price": 20000000,
+   "adjusted_price": 18000000
+  },
+  {
+   "type_id": 587,
+   "average_price": 400000,
+   "adjusted_price": 380000
+  },
+  {
+   "type_id": 9899,
+   "average_price": 1000000,
+   "adjusted_price": 900000
+  }
+ ],
+ "industrySystems": [
+  {
+   "solar_system_id": 30000142,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.05
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.04
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30000144,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.02
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.01
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30003504,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.01
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.03
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30002813,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.001
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.001
+    }
+   ]
+  },
+  {
+   "solar_system_id": 30002187,
+   "cost_indices": [
+    {
+     "activity": "manufacturing",
+     "cost_index": 0.03
+    },
+    {
+     "activity": "researching_material_efficiency",
+     "cost_index": 0.03
+    }
+   ]
+  }
+ ],
+ "orders": {
+  "10000002:34": [
+   {
+    "order_id": 9001,
+    "type_id": 34,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 4.6,
+    "volume_remain": 1000000,
+    "volume_total": 1000000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9002,
+    "type_id": 34,
+    "location_id": 60000001,
+    "system_id": 30000144,
+    "price": 4.8,
+    "volume_remain": 200000,
+    "volume_total": 200000,
+    "min_volume": 1,
+    "range": "1",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:35": [
+   {
+    "order_id": 9003,
+    "type_id": 35,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 9,
+    "volume_remain": 150,
+    "volume_total": 150,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:587": [
+   {
+    "order_id": 9004,
+    "type_id": 587,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 300000,
+    "volume_remain": 20,
+    "volume_total": 20,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000043:34": [
+   {
+    "order_id": 9005,
+    "type_id": 34,
+    "location_id": 60008494,
+    "system_id": 30002187,
+    "price": 7,
+    "volume_remain": 100000,
+    "volume_total": 100000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000043:35": [
+   {
+    "order_id": 9006,
+    "type_id": 35,
+    "location_id": 60008494,
+    "system_id": 30002187,
+    "price": 11,
+    "volume_remain": 1000000,
+    "volume_total": 1000000,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": true,
+    "issued": "{now-1h}",
+    "duration": 90
+   }
+  ],
+  "10000002:27102": [
+   {
+    "order_id": 9101,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 36250000,
+    "volume_remain": 3,
+    "volume_total": 3,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-3h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9102,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 36900000,
+    "volume_remain": 5,
+    "volume_total": 5,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-20h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9103,
+    "type_id": 27102,
+    "location_id": 60003760,
+    "system_id": 30000142,
+    "price": 34500000,
+    "volume_remain": 2,
+    "volume_total": 2,
+    "min_volume": 1,
+    "range": "region",
+    "is_buy_order": true,
+    "issued": "{now-6h}",
+    "duration": 90
+   },
+   {
+    "order_id": 9104,
+    "type_id": 27102,
+    "location_id": 60000001,
+    "system_id": 30000144,
+    "price": 35000000,
+    "volume_remain": 1,
+    "volume_total": 1,
+    "min_volume": 1,
+    "range": "station",
+    "is_buy_order": false,
+    "issued": "{now-2h}",
+    "duration": 90
+   }
+  ]
+ },
+ "stargates": {
+  "50000010": 30000144,
+  "50000011": 30002187
+ },
+ "stations": {
+  "60003760": {
+   "name": "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+   "owner": 1000035,
+   "system_id": 30000142
+  },
+  "60008494": {
+   "name": "Amarr VIII (Oris) - Emperor Family Academy",
+   "owner": 1000084,
+   "system_id": 30002187
+  }
+ },
+ "corporations": {
+  "1000035": {
+   "name": "Caldari Navy",
+   "ticker": "CN",
+   "member_count": 0,
+   "faction_id": 500001
+  },
+  "1000044": {
+   "name": "Test Flight Academy",
+   "ticker": "TFA",
+   "member_count": 120,
+   "tax_rate": 0.1
+  },
+  "1000084": {
+   "name": "Emperor Family",
+   "ticker": "EF",
+   "member_count": 0
+  },
+  "98999901": {
+   "name": "E2E Test Corporation",
+   "ticker": "E2E",
+   "member_count": 4,
+   "tax_rate": 0.1
+  }
+ },
+ "characters": {
+  "2124810474": {
+   "name": "Fiofka",
+   "corporation_id": 98999901,
+   "birthday": "2026-01-01T00:00:00Z",
+   "security_status": 0.5
+  },
+  "2124815118": {
+   "name": "Decxus",
+   "corporation_id": 98999901,
+   "birthday": "2026-01-01T00:00:00Z",
+   "security_status": 0.5
+  }
+ },
+ "corporationHistory": [
+  {
+   "corporation_id": 98999901,
+   "start_date": "2026-01-01T00:00:00Z",
+   "record_id": 1
+  }
+ ],
+ "systemKills": [
+  {
+   "system_id": 30003504,
+   "ship_kills": 3,
+   "pod_kills": 1,
+   "npc_kills": 0
+  },
+  {
+   "system_id": 30002813,
+   "ship_kills": 7,
+   "pod_kills": 2,
+   "npc_kills": 40
+  }
+ ],
+ "systemJumps": [
+  {
+   "system_id": 30000142,
+   "ship_jumps": 2400
+  },
+  {
+   "system_id": 30000144,
+   "ship_jumps": 1500
+  }
+ ],
+ "incursions": [],
+ "sovereignty": [
+  {
+   "system_id": 30000142,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30000144,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30002813,
+   "faction_id": 500001
+  },
+  {
+   "system_id": 30003504,
+   "faction_id": 500003
+  },
+  {
+   "system_id": 30002187,
+   "faction_id": 500003
+  }
+ ],
+ "fwSystems": [
+  {
+   "solar_system_id": 30002813,
+   "owner_faction_id": 500001,
+   "occupier_faction_id": 500001,
+   "contested": "contested",
+   "victory_points": 1200,
+   "victory_points_threshold": 3000
+  }
+ ],
+ "killmails": {
+  "9100001": {
+   "hash": "e2ekill1",
+   "killmail": {
+    "killmail_id": 9100001,
+    "killmail_time": "{now-3h}",
+    "solar_system_id": 30002187,
+    "victim": {
+     "character_id": 9000000101,
+     "corporation_id": 98999902,
+     "ship_type_id": 16236,
+     "damage_taken": 4200,
+     "items": [
+      {
+       "item_type_id": 5003,
+       "flag": 19,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5006,
+       "flag": 92,
+       "quantity_dropped": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 34,
+       "flag": 5,
+       "quantity_dropped": 1200,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5007,
+       "flag": 87,
+       "quantity_destroyed": 2,
+       "singleton": 0
+      }
+     ]
+    },
+    "attackers": [
+     {
+      "character_id": 2124810474,
+      "corporation_id": 98999901,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 3100,
+      "final_blow": true,
+      "security_status": 1.2
+     },
+     {
+      "character_id": 9000000102,
+      "corporation_id": 98999902,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 1100,
+      "final_blow": false,
+      "security_status": -2.0
+     }
+    ]
+   }
+  },
+  "9100002": {
+   "hash": "e2eloss2",
+   "killmail": {
+    "killmail_id": 9100002,
+    "killmail_time": "{now-20h}",
+    "solar_system_id": 30000142,
+    "victim": {
+     "character_id": 2124810474,
+     "corporation_id": 98999901,
+     "ship_type_id": 605,
+     "damage_taken": 2600,
+     "items": [
+      {
+       "item_type_id": 5004,
+       "flag": 27,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5005,
+       "flag": 28,
+       "quantity_dropped": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5002,
+       "flag": 20,
+       "quantity_destroyed": 1,
+       "singleton": 0
+      },
+      {
+       "item_type_id": 5008,
+       "flag": 5,
+       "quantity_dropped": 40,
+       "singleton": 0
+      }
+     ]
+    },
+    "attackers": [
+     {
+      "character_id": 9000000102,
+      "corporation_id": 98999902,
+      "ship_type_id": 587,
+      "weapon_type_id": 3001,
+      "damage_done": 2600,
+      "final_blow": true,
+      "security_status": -2.0
+     }
+    ]
+   }
+  }
+ },
+ "typeDetails": {
+  "587": {
+   "description": "A synthetic Minmatar frigate for the e2e item database.",
+   "market_group_id": 64,
+   "mass": 1067000,
+   "radius": 31,
+   "dogma_attributes": [
+    {
+     "attribute_id": 37,
+     "value": 365
+    },
+    {
+     "attribute_id": 48,
+     "value": 130
+    },
+    {
+     "attribute_id": 11,
+     "value": 41
+    },
+    {
+     "attribute_id": 263,
+     "value": 450
+    },
+    {
+     "attribute_id": 182,
+     "value": 3327
+    },
+    {
+     "attribute_id": 277,
+     "value": 1
+    }
+   ]
+  }
+ },
+ "dogmaAttributes": {
+  "11": {
+   "name": "powerOutput",
+   "display_name": "Powergrid Output",
+   "unit_id": 107,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  },
+  "37": {
+   "name": "maxVelocity",
+   "display_name": "Maximum Velocity",
+   "unit_id": 11,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": false
+  },
+  "48": {
+   "name": "cpuOutput",
+   "display_name": "CPU Output",
+   "unit_id": 106,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  },
+  "263": {
+   "name": "shieldCapacity",
+   "display_name": "Shield Capacity",
+   "unit_id": 113,
+   "published": true,
+   "default_value": 0,
+   "high_is_good": true,
+   "stackable": true
+  }
+ },
+ "marketGroups": {
+  "4": {
+   "name": "Ships",
+   "description": "Synthetic market group.",
+   "types": []
+  },
+  "64": {
+   "name": "Minmatar",
+   "description": "Synthetic market group.",
+   "types": [
+    587
+   ],
+   "parent_group_id": 1361
+  },
+  "1361": {
+   "name": "Frigates",
+   "description": "Synthetic market group.",
+   "types": [],
+   "parent_group_id": 4
+  }
+ },
+ "marketHistory": {
+  "10000002:27102": [
+   {
+    "date": "{day now-96h}",
+    "average": 35800000,
+    "highest": 36500000,
+    "lowest": 35100000,
+    "volume": 9,
+    "order_count": 11
+   },
+   {
+    "date": "{day now-72h}",
+    "average": 36100000,
+    "highest": 36800000,
+    "lowest": 35600000,
+    "volume": 12,
+    "order_count": 12
+   },
+   {
+    "date": "{day now-48h}",
+    "average": 36300000,
+    "highest": 37000000,
+    "lowest": 35900000,
+    "volume": 8,
+    "order_count": 10
+   },
+   {
+    "date": "{day now-24h}",
+    "average": 36200000,
+    "highest": 36700000,
+    "lowest": 35800000,
+    "volume": 10,
+    "order_count": 12
+   }
+  ]
+ }
+}

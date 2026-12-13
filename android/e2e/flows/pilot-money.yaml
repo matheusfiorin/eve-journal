@@ -1,0 +1,95 @@
+appId: com.echelon.eve.e2e
+name: Pilot money screens as Fiofka (wallet, orders, contracts, industry jobs)
+tags: [pilot]
+# One sign-in, then each screen of the Pilot tab's money section by its route (common/open.yaml). Each one reads
+# Fiofka's snapshot (GET /api/session, session.json) and names its types and stations through ESI (POST
+# /_esi/universe/names/, esi.json): a type or station name on screen proves both. Industry jobs also lists Decxus, who is
+# not signed in here, from the wing summary (GET /api/wing, wing.json). ISK is the app's isk(): en-US grouping, two
+# decimals.
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+
+# Wallet: the balance, both journal rows (one with a description, one titled by its ref type) and the trade.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/wallet
+- extendedWaitUntil:
+    visible: "12,500,000\\.25 ISK"
+    timeout: 30000
+- assertVisible: "Bounty prizes in Jita"
+- assertVisible: "\\+1,500,000\\.00 ISK"
+- assertVisible: "Market transaction"
+- scrollUntilVisible:
+    element: "Bought 1000× Tritanium"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "5\\.50 ISK each.*"
+- takeScreenshot: pilot-money-wallet
+
+# Market orders: the totals (sell value 50×10 + 10×7 + 400×6, the Rifter buy's escrow), then a row of each section from
+# top to bottom: sells, buys (a station name with brackets), and the filled order in the history.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/orders
+- extendedWaitUntil:
+    visible: "2,970\\.00 ISK"
+    timeout: 30000
+- assertVisible: "1,500,000\\.00 ISK"
+- assertVisible: "Sell: Pyerite"
+- scrollUntilVisible:
+    element: "400 / 1000 · Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Buy: Rifter"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element: "1000 / 1000 · Amarr VIII \\(Oris\\) - Emperor Family Academy"
+    direction: DOWN
+    timeout: 15000
+- scrollUntilVisible:
+    element: "10 / 10 filled.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "9\\.00 ISK"
+- takeScreenshot: pilot-money-orders
+
+# Contracts: the courier contract with its title, type, status and reward. The screen has no contract detail to open.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/contracts
+- extendedWaitUntil:
+    visible: "Haul to Amarr"
+    timeout: 30000
+- assertVisible: "Courier · Outstanding"
+- assertVisible: "2,000,000\\.00 ISK"
+- takeScreenshot: pilot-money-contracts
+
+# Industry jobs: both pilots' jobs in one list. Decxus's copy job comes from the wing summary, so wait on it first (the
+# list grows when the wing arrives); then the products' names and the manufacturing jobs further down.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/jobs
+- extendedWaitUntil:
+    visible: "Copying · 4 runs · Decxus"
+    timeout: 30000
+- assertVisible: "Copying · 4 runs · Fiofka"
+- assertVisible: "Heron Blueprint"
+- scrollUntilVisible:
+    element: "Manufacturing · 2 runs · Fiofka"
+    direction: DOWN
+    timeout: 15000
+# Both manufacturing jobs end at the same time, so their order is not fixed: the cards sit side by side, so the second
+# is asserted where it is rather than scrolled to (a DOWN scroll would never reach it if it came first).
+- assertVisible: "Manufacturing · 2 runs · Decxus"
+- assertVisible: "Heron"
+- takeScreenshot: pilot-money-jobs

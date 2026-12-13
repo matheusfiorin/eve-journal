@@ -1,0 +1,76 @@
+appId: com.echelon.eve.e2e
+name: Item database, browsed from a category down to an item and searched by name
+tags: [pilot]
+---
+# Pilot › Item database reads public ESI: the category list, a category's groups, a group's types, then one type with
+# its dogma attributes (dogma/attributes) and market group path (markets/groups). Fiofka's skills mark the requirement.
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Pilot/items
+- extendedWaitUntil:
+    visible: "Ship"
+    timeout: 30000
+- tapOn: "Ship"
+# Ship's one group, Frigate, with its three types.
+- extendedWaitUntil:
+    visible: "3 types"
+    timeout: 20000
+- tapOn: "Frigate"
+- extendedWaitUntil:
+    visible: "Rifter"
+    timeout: 20000
+- assertVisible: "Coercer"
+- assertVisible: "Heron"
+- tapOn: "Rifter"
+# The Rifter: where it sits, its market path and description, the skill it needs (Fiofka has Spaceship Command II).
+- extendedWaitUntil:
+    visible: "Frigate · Ship"
+    timeout: 20000
+- assertVisible: "Market: Ships › Frigates › Minmatar"
+- assertVisible: "A synthetic Minmatar frigate for the e2e item database\\."
+- scrollUntilVisible:
+    element: "Spaceship Command I"
+    direction: DOWN
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Trained"
+    timeout: 15000
+# Basics from the type itself, attributes from dogma in their units.
+- scrollUntilVisible:
+    element: "2,500 m³"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "1,067,000 kg"
+- scrollUntilVisible:
+    element: "365 m/s"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "Maximum Velocity"
+- scrollUntilVisible:
+    element: "450 HP"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: "130 tf"
+- assertVisible: "41 MW"
+# Search by an exact name in a category nobody opened (universe/ids): the hit names its group, and opens the item.
+- scrollUntilVisible:
+    element: "Search items, groups, categories"
+    direction: UP
+    timeout: 20000
+- tapOn: "Search items, groups, categories"
+- inputText: "Tritanium"
+- extendedWaitUntil:
+    visible: "Mineral"
+    timeout: 20000
+- tapOn: "Mineral"
+- extendedWaitUntil:
+    visible: "Mineral · Material"
+    timeout: 20000
+- assertVisible: "Tritanium"
+- takeScreenshot: pilot-items

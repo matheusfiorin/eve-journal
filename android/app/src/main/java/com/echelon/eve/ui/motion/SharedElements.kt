@@ -54,7 +54,7 @@ fun Modifier.sharedContainer(key: Any): Modifier = composed {
 }
 
 /**
- * Text that changes style on the way (a hub card's title becoming the screen title): the bounds fly across and the two
+ * Text that changes style on the way (a hub row's title becoming the screen title): the bounds fly across and the two
  * texts cross-fade, each scaled to the bounds instead of re-wrapping.
  */
 fun Modifier.sharedText(key: Any): Modifier = composed {

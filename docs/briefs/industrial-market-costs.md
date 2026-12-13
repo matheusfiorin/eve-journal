@@ -23,6 +23,15 @@ V2 retains v1's named upfront-funding arithmetic, reusable BPO treatment, indivi
 installation fees and production-logistics coverage. See [v1 costs](industrial-lot-costs.md). Money remains safe integer
 ISK-cent, 100 per ISK. No native rate convention, hidden rounding or automatic asset amortisation is introduced.
 
+## Per-unit amounts
+
+V2 reports `perUnit.economicCost`, `perUnit.cashOutlay` and `perUnit.capitalCommitted`. Each known amount retains the
+lot total in `numeratorCents` and the physical output quantity in `denominatorUnits`. Two runs yielding three units
+each use six as the denominator. This preserves fractional cents without rounding or changing the lot totals.
+An unresolved total leaves only its corresponding unit amount null. Unknown output quantity prevents all three
+unit amounts. The capital figure distributes the upfront commitment across units for comparison and leaves
+reusable blueprint value out of operating expense. V1 has no per-unit fields.
+
 ## Material quote envelopes
 
 Each material's purchase/opportunity field can explicitly select either the existing declared-quote contract or:
@@ -73,8 +82,10 @@ distance assumptions. The records are private and must not be logged or publishe
 
 An opportunity envelope also requires `transport: {from, to}`. `from` must match the used inventory site; `to` must match
 the market station token `station-<id>`. Even same-site/zero-haul scenarios require that declaration plus an explicit
-zero alternative transport charge. Unknown origin, missing coverage or inconsistent endpoints prevents using the net
-value. This checks declared coverage, not live navigability, cargo capacity, access, safety or a shipping tariff.
+zero alternative transport charge. A positive charge with identical endpoints raises `market_transport_mismatch`
+and leaves the net opportunity contribution unknown. Independent purchase cash remains available. Unknown origins,
+missing coverage or inconsistent endpoints also prevent using the net value. The check covers declared routes only.
+Navigability, cargo capacity, access, safety and shipping tariffs remain unverified.
 
 Alternative-sale fees/transport are deducted in opportunity value only. Acquisition fees enter its final purchase
 amount, and alternative-sale transport is unsupported on acquisition envelopes. Actual production logistics remains
@@ -86,7 +97,9 @@ and referenced assets. It is not assumed free or silently included a second time
 V2 adds `marketEvidence`, retaining each evaluated role's expected/supplied allocation key and full pure market result.
 The general `evidence` ledger keeps kind `market-orders`, links its market record and marks `accepted`; its accepted
 `totalCents` is null when admission fails. `evaluatedTotalCents` preserves a computed result even when not admitted.
-Declared evidence keeps its original kind and shape. Raw order books are not copied into a forged declared quote.
+A missing book or scenario still counts toward the role limit and records a rejected ledger entry with unknown
+amounts and timestamps. Declared evidence keeps its original kind and shape. A caller cannot pass a raw order book
+as a declared quote.
 
 The engine reevaluates depth, freshness, eligibility and final declared charges through [the market core](industrial-market.md).
 Input body digests remain caller assertions at this pure boundary: use the [verified Node collector](industrial-orders.md)
