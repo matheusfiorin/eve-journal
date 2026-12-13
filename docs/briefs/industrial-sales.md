@@ -34,7 +34,10 @@ The required `immediate-projection` mode and `observed-buy-orders-net-v1` policy
 the valuation-time buy book under the existing staged-price-levels execution policy. A production lot may finish
 after that book expires. No current book establishes depth, price, access or execution when those products become
 available. The engine does not advance a quote's timestamp to job completion, extrapolate prices or reserve orders.
-Keep quote expiry and production duration visible when a later consumer presents the scenario.
+For an admitted sale, `sale.quoteExpiresByCompletion` compares the effective quote expiry (including charges) with
+the projected end of production assuming an immediate start at `asOf`. Expiry at that instant counts as expired.
+The flag is null without admission. It does not change valuation-time proceeds. Even a false value cannot guarantee
+a fill or account for delays and outbound travel.
 
 The sale context binds the physical cost revision, valuation time and manufacturing site. A mismatch prevents sale
 evaluation. Cost quotes, material allocations and their admission are recomputed independently on every call; changing
@@ -55,8 +58,9 @@ cannot reuse an order ID already accepted for a material role. Separate estimate
 ## Actual outbound transport and cost boundaries
 
 `transport.from` must match the manufacturing site and `transport.to` the selected execution station token
-`station-<id>`. Both endpoints and a final charge are required, even for same-site zero transport. This checks declared
-coverage, not a navigable/safe route, cargo capacity or a shipping tariff. No arbitrary default hub is selected.
+`station-<id>`. Both endpoints and a final charge are required. When manufacture and execution share a station,
+declare zero explicitly. A positive charge there raises `sale_transport_mismatch` and leaves net proceeds unknown.
+This checks declared coverage only. Route safety, cargo capacity and shipping tariffs remain outside the calculation.
 
 For a product sale, the market core's field `charges.alternativeTransportCents` represents the **actual outbound
 transport of the produced lot**. The result names it `outboundTransportCents`. The role is explicit; it is not the
@@ -79,6 +83,11 @@ transport `T`, production economic consumption `E` and production cash outlay `C
 - Economic profit = net revenue minus `E` = `G - total economic cost`.
 - Net cash change = net revenue minus `C`; it is distinct from economic profit.
 - Profit margin = economic profit divided by **gross revenue**, not cost or net revenue.
+
+The top-level `perUnit` gives exact `{numeratorCents, denominatorUnits}` pairs for gross revenue, sale fees,
+outbound transport, net revenue, total economic cost, economic profit and net cash change. Each known lot amount
+keeps its sign and uses the full physical output as denominator. Unknown amounts stay null. Partial fills may have
+a `sale.market.fillsVwap` but cannot supply full-lot revenue. Production-only amounts remain in `costs.perUnit`.
 
 `profitMargin` returns `{basis: 'economic-profit/gross-revenue', numeratorCents, denominatorCents}` rather than a
 rounded floating percentage. A later consumer can format the percentage deliberately. Unknown numerator/denominator

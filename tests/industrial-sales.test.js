@@ -158,6 +158,51 @@ test('production-to-sale transport must cover both declared endpoints even at on
   assert.equal(evaluate(f).status,'estimated');f.sale.transport=null;assert.equal(evaluate(f).sale.accepted,false);
 });
 
+test('same-station sale requires an explicitly zero outbound charge',()=>{
+  const f=fixture();f.c.manufacturingSite=saleSite;f.c.jobFees[0].quote.site=saleSite;f.c.logistics.quote.site=saleSite;
+  f.c.logistics.routes=[{from:'stock',to:saleSite}];f.sale.transport={from:saleSite,to:saleSite};
+  for(const amount of [300,null]){
+    const result=evaluate(approve(f,{alternativeTransportCents:amount}));
+    assert.equal(result.sale.accepted,false);assert.equal(result.outcome,'unknown');assert.equal(result.totals.grossRevenueCents,10000);
+    assert.equal(result.totals.netRevenueCents,null);assert.equal(result.totals.economicProfitCents,null);assert.equal(result.totals.netCashChangeCents,null);
+    assert.ok(codes(result).includes(amount===null?'unknown_charge_input':'sale_transport_mismatch'));
+  }
+  const result=evaluate(approve(f,{alternativeTransportCents:0}));
+  assert.equal(result.status,'estimated');assert.equal(result.totals.netRevenueCents,9500);
+});
+
+test('per-unit projections preserve signed cents over all produced units across runs',()=>{
+  const f=ready(f=>{
+    f.s.tables.blueprints.rows[0].manufacturing.products[0].quantity=2;f.p.jobs[0].runs=3;
+    f.c.materials[0].purchase.quantity=83;f.c.contextKey=marketLotCostContext(f.s,f.p);
+    f.sale.book.pages[0].orders[0].price=25;
+  },{feesCents:501});
+  const result=evaluate(f),ratio=numeratorCents=>({numeratorCents,denominatorUnits:6});
+  assert.equal(result.outcome,'loss');
+  assert.deepEqual(result.perUnit,{grossRevenue:ratio(15000),saleFees:ratio(501),outboundTransport:ratio(300),netRevenue:ratio(14199),
+    totalEconomicCost:ratio(19201),economicProfit:ratio(-4201),netCashChange:ratio(-2701)});
+  f.c.jobFees[0].quote=null;const incomplete=evaluate(f);
+  assert.deepEqual(incomplete.perUnit.netRevenue,ratio(14199));assert.equal(incomplete.perUnit.economicProfit,null);
+  f.sale.book.pages[0].orders[0].volume_remain=3;const partial=evaluate(f);
+  assert.deepEqual(partial.sale.market.fillsVwap,{numeratorCents:7500,denominatorUnits:3});
+  assert.equal(partial.perUnit.grossRevenue,null);assert.equal(partial.perUnit.netRevenue,null);
+});
+
+test('quote expiry at or before projected completion is visible without changing valuation-time proceeds',()=>{
+  for(const [seconds,expires] of [[179,false],[180,true],[181,true]]){
+    const f=ready(f=>{f.s.tables.blueprints.rows[0].manufacturing.timeSeconds=seconds;f.c.contextKey=marketLotCostContext(f.s,f.p);});
+    const result=evaluate(f);assert.equal(result.sale.quoteExpiresByCompletion,expires);assert.equal(result.status,'estimated');
+    assert.equal(result.totals.netRevenueCents,9200);
+    f.sale.scenario.charges.validUntil='2026-12-03T12:03:00.000Z';assert.equal(evaluate(f).sale.quoteExpiresByCompletion,true);
+    f.sale.scenario.charges=null;assert.equal(evaluate(f).sale.quoteExpiresByCompletion,null);
+  }
+});
+
+test('a missing material book still reserves its evidence ID against the sale',()=>{
+  const f=marketMaterials(fixture());f.c.materials[0].purchase.book=null;approve(f);f.sale.id='buy';
+  reject(()=>evaluate(f),'duplicate_evidence_id');
+});
+
 test('sale transport and fees are deducted exactly once and do not change production capital',()=>{
   const result=evaluate(ready(undefined,{feesCents:700,alternativeTransportCents:900}));assert.equal(result.totals.netRevenueCents,8400);
   assert.equal(result.totals.totalEconomicCostCents,7600);assert.equal(result.totals.economicProfitCents,2400);

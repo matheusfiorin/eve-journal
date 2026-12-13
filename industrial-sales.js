@@ -45,9 +45,14 @@ export function estimateIndustrialSale(snapshot,plan,costInputs,saleInputs){
   const result={version:INDUSTRIAL_SALE_VERSION,kind:'industrial-sale-estimate',policy:'observed-buy-orders-net-v1',mode:'immediate-projection',
     moneyUnit:LOT_MONEY_UNIT,unitScale:100,status:'incomplete',outcome:'unknown',contextKey,asOf:costs.asOf,costs,
     sale:{id:input.id,productTypeId:costs.physical.selection.productTypeId,quantity:costs.physical.totals.units,
-      from:costs.manufacturingSite,to:null,transport:input.transport,accepted:false,market:null},totals,
+      from:costs.manufacturingSite,to:null,transport:input.transport,accepted:false,market:null,quoteExpiresByCompletion:null},totals,
     profitMargin:{basis:'economic-profit/gross-revenue',numeratorCents:null,denominatorCents:null},issues};
   const finish=()=>{
+    const units=result.sale.quantity,perUnit=amount=>units>0&&amount!==null?{numeratorCents:amount,denominatorUnits:units}:null;
+    result.perUnit={grossRevenue:perUnit(totals.grossRevenueCents),saleFees:perUnit(totals.saleFeesCents),
+      outboundTransport:perUnit(totals.outboundTransportCents),netRevenue:perUnit(totals.netRevenueCents),
+      totalEconomicCost:perUnit(totals.totalEconomicCostCents),economicProfit:perUnit(totals.economicProfitCents),
+      netCashChange:perUnit(totals.netCashChangeCents)};
     issues.sort((a,b)=>compare(a.path,b.path)||compare(a.code,b.code));
     if(JSON.stringify(result).length>RESULT_LIMIT)fail('work_limit','result');return result;
   };
@@ -79,10 +84,12 @@ export function estimateIndustrialSale(snapshot,plan,costInputs,saleInputs){
   if(correctType&&!overlap)totals.grossRevenueCents=market.grossCents;
   if(costs.manufacturingSite===null)bad('unknown_sale_origin','sale.transport.from');
   if(!input.transport||input.transport.from===null||input.transport.to===null)bad('unknown_sale_transport','sale.transport');
-  else if(input.transport.from!==costs.manufacturingSite||marketSite===null||input.transport.to!==marketSite)bad('sale_transport_mismatch','sale.transport');
+  else if(input.transport.from!==costs.manufacturingSite||marketSite===null||input.transport.to!==marketSite
+    ||input.transport.from===marketSite&&market.charges?.alternativeTransportCents>0)bad('sale_transport_mismatch','sale.transport');
   if(market.status!=='estimated')bad('incomplete_sale_quote','sale.market');
   if(valid){
     result.sale.accepted=true;totals.saleFeesCents=market.charges.feesCents;totals.outboundTransportCents=market.charges.alternativeTransportCents;
+    result.sale.quoteExpiresByCompletion=(Date.parse(market.quote.validUntil)-Date.parse(costs.asOf))/1000<=costs.physical.totals.elapsedSeconds;
     totals.netRevenueCents=market.totalCents;
     totals.totalEconomicCostCents=sum([totals.productionEconomicCostCents,totals.saleFeesCents,totals.outboundTransportCents],'totals.totalEconomicCostCents');
     totals.economicProfitCents=difference(totals.netRevenueCents,totals.productionEconomicCostCents,'totals.economicProfitCents');
