@@ -30,18 +30,22 @@ function priceCents(value,path){
   const match=/^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value));if(!match)fail('unsupported_price_precision',path);
   return money(BigInt(match[1])*100n+BigInt((match[2]??'').padEnd(2,'0')),path);
 }
+function countText(value,budget){
+  budget.characters+=value.length;if(budget.characters>2*1024*1024)fail('work_limit','orders.native');
+}
 function nativeClone(value,budget,depth=0){
   if(++budget.nodes>300000||depth>8)fail('work_limit','orders.native');
   if(value===null||typeof value==='boolean')return value;
   if(typeof value==='number'){if(!Number.isFinite(value))fail('invalid_native_extension','orders.native');return value;}
-  if(typeof value==='string'){budget.characters+=value.length;if(budget.characters>2*1024*1024)fail('work_limit','orders.native');return value;}
+  if(typeof value==='string'){countText(value,budget);return value;}
   if(Array.isArray(value)){
     if(Object.keys(value).length!==value.length)fail('invalid_native_extension','orders.native');
     for(let index=0;index<value.length;index++)if(!Object.prototype.hasOwnProperty.call(value,index))fail('invalid_native_extension','orders.native');
     return value.map(row=>nativeClone(row,budget,depth+1));
   }
   if(!plain(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value))||Object.keys(value).length>64)fail('invalid_native_extension','orders.native');
-  return Object.fromEntries(Object.keys(value).sort().map(key=>[key,nativeClone(value[key],budget,depth+1)]));
+  const keys=Object.keys(value);for(const key of keys)countText(key,budget);
+  return Object.fromEntries(keys.sort().map(key=>[key,nativeClone(value[key],budget,depth+1)]));
 }
 const queryKeys=['regionId','typeId','orderType','tenant','compatibilityDate','language'];
 function query(value,path,paged=false){
@@ -134,7 +138,7 @@ function requestInput(value){
   let distanceProfile=null;if(value.distanceProfile!=null){
     object(value.distanceProfile,['id','distances'],'request.distanceProfile');
     if(!token(value.distanceProfile.id)||!Array.isArray(value.distanceProfile.distances)||value.distanceProfile.distances.length>ORDER_LIMIT)fail('invalid_market_input','request.distanceProfile');
-    const seen=new Set(),distances=value.distanceProfile.distances.map(row=>{
+    const seen=new Set(),distances=Array.from(value.distanceProfile.distances,row=>{
       object(row,['systemId','jumps'],'request.distanceProfile.distances');const systemId=integer(row.systemId,1,'request.distanceProfile.systemId');
       if(systemId===null||seen.has(systemId))fail('invalid_distance','request.distanceProfile');seen.add(systemId);
       return {systemId,jumps:integer(row.jumps,0,'request.distanceProfile.jumps')};
@@ -158,7 +162,7 @@ export function quoteIndustrialOrders(packet,request){
   const result={version:INDUSTRIAL_MARKET_VERSION,kind:'industrial-market-estimate',policy:'staged-price-levels-v1',moneyUnit:'ISK-cent',unitScale:100,
     status:'incomplete',basis:input.basis,quantity:input.quantity,asOf:input.asOf,station:input.station,repackaged:input.repackaged,
     distanceProfile:input.distanceProfile,source:book.source,depth:{filledQuantity:0,shortfallQuantity:input.quantity,fillsGrossCents:0},
-    fills,steps,grossCents:null,totalCents:null,chargeContextKey:null,charges:input.charges,quote:null,issues};
+    fills,steps,fillsVwap:null,grossCents:null,totalCents:null,chargeContextKey:null,charges:input.charges,quote:null,issues};
   const finish=()=>{issues.sort((a,b)=>compare(a.path,b.path)||compare(a.code,b.code));return result;};
   if(input.station?.kind==='structure'||input.repackaged===false){result.status='unsupported';issue('unsupported_execution','request');return finish();}
   if(input.quantity===null)issue('unknown_quantity','request.quantity');if(input.asOf===null)issue('unknown_valuation_time','request.asOf');
@@ -203,6 +207,8 @@ export function quoteIndustrialOrders(packet,request){
     remaining-=quantity;if(row.expiresAt<expiry)expiry=row.expiresAt;
   }
   result.depth={filledQuantity:input.quantity-remaining,shortfallQuantity:remaining,fillsGrossCents:money(gross,'depth.fillsGrossCents')};
+  // Keep fractional cents exact and use only matched units. Unknown range can change which prices fill.
+  if(!issues.length&&result.depth.filledQuantity>0)result.fillsVwap={numeratorCents:result.depth.fillsGrossCents,denominatorUnits:result.depth.filledQuantity};
   if(remaining)issue('insufficient_depth','depth');if(issues.length)return finish();
   result.grossCents=money(gross,'grossCents');
   const contextKey=JSON.stringify({version:INDUSTRIAL_MARKET_VERSION,policy:result.policy,basis,quantity:input.quantity,asOf,station,
