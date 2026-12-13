@@ -7,7 +7,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
@@ -51,7 +50,10 @@ object TimerNotifications {
         make(TimerChannels.CYCLE, "Mining cycle", NotificationManager.IMPORTANCE_DEFAULT, "A mining cycle ended and the next began: a short tick", TimerChannels.CYCLE_PATTERN)
     }
 
-    internal fun open(context: Context) = PendingIntent.getActivity(context, 1, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    /** A tap on a timer's notification opens the Cockpit (the Fly tab), where the timers are. */
+    internal const val OPEN = "Fly/cockpit"
+
+    internal fun open(context: Context) = PendingIntent.getActivity(context, 1, MainActivity.open(context, OPEN),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     internal const val ACCENT = 0xFFA58CFF.toInt()

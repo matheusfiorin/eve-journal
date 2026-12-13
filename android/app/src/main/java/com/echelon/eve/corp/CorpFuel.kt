@@ -16,11 +16,21 @@ object Thresholds {
     const val STRUCTURE_GAUGE_DAYS = 30.0
 }
 
+/**
+ * The one health of a tower or structure that every Corp screen, ring, card and alert uses: reinforced (under attack)
+ * first, then low, else OK. Colour and tone come from it too (CorpConsole.kt Health.color / Health.tone).
+ */
 enum class Health { Ok, Low, Reinforced }
 
+/** Upwell states with a reinforcement timer running. */
 private val REINFORCED_STRUCTURE = setOf("armor_reinforce", "hull_reinforce")
+/** Upwell states after a reinforcement timer ran out: armor or hull can be shot now, the fight is on. */
+private val VULNERABLE_STRUCTURE = setOf("armor_vulnerable", "hull_vulnerable")
 
-fun Structure.isReinforced() = state in REINFORCED_STRUCTURE
+/** A structure whose reinforcement timer ran out and that can be attacked right now (it keeps its own label). */
+fun Structure.isVulnerable() = state in VULNERABLE_STRUCTURE
+/** Under attack: in reinforcement or in the vulnerable window after one. Counts as reinforced everywhere. */
+fun Structure.isReinforced() = state in REINFORCED_STRUCTURE || isVulnerable()
 fun Starbase.isReinforced() = state == "reinforced"
 
 /** A tower below a day of fuel while it burns (an offline tower keeps what it has). */
@@ -29,6 +39,7 @@ fun Starbase.isLowFuel() = state == "online" && (fuelHoursLeft ?: Double.MAX_VAL
 fun Structure.isLowFuel() = (fuelDaysLeft ?: Double.MAX_VALUE) < Thresholds.STRUCTURE_DAYS
 
 fun Starbase.health() = when { isReinforced() -> Health.Reinforced; isLowFuel() -> Health.Low; else -> Health.Ok }
+/** A structure in low power (its services off for want of fuel) is low too, whatever its expiry says. */
 fun Structure.health() = when { isReinforced() -> Health.Reinforced; isLowFuel() || state == "low_power" -> Health.Low; else -> Health.Ok }
 
 /** How many of a kind are in each state. */

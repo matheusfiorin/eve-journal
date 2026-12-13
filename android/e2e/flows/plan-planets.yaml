@@ -1,0 +1,72 @@
+appId: com.echelon.eve.e2e
+name: Plan planets lists both pilots' colonies, opens one, and a deep link opens it straight away
+tags: [plan]
+# Plan › Planets runs the web's colonies.js over Fiofka's own colonies (GET /api/session, operations.planets) and
+# Decxus's from GET /api/wing (share level 3). Systems and extractor products are named through ESI universe/names/,
+# and the storage fill needs each stored good's volume (universe/types/{id}/, 1 m³ in the fake ESI). Extractor expiries
+# are relative to now, so only names, levels, pins, rates and storage are checked, never a countdown or "ago".
+---
+- runFlow: common/launch.yaml
+- runFlow:
+    file: common/sign-in.yaml
+    env:
+      PILOT: Fiofka
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Plan/planets
+# Fiofka's lava colony in Jita: its extractor ends within a day, so the row starts open on its extractor (Aqueous
+# Liquids, 1 head, 300 units per 30 min cycle). The supporting line is one Text over two lines.
+- extendedWaitUntil:
+    visible: "Lava planet"
+    timeout: 30000
+- assertVisible: "Jita · Level 3\\s9 pins · 4 links"
+- assertVisible: "About 600 units an hour now"
+- assertVisible: "Aqueous Liquids"
+- assertVisible: "1 head · 600 an hour"
+# The storm colony in Amarr runs for days: its row starts closed, so its extractor and storage are not drawn yet.
+- scrollUntilVisible:
+    element: "Storm planet"
+    direction: DOWN
+    timeout: 20000
+    centerElement: true
+- assertVisible: "Amarr · Level 4\\s12 pins · 2 factories · 6 links"
+- assertVisible: "About 1,000 units an hour now"
+- assertNotVisible: "Ionic Solutions"
+# A tap opens it: the extractor (Ionic Solutions, 2 heads, 500 per 30 min) and the storage, 3,000 of 12,000 m³ held
+# (2,400 Ionic Solutions and 600 Electrolytes at 1 m³ each). The storage reads as one description, its pieces silent.
+- tapOn:
+    text: "Storm planet"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Ionic Solutions"
+    timeout: 15000
+- assertVisible: "2 heads · 1,000 an hour"
+- scrollUntilVisible:
+    element: "Storage 25% full, 3,000 of 12,000 cubic metres"
+    direction: DOWN
+    timeout: 20000
+# Decxus's barren colony in Perimeter comes from the wing; it ends within a day too, so it starts open.
+- scrollUntilVisible:
+    element: "Barren planet"
+    direction: DOWN
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Perimeter · Level 3\\s9 pins · 4 links"
+    direction: DOWN
+    timeout: 20000
+- takeScreenshot: plan-planets
+# "Plan/planets/<planet id>" (an extractor alert) opens the screen on that colony: after a cold start the storm colony,
+# closed by default, starts open and is scrolled into view.
+- runFlow:
+    file: common/open.yaml
+    env:
+      ROUTE: Plan/planets/40000003
+- extendedWaitUntil:
+    visible: "Ionic Solutions"
+    timeout: 30000
+- assertVisible: "2 heads · 1,000 an hour"
+- extendedWaitUntil:
+    visible: "Storage 25% full, 3,000 of 12,000 cubic metres"
+    timeout: 15000
+- takeScreenshot: plan-planets-deep-link

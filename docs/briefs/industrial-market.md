@@ -56,8 +56,9 @@ only. This intentionally supports a subset of possible native numeric values; it
 financially sufficient or prove the original lexical precision of an already parsed JSON number.
 
 Reviewed enum values and additive native fields remain visible in deep-copied `native` records without interpreting
-new fields. Bound work to 100 pages, 10,000 orders and 10,000 declared distances; native extensions have depth/node/text
-limits, and charge context keys are limited to 2 MiB of JavaScript code units. These are application bounds.
+new fields. Bound work to 100 pages, 10,000 orders and 10,000 declared distances; native records have depth and
+node limits plus a shared budget of 2 MiB of JavaScript code units for field names and string values. Charge context
+keys have a separate limit of 2 MiB of JavaScript code units. These are application bounds.
 
 ## Scenario and eligibility
 
@@ -94,6 +95,12 @@ order's price. Actual fills may change between stages and always need a fresh cl
 `grossCents` is known only for complete, eligible, current depth. `depth.fillsGrossCents` is the arithmetic for the
 selected partial fills and must not substitute for a complete quote. Missing charges leave the final amount null,
 while complete gross depth can remain visible.
+
+The volume-weighted average price (VWAP) of the selected fills is available as `fillsVwap`. Divide
+`numeratorCents` (gross before fees or transport) by `denominatorUnits` (filled quantity) for cents per unit.
+For example, two units at 101 cents and one at 102 cents yield 304/3 cents per unit. Keeping both integers
+preserves fractional cents. Partial depth uses only the units covered. Never apply this average to the shortfall
+or submit it as a single limit price. Without fills, a current book or resolved eligibility, the field stays null.
 
 `charges` requires an evidence ID, exact `contextKey`, `feesCents`, `alternativeTransportCents`, `observedAt` and
 `validUntil`. No rates, tax rounding, skill/standing benefits or free transport are inferred. The context key binds

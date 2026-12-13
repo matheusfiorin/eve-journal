@@ -31,7 +31,7 @@ class DataStorePrefs(private val context: Context) : Prefs {
     private val motionKey = stringPreferencesKey("motion")
     override val selectedPilot: Flow<Pilot?> = context.prefsStore.data.map { Pilot.of(it[pilotKey]) }
     override val theme: Flow<ThemeSettings> = context.prefsStore.data.map { p ->
-        ThemeSettings(Backdrop.entries.firstOrNull { it.name == p[backdropKey] } ?: Backdrop.Space, MotionPref.entries.firstOrNull { it.name == p[motionKey] } ?: MotionPref.System)
+        ThemeSettings(Backdrop.entries.firstOrNull { it.name == p[backdropKey] } ?: Backdrop.Plain, MotionPref.entries.firstOrNull { it.name == p[motionKey] } ?: MotionPref.System)
     }
     override suspend fun selectPilot(pilot: Pilot) { context.prefsStore.edit { it[pilotKey] = pilot.id } }
     override suspend fun setTheme(settings: ThemeSettings) { context.prefsStore.edit { it[backdropKey] = settings.backdrop.name; it[motionKey] = settings.motion.name } }

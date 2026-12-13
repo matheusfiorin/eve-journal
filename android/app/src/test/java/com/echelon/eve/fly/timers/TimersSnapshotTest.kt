@@ -7,13 +7,18 @@ import androidx.compose.ui.Modifier
 import com.echelon.eve.core.model.Pilot
 import com.echelon.eve.testing.echelon
 import com.echelon.eve.testing.echelonPaparazzi
+import com.echelon.eve.ui.EchelonIcons
+import com.echelon.eve.ui.components.EchelonCard
+import com.echelon.eve.ui.components.Hairline
+import com.echelon.eve.ui.components.NavRow
+import com.echelon.eve.ui.components.NavRowDividerInset
 import com.echelon.eve.ui.components.PrimaryPanel
 import com.echelon.eve.ui.theme.PilotColors
 import com.echelon.eve.ui.theme.Spacing
 import org.junit.Rule
 import org.junit.Test
 
-/** The timers by place: the board, the radar and horizon, the form and the hub card. A fixed `now` keeps them still. */
+/** The timers by place: the board, the radar and horizon, the form and the hub row. A fixed `now` keeps them still. */
 class TimersSnapshotTest {
     @get:Rule val paparazzi = echelonPaparazzi(tall = true)
     private val now = TimerFixtures.NOW
@@ -64,10 +69,14 @@ class TimersSnapshotTest {
         }
     }
 
-    @Test fun hubCard() = paparazzi.echelon {
-        Column(Modifier.padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            TimersCard(f.timers, now, f.systems, onOpen = {})
-            TimersCard(emptyList(), now, f.systems, onOpen = {})
+    /** The Timers row on the Fly hub: the next end counting down and where; then with nothing running. */
+    @Test fun hubRow() = paparazzi.echelon {
+        val summary = "Gas sites, mining cycles, despawn and cyno"
+        EchelonCard(Modifier.padding(Spacing.gutter), padding = false) {
+            listOf(timersRow(f.timers, now, f.systems), timersRow(emptyList(), now, f.systems)).forEachIndexed { i, live ->
+                if (i > 0) Hairline(Modifier.padding(start = NavRowDividerInset))
+                NavRow("Timers", EchelonIcons.Timer, {}, supporting = live.supporting ?: summary, value = live.value, valueTone = live.tone, valueDescription = live.spoken)
+            }
         }
     }
 }

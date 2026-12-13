@@ -168,6 +168,16 @@ test('quote timestamps compare timezone-aware instants and remain independent of
   assert.equal(result.status,'estimated');assert.equal(result.evidence[0].observedAt,'2026-11-25T07:00:00-03:00');
 });
 
+test('valuation and quote timestamps reject precision lost by Date.parse and unsupported offsets',()=>{
+  for(const edit of [
+    c=>{c.materials[0].purchase.observedAt='2026-12-02T11:00:00.0001Z';},
+    c=>{c.materials[0].purchase.validUntil='2026-12-02T11:00:00.0001Z';},
+    c=>{c.asOf='2026-12-02T11:00:00.1234Z';},c=>{c.asOf='2026-12-02T11:00:00+14:01';}
+  ])assert.throws(()=>run(edit),{code:'invalid_timestamp'});
+  const result=run(c=>{c.asOf='2026-12-03T01:00:00.001+14:00';c.materials[0].purchase.observedAt='2026-12-02T11:00:00.002Z';});
+  assert.ok(codes(result).includes('future_quote'));assert.equal(result.materials[0].purchaseCents,null);
+});
+
 test('an unused purchase quote cannot contaminate the value of already owned material',()=>{
   const result=run(c=>{c.materials[0].ownedQuantity=31;c.materials[0].opportunity.quantity=31;c.materials[0].purchase.validUntil='2026-11-01T00:00:00Z';});
   assert.equal(result.status,'estimated');assert.ok(!result.evidence.some(row=>row.id==='buy-34'));
@@ -177,6 +187,20 @@ test('unknown routes or uncovered origins invalidate even an explicitly free tra
   for(const routes of [null,[],[{from:'buy-site',to:'depot'},{from:'depot',to:'buy-site'}]]){
     const result=run(c=>{c.logistics.routes=routes;c.logistics.quote.unitCents=0;});
     assert.equal(result.status,'incomplete');assert.equal(result.logistics.economicCostCents,null);
+  }
+});
+
+for(const [name,edit,code] of [
+  ['material split',c=>{c.materials[0].ownedQuantity=null;},'unknown_owned_quantity'],
+  ['blueprint origin',c=>{c.blueprints[0].origin=null;},'unknown_blueprint_origin']
+])test('unknown '+name+' prevents accepting a lot transport quote',()=>{
+  for(const amount of [0,200]){
+    const result=run(c=>{edit(c);c.logistics.quote.unitCents=amount;});
+    assert.equal(result.status,'incomplete');assert.ok(codes(result).includes(code));
+    assert.equal(result.logistics.economicCostCents,null);assert.equal(result.logistics.cashOutlayCents,null);
+    assert.equal(result.logistics.capitalCommittedCents,null);
+    assert.ok(Object.values(result.totals).every(value=>value===null));
+    assert.equal(result.jobFees[0].economicCostCents,100);
   }
 });
 

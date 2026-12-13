@@ -71,10 +71,14 @@ object CockpitControl {
 
     fun container(context: Context): AppContainer = (context.applicationContext as EchelonApp).container
 
-    /** The cycle from outside the app (widget, tile). Returns what to say, for the tile's subtitle or a toast. */
+    /**
+     * The cycle from outside the app (widget, tile). Returns what to say, for the tile's subtitle or a toast. A Sleeper
+     * countdown in progress is never reset from here: there is no second tap to confirm it, so it is left to the Cockpit.
+     */
     suspend fun cycleFromOutside(context: Context, kind: TimerKind): String {
         val c = container(context)
         val pilot = flying(c) ?: return "Open Echelon and choose who is flying"
+        if (QuickTimer.of(c.fly.timers.timers.value.values, pilot, kind).guarded(System.currentTimeMillis())) return "${kind.title} still running: restart it in the Cockpit"
         val t = cycle(c.fly.timers, pilot, kind) ?: return "Could not start the timer"
         return "${t.label} started"
     }

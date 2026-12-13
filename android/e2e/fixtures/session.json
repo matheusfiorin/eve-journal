@@ -1,0 +1,1258 @@
+{
+ "2124810474": {
+  "characterId": 2124810474,
+  "name": "Fiofka",
+  "fetchedAt": "{now+0h}",
+  "queue": [
+   {
+    "queue_position": 1,
+    "skill_id": 3327,
+    "finished_level": 3
+   },
+   {
+    "queue_position": 0,
+    "skill_id": 3300,
+    "finished_level": 5,
+    "start_date": "{now-1h}",
+    "finish_date": "{now+30h}"
+   }
+  ],
+  "skills": {
+   "total_sp": 125000,
+   "unallocated_sp": 5000,
+   "skills": [
+    {
+     "skill_id": 3300,
+     "trained_skill_level": 4,
+     "active_skill_level": 3,
+     "skillpoints_in_skill": 90510
+    },
+    {
+     "skill_id": 3327,
+     "trained_skill_level": 2,
+     "active_skill_level": 2,
+     "skillpoints_in_skill": 1415
+    }
+   ]
+  },
+  "operations": {
+   "wallet": {
+    "permission": true,
+    "value": 12500000.25,
+    "fetched": "{now+0h}"
+   },
+   "ship": {
+    "permission": true,
+    "value": {
+     "ship_type_id": 605,
+     "ship_name": "Our first explorer",
+     "ship_item_id": 1001
+    },
+    "fetched": "{now+0h}"
+   },
+   "trail": {
+    "permission": true,
+    "value": [
+     [
+      30000144,
+      "{ms now-2h}"
+     ],
+     [
+      30000142,
+      "{ms now-0.17h}"
+     ]
+    ],
+    "fetched": "{now+0h}"
+   },
+   "mining": {
+    "permission": true,
+    "value": [
+     {
+      "date": "{day now-48h}",
+      "solar_system_id": 30000144,
+      "type_id": 1230,
+      "quantity": 20000
+     },
+     {
+      "date": "{day now-24h}",
+      "solar_system_id": 30000144,
+      "type_id": 17470,
+      "quantity": 5000
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "location": {
+    "permission": true,
+    "value": {
+     "solar_system_id": 30000142,
+     "station_id": 60003760
+    },
+    "fetched": "{now+0h}"
+   },
+   "jobs": {
+    "permission": true,
+    "value": [
+     {
+      "job_id": 1,
+      "activity_id": 1,
+      "blueprint_type_id": 1234,
+      "product_type_id": 605,
+      "runs": 2,
+      "status": "active",
+      "start_date": "{now-24h}",
+      "end_date": "{now+24h}",
+      "station_id": 60003760,
+      "cost": 125000
+     },
+     {
+      "job_id": 2,
+      "activity_id": 5,
+      "blueprint_type_id": 1234,
+      "product_type_id": 1234,
+      "runs": 4,
+      "licensed_runs": 300,
+      "status": "active",
+      "start_date": "{now-48h}",
+      "end_date": "{now-0.1h}",
+      "station_id": 60003760
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "journal": {
+    "permission": true,
+    "value": [
+     {
+      "id": 2,
+      "date": "{now-1h}",
+      "ref_type": "bounty_prizes",
+      "amount": 1500000,
+      "balance": 12500000.25,
+      "description": "Bounty prizes in Jita"
+     },
+     {
+      "id": 1,
+      "date": "{now-2h}",
+      "ref_type": "market_transaction",
+      "amount": -5500,
+      "balance": 11000000.25
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "transactions": {
+    "permission": true,
+    "value": [
+     {
+      "transaction_id": 1,
+      "date": "{now-2h}",
+      "type_id": 34,
+      "quantity": 1000,
+      "unit_price": 5.5,
+      "is_buy": true,
+      "location_id": 60003760
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "attributes": {
+    "permission": true,
+    "value": {
+     "intelligence": 20,
+     "memory": 21,
+     "perception": 22,
+     "willpower": 23,
+     "charisma": 19,
+     "bonus_remaps": 2
+    },
+    "fetched": "{now+0h}"
+   },
+   "assets": {
+    "permission": true,
+    "value": {
+     "items": 3,
+     "locations": 1,
+     "truncated": false,
+     "types": [
+      [
+       34,
+       1000
+      ],
+      [
+       605,
+       1
+      ],
+      [
+       9899,
+       1
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "implants": {
+    "permission": true,
+    "value": [
+     9899
+    ],
+    "fetched": "{now+0h}"
+   },
+   "stacks": {
+    "permission": true,
+    "value": {
+     "60003760": [
+      [
+       34,
+       50000
+      ],
+      [
+       35,
+       12000
+      ],
+      [
+       587,
+       3
+      ],
+      [
+       9899,
+       2
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "fit": {
+    "permission": true,
+    "value": {
+     "ship": 1001,
+     "items": [
+      [
+       5004,
+       "HiSlot0",
+       1
+      ],
+      [
+       5004,
+       "HiSlot1",
+       1
+      ],
+      [
+       5005,
+       "HiSlot2",
+       1
+      ],
+      [
+       5008,
+       "HiSlot2",
+       30
+      ],
+      [
+       5002,
+       "MedSlot0",
+       1
+      ],
+      [
+       5003,
+       "MedSlot1",
+       1
+      ],
+      [
+       5001,
+       "LoSlot0",
+       1
+      ],
+      [
+       5006,
+       "RigSlot0",
+       1
+      ],
+      [
+       5006,
+       "RigSlot1",
+       1
+      ],
+      [
+       5007,
+       "DroneBay",
+       2
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "orders": {
+    "permission": true,
+    "value": [
+     {
+      "order_id": 1,
+      "type_id": 34,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 6,
+      "volume_remain": 400,
+      "volume_total": 1000,
+      "issued": "{now-48h}",
+      "duration": 90
+     },
+     {
+      "order_id": 2,
+      "type_id": 35,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 10,
+      "volume_remain": 50,
+      "volume_total": 50,
+      "issued": "{now-24h}",
+      "duration": 30
+     },
+     {
+      "order_id": 3,
+      "type_id": 587,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": true,
+      "price": 300000,
+      "volume_remain": 5,
+      "volume_total": 5,
+      "issued": "{now-72h}",
+      "duration": 90,
+      "escrow": 1500000
+     },
+     {
+      "order_id": 4,
+      "type_id": 34,
+      "location_id": 60008494,
+      "region_id": 10000043,
+      "is_buy_order": true,
+      "price": 6,
+      "volume_remain": 1000,
+      "volume_total": 1000,
+      "issued": "{now-10h}",
+      "duration": 14
+     },
+     {
+      "order_id": 5,
+      "type_id": 34,
+      "location_id": 60005686,
+      "region_id": 10000030,
+      "is_buy_order": false,
+      "price": 7,
+      "volume_remain": 10,
+      "volume_total": 10,
+      "issued": "{now-5h}",
+      "duration": 90
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "orderHistory": {
+    "permission": true,
+    "value": [
+     {
+      "order_id": 11,
+      "type_id": 35,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 9,
+      "volume_remain": 0,
+      "volume_total": 10,
+      "issued": "{now-120h}",
+      "duration": 30
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "contracts": {
+    "permission": true,
+    "value": [
+     {
+      "contract_id": 7001,
+      "type": "courier",
+      "status": "outstanding",
+      "availability": "public",
+      "issuer_id": 2124810474,
+      "assignee_id": 0,
+      "date_issued": "{now-30h}",
+      "date_expired": "{now+10h}",
+      "title": "Haul to Amarr",
+      "reward": 2000000,
+      "collateral": 52000000,
+      "volume": 5000,
+      "days_to_complete": 3,
+      "start_location_id": 60003760,
+      "end_location_id": 60008494
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "killmails": {
+    "permission": true,
+    "value": {
+     "losses": [
+      {
+       "id": 9100002,
+       "hash": "e2eloss2",
+       "time": "{now-20h}",
+       "ship": 605,
+       "system": 30000142,
+       "attackers": 1,
+       "corp": 98999902,
+       "damage": 2600
+      }
+     ],
+     "seen": [],
+     "wait": [],
+     "kills": [
+      {
+       "id": 9100001,
+       "hash": "e2ekill1",
+       "time": "{now-3h}",
+       "ship": 16236,
+       "system": 30002187,
+       "attackers": 2,
+       "corp": 98999901,
+       "damage": 4200,
+       "character_id": 9000000101,
+       "corporation_id": 98999902,
+       "dealt": 3100,
+       "flew": 587,
+       "final": true
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "blueprints": {
+    "permission": true,
+    "value": {
+     "count": 1,
+     "types": [
+      [
+       1234,
+       1,
+       0,
+       2,
+       4,
+       0,
+       60003760
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "planets": {
+    "permission": true,
+    "value": {
+     "pending": false,
+     "planets": [
+      {
+       "id": 40000001,
+       "type": "lava",
+       "system": 30000142,
+       "level": 3,
+       "num": 9,
+       "updated": "{now-30h}",
+       "pins": {
+        "ext": [
+         [
+          2268,
+          "{now+10h}",
+          1,
+          300,
+          1800
+         ]
+        ],
+        "fac": [],
+        "store": [],
+        "links": 4
+       }
+      },
+      {
+       "id": 40000003,
+       "type": "storm",
+       "system": 30002187,
+       "level": 4,
+       "num": 12,
+       "updated": "{now-30h}",
+       "pins": {
+        "ext": [
+         [
+          2309,
+          "{now+72h}",
+          2,
+          500,
+          1800
+         ]
+        ],
+        "fac": [
+         124,
+         124
+        ],
+        "store": [
+         [
+          2309,
+          2400
+         ],
+         [
+          2390,
+          600
+         ]
+        ],
+        "links": 6,
+        "cap": 12000,
+        "vault": [
+         [
+          2309,
+          2400
+         ],
+         [
+          2390,
+          600
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "standings": {
+    "permission": true,
+    "value": [
+     [
+      500001,
+      "faction",
+      5
+     ],
+     [
+      1000035,
+      "npc_corp",
+      4
+     ]
+    ],
+    "fetched": "{now+0h}"
+   },
+   "clones": {
+    "permission": true,
+    "value": {
+     "home_location": {
+      "location_id": 60003760,
+      "location_type": "station"
+     },
+     "jump_clones": [
+      {
+       "jump_clone_id": 1,
+       "location_id": 60008494,
+       "location_type": "station",
+       "implants": [
+        9899
+       ],
+       "name": "Staging"
+      }
+     ],
+     "last_clone_jump_date": "{now-48h}"
+    },
+    "fetched": "{now+0h}"
+   },
+   "mail": {
+    "permission": true,
+    "value": {
+     "mails": [
+      {
+       "id": 9200000003,
+       "from": 9000000301,
+       "subject": "Fleet tonight at 20:00",
+       "time": "{now-2h}",
+       "labels": [
+        1,
+        4
+       ],
+       "read": false,
+       "to": [
+        [
+         98999901,
+         "corporation"
+        ]
+       ]
+      },
+      {
+       "id": 9200000002,
+       "from": 2124815118,
+       "subject": "Ore split from Sunday",
+       "time": "{now-26h}",
+       "labels": [
+        1
+       ],
+       "read": true,
+       "to": [
+        [
+         2124810474,
+         "character"
+        ]
+       ]
+      },
+      {
+       "id": 9200000001,
+       "from": 9000000302,
+       "subject": "Mining op this weekend",
+       "time": "{now-50h}",
+       "labels": [],
+       "read": false,
+       "to": [
+        [
+         145000001,
+         "mailing_list"
+        ]
+       ]
+      }
+     ],
+     "labels": [
+      {
+       "id": 1,
+       "name": "Inbox",
+       "unread": 1
+      },
+      {
+       "id": 2,
+       "name": "Sent",
+       "unread": 0
+      },
+      {
+       "id": 4,
+       "name": "[Corp]",
+       "unread": 1
+      }
+     ],
+     "lists": [
+      {
+       "id": 145000001,
+       "name": "E2E Miners"
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "contacts": {
+    "permission": true,
+    "value": {
+     "contacts": [
+      {
+       "id": 2124815118,
+       "type": "character",
+       "standing": 10,
+       "labels": [
+        1
+       ],
+       "watched": true
+      },
+      {
+       "id": 99000777,
+       "type": "alliance",
+       "standing": 5,
+       "labels": [
+        1
+       ]
+      },
+      {
+       "id": 500001,
+       "type": "faction",
+       "standing": 2.5
+      },
+      {
+       "id": 98999903,
+       "type": "corporation",
+       "standing": 0
+      },
+      {
+       "id": 98999902,
+       "type": "corporation",
+       "standing": -10,
+       "labels": [
+        2
+       ]
+      }
+     ],
+     "labels": [
+      {
+       "id": 1,
+       "name": "Wing"
+      },
+      {
+       "id": 2,
+       "name": "Reds"
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "calendar": {
+    "permission": true,
+    "value": {
+     "events": [
+      {
+       "id": 7001,
+       "date": "{now-1h}",
+       "title": "Moon mining op",
+       "response": "accepted",
+       "detail": {
+        "duration": 180,
+        "owner": {
+         "id": 98999901,
+         "name": "E2E Test Corporation",
+         "type": "corporation"
+        },
+        "text": "Bring <b>Procurers</b>; boosts on grid."
+       }
+      },
+      {
+       "id": 7002,
+       "date": "{now+2h}",
+       "title": "Wing fleet: Jita roam",
+       "response": "accepted",
+       "important": true,
+       "detail": {
+        "duration": 90,
+        "owner": {
+         "id": 2124815118,
+         "name": "Decxus",
+         "type": "character"
+        },
+        "text": "Form up in <b>Jita 4-4</b> undock.<br>Comms: <a href=\"https://example.com/comms\">wing channel</a>"
+       }
+      },
+      {
+       "id": 7003,
+       "date": "{now+30h}",
+       "title": "Corp meeting",
+       "response": "not_responded",
+       "detail": {
+        "duration": 60,
+        "owner": {
+         "id": 98999902,
+         "name": "E2E Opponents",
+         "type": "corporation"
+        },
+        "text": ""
+       }
+      },
+      {
+       "id": 7004,
+       "date": "{now+50h}",
+       "title": "Downtime extended",
+       "response": "tentative",
+       "detail": {
+        "owner": {
+         "id": 1,
+         "name": "CCP",
+         "type": "eve_server"
+        },
+        "text": "Server maintenance."
+       }
+      },
+      {
+       "id": 7005,
+       "date": "{now+70h}",
+       "title": "Structure timer",
+       "response": "declined",
+       "detail": false
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   }
+  }
+ },
+ "2124815118": {
+  "characterId": 2124815118,
+  "name": "Decxus",
+  "fetchedAt": "{now+0h}",
+  "queue": [
+   {
+    "queue_position": 1,
+    "skill_id": 3327,
+    "finished_level": 3
+   },
+   {
+    "queue_position": 0,
+    "skill_id": 3300,
+    "finished_level": 5,
+    "start_date": "{now-1h}",
+    "finish_date": "{now+30h}"
+   }
+  ],
+  "skills": {
+   "total_sp": 125000,
+   "unallocated_sp": 5000,
+   "skills": [
+    {
+     "skill_id": 3300,
+     "trained_skill_level": 4,
+     "active_skill_level": 3,
+     "skillpoints_in_skill": 90510
+    },
+    {
+     "skill_id": 3327,
+     "trained_skill_level": 2,
+     "active_skill_level": 2,
+     "skillpoints_in_skill": 1415
+    }
+   ]
+  },
+  "operations": {
+   "wallet": {
+    "permission": true,
+    "value": 41500000.5,
+    "fetched": "{now+0h}"
+   },
+   "ship": {
+    "permission": true,
+    "value": {
+     "ship_type_id": 605,
+     "ship_name": "Second explorer",
+     "ship_item_id": 2002
+    },
+    "fetched": "{now+0h}"
+   },
+   "trail": {
+    "permission": true,
+    "value": [
+     [
+      30000144,
+      "{ms now-2h}"
+     ],
+     [
+      30000142,
+      "{ms now-0.17h}"
+     ]
+    ],
+    "fetched": "{now+0h}"
+   },
+   "mining": {
+    "permission": true,
+    "value": [
+     {
+      "date": "{day now-48h}",
+      "solar_system_id": 30000144,
+      "type_id": 1230,
+      "quantity": 20000
+     },
+     {
+      "date": "{day now-24h}",
+      "solar_system_id": 30000144,
+      "type_id": 17470,
+      "quantity": 5000
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "location": {
+    "permission": true,
+    "value": {
+     "solar_system_id": 30000142,
+     "station_id": 60003760
+    },
+    "fetched": "{now+0h}"
+   },
+   "jobs": {
+    "permission": true,
+    "value": [
+     {
+      "job_id": 11,
+      "activity_id": 1,
+      "blueprint_type_id": 1234,
+      "product_type_id": 605,
+      "runs": 2,
+      "status": "active",
+      "start_date": "{now-24h}",
+      "end_date": "{now+24h}",
+      "station_id": 60003760,
+      "cost": 125000
+     },
+     {
+      "job_id": 12,
+      "activity_id": 5,
+      "blueprint_type_id": 1234,
+      "product_type_id": 1234,
+      "runs": 4,
+      "licensed_runs": 300,
+      "status": "active",
+      "start_date": "{now-48h}",
+      "end_date": "{now-0.1h}",
+      "station_id": 60003760
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "journal": {
+    "permission": true,
+    "value": [
+     {
+      "id": 2,
+      "date": "{now-1h}",
+      "ref_type": "bounty_prizes",
+      "amount": 1500000,
+      "balance": 12500000.25,
+      "description": "Bounty prizes in Jita"
+     },
+     {
+      "id": 1,
+      "date": "{now-2h}",
+      "ref_type": "market_transaction",
+      "amount": -5500,
+      "balance": 11000000.25
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "transactions": {
+    "permission": true,
+    "value": [
+     {
+      "transaction_id": 1,
+      "date": "{now-2h}",
+      "type_id": 34,
+      "quantity": 1000,
+      "unit_price": 5.5,
+      "is_buy": true,
+      "location_id": 60003760
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "attributes": {
+    "permission": true,
+    "value": {
+     "intelligence": 20,
+     "memory": 21,
+     "perception": 22,
+     "willpower": 23,
+     "charisma": 19,
+     "bonus_remaps": 2
+    },
+    "fetched": "{now+0h}"
+   },
+   "assets": {
+    "permission": true,
+    "value": {
+     "items": 3,
+     "locations": 1,
+     "truncated": false,
+     "types": [
+      [
+       34,
+       1000
+      ],
+      [
+       605,
+       1
+      ],
+      [
+       9899,
+       1
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "implants": {
+    "permission": true,
+    "value": [
+     9899
+    ],
+    "fetched": "{now+0h}"
+   },
+   "stacks": {
+    "permission": true,
+    "value": {
+     "60003760": [
+      [
+       34,
+       8000
+      ],
+      [
+       1230,
+       30000
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "fit": {
+    "permission": true,
+    "value": {
+     "ship": 2002,
+     "items": [
+      [
+       5004,
+       "HiSlot0",
+       1
+      ],
+      [
+       5004,
+       "HiSlot1",
+       1
+      ],
+      [
+       5005,
+       "HiSlot2",
+       1
+      ],
+      [
+       5008,
+       "HiSlot2",
+       30
+      ],
+      [
+       5002,
+       "MedSlot0",
+       1
+      ],
+      [
+       5003,
+       "MedSlot1",
+       1
+      ],
+      [
+       5001,
+       "LoSlot0",
+       1
+      ],
+      [
+       5006,
+       "RigSlot0",
+       1
+      ],
+      [
+       5006,
+       "RigSlot1",
+       1
+      ],
+      [
+       5007,
+       "DroneBay",
+       2
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "orders": {
+    "permission": true,
+    "value": [
+     {
+      "order_id": 1,
+      "type_id": 34,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 6,
+      "volume_remain": 400,
+      "volume_total": 1000,
+      "issued": "{now-48h}",
+      "duration": 90
+     },
+     {
+      "order_id": 2,
+      "type_id": 35,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 10,
+      "volume_remain": 50,
+      "volume_total": 50,
+      "issued": "{now-24h}",
+      "duration": 30
+     },
+     {
+      "order_id": 3,
+      "type_id": 587,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": true,
+      "price": 300000,
+      "volume_remain": 5,
+      "volume_total": 5,
+      "issued": "{now-72h}",
+      "duration": 90,
+      "escrow": 1500000
+     },
+     {
+      "order_id": 4,
+      "type_id": 34,
+      "location_id": 60008494,
+      "region_id": 10000043,
+      "is_buy_order": true,
+      "price": 6,
+      "volume_remain": 1000,
+      "volume_total": 1000,
+      "issued": "{now-10h}",
+      "duration": 14
+     },
+     {
+      "order_id": 5,
+      "type_id": 34,
+      "location_id": 60005686,
+      "region_id": 10000030,
+      "is_buy_order": false,
+      "price": 7,
+      "volume_remain": 10,
+      "volume_total": 10,
+      "issued": "{now-5h}",
+      "duration": 90
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "orderHistory": {
+    "permission": true,
+    "value": [
+     {
+      "order_id": 11,
+      "type_id": 35,
+      "location_id": 60003760,
+      "region_id": 10000002,
+      "is_buy_order": false,
+      "price": 9,
+      "volume_remain": 0,
+      "volume_total": 10,
+      "issued": "{now-120h}",
+      "duration": 30
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "contracts": {
+    "permission": true,
+    "value": [
+     {
+      "contract_id": 7001,
+      "type": "courier",
+      "status": "outstanding",
+      "availability": "public",
+      "issuer_id": 2124815118,
+      "assignee_id": 0,
+      "date_issued": "{now-30h}",
+      "date_expired": "{now+10h}",
+      "title": "Haul to Amarr",
+      "reward": 2000000,
+      "collateral": 52000000,
+      "volume": 5000,
+      "days_to_complete": 3,
+      "start_location_id": 60003760,
+      "end_location_id": 60008494
+     }
+    ],
+    "fetched": "{now+0h}"
+   },
+   "killmails": {
+    "permission": true,
+    "value": {
+     "losses": [],
+     "seen": [],
+     "wait": []
+    },
+    "fetched": "{now+0h}"
+   },
+   "blueprints": {
+    "permission": true,
+    "value": {
+     "count": 1,
+     "types": [
+      [
+       1234,
+       1,
+       0,
+       2,
+       4,
+       0,
+       60003760
+      ]
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "planets": {
+    "permission": true,
+    "value": {
+     "pending": false,
+     "planets": [
+      {
+       "id": 40000002,
+       "type": "barren",
+       "system": 30000144,
+       "level": 3,
+       "num": 9,
+       "updated": "{now-30h}",
+       "pins": {
+        "ext": [
+         [
+          2268,
+          "{now+10h}",
+          1,
+          300,
+          1800
+         ]
+        ],
+        "fac": [],
+        "store": [],
+        "links": 4
+       }
+      }
+     ]
+    },
+    "fetched": "{now+0h}"
+   },
+   "standings": {
+    "permission": true,
+    "value": [
+     [
+      500001,
+      "faction",
+      5
+     ],
+     [
+      1000035,
+      "npc_corp",
+      4
+     ]
+    ],
+    "fetched": "{now+0h}"
+   },
+   "clones": {
+    "permission": true,
+    "value": {
+     "home_location": {
+      "location_id": 60003760,
+      "location_type": "station"
+     },
+     "jump_clones": [
+      {
+       "jump_clone_id": 1,
+       "location_id": 60008494,
+       "location_type": "station",
+       "implants": [
+        9899
+       ],
+       "name": "Staging"
+      }
+     ],
+     "last_clone_jump_date": "{now-48h}"
+    },
+    "fetched": "{now+0h}"
+   },
+   "mail": {
+    "permission": false
+   },
+   "contacts": {
+    "permission": false
+   },
+   "calendar": {
+    "permission": false
+   }
+  }
+ }
+}

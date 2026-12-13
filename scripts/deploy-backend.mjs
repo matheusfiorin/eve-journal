@@ -2,6 +2,7 @@ import {readFile,mkdir,writeFile,appendFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
+import {encryptionKeyPlan,storedRows,ENCRYPTED_ROWS_SQL} from './encryption-key.mjs';
 const token=process.env.CLOUDFLARE_API_TOKEN?.trim(),account=process.env.CLOUDFLARE_ACCOUNT_ID?.trim(),eveSecret=process.env.EVE_CLIENT_SECRET?.trim(),pipelineSecret=process.env.PIPELINE_SECRET?.trim(),discordWebhook=process.env.DISCORD_WEBHOOK_URL?.trim();
 if(!token||!account||!eveSecret)throw new Error('Missing CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, or EVE_CLIENT_SECRET. Add repository Actions secrets before deploying.');
 if(!/^[a-f0-9]{32}$/i.test(account))throw new Error('Cloudflare Account ID must contain 32 hexadecimal characters.');
@@ -41,8 +42,12 @@ function wrangler(args){
 }
 wrangler(['d1','migrations','apply','DB','--remote']);console.log('D1 migrations applied.');
 wrangler(['deploy']);console.log('Worker deployed.');
-const secrets=await cf(`/workers/scripts/${name}/secrets`);
-if(!secrets.some(item=>item.name==='TOKEN_ENCRYPTION_KEY')){
+// The encryption key is created once and never replaced (scripts/encryption-key.mjs says why).
+const keyPlan=await encryptionKeyPlan({
+ listSecrets:()=>cf(`/workers/scripts/${name}/secrets`),
+ countStored:async()=>storedRows(await cf(`/d1/database/${database.uuid}/query`,'POST',{sql:ENCRYPTED_ROWS_SQL})),
+ wait:ms=>new Promise(r=>setTimeout(r,ms))});
+if(keyPlan==='create'){
  await cf(`/workers/scripts/${name}/secrets`,'PUT',{name:'TOKEN_ENCRYPTION_KEY',type:'secret_text',text:randomBytes(32).toString('base64')});
  console.log('Created a persistent token encryption key in Cloudflare.');
 }

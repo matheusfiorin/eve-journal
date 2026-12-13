@@ -65,6 +65,9 @@ object PlanFixtures {
         ores = listOf(com.echelon.eve.plan.mine.OreValue("Kernite", 385.4, "raw", 462.5, 195.3, 150.1)),
         ledgers = com.echelon.eve.plan.mine.Ledgers(com.echelon.eve.plan.mine.Ledger("ok", 52_000.0, 4_800_000.0, 6, listOf(com.echelon.eve.plan.mine.LedgerSystem("Hirtamon", 40_000.0, 3_700_000.0, 4))),
             com.echelon.eve.plan.mine.Ledger("no-permission")),
+        ice = com.echelon.eve.plan.mine.Harvest(true, needs = "Ice Harvesting I and a mining barge"),
+        gas = com.echelon.eve.plan.mine.Harvest(true, com.echelon.eve.plan.mine.HarvestShip(32880, "Venture", 40.0, 5000.0), fields = listOf(
+            com.echelon.eve.plan.mine.HarvestField("Amber Mykoserocin", 1_950.0, 19_500.0, "raw", "Jita IV - Moon 4", 4_380_000.0, "The Forge", sys(30000142, "Jita", 0.946, 10000002), 0))),
     )
     val build = com.echelon.eve.plan.build.BuildResult(
         ready = true, categories = listOf("Drone", "Frigate", "Charge"),
@@ -130,6 +133,13 @@ class PlanSnapshotTest {
         ExploreScreen(ExploreUi(Pilot.Fiofka, ExploreSettings(from = 30000142), PlanFixtures.starts, PlanFixtures.explore, shortcuts = PlanFixtures.shortcuts, regionName = PlanFixtures.region, open = 30041407),
             now, ExploreActions(), canSend = true, scroll = false)
     }
+    /** The Adjust sheet as it opens over Explore: the title, Reset, every control and Done. */
+    @Test fun exploreAdjust() = paparazzi.echelon {
+        AdjustSheet("Explore settings", onDismiss = {}, onReset = {}) {
+            com.echelon.eve.plan.explore.ExploreControls(ExploreUi(Pilot.Fiofka, ExploreSettings(from = 30000142), PlanFixtures.starts, PlanFixtures.explore), ExploreActions())
+        }
+    }
+
     @Test fun haul() = paparazzi.echelon {
         com.echelon.eve.plan.haul.HaulScreen(com.echelon.eve.plan.haul.HaulUi(com.echelon.eve.plan.haul.HaulForm(value = "500m", volume = "20000"), PlanFixtures.haul,
             liveNote = "Live: 23 kills in the last hour across 6 regions from zKillboard.", names = mapOf(24690L to "Catalyst"), canSend = true, pilotName = "Fiofka"),
@@ -139,12 +149,41 @@ class PlanSnapshotTest {
         com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine, open = 30000133, canSend = true),
             com.echelon.eve.plan.mine.MineActions(), scroll = false)
     }
+    /** A Prospect in J-space: the wormhole gas card leads, timed from the real fit. */
+    @Test fun mineWormholeGas() = paparazzi.echelon {
+        fun cloud(n: String, units: Int, vol: Double, perM3: Double) = com.echelon.eve.plan.mine.WhCloud(n, units, units * vol, perM3, perM3 * vol, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", units * vol * perM3)
+        fun site(n: String, band: String, classes: String, a: com.echelon.eve.plan.mine.WhCloud, b: com.echelon.eve.plan.mine.WhCloud, before: Double, isk: Double) =
+            com.echelon.eve.plan.mine.WhSite(n, band, classes, listOf(a, b), a.m3 + b.m3, a.isk + b.isk, true, com.echelon.eve.plan.mine.WhTake(900.0, before, 900.0), before * 4, (a.m3 + b.m3) * 60 / 60.0, 1, 5)
+        val gas = com.echelon.eve.plan.mine.WormholeGas(show = true, inWormhole = true, ship = com.echelon.eve.plan.mine.WhShip("Prospect", "2× Gas Cloud Scoop II", 60.0, 5000.0, fromFit = true), sites = listOf(
+            site("Vital Core Reservoir", "Core", "C5, C6 and shattered", cloud("Fullerite-C320", 2000, 5.0, 9250.0), cloud("Fullerite-C540", 24000, 10.0, 1100.0), 8_325_000.0, 0.0),
+            site("Instrumental Core Reservoir", "Core", "C5, C6 and shattered", cloud("Fullerite-C320", 24000, 5.0, 9250.0), cloud("Fullerite-C540", 2000, 10.0, 1100.0), 8_325_000.0, 0.0),
+            site("Ordinary Perimeter Reservoir", "Perimeter", "C1 to C4", cloud("Fullerite-C84", 6000, 2.0, 1400.0), cloud("Fullerite-C72", 12000, 2.0, 700.0), 1_260_000.0, 0.0),
+            site("Barren Perimeter Reservoir", "Perimeter", "C1 to C4", cloud("Fullerite-C60", 6000, 1.0, 60.0), cloud("Fullerite-C50", 12000, 1.0, 40.0), 54_000.0, 0.0),
+        ))
+        com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true,
+            sent = "Sleeper timer started with C320. It is in Fly → Timers."), com.echelon.eve.plan.mine.MineActions(), scroll = false)
+    }
+    @Test fun mineWormholeGasSell() = paparazzi.echelon {
+        // One site, so the Thera or Jita panel under it is in the frame: Jita pays more, an exit is two jumps out, Thera's buyers are thin.
+        fun m(isk: Double, short: Boolean = false, priced: Boolean) = com.echelon.eve.plan.mine.WhMarket(isk, short, priced)
+        val c320 = com.echelon.eve.plan.mine.WhCloud("Fullerite-C320", 24000, 120_000.0, 9250.0, 46_250.0, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 1_110_000_000.0)
+        val c540 = com.echelon.eve.plan.mine.WhCloud("Fullerite-C540", 2000, 20_000.0, 1100.0, 11_000.0, "raw", "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 22_000_000.0)
+        val site = com.echelon.eve.plan.mine.WhSite("Instrumental Core Reservoir", "Core", "C5, C6 and shattered", listOf(c320, c540), 140_000.0, 1_132_000_000.0, true,
+            com.echelon.eve.plan.mine.WhTake(900.0, 8_325_000.0, 900.0), 33_300_000.0, 140_000.0, 28, 5)
+        val sell = com.echelon.eve.plan.mine.WhSell("2026-12-12T12:00:00.000Z", "Instrumental Core Reservoir", 900.0, m(4_162_500.0, short = true, priced = true), m(8_325_000.0, priced = true),
+            4_162_500.0, "jita", com.echelon.eve.plan.mine.WhExit(Sys(30003504, "Niarja", 0.5, 10000043), 2, safeJumps = 2, lowsec = false, size = "large", hours = 14.0), routeKnown = true,
+            compressed = com.echelon.eve.plan.mine.WhCompressed(m(0.0, priced = false), m(9_990_000.0, priced = true), 90.0, 1_665_000.0))
+        val gas = com.echelon.eve.plan.mine.WormholeGas(show = true, inWormhole = true, ship = com.echelon.eve.plan.mine.WhShip("Prospect", "2× Gas Cloud Scoop II", 60.0, 5000.0, fromFit = true),
+            sites = listOf(site), sell = sell)
+        com.echelon.eve.plan.mine.MineScreen(com.echelon.eve.plan.mine.MineUi(Pilot.Fiofka, com.echelon.eve.plan.mine.MineSettings(), PlanFixtures.starts, PlanFixtures.mine.copy(wormholeGas = gas), canSend = true),
+            com.echelon.eve.plan.mine.MineActions(), scroll = false)
+    }
     @Test fun build() = paparazzi.echelon {
         com.echelon.eve.plan.build.BuildScreen(com.echelon.eve.plan.build.BuildUi("Fiofka", com.echelon.eve.plan.build.BuildSettings(budget = "50m"), PlanFixtures.starts, PlanFixtures.build, open = 1,
             names = mapOf(2456L to "Hobgoblin I Blueprint", 60003760L to "Jita IV - Moon 4 - Caldari Navy Assembly Plant"), mateName = "Decxus"), com.echelon.eve.plan.build.BuildActions(), scroll = false)
     }
     @Test fun trade() = paparazzi.echelon {
-        com.echelon.eve.plan.trade.TradeScreen(com.echelon.eve.plan.trade.TradeUi("Fiofka", com.echelon.eve.plan.trade.TradeSettings(cargo = "5000", budget = "50000000"), PlanFixtures.starts, PlanFixtures.trade, open = 0, canSend = true,
+        com.echelon.eve.plan.trade.TradeScreen(com.echelon.eve.plan.trade.TradeUi("Fiofka", com.echelon.eve.plan.trade.TradeSettings(cargo = "5000", budget = "50000000"), PlanFixtures.starts, PlanFixtures.trade, open = "haul:40:1:1", canSend = true,
             orders = com.echelon.eve.plan.trade.OrdersState(com.echelon.eve.plan.trade.OrdersView(listOf(
                 com.echelon.eve.plan.trade.OrderRow("outbid", 0.5, "station", 1, 34, "Tritanium", false, 5.5, 500, 1000, 1, "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 27),
                 com.echelon.eve.plan.trade.OrderRow("best", null, null, 2, 35, "Pyerite", true, 9.1, 10_000, 10_000, 1, "Jita IV - Moon 4 - Caldari Navy Assembly Plant", 89)),
