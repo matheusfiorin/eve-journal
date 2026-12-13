@@ -48,12 +48,15 @@ unsupported precision fails rather than rounding. Additive fields remain uninter
 `books/<query-hash>.json` is the sole mutable pointer for that selection. Its descriptors contain body hashes, byte
 counts, HTTP headers, query/page identity and observation metadata. Every raw file is read back and verified before
 pointer replacement; fresh/cache/304 reuse revalidates bytes, schemas and semantic completeness. A missing/corrupt or
-semantically invalid cache is never used as a conditional body. A successful full download can atomically repair a
-corrupt content-addressed file. The cache is local state, not a cryptographic authentication or consent boundary.
+semantically invalid cache is never used as a conditional body. Reuse also cross-checks the stored ETag, page count,
+operation version, Last-Modified and corrected expiry against the retained HTTP headers. A successful full download
+can atomically repair a corrupt content-addressed file. The cache provides local state without authenticating users
+or establishing consent.
 
 No partial page alias is published. All expected pages must share a known Last-Modified instant and X-Pages count;
-IDs cannot repeat or conflict across pages. Publication checks remaining freshness again after disk writes. A temporary
-file in the same directory is closed before rename, with bounded Windows busy-file retries. An old pointer stays intact
+IDs cannot repeat or conflict across pages. Publication rechecks lock ownership, remaining time and freshness after writing
+the temporary pointer and before each rename attempt. The collector closes the temporary file in the destination
+directory before renaming it and bounds retries for busy Windows files. The old pointer stays intact
 when a new write/validation fails. Unpublished immutable blobs may remain after a failure; automatic eviction is not
 implemented. Atomic rename is not a power-loss durability guarantee.
 
@@ -69,7 +72,8 @@ public orders can still reveal private planning selections. There is no upload, 
   `If-None-Match` is sent only for a verified cached body and valid matching ETag. An orphan 304, changed validator or
   changed generation on 304 fails rather than inventing an empty body or advancing the original observation. A changed
   validator/generation schedules unconditional recovery after that response's cache expiry, without an immediate extra
-  GET. A successful complete download clears the recovery flag; later collections can use conditional validation again.
+  GET. Only successful pointer publication clears the recovery flag. If that cleanup fails, the collector reports
+  `hold_write_failed` and keeps the published book. The next refresh may download the full book again.
 - Each actual response must supply valid X-Pages and the reviewed response version. Missing metadata is not inferred
   from row count or silently inherited as proof of current pagination. Page-specific ETags may differ.
 - Initial scope requires IMF-fixdate Date/Last-Modified and a positive cache window from Expires or max-age.
@@ -78,8 +82,8 @@ public orders can still reveal private planning selections. There is no upload, 
 - Cached policy can be merged with a matching 304's new metadata; its new validation does not change original body age.
   Missing new metadata that cannot establish freshness remains unresolved. The module does not promise transactional
   pagination or that advertised orders remain executable after observation.
-- Collections stop near expiry instead of racing refresh across pages. Failed partial collections persist a per-query
-  defer time through the latest known page expiry, avoiding repeated requests for that still-fresh failed generation.
+- Each new page request or retry checks the earliest expiry across all pages already collected. Failed partial
+  collections defer that query through the latest known page expiry to avoid repeated requests for the failed generation.
 
 ## Limits and holds
 
