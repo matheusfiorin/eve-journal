@@ -121,7 +121,9 @@ export function valueIndustrialLot(snapshot,plan,valuation){
     if(!valid||asOf===null)return null;
     return value.totalCents??money(BigInt(value.unitCents)*BigInt(quantity),path+'.amount');
   }
-  const expectedBlueprints=new Set(physical.blueprints.map(row=>row.id)),expectedJobs=new Set(physical.jobs.map(row=>row.id));
+  // An incomplete recipe returns before the planner emits jobs. The input jobs have already been validated.
+  const expectedJobs=new Set(plan.jobs.map(row=>row.id));
+  const expectedBlueprints=new Set(physical.jobs.length?physical.blueprints.map(row=>row.id):plan.jobs.map(row=>row.blueprintId));
   if(materials!==null){
     const expectedMaterials=new Set(materials.map(row=>row.typeId));
     for(const id of input.materials.keys())if(!expectedMaterials.has(id))fail('unexpected_material','materials');
