@@ -27,7 +27,7 @@ const freeze=value=>{if(value&&typeof value==='object'){Object.freeze(value);Obj
 
 test('one explicit job retains source and assumptions, base requirements and separate slot/elapsed time',()=>{
   const result=estimate();assert.equal(result.status,'estimated');assert.equal(result.source.release,'20261126T120000Z');
-  assert.equal(result.formulaVersion,'job-quantities-v1');assert.equal(result.jobs[0].durationSeconds,600);
+  assert.equal(result.formulaVersion,'job-quantities-v2');assert.equal(result.jobs[0].durationSeconds,600);
   assert.deepEqual(result.totals,{runs:1,units:1,materials:[{typeId:34,quantity:31}],slotSeconds:600,elapsedSeconds:600});
   assert.equal(result.jobs[0].slotIndex,0);assert.equal(result.jobs[0].startSeconds,0);assert.equal(result.jobs[0].endSeconds,600);
   for(const key of ['profit','price','economicCost','cashOutlay','capital'])assert.equal(Object.hasOwn(result,key),false);
@@ -52,11 +52,44 @@ test('exact integer factors do not invent floating-point excess at whole-number 
   assert.equal(result.totals.materials[0].quantity,2883);
 });
 
-test('a genuine fraction above an integer rounds up without a hidden two-decimal policy',()=>{
-  assert.equal(estimate(p=>{p.profile.materialMultiplierBps=6452;}).totals.materials[0].quantity,21);
+function materialTotal(quantity,runs,mePercent,materialMultiplierBps){
+  const result=estimate(p=>{
+    p.jobs[0].runs=runs;p.blueprints[0].mePercent=mePercent;p.profile.materialMultiplierBps=materialMultiplierBps;
+  },s=>{job(s).materials[0].quantity=quantity;});
+  return result.totals.materials[0].quantity;
+}
+
+test('client quantities on either side of a half hundredth distinguish rounding from truncation and direct ceiling',()=>{
+  // Replay only the material inputs on a synthetic hull. The profile is inferred from the preview totals.
+  assert.equal(materialTotal(7,9,7,9900),58); // 58.0041
+  assert.equal(materialTotal(7,18,7,9900),117); // 116.0082
+  assert.equal(materialTotal(2,25,7,9900),47); // 46.035
+  assert.equal(materialTotal(2,25,1,9900),49); // 49.005
 });
 
-test('ME savings are monotone and a batch never uses more material than separately rounded runs',()=>{
+test('only a remainder strictly above half a hundredth needs the next unit',()=>{
+  assert.equal(materialTotal(10001,1,0,49),49); // 49.0049
+  assert.equal(materialTotal(10001,1,0,50),50); // 50.0050
+  assert.equal(materialTotal(10001,1,0,51),52); // 51.0051
+});
+
+test('job rounding handles the review examples and preserves the minimum for each run',()=>{
+  assert.equal(materialTotal(31,1,0,6452),20); // 20.0012
+  assert.equal(materialTotal(41,5,10,9702),179); // 179.0019
+  assert.equal(materialTotal(1,9,7,9900),9);
+});
+
+test('two separately rounded jobs can use less material than one combined job',()=>{
+  const split=estimate(p=>{
+    p.blueprints[0].mePercent=7;p.profile.materialMultiplierBps=9900;p.jobs[0].runs=9;
+    p.jobs.push({...p.jobs[0],id:'job-b'});
+  },s=>{job(s).materials[0].quantity=7;});
+  assert.deepEqual(split.jobs.map(row=>row.materials[0].quantity),[58,58]);
+  assert.equal(split.totals.materials[0].quantity,116);
+  assert.equal(materialTotal(7,18,7,9900),117);
+});
+
+test('with a neutral profile ME savings are monotone and batching cannot cost more than single runs',()=>{
   for(let runs=1;runs<=10;runs++){
     let previous=Infinity;
     for(let me=0;me<=10;me++){
