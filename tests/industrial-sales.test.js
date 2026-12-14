@@ -203,6 +203,19 @@ test('a missing material book still reserves its evidence ID against the sale',(
   reject(()=>evaluate(f),'duplicate_evidence_id');
 });
 
+test('remote bids below the full sale price leave profit intact while ties and better bids block it',()=>{
+  for(const price of [99.99,100,100.01]){
+    const f=ready(f=>{
+      const orders=f.sale.book.pages[0].orders;
+      orders.push({...orders[0],order_id:123,price,range:'1',location_id:60000002,system_id:30000002});
+    });
+    const result=evaluate(f),covered=price<100;
+    assert.equal(result.sale.accepted,covered);assert.equal(codes(result).includes('unknown_order_range'),!covered);
+    assert.equal(result.totals.netRevenueCents,covered?9200:null);assert.equal(result.totals.economicProfitCents,covered?3200:null);
+    assert.equal(result.outcome,covered?'profit':'unknown');
+  }
+});
+
 test('sale transport and fees are deducted exactly once and do not change production capital',()=>{
   const result=evaluate(ready(undefined,{feesCents:700,alternativeTransportCents:900}));assert.equal(result.totals.netRevenueCents,8400);
   assert.equal(result.totals.totalEconomicCostCents,7600);assert.equal(result.totals.economicProfitCents,2400);
