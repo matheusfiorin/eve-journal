@@ -111,7 +111,8 @@ Negative net sale proceeds remain signed in market evidence. V2 does not invent 
 them to free stock or produce negative committed capital. Their opportunity contribution stays unknown with an explicit
 issue; independent known new-cash costs can remain visible. A genuine computed zero with complete current evidence is
 different from missing data or an implicit ownership discount. Partial/mixed/stale books, missing fees and unresolved
-range/minimum volume similarly cannot produce accepted complete amounts.
+eligibility that can change a fill prevent a complete quote. For owned stock, an unknown-range bid below the last
+filled price cannot affect a fully covered sale. Ties and shortfalls still require distance evidence.
 
 Malformed financial envelopes raise `LotCostError`; malformed market packets/scenarios retain the market core's error
 type. Unknown but structurally valid observations keep contributions null. Aggregate work is bounded per valuation to
