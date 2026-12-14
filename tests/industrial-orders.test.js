@@ -71,8 +71,81 @@ test('a 304 cannot switch ETag or original generation while retaining old body b
   for(const change of [{etag:'"different"'},{'last-modified':new Date(BASE+300000).toUTCString()}]){
     const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
     const result=await f.run(async()=>response(null,change,BASE+301000,304));assert.equal(result.status,'retained');assert.deepEqual(await current(f.root),saved);
-    assert.ok(codes(result).some(code=>['validator_mismatch','generation_changed_on_304'].includes(code)));
+    assert.equal(result.report.requests,change.etag?1:2);
+    assert.deepEqual(codes(result),change.etag?['validator_mismatch']:['generation_changed_on_304','orphan_304']);
   }
+});
+
+test('advancing Last-Modified on every 304 recovers every window without relabelling the cached body',async t=>{
+  const f=await fixture(t);await f.run(async()=>response());
+  for(let cycle=1;cycle<=6;cycle++){
+    const time=BASE+cycle*301000,calls=[];f.set(time);
+    const result=await f.run(async(url,options)=>{
+      const tag=options.headers['If-None-Match'];calls.push(tag);
+      return tag?response(null,{},time,304):response([order(cycle+1)],{},time);
+    });
+    assert.deepEqual(calls,['"synthetic-body"',undefined]);assert.equal(result.status,'collected');
+    assert.equal(result.report.downloaded,1);assert.equal(result.report.revalidated,0);assert.equal(result.report.notBefore,null);
+    assert.equal(result.packet.pages[0].orders[0].order_id,cycle+1);
+    assert.equal(result.packet.pages[0].bodyRetrievedAt,new Date(time).toISOString());
+    assert.equal(result.packet.pages[0].lastModifiedAt,new Date(time-1000).toISOString());
+    assert.deepEqual(JSON.parse(await readFile(join(f.root,'holds.json'),'utf8')).reload,{});
+  }
+});
+
+test('an unchanged body gets a new observation only from a full response after a changed 304',async t=>{
+  const f=await fixture(t),seed=await f.run(async()=>response()),time=BASE+301000;f.set(time);
+  const result=await f.run(async(url,options)=>options.headers['If-None-Match']?response(null,{},time,304):response([order()],{},time));
+  assert.equal(result.status,'collected');assert.equal(result.report.requests,2);assert.deepEqual(codes(result),['generation_changed_on_304']);
+  assert.equal(result.packet.pages[0].bodySha256,seed.packet.pages[0].bodySha256);
+  assert.equal(result.packet.pages[0].bodyRetrievedAt,new Date(time).toISOString());
+  const reused=await f.run(async()=>assert.fail('The replacement is still fresh'));
+  assert.equal(reused.status,'cached');assert.deepEqual(reused.packet,result.packet);
+});
+
+test('a changed 304 cannot trigger a restart with invalid pagination or an unreviewed version',async t=>{
+  for(const [patch,code] of [[{'x-pages':'0'},'invalid_page_count'],[{'x-compatibility-date':'2026-11-19'},'unreviewed_response_version']]){
+    const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+    const result=await f.run(async()=>response(null,patch,BASE+301000,304));
+    assert.equal(result.status,'retained');assert.equal(result.report.requests,1);assert.deepEqual(codes(result),[code]);
+    assert.deepEqual(await current(f.root),saved);
+  }
+});
+
+test('a changed generation on a later 304 restarts at page one without any validators',async t=>{
+  const f=await pagedCache(t),time=BASE+301000,calls=[];
+  const result=await f.run(async(url,options)=>{
+    const page=Number(new URL(url).searchParams.get('page')),conditional=!!options.headers['If-None-Match'];
+    calls.push([page,conditional]);const head={'x-pages':'2'};
+    if(conditional&&page===2)return response(null,head,time,304);
+    return response([order(conditional?page:page+10)],head,time);
+  });
+  assert.equal(result.status,'collected');assert.deepEqual(calls,[[1,true],[2,true],[1,false],[2,false]]);
+  assert.deepEqual(result.packet.pages.map(page=>page.orders[0].order_id),[11,12]);
+});
+
+test('the immediate 304 restart honours rate holds and the shared request limit',async t=>{
+  for(const limited of [true,false]){
+    const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+    const result=await f.run(async()=>response(null,limited?{'retry-after':'600'}:{},BASE+301000,304),
+      {limits:{requests:limited?2:1}});
+    assert.equal(result.status,'retained');assert.equal(result.report.requests,1);
+    assert.ok(codes(result).includes(limited?'rate_hold':'request_limit'));assert.deepEqual(await current(f.root),saved);
+    assert.equal(result.report.notBefore,new Date(BASE+(limited?901000:601000)).toISOString());
+  }
+});
+
+test('a failed immediate restart keeps the recovery flag until a complete book is published',async t=>{
+  const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+  const write=async(path,...args)=>{if(dirname(path)===join(f.root,'books'))throw Error('injected');return writeFile(path,...args);};
+  const result=await f.run(async(url,options)=>options.headers['If-None-Match']?response(null,{},BASE+301000,304):
+    response([order(2)],{},BASE+301000),{writeFileImpl:write});
+  assert.equal(result.status,'retained');assert.equal(result.report.requests,2);assert.ok(codes(result).includes('cache_io_error'));
+  assert.deepEqual(await current(f.root),saved);
+  f.set(BASE+601000);const tags=[];
+  const recovered=await f.run(async(url,options)=>{tags.push(options.headers['If-None-Match']);return response([order(3)],{},BASE+601000);});
+  assert.deepEqual(tags,[undefined]);assert.equal(recovered.status,'collected');
+  assert.deepEqual(JSON.parse(await readFile(join(f.root,'holds.json'),'utf8')).reload,{});
 });
 
 test('an incomplete later page preserves the previous whole book without relabelling its age',async t=>{
@@ -84,9 +157,10 @@ test('an incomplete later page preserves the previous whole book without relabel
   assert.equal(quote.quote,null);assert.ok(quote.issues.some(issue=>issue.code==='expired_book'));
 });
 
-test('changed 304 metadata schedules unconditional recovery after expiry instead of repeatedly reusing an incompatible generation',async t=>{
+test('a second 304 on the unconditional pass defers recovery until expiry',async t=>{
   const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
   const changed=await f.run(async()=>response(null,{},BASE+301000,304));assert.equal(changed.status,'retained');assert.deepEqual(await current(f.root),saved);
+  assert.equal(changed.report.requests,2);assert.ok(codes(changed).includes('orphan_304'));
   assert.ok(codes(changed).includes('generation_changed_on_304'));assert.equal(changed.report.notBefore,new Date(BASE+601000).toISOString());
   f.set(BASE+302000);const held=await f.run(async()=>assert.fail('Do not refetch before the new server expiry'));assert.equal(held.report.requests,0);
   f.set(BASE+601000);const recovered=await f.run(async(url,options)=>{assert.equal(options.headers['If-None-Match'],undefined);return response([order()],{},BASE+601000);});

@@ -1,8 +1,9 @@
 // Pure, private planning estimate. No installation, market lookup, taxes or financial result is implied.
 import {buildIndustrialCatalog} from './industrial-catalog.js';
 export const LOT_PLAN_VERSION=1;
-export const LOT_FORMULA_VERSION='job-quantities-v1';
+export const LOT_FORMULA_VERSION='job-quantities-v2';
 const SCALE=1000000n,MAX=BigInt(Number.MAX_SAFE_INTEGER),LIMIT=1000;
+const HALF_HUNDREDTH=SCALE/200n;
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
 const compare=(a,b)=>a<b?-1:a>b?1:0;
@@ -110,7 +111,8 @@ export function planIndustrialLot(snapshot,plan){
     if(job.runs!==null&&bp?.mePercent!=null&&input.profile?.materialMultiplierBps!=null){
       materials=recipe.materials.map(material=>{
         const runs=BigInt(job.runs),numerator=BigInt(material.quantity)*runs*BigInt(100-bp.mePercent)*BigInt(input.profile.materialMultiplierBps);
-        const rounded=(numerator+SCALE-1n)/SCALE;
+        // After rounding to hundredths, an exact .005 above a whole unit stays at that unit.
+        const rounded=numerator/SCALE+(numerator%SCALE>HALF_HUNDREDTH?1n:0n);
         return {typeId:material.typeId,quantity:safe(rounded<runs?runs:rounded,path+'.materials')};
       });
     }
