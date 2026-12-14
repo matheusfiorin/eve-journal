@@ -96,7 +96,7 @@ export function valueIndustrialLot(snapshot,plan,valuation){
   if(input.contextKey!==contextKey){issue('cost_context_mismatch','contextKey');return finish();}
   if(physical.status==='unsupported'){result.status='unsupported';issue('physical_plan_unsupported','physical');return finish();}
   if(physical.status!=='estimated')issue('physical_plan_incomplete','physical');
-  if(physical.totals.materials===null){issue('unknown_material_requirements','physical.totals.materials');return finish();}
+  const materials=physical.totals.materials;
   if(input.asOf===null)issue('unknown_valuation_time','asOf');
   if(input.manufacturingSite===null)issue('unknown_manufacturing_site','manufacturingSite');
   const asOf=input.asOf===null?null:Date.parse(input.asOf),origins=new Set();let unknownOrigin=false;
@@ -121,11 +121,14 @@ export function valueIndustrialLot(snapshot,plan,valuation){
     if(!valid||asOf===null)return null;
     return value.totalCents??money(BigInt(value.unitCents)*BigInt(quantity),path+'.amount');
   }
-  const expectedMaterials=new Set(physical.totals.materials.map(row=>row.typeId)),expectedBlueprints=new Set(physical.blueprints.map(row=>row.id)),expectedJobs=new Set(physical.jobs.map(row=>row.id));
-  for(const id of input.materials.keys())if(!expectedMaterials.has(id))fail('unexpected_material','materials');
+  const expectedBlueprints=new Set(physical.blueprints.map(row=>row.id)),expectedJobs=new Set(physical.jobs.map(row=>row.id));
+  if(materials!==null){
+    const expectedMaterials=new Set(materials.map(row=>row.typeId));
+    for(const id of input.materials.keys())if(!expectedMaterials.has(id))fail('unexpected_material','materials');
+  }
   for(const id of input.blueprints.keys())if(!expectedBlueprints.has(id))fail('unexpected_blueprint','blueprints');
   for(const id of input.jobFees.keys())if(!expectedJobs.has(id))fail('unexpected_job_fee','jobFees');
-  for(const required of physical.totals.materials){
+  for(const required of materials??[]){
     const row=input.materials.get(required.typeId),path=`materials.${required.typeId}`,available=row?.ownedQuantity??null;
     let owned=null,purchased=null,purchaseCents=null,opportunityCents=null;
     if(available===null){unknownOrigin=true;issue('unknown_owned_quantity',path+'.ownedQuantity');}
@@ -172,6 +175,8 @@ export function valueIndustrialLot(snapshot,plan,valuation){
     const amount=quote(input.jobFees.get(job.id)?.quote,`jobFees.${job.id}`,`job:${job.id}`,'installation',1,input.manufacturingSite);
     result.jobFees.push({id:job.id,economicCostCents:amount,cashOutlayCents:amount,capitalCommittedCents:amount});
   }
+  // Freight coverage and complete lot totals need the bill. Blueprint values and job fees do not.
+  if(materials===null){issue('unknown_material_requirements','physical.totals.materials');return finish();}
   const routes=input.logistics?.routes??null;let routing=true;
   if(routes===null){routing=false;issue('unknown_logistics_routes','logistics.routes');}
   if(unknownOrigin||input.manufacturingSite===null)routing=false;

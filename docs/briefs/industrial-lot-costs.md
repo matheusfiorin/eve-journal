@@ -111,7 +111,14 @@ policy bound to the current instance/basis, not a prediction of resale depreciat
 basis less allocated consumption, not a fresh sell quote. Missing partial allocation can leave economic cost null while
 cash and committed capital remain known. BPO allocation fields are unsupported instead of silently ignored.
 
+If the material bill is unknown, the planner still validates blueprint and job IDs, valuation time and
+manufacturing site. It retains independently known blueprint values and job fees. Material membership checks
+wait for the bill, and freight and lot totals stay unknown until the required materials are known.
+
 ### Installation and logistics
+
+Declare the lot freight quote at its manufacturing destination (`logistics.quote.site === manufacturingSite`).
+Route coverage alone cannot validate a quote at a pickup site.
 
 Use a final declared fee for each job, with subject and manufacturing-site checks. Rates and tax defaults are not
 inferred. Transport requires an explicit amount, even zero, and known origin/destination coverage for purchased inputs
