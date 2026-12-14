@@ -46,7 +46,7 @@ work/size bounds, not claims about game skill caps. All jobs use the selected re
 slots free at relative time zero, and assume material/blueprint availability at the selected facility. Availability,
 location, access, account state and existing jobs are not queried or verified.
 
-## Quantity and time policy: job-quantities-v1
+## Quantity and time policy: job-quantities-v2
 
 Reviewed primary sources on 2026-12-02:
 
@@ -65,14 +65,19 @@ Reviewed primary sources on 2026-12-02:
 For each material and each job, with base quantity `q`, runs `r`, ME percentage `m` and declared material factor `b`:
 
 ```text
-required = max(r, ceil(q * r * (100 - m) * b / 1000000))
+raw = q * r * (100 - m) * b / 1000000
+required = max(r, ceil(roundToHundredthsTiesToEven(raw)))
 ```
 
-Use exact integer rational arithmetic before the ceiling. There is no floating-point epsilon or intermediate
-two-decimal rounding policy. The primary help pages do not specify such an intermediate policy. In particular,
-genuine fractional values immediately above an integer remain rounded up. Reconcile those boundaries with the
-client before broadening this draft into a game-validated material calculator; synthetic tests establish the chosen
-contract, not a new client observation. Aggregate already-rounded jobs, never round the whole lot afterward.
+Plan version 1 is unchanged. Formula v2 replaces the direct ceiling in v1. Compute the quotient and remainder
+with integer arithmetic. For nonnegative quantities, the final ceiling adds one unit only when the remainder
+exceeds 5000 millionths of a unit. Exactly 0.005 above an integer stays at that integer. Other cent ties
+cannot affect the final ceiling. This policy matches the client previews checked so far. The help pages do
+not specify the intermediate operation or guarantee it across profiles.
+
+Apply the minimum per job and aggregate the rounded bills. Splitting a job can increase or decrease the total.
+For example, with a base quantity of 7, ME 7 and a declared factor of 9900, two nine-run jobs use 58 each.
+One eighteen-run job uses 117. Time calculations are unchanged.
 
 Time uses native base seconds `s`, runs `r`, TE percentage `t` and declared time factor `b`:
 
