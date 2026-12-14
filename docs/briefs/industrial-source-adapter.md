@@ -42,7 +42,10 @@ has been written and verified. A successful local publication does not mean all 
   schemas/JSONL/rows and fetch unconditionally; retain raw invalid blobs for inspection. Replace an invalid alias only
   with a validated candidate, without deleting aliases another collector might have replaced concurrently.
   Unchanged versions retain original retrieval timestamps; a new manifest confirms membership in its own release.
-  `304` requires an existing verified body and a compatible validator, and records validation time separately.
+  `304` requires an existing verified body and a compatible validator. A conditional `200` with identical bytes
+  also preserves the original acquisition identity and cache alias. Both record `cache: 'not-modified'`,
+  `validatedAt`, `validatedUrl`, `validationStatus` and the allowed public `validationHeaders` separately from the original download.
+  Projection failures on validated native rows report `invalid_projection` separately from cache read failures.
   A conditional `200` with changed bytes under an unchanged verified version fails instead of rewriting that identity.
 - Retain manifest digest, exact URLs, redirects, selected public response headers, body digests/lengths, source
   versions, retrieval/validation times, policy version/digest and classification diagnostics. Local cache paths and
@@ -89,6 +92,7 @@ evidence. Capitals remain explicitly unsupported for calculations; incomplete ev
 ## Local atomic publication
 
 One publisher owns an exclusive `.publish.lock` per output directory. A concurrent run fails without stealing it.
+If writing the owner token fails, the publisher checks the new lock's file identity before removing it.
 After interruption a stale lock requires operator inspection/removal; the tool does not infer that an owner is dead.
 Each generation has unique immutable `snapshot.json`, `catalog.json` and `provenance.json` files. Verify their writes
 before atomically replacing `current.json`, which contains their relative generation identity, byte lengths and hashes.

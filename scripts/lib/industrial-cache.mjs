@@ -92,7 +92,11 @@ export async function readSourceRows(path,{table,validate,limits}){
     let row;try{row=JSON.parse(text);}catch{fail('invalid_jsonl','Malformed source record.');}
     validate(row);const id=row[SOURCE_TABLES[table]];
     if(seen.has(id))fail('duplicate_or_invalid_id',`Duplicate native key in ${table}.`);seen.add(id);
-    if(rows.length>=limits.rows)fail('size_limit','Too many source records.');rows.push(projectSource(table,row));
+    if(rows.length>=limits.rows)fail('size_limit','Too many source records.');
+    try{rows.push(projectSource(table,row));}catch(error){
+      if(error instanceof SourceError)throw error;
+      fail('invalid_projection',`Could not project a validated ${table} record.`);
+    }
   };
   try{
     for await(const part of createReadStream(path)){
@@ -151,12 +155,14 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
       let resource=cached?{...cached,cache:'version-reuse'}:null,storeEntry=null;
       if(!cached||revalidate){
         const received=await request(url,{fetchImpl,...timing,version,suffix},cached?.headers?.etag);
+        const revalidated=headers=>({...cached,cache:'not-modified',validatedAt:now().toISOString(),
+          validatedUrl:received.url,validationStatus:received.response.status,validationHeaders:headers});
         if(received.response.status===304){
           received.cancel();if(!cached)fail('orphan_304','304 has no verified cached body.');
           if(!cached.headers.etag)fail('invalid_304','304 answered a request without a conditional validator.');
           const headers=publicHeaders(received.response);
           if(headers.etag&&cached.headers?.etag&&headers.etag!==cached.headers.etag)fail('invalid_304','304 changed its body validator.');
-          resource={...cached,cache:'not-modified',validatedAt:now().toISOString()};
+          resource=revalidated(headers);
         }else{
           const temp=join(cacheDir,randomUUID()+'.pending'),hash=createHash('sha256');let bytes=0,handle,stage='temporary-open';
           try{
@@ -181,9 +187,14 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
               let existing;try{existing=await digestFile(path,max);}catch{throw error;}
               if(existing.sha256!==digest||existing.bytes!==bytes)fail('cache_corrupt','A content-addressed blob is corrupt.');
             }
-            resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers:publicHeaders(received.response),
-              redirects:received.redirects,retrievedAt:now().toISOString(),cache:'download'};
-            const {path:localPath,cache,...stored}=resource;storeEntry=stored;
+            // A full response with the same digest confirms the original acquisition even when the ETag changes.
+            const headers=publicHeaders(received.response);
+            if(cached)resource=revalidated(headers);
+            else{
+              resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers,
+                redirects:received.redirects,retrievedAt:now().toISOString(),cache:'download'};
+              const {path:localPath,cache,...stored}=resource;storeEntry=stored;
+            }
           }catch(error){
             if(error instanceof SourceError)throw error;
             const code=error?.code??error?.cause?.code,safeCode=typeof code==='string'&&/^[A-Z0-9_]{1,40}$/.test(code)?` (${code})`:'';

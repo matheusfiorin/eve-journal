@@ -1,5 +1,5 @@
 // The current pointer is the sole mutable publication. Partial generations remain unreachable.
-import {mkdir,open,readFile,writeFile,unlink,realpath,rm} from 'node:fs/promises';
+import {mkdir,open,readFile,writeFile,unlink,realpath,rm,lstat} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
 import {join,resolve,dirname,basename} from 'node:path';
 import {collectIndustrialSource,atomicJSON,sha256} from './industrial-cache.mjs';
@@ -23,13 +23,21 @@ export async function readPublishedIndustrialCatalog({outputDir}){
       ||values['provenance.json'].release!==pointer.release)fail('invalid_publication','Published releases disagree.');
   return {pointer,snapshot:values['snapshot.json'],catalog:values['catalog.json'],provenance:values['provenance.json']};
 }
-export async function buildIndustrialGeneration({outputDir,policy,writeFileImpl=writeFile,...sourceOptions}){
+export async function buildIndustrialGeneration({outputDir,policy,writeFileImpl=writeFile,writeLockImpl=writeFile,...sourceOptions}){
   if(typeof outputDir!=='string'||!outputDir.trim())fail('invalid_options','An explicit output directory is required.');
   await mkdir(outputDir,{recursive:true});
   const lockPath=join(outputDir,'.publish.lock'),owner=randomUUID();let lock;
   try{lock=await open(lockPath,'wx');}catch(error){if(error.code==='EEXIST')fail('publication_busy','Another publisher owns this output directory.');throw error;}
   try{
-    await lock.writeFile(owner);await lock.close();lock=null;
+    try{await writeLockImpl(lock,owner);}catch(error){
+      // A partial owner token cannot prove ownership. Compare the open file with the path before cleanup.
+      try{
+        const created=await lock.stat({bigint:true}),current=await lstat(lockPath,{bigint:true});
+        if(created.dev===current.dev&&created.ino===current.ino)await unlink(lockPath);
+      }catch{ /* Preserve the write failure if the path changed or cleanup failed. */ }
+      throw error;
+    }
+    await lock.close();lock=null;
     const collected=await collectIndustrialSource(sourceOptions),normalized=normalizeIndustrialSource({...collected,policy});
     const catalog=buildIndustrialCatalog(normalized.snapshot);
     const provenance={...collected.provenance,policy:{version:policy.version,sha256:sha256(JSON.stringify(policy))},
