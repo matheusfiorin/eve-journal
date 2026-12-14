@@ -72,8 +72,9 @@ station observations remain incomplete. Market-ineligible used BPOs/BPCs must ne
   remain distinct. Numeric ranges need a declared shortest-stargate-jump distance from the execution system to the
   order's anchor system, except that a system is zero jumps from itself.
 - `distanceProfile: {id, distances: [{systemId, jumps}]}` preserves these declared assumptions. Missing/null remote
-  distance blocks a complete net quote, rather than silently ignoring a possibly better eligible buyer. No route,
-  safety, access or wormhole calculation is performed. The later topology adapter must establish these distances.
+  distance blocks a net quote if eligible bids leave a shortfall or the unknown bid meets or exceeds the last
+  filled price. Tied bids can change fill order and expiry. A strictly cheaper bid cannot affect a fully matched
+  sale. The later topology adapter must establish distances. No route, safety or access calculation is performed.
 - Depleted and expired orders contribute no depth. Future-issued orders invalidate the observation. Effective
   minimum buy volume is the lesser of the posted minimum and remaining volume.
 - Candidate prices sort ascending for acquisition, descending for sale. Issuance then ID breaks ties for deterministic
