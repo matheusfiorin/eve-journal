@@ -262,6 +262,23 @@ export async function collectIndustrialOrders(options={}){
       }
     }
   }
+  async function collectPages(cached){
+    const entries=[];let expected=1,totalRows=0,totalBytes=0;pageExpiry=Infinity;
+    for(let page=1;page<=expected;page++){
+      const entry=await request(page,cached?.get(page));if(page===1)expected=entry.pageCount;
+      pageExpiry=Math.min(pageExpiry,Date.parse(entry.expiresAt));
+      const split=entry.pageCount!==expected?'changing_page_count':
+        entries.length&&entry.lastModifiedAt!==entries[0].lastModifiedAt?'mixed_page_generation':null;
+      if(split){
+        // A 304 without Last-Modified can carry an old generation into an otherwise new book.
+        if(cached&&report.revalidated)return null;
+        fail(split);
+      }
+      entries.push(entry);totalRows+=entry.orders.length;totalBytes+=entry.bytes;
+      if(totalRows>limits.orders||totalBytes>limits.totalBytes)fail('size_limit');
+    }
+    return entries;
+  }
   try{
     await lock.writeFile(owner);await lock.close();lock=null;report.startedAt=iso(clock());
     try{prior=await cachedBook(pointer,root,query,limits);}catch(error){
@@ -274,14 +291,9 @@ export async function collectIndustrialOrders(options={}){
     }
     state=await holdState(statePath);
     if(cooldown()>clock()){report.notBefore=iso(cooldown());fail('rate_hold');}
-    const entries=[],old=new Map(prior?.entries.map(entry=>[entry.query.page,entry])??[]);let expected=1,totalRows=0,totalBytes=0;
-    for(let page=1;page<=expected;page++){
-      const entry=await request(page,state.reload[key]?null:old.get(page));if(page===1)expected=entry.pageCount;
-      pageExpiry=Math.min(pageExpiry,Date.parse(entry.expiresAt));
-      if(entry.pageCount!==expected)fail('changing_page_count');if(entries.length&&entry.lastModifiedAt!==entries[0].lastModifiedAt)fail('mixed_page_generation');
-      entries.push(entry);totalRows+=entry.orders.length;totalBytes+=entry.bytes;
-      if(totalRows>limits.orders||totalBytes>limits.totalBytes)fail('size_limit');
-    }
+    const cached=prior&&!state.reload[key]?new Map(prior.entries.map(entry=>[entry.query.page,entry])):null;
+    // Only the partial book resets. Both passes share the deadline, traffic budgets and rate holds.
+    const entries=await collectPages(cached)??await collectPages(null);
     const ready=observed(query,entries);
     if(Date.parse(ready.book.source.validUntil)-clock()<=limits.minFreshnessMs)fail('near_expiry');
     for(const entry of entries){

@@ -75,6 +75,11 @@ public orders can still reveal private planning selections. There is no upload, 
   validator/generation schedules unconditional recovery after that response's cache expiry, without an immediate extra
   GET. Only successful pointer publication clears the recovery flag. If that cleanup fails, the collector reports
   `hold_write_failed` and keeps the published book. The next refresh may download the full book again.
+- If a successfully reused 304 page is part of a pass with inconsistent page counts or Last-Modified dates,
+  discard that partial book and restart once at page one without conditional headers. The second pass uses its
+  own page count and earliest expiry. Both passes share request, download, time and rate limits. Another split
+  fails without replacing the last complete book. A changed validator or generation explicitly reported by a
+  304 itself still follows the deferred recovery rule above.
 - Each actual response must supply valid X-Pages and the reviewed response version. Missing metadata is not inferred
   from row count or silently inherited as proof of current pagination. Page-specific ETags may differ.
 - Initial scope requires IMF-fixdate Date/Last-Modified and a positive cache window from Expires or max-age.

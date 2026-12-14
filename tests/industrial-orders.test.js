@@ -119,6 +119,66 @@ test('failure to clear recovery state after publication keeps the new book and r
   assert.equal(cached.status,'cached');assert.equal(cached.packet.pages[0].orders[0].order_id,2);
 });
 
+async function pagedCache(t){
+  const f=await fixture(t);
+  const seeded=await f.run(async url=>response([order(Number(new URL(url).searchParams.get('page')))],{'x-pages':'2'}));
+  assert.equal(seeded.status,'collected');f.set(BASE+301000);return f;
+}
+function splitRefresh(f,calls,reused=1,changedCount=false,splitAgain=false){
+  return async(url,options)=>{
+    const page=Number(new URL(url).searchParams.get('page')),conditional=options.headers['If-None-Match']!==undefined;
+    calls.push([page,conditional]);const time=f.now().getTime();
+    if(conditional&&page===reused){
+      const head=headers(time,{'x-pages':'2'});delete head['last-modified'];
+      return new Response(null,{status:304,headers:head});
+    }
+    const count=changedCount&&(!conditional||page===2)?'3':'2';
+    const price=page===reused?2:2+(time-BASE)/301000,etag=page===reused?'"synthetic-body"':'"price-'+price+'"';
+    return response([order(page,{price})],{'x-pages':count,etag},time-(!conditional&&splitAgain&&page===2?1000:0));
+  };
+}
+
+test('mixed pages after a 304 without Last-Modified recover in the same run in either page order',async t=>{
+  const books=[await pagedCache(t),await pagedCache(t)];
+  for(let cycle=1;cycle<=6;cycle++)for(const [index,f] of books.entries()){
+    f.set(BASE+cycle*301000);const calls=[],result=await f.run(splitRefresh(f,calls,index+1),{limits:{orders:2}});
+    assert.equal(result.status,'collected');assert.deepEqual(calls,[[1,true],[2,true],[1,false],[2,false]]);
+    assert.equal(result.report.requests,4);assert.equal(result.report.revalidated,1);assert.equal(result.report.downloaded,3);
+    assert.ok(result.packet.pages.every(page=>page.lastModifiedAt===new Date(f.now().getTime()-1000).toISOString()));
+    assert.equal(result.packet.pages[index].orders[0].price,2);assert.equal(result.packet.pages[1-index].orders[0].price,2+cycle);
+    const cached=await f.run(async()=>assert.fail('Recovered packet must be reusable'));
+    assert.equal(cached.status,'cached');assert.deepEqual(cached.packet,result.packet);
+  }
+});
+
+test('a page count split after 304 restarts pagination with the new count',async t=>{
+  const f=await pagedCache(t),calls=[],result=await f.run(splitRefresh(f,calls,1,true));
+  assert.equal(result.status,'collected');assert.equal(result.packet.pages.length,3);
+  assert.deepEqual(calls,[[1,true],[2,true],[1,false],[2,false],[3,false]]);
+});
+
+test('a second split retains the prior book without a third pass',async t=>{
+  const f=await pagedCache(t),saved=await current(f.root),calls=[],result=await f.run(splitRefresh(f,calls,1,false,true));
+  assert.equal(result.status,'retained');assert.ok(codes(result).includes('mixed_page_generation'));
+  assert.deepEqual(calls,[[1,true],[2,true],[1,false],[2,false]]);assert.deepEqual(await current(f.root),saved);
+  assert.equal(result.report.notBefore,new Date(BASE+601000).toISOString());
+});
+
+test('unconditional recovery shares the original request budget and preserves the pointer on failure',async t=>{
+  const f=await pagedCache(t),saved=await current(f.root),calls=[];
+  const result=await f.run(splitRefresh(f,calls),{limits:{requests:3}});
+  assert.equal(result.status,'retained');assert.ok(codes(result).includes('request_limit'));
+  assert.deepEqual(calls,[[1,true],[2,true],[1,false]]);assert.deepEqual(await current(f.root),saved);
+});
+
+test('failed pointer publication after a mixed-page restart preserves the previous generation',async t=>{
+  const f=await pagedCache(t),saved=await current(f.root),calls=[];
+  const write=async(path,...args)=>{if(dirname(path)===join(f.root,'books'))throw Error('injected');return writeFile(path,...args);};
+  const result=await f.run(splitRefresh(f,calls),{writeFileImpl:write});
+  assert.equal(result.status,'retained');assert.ok(codes(result).includes('cache_io_error'));
+  assert.equal(calls.length,4);assert.deepEqual(await current(f.root),saved);
+});
+
 test('a delayed validation preserves corrected HTTP age on disk reuse',async t=>{
   const f=await fixture(t),first=await f.run(async()=>{f.set(BASE+5000);return response([order()],{age:'60'});});
   assert.equal(first.packet.pages[0].expiresAt,new Date(BASE+240000).toISOString());

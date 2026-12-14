@@ -236,6 +236,29 @@ test('partial, missing-page or mixed-generation books cannot become complete fin
   }
 });
 
+test('only relevant unknown bids block the owned-stock opportunity value without affecting purchases',()=>{
+  for(const price of [1.49,1.5,1.51]){
+    const f=ready(f=>f.c.materials[0].opportunity.book.pages[0].orders.push(order(34,true,{
+      order_id:343,price,range:'1',location_id:60000002,system_id:30000002})));
+    const result=evaluate(f),covered=price<1.5;
+    assert.equal(result.status,covered?'estimated':'incomplete');
+    assert.equal(result.materials[0].opportunityCents,covered?1500:null);
+    assert.equal(result.materials[0].purchaseCents,4200);assert.equal(result.totals.cashOutlayCents,4500);
+    assert.equal(result.totals.economicCostCents,covered?6000:null);
+    const opportunity=result.marketEvidence.find(row=>row.basis==='net-sale');
+    assert.equal(codes(opportunity.valuation).includes('unknown_order_range'),!covered);
+    assert.equal(codes(result).includes('incomplete_market_quote'),!covered);
+  }
+});
+
+test('v2 keeps independent fees and blueprint evidence without a known material bill',()=>{
+  const f=fixture();f.p.blueprints[0].mePercent=null;f.c.contextKey=marketLotCostContext(f.s,f.p);
+  const result=evaluate(f);assert.equal(result.status,'incomplete');assert.equal(result.marketEvidence.length,0);
+  assert.equal(result.blueprints[0].retainedValueCents,50000);assert.equal(result.jobFees[0].economicCostCents,100);
+  assert.equal(result.perUnit.economicCost,null);assert.equal(result.totals.cashOutlayCents,null);
+  f.c.jobFees.push({id:'unrelated'});reject(()=>evaluate(f),'unexpected_job_fee');
+});
+
 test('unresolved buy-order range or minimum volume cannot become a usable owned-material value',()=>{
   for(const change of [{range:'1',system_id:30000002,location_id:60000002},{min_volume:20}]){
     const f=ready(f=>{f.c.materials[0].opportunity.book=book();Object.assign(f.c.materials[0].opportunity.book.pages[0].orders[1],change);});

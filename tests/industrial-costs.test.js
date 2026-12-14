@@ -221,6 +221,51 @@ test('changing plan inputs invalidates previous fees and quotes before any monet
   }
 });
 
+test('unrelated blueprint and job rows are rejected even before material requirements are known',()=>{
+  for(const edit of [undefined,p=>p.blueprints[0].mePercent=null,p=>p.jobs[0].runs=null]){
+    for(const [key,code] of [['blueprints','unexpected_blueprint'],['jobFees','unexpected_job_fee']]){
+      assert.throws(()=>run(c=>c[key].push({id:'unrelated'}),edit),error=>error instanceof LotCostError&&error.code===code);
+    }
+  }
+});
+
+test('unknown material requirements keep independent costs while deferring material checks and totals',()=>{
+  for(const edit of [p=>p.blueprints[0].mePercent=null,p=>p.jobs[0].runs=null]){
+    const result=run(c=>c.materials.push({typeId:35}),edit);
+    assert.equal(result.status,'incomplete');assert.ok(codes(result).includes('unknown_material_requirements'));
+    assert.equal(result.jobFees[0].economicCostCents,100);assert.equal(result.blueprints[0].retainedValueCents,50000);
+    assert.equal(result.logistics,null);assert.ok(Object.values(result.totals).every(value=>value===null));
+    const missing=run(c=>{c.asOf=null;c.manufacturingSite=null;},edit);
+    assert.ok(codes(missing).includes('unknown_valuation_time'));assert.ok(codes(missing).includes('unknown_manufacturing_site'));
+    assert.equal(missing.jobFees[0].economicCostCents,null);
+  }
+  assert.throws(()=>run(c=>c.materials.push({typeId:35})),error=>error instanceof LotCostError&&error.code==='unexpected_material');
+});
+
+test('an incomplete recipe validates declared job references without charging unplanned work',()=>{
+  const {s,p,c}=fixture();s.tables.blueprints.rows[0].manufacturing.timeSeconds=null;c.contextKey=lotCostContext(s,p);
+  const result=valueIndustrialLot(s,p,c);assert.equal(result.status,'incomplete');assert.deepEqual(result.evidence,[]);
+  assert.ok(codes(result).includes('unknown_material_requirements'));
+  c.blueprints[0].id='unrelated';assert.throws(()=>valueIndustrialLot(s,p,c),error=>error.code==='unexpected_blueprint');
+  c.blueprints[0].id='original-a';c.jobFees[0].id='unrelated';
+  assert.throws(()=>valueIndustrialLot(s,p,c),error=>error.code==='unexpected_job_fee');
+});
+
+test('a copy with unknown runs retains its full value without assuming consumption',()=>{
+  const result=run(null,p=>{copy(p);p.jobs[0].runs=null;});
+  assert.equal(result.blueprints[0].fullValueCents,9000);assert.equal(result.blueprints[0].consumedCents,null);
+  assert.ok(codes(result).includes('unresolved_blueprint_capacity'));assert.equal(result.totals.economicCostCents,null);
+});
+
+test('lot freight is declared at the manufacturing destination even with complete routes',()=>{
+  assert.equal(run().logistics.economicCostCents,200);
+  for(const site of ['buy-site',null]){
+    const result=run(c=>c.logistics.quote.site=site);
+    assert.ok(codes(result).includes(site===null?'unknown_quote_site':'quote_site_mismatch'));
+    assert.equal(result.logistics.economicCostCents,null);assert.ok(Object.values(result.totals).every(value=>value===null));
+  }
+});
+
 test('known requested costs do not make an incomplete physical plan executable',()=>{
   const result=run(null,p=>{p.slotCount=null;});assert.equal(result.status,'incomplete');assert.ok(codes(result).includes('physical_plan_incomplete'));
   assert.deepEqual(result.totals,{economicCostCents:6000,cashOutlayCents:4500,capitalCommittedCents:56000});

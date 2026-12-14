@@ -176,7 +176,7 @@ export function quoteIndustrialOrders(packet,request){
   if(asOf<book.source.validatedAt)issue('future_book','book.source.validatedAt');
   if(asOf>=book.source.validUntil)issue('expired_book','book.source.validUntil');
   if(issues.length)return finish();
-  const distances=new Map(input.distanceProfile?.distances.map(row=>[row.systemId,row.jumps])??[]),candidates=[];
+  const distances=new Map(input.distanceProfile?.distances.map(row=>[row.systemId,row.jumps])??[]),candidates=[],unknownRange=[];
   if(distances.get(station.systemId)!=null&&distances.get(station.systemId)!==0)fail('invalid_distance','request.distanceProfile');
   for(const row of book.orders){
     if(row.locationId===station.id&&row.systemId!==station.systemId)fail('station_system_mismatch','request.station');
@@ -188,7 +188,7 @@ export function quoteIndustrialOrders(packet,request){
     else if(row.systemId===station.systemId)eligible=true;
     else{
       const jumps=distances.get(row.systemId);
-      if(jumps==null){issue('unknown_order_range','orders.'+row.id+'.range');continue;}
+      if(jumps==null){unknownRange.push(row);continue;}
       if(jumps===0)fail('invalid_distance','request.distanceProfile');eligible=jumps<=Number(row.range);
     }
     if(eligible)candidates.push(row);
@@ -205,6 +205,10 @@ export function quoteIndustrialOrders(packet,request){
     const previous=steps[steps.length-1];if(previous?.unitCents===row.unitCents){previous.quantity+=quantity;previous.orderIds.push(row.id);}
     else steps.push({unitCents:row.unitCents,quantity,orderIds:[row.id]});
     remaining-=quantity;if(row.expiresAt<expiry)expiry=row.expiresAt;
+  }
+  // A cheaper bid sorts after a complete sale. Ties can still change fill identity and expiry.
+  for(const row of unknownRange){
+    if(remaining||row.unitCents>=fills[fills.length-1].unitCents)issue('unknown_order_range','orders.'+row.id+'.range');
   }
   result.depth={filledQuantity:input.quantity-remaining,shortfallQuantity:remaining,fillsGrossCents:money(gross,'depth.fillsGrossCents')};
   // Keep fractional cents exact and use only matched units. Unknown range can change which prices fill.
