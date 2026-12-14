@@ -40,7 +40,9 @@ Classification decisions are specified in [policy v1](industrial-classification.
 pagination and later operational acceptance checks are in [industrial-esi-contracts.md](industrial-esi-contracts.md).
 The phase-1 producer, cache contract and remaining acceptance checks are in
 [industrial-source-adapter.md](industrial-source-adapter.md).
-The initial per-job input/output contract, rounding policy, scheduling and remaining valuation gates are in
+Phase 2A uses formula v2 for materials. Client previews cover values below, at and above the half-hundredth
+boundary for one inferred profile. Additional profiles and installation limits remain open.
+The per-job input/output contract, rounding policy, scheduling and remaining valuation gates are in
 [industrial-lot-planning.md](industrial-lot-planning.md).
 The declared-cost input, monetary units and separate economic/cash/capital policy are specified in
 [industrial-lot-costs.md](industrial-lot-costs.md).
