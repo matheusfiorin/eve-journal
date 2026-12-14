@@ -195,6 +195,35 @@ test('unknown remote eligibility blocks a complete net quote instead of ignoring
   }
 });
 
+const remoteBid=(id,price)=>order(id,{is_buy_order:true,price,location_id:60000002,system_id:30000002,range:'1'});
+
+test('unknown bids below the last filled price cannot change a complete multi-level sale',()=>{
+  const bids=[order(1,{is_buy_order:true,price:4,volume_remain:3}),order(2,{is_buy_order:true,price:2})];
+  const input=request({basis:'net-sale'}),expected=price(book(bids),input);
+  for(const distanceProfile of [undefined,{id:'unknown-map',distances:[{systemId:30000002,jumps:null}]}]){
+    const result=price(book([remoteBid(3,1.99),...bids,remoteBid(4,1)]),{...input,distanceProfile});
+    assert.equal(result.status,'estimated');assert.deepEqual(result.issues,[]);
+    for(const key of ['fills','steps','fillsVwap','grossCents','totalCents','quote'])assert.deepEqual(result[key],expected[key]);
+  }
+});
+
+test('equal or better unknown bids block a full sale while cheaper ones do not add issues',()=>{
+  for(const amount of [2,2.01]){
+    const result=price(book([remoteBid(1,amount),remoteBid(2,1),order(3,{is_buy_order:true})]),request({basis:'net-sale'}));
+    assert.deepEqual(result.issues,[{code:'unknown_order_range',path:'orders.1.range'}]);
+    assert.equal(result.fillsVwap,null);assert.equal(result.grossCents,null);assert.equal(result.totalCents,null);
+  }
+});
+
+test('any unknown range matters with a shortfall, including no known fills',()=>{
+  for(const volume_remain of [0,3]){
+    const packet=book([remoteBid(1,1),order(2,{is_buy_order:true,volume_remain})]);
+    const result=price(packet,request({basis:'net-sale'}));
+    assert.ok(codes(result).includes('unknown_order_range'));assert.ok(codes(result).includes('insufficient_depth'));
+    assert.equal(result.fillsVwap,null);assert.equal(result.totalCents,null);
+  }
+});
+
 test('numeric range covers the same system without a map while contradictory zero-jump declarations reject',()=>{
   assert.equal(price(book([order(1,{is_buy_order:true,range:'1'})]),request({basis:'net-sale'})).status,'estimated');
   for(const row of [{systemId:station.systemId,jumps:1},{systemId:30000002,jumps:0}]){
