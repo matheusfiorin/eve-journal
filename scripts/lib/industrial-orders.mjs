@@ -224,17 +224,19 @@ export async function collectIndustrialOrders(options={}){
         if(response.status===304&&(!cached||!cached.etag))fail('orphan_304');
         const merged=response.status===304?{...cached.headers,...freshHeaders,age:freshHeaders.age??'0'}:freshHeaders;
         const times=cacheTimes(merged,requestStart,received);attemptExpiry=Math.max(attemptExpiry,Date.parse(times.expiresAt));
+        const pageCount=integerHeader(freshHeaders['x-pages']);if(pageCount===null||pageCount<1||pageCount>limits.pages)fail('invalid_page_count');
+        if(freshHeaders['x-compatibility-date']!=='2020-01-01')fail('unreviewed_response_version');
         if(response.status===304){
           const mismatch=freshHeaders.etag!==undefined&&freshHeaders.etag!==cached.etag?'validator_mismatch':
             freshHeaders['last-modified']!==undefined&&timeHeader(freshHeaders['last-modified'])!==Date.parse(cached.lastModifiedAt)?'generation_changed_on_304':null;
           if(mismatch){
             if(!Object.hasOwn(state.reload,key)&&Object.keys(state.reload).length>=1000)fail('hold_limit');
-            // Keep the old generation and recover unconditionally only after the reported cache window expires.
-            state.reload[key]=true;await persist();fail(mismatch);
+            // Preserve unconditional recovery if the fresh pass or its publication fails.
+            state.reload[key]=true;await persist();
+            if(mismatch==='validator_mismatch')fail(mismatch);
+            report.issues.push({code:mismatch});return null;
           }
         }
-        const pageCount=integerHeader(freshHeaders['x-pages']);if(pageCount===null||pageCount<1||pageCount>limits.pages)fail('invalid_page_count');
-        if(freshHeaders['x-compatibility-date']!=='2020-01-01')fail('unreviewed_response_version');
         if(merged.etag!==undefined&&!etag(merged.etag))fail('invalid_etag');
         let body,orders,bodyRetrievedAt;
         if(response.status===304){body=cached.body;orders=cached.orders;bodyRetrievedAt=cached.bodyRetrievedAt;report.revalidated++;}
@@ -265,7 +267,9 @@ export async function collectIndustrialOrders(options={}){
   async function collectPages(cached){
     const entries=[];let expected=1,totalRows=0,totalBytes=0;pageExpiry=Infinity;
     for(let page=1;page<=expected;page++){
-      const entry=await request(page,cached?.get(page));if(page===1)expected=entry.pageCount;
+      const entry=await request(page,cached?.get(page));
+      if(entry===null)return null; // A changed Last-Modified on 304 requires new bodies from page one.
+      if(page===1)expected=entry.pageCount;
       pageExpiry=Math.min(pageExpiry,Date.parse(entry.expiresAt));
       const split=entry.pageCount!==expected?'changing_page_count':
         entries.length&&entry.lastModifiedAt!==entries[0].lastModifiedAt?'mixed_page_generation':null;
