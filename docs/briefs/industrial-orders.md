@@ -69,16 +69,17 @@ public orders can still reveal private planning selections. There is no upload, 
 
 - A fresh complete cache causes zero HTTP requests. There is no cache-busting or force-refresh-before-expiry flag.
 - Each page request retains its validation interval; 304 reuse preserves original body retrieval/Last-Modified times.
-  `If-None-Match` is sent only for a verified cached body and valid matching ETag. An orphan 304, changed validator or
-  changed generation on 304 fails rather than inventing an empty body or advancing the original observation. A changed
-  validator/generation schedules unconditional recovery after that response's cache expiry, without an immediate extra
-  GET. Only successful pointer publication clears the recovery flag. If that cleanup fails, the collector reports
+  `If-None-Match` is sent only for a verified cached body and valid matching ETag. An orphan 304 fails.
+  A changed ETag on 304 defers unconditional recovery until expiry, even if Last-Modified also changed.
+- If a 304 explicitly changes Last-Modified with no ETag conflict, record `generation_changed_on_304` and
+  restart once from page one without validators in this run. The code remains in the report on success.
+  Only the newly fetched bodies can supply the replacement generation. If this pass or its publication fails,
+  retain the old book and keep unconditional recovery scheduled after the hold expires.
+- Inconsistent page counts or Last-Modified dates after a successful 304 reuse use the same single restart.
+  Discard the partial book and recalculate the page count and earliest expiry. Both passes share request,
+  download, time and rate limits. A second split or an unsolicited 304 fails without another pass.
+- Only successful pointer publication clears a persisted recovery flag. If cleanup fails, the collector reports
   `hold_write_failed` and keeps the published book. The next refresh may download the full book again.
-- If a successfully reused 304 page is part of a pass with inconsistent page counts or Last-Modified dates,
-  discard that partial book and restart once at page one without conditional headers. The second pass uses its
-  own page count and earliest expiry. Both passes share request, download, time and rate limits. Another split
-  fails without replacing the last complete book. A changed validator or generation explicitly reported by a
-  304 itself still follows the deferred recovery rule above.
 - Each actual response must supply valid X-Pages and the reviewed response version. Missing metadata is not inferred
   from row count or silently inherited as proof of current pagination. Page-specific ETags may differ.
 - Initial scope requires IMF-fixdate Date/Last-Modified and a positive cache window from Expires or max-age.
