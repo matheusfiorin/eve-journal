@@ -242,6 +242,15 @@ test('unknown material requirements keep independent costs while deferring mater
   assert.throws(()=>run(c=>c.materials.push({typeId:35})),error=>error instanceof LotCostError&&error.code==='unexpected_material');
 });
 
+test('an incomplete recipe validates declared job references without charging unplanned work',()=>{
+  const {s,p,c}=fixture();s.tables.blueprints.rows[0].manufacturing.timeSeconds=null;c.contextKey=lotCostContext(s,p);
+  const result=valueIndustrialLot(s,p,c);assert.equal(result.status,'incomplete');assert.deepEqual(result.evidence,[]);
+  assert.ok(codes(result).includes('unknown_material_requirements'));
+  c.blueprints[0].id='unrelated';assert.throws(()=>valueIndustrialLot(s,p,c),error=>error.code==='unexpected_blueprint');
+  c.blueprints[0].id='original-a';c.jobFees[0].id='unrelated';
+  assert.throws(()=>valueIndustrialLot(s,p,c),error=>error.code==='unexpected_job_fee');
+});
+
 test('a copy with unknown runs retains its full value without assuming consumption',()=>{
   const result=run(null,p=>{copy(p);p.jobs[0].runs=null;});
   assert.equal(result.blueprints[0].fullValueCents,9000);assert.equal(result.blueprints[0].consumedCents,null);
