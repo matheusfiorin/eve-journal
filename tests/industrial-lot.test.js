@@ -265,3 +265,20 @@ test('neutral ES2020 bundle runs with no Node, browser or I/O globals',async()=>
   const context={};runInNewContext(bundled.outputFiles[0].text,context);
   const actual=context.LotCore.planIndustrialLot(snapshot(),plan());assert.deepEqual(JSON.parse(JSON.stringify(actual)),estimate());
 });
+
+test('known licence limits prove shortages even if the blueprint kind is missing',()=>{
+  for(const runs of [5,1,null]){
+    const result=estimate(p=>{
+      delete p.blueprints[0].kind;p.blueprints[0].runsRemaining=1;p.jobs[0].runs=runs;
+      if(runs===null)p.jobs.push({...p.jobs[0],id:'another'});
+    });
+    assert.ok(codes(result).includes('unknown_blueprint_kind'));
+    assert.equal(codes(result).includes('insufficient_blueprint_runs'),runs!==1);
+    assert.equal(result.blueprints[0].remainingRuns,null);
+  }
+});
+
+test('synthetic large half-hundredth ties use the same integer policy as the small client observation',()=>{
+  assert.equal(materialTotal(509,395,10,9900),179140); // 179140.005
+  assert.equal(materialTotal(6088005,1,0,10),6088);
+});

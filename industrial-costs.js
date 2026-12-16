@@ -1,31 +1,21 @@
 // Versioned private estimates. No quote collection, implicit tax rate, inventory lookup or profit claim.
 import {planIndustrialLot} from './industrial-lot.js';
 import {quoteIndustrialOrders} from './industrial-market.js';
+import {npcMarketSite,perUnitFor} from './industrial-valuation.js';
 export const LOT_COST_VERSION=1;
 export const MARKET_LOT_COST_VERSION=2;
 export const LOT_MONEY_UNIT='ISK-cent';
 const MAX=BigInt(Number.MAX_SAFE_INTEGER),LIMIT=1000;
-const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
-const compare=(a,b)=>a<b?-1:a>b?1:0;
+import {plain,token,compare,validators} from './industrial-validation.js';
 export class LotCostError extends Error{
   constructor(code,path){super(`Industrial costs: ${code} at ${path}.`);this.name='LotCostError';this.code=code;this.path=path;}
 }
 const fail=(code,path)=>{throw new LotCostError(code,path);};
 function object(value,keys,path){if(!plain(value)||Object.keys(value).some(key=>!keys.includes(key)))fail('invalid_cost_input',path);}
-function integer(value,min,path){
-  if(value!=null&&(!Number.isSafeInteger(value)||value<min))fail('invalid_cost_input',path);
-  return value??null;
-}
+const {integer,instant:validateInstant}=validators(fail,'invalid_cost_input');
 function site(value,path){if(value!=null&&!token(value))fail('invalid_cost_input',path);return value??null;}
-function instant(value,path){
-  if(value==null)return null;
-  const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3})?(Z|[+-](0\d|1[0-3]):[0-5]\d|[+-]14:00)$/;
-  if(typeof value!=='string'||!iso.test(value)||!Number.isFinite(Date.parse(value)))fail('invalid_timestamp',path);
-  const date=Date.parse(value.slice(0,10)+'T00:00:00Z');
-  if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==value.slice(0,10))fail('invalid_timestamp',path);
-  return value;
-}
+// Evidence keeps the original offset supplied by the caller.
+function instant(value,path){validateInstant(value,path);return value??null;}
 function rows(value,path,read){
   if(value==null)return new Map();
   if(!Array.isArray(value)||value.length>LIMIT)fail('invalid_cost_input',path);
@@ -109,11 +99,11 @@ function valueLot(snapshot,plan,valuation,version){
     contextKey,asOf:input.asOf,manufacturingSite:input.manufacturingSite,status:'incomplete',physical,materials:[],blueprints:[],jobFees:[],logistics:null,
     totals:{economicCostCents:null,cashOutlayCents:null,capitalCommittedCents:null},evidence,issues};
   if(version===MARKET_LOT_COST_VERSION)result.marketEvidence=[];
-  const marketWork={quotes:0,pages:0,rows:0,units:0},marketSites=new Map(),filledOrders=new Set();
+  const marketWork={quotes:0,pages:0,rows:0,units:0},countedBooks=new WeakSet(),marketSites=new Map(),filledOrders=new Set();
   const finish=()=>{
     if(version===MARKET_LOT_COST_VERSION){
       // Unit costs share the actual output count. Preserve fractional cents and independent unknowns.
-      const units=physical.totals.units,perUnit=amount=>units>0&&amount!==null?{numeratorCents:amount,denominatorUnits:units}:null;
+      const perUnit=perUnitFor(physical.totals.units);
       result.perUnit={economicCost:perUnit(result.totals.economicCostCents),cashOutlay:perUnit(result.totals.cashOutlayCents),
         capitalCommitted:perUnit(result.totals.capitalCommittedCents)};
     }
@@ -138,14 +128,17 @@ function valueLot(snapshot,plan,valuation,version){
     if(value.id===null)bad('unknown_quote_id');
     if(value.book===null)bad('unknown_market_book');if(value.scenario===null)bad('unknown_market_scenario');
     if(value.book===null||value.scenario===null)return null;
-    if(Array.isArray(value.book.pages)){
+    // Only the two roles of the same material may share a packet's budget.
+    const shared=value.book.query?.typeId===allocation.typeId;
+    if(Array.isArray(value.book.pages)&&!(shared&&countedBooks.has(value.book))){
+      if(shared)countedBooks.add(value.book);
       marketWork.pages+=value.book.pages.length;if(marketWork.pages>1000)fail('market_work_limit',path);
       for(const page of value.book.pages){marketWork.rows+=Array.isArray(page?.orders)?page.orders.length:0;if(marketWork.rows>20000)fail('market_work_limit',path);}
     }
-    const market=quoteIndustrialOrders(value.book,{version:1,basis,quantity,asOf:input.asOf,...value.scenario});record.valuation=market;
+    const market=quoteIndustrialOrders(value.book,{version:1,basis,quantity,asOf:input.asOf,...value.scenario,
+      transportOrigin:basis==='net-sale'?allocation.inventorySite:null});record.valuation=market;
     marketWork.units+=JSON.stringify(market).length;if(marketWork.units>8*1024*1024)fail('market_work_limit',path);
-    const station=market.station,siteId=station?.kind==='npc-station'&&station.id>=60000000&&station.id<64000000
-      &&station.regionId===market.source.query.regionId?'station-'+station.id:null;
+    const siteId=npcMarketSite(market);
     if(siteId===null)bad('unknown_market_site');
     if(market.source.query.typeId!==allocation.typeId)bad('market_type_mismatch');else marketSites.set(path,siteId);
     const expected=JSON.stringify({version:MARKET_LOT_COST_VERSION,asOf:market.asOf,manufacturingSite:input.manufacturingSite,subject,basis,quantity,allocation,site:siteId});
@@ -188,7 +181,8 @@ function valueLot(snapshot,plan,valuation,version){
   }
   // An incomplete recipe returns before the planner emits jobs. The input jobs have already been validated.
   const expectedJobs=new Set(plan.jobs.map(row=>row.id));
-  const expectedBlueprints=new Set(physical.jobs.length?physical.blueprints.map(row=>row.id):plan.jobs.map(row=>row.blueprintId));
+  const referenced=new Set(plan.jobs.map(row=>row.blueprintId));
+  const expectedBlueprints=new Set(plan.blueprints.map(row=>row.id).filter(id=>referenced.has(id)));
   if(materials!==null){
     const expectedMaterials=new Set(materials.map(row=>row.typeId));
     for(const id of input.materials.keys())if(!expectedMaterials.has(id))fail('unexpected_material','materials');
