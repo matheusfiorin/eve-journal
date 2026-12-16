@@ -28,7 +28,7 @@ is not integrated into it and does not yet price production lots.
 | 0A | Internal normalized catalog contract and synthetic tests | Implemented; review corrections preserve invalid references and deterministic ordering |
 | 0B | Real HTTP SDE schemas/records and ESI specification review | Complete for review: source/taxonomy and contracts validated; collaborator-reported Rifter client time reconciled for one declared scenario; later financial/unit/state-transition gates retained |
 | 1 | SDE adapter, incremental collection, atomic publication and cache | Implemented; full live collection, incremental reuse and failed-update preservation verified; review corrections implemented, re-review pending |
-| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: phase-2A physical job-planning draft; financial valuation and broader client reconciliation remain pending |
+| 2 | One-lot simulator: jobs, ME/TE, economic costs and capital | In progress: physical job planning and declared-cost valuation drafts implemented; real financial/facility reconciliation and reviewed market adapters remain pending |
 | 3 | Market depth, immediate sale/orders and regional history | Planned |
 | 4 | Explainable ranking and conservative/base/optimistic assumptions | Planned |
 | 5 | Web/Android Build screens and versioned shared plans | Planned |
@@ -44,6 +44,8 @@ Phase 2A uses formula v2 for materials. Client previews cover values below, at a
 boundary for one inferred profile. Additional profiles and installation limits remain open.
 The per-job input/output contract, rounding policy, scheduling and remaining valuation gates are in
 [industrial-lot-planning.md](industrial-lot-planning.md).
+The declared-cost input, monetary units and separate economic/cash/capital policy are specified in
+[industrial-lot-costs.md](industrial-lot-costs.md).
 
 ## Internal contract: industrial-catalog.js
 
