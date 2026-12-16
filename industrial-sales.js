@@ -1,11 +1,10 @@
 // Private scenario arithmetic against observed buy orders, not a future fill or an installed job.
-import {valueIndustrialMarketLot,LOT_MONEY_UNIT} from './industrial-costs.js';
+import {valueIndustrialMarketLot,marketLotBinding,LOT_MONEY_UNIT} from './industrial-costs.js';
+import {plain,token,compare} from './industrial-validation.js';
+import {npcMarketSite,perUnitFor} from './industrial-valuation.js';
 import {quoteIndustrialOrders} from './industrial-market.js';
 export const INDUSTRIAL_SALE_VERSION=1;
 const MAX=BigInt(Number.MAX_SAFE_INTEGER),KEY_LIMIT=8*1024*1024,RESULT_LIMIT=16*1024*1024;
-const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
-const compare=(a,b)=>a<b?-1:a>b?1:0;
 export class IndustrialSaleError extends Error{
   constructor(code,path){super('Industrial sale: '+code+' at '+path+'.');this.name='IndustrialSaleError';this.code=code;this.path=path;}
 }
@@ -21,7 +20,7 @@ function context(costs){
     asOf:costs.asOf,manufacturingSite:costs.manufacturingSite});
   if(key.length>KEY_LIMIT)fail('work_limit','contextKey');return key;
 }
-export const industrialSaleContext=(snapshot,plan,costInputs)=>context(valueIndustrialMarketLot(snapshot,plan,costInputs));
+export const industrialSaleContext=(snapshot,plan,costInputs)=>context(marketLotBinding(snapshot,plan,costInputs));
 function parse(value){
   object(value,['version','moneyUnit','mode','id','contextKey','book','scenario','transport'],'sale');
   if(value.version!==INDUSTRIAL_SALE_VERSION)fail('unsupported_version','sale.version');
@@ -48,7 +47,7 @@ export function estimateIndustrialSale(snapshot,plan,costInputs,saleInputs){
       from:costs.manufacturingSite,to:null,transport:input.transport,accepted:false,market:null,quoteExpiresByCompletion:null},totals,
     profitMargin:{basis:'economic-profit/gross-revenue',numeratorCents:null,denominatorCents:null},issues};
   const finish=()=>{
-    const units=result.sale.quantity,perUnit=amount=>units>0&&amount!==null?{numeratorCents:amount,denominatorUnits:units}:null;
+    const perUnit=perUnitFor(result.sale.quantity);
     result.perUnit={grossRevenue:perUnit(totals.grossRevenueCents),saleFees:perUnit(totals.saleFeesCents),
       outboundTransport:perUnit(totals.outboundTransportCents),netRevenue:perUnit(totals.netRevenueCents),
       totalEconomicCost:perUnit(totals.totalEconomicCostCents),economicProfit:perUnit(totals.economicProfitCents),
@@ -68,12 +67,12 @@ export function estimateIndustrialSale(snapshot,plan,costInputs,saleInputs){
   if(input.id===null)bad('unknown_sale_id','sale.id');
   if(input.book===null)bad('unknown_sale_book','sale.book');if(input.scenario===null)bad('unknown_sale_scenario','sale.scenario');
   if(input.book===null||input.scenario===null)return finish();
-  const market=quoteIndustrialOrders(input.book,{version:1,basis:'net-sale',quantity:result.sale.quantity,asOf:costs.asOf,...input.scenario});
+  const market=quoteIndustrialOrders(input.book,{version:1,basis:'net-sale',quantity:result.sale.quantity,asOf:costs.asOf,
+    ...input.scenario,transportOrigin:costs.manufacturingSite});
   result.sale.market=market;
   for(const row of market.issues)issue(row.code,'sale.market.'+row.path);
   if(market.status==='unsupported'){result.status='unsupported';bad('unsupported_sale_execution','sale.scenario');return finish();}
-  const station=market.station,marketSite=station?.kind==='npc-station'&&station.id>=60000000&&station.id<64000000
-    &&station.regionId===market.source.query.regionId?'station-'+station.id:null;result.sale.to=marketSite;
+  const marketSite=npcMarketSite(market);result.sale.to=marketSite;
   const correctType=market.source.query.typeId===result.sale.productTypeId;
   if(!correctType)bad('sale_product_mismatch','sale.book.query.typeId');
   if(marketSite===null)bad('unknown_sale_site','sale.scenario.station');

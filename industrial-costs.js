@@ -92,6 +92,12 @@ function parse(input,version){
   return {contextKey:input.contextKey??null,asOf:instant(input.asOf,'asOf'),manufacturingSite:site(input.manufacturingSite,'manufacturingSite'),materials,blueprints,jobFees,logistics};
 }
 
+// Build a sale binding without walking order books. Valuation must still validate every quote.
+export function marketLotBinding(snapshot,plan,valuation){
+  const {asOf,manufacturingSite}=parse(valuation,MARKET_LOT_COST_VERSION);
+  return {contextKey:marketLotCostContext(snapshot,plan),asOf,manufacturingSite};
+}
+
 function valueLot(snapshot,plan,valuation,version){
   const input=parse(valuation,version),physical=planIndustrialLot(snapshot,plan),contextKey=context(physical,version),issues=[],evidence=[];
   const issue=(code,path)=>issues.push({code,path});

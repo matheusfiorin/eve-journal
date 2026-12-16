@@ -40,14 +40,16 @@ The flag is null without admission. It does not change valuation-time proceeds. 
 a fill or account for delays and outbound travel.
 
 The sale context binds the physical cost revision, valuation time and manufacturing site. A mismatch prevents sale
-evaluation. Cost quotes, material allocations and their admission are recomputed independently on every call; changing
+evaluation. Building this key checks the envelope and the physical plan without walking the market books.
+Each estimate recomputes costs, material allocations and market admission. Changing
 an unrelated material price does not pretend to change the product's buy book. Bindings are consistency keys, not
 signatures, source authentication or permissions.
 
 The preview exposes `sale.market.chargeContextKey` and independent complete gross depth where available. Supply
 explicit final `scenario.charges` with that key, an ID, `feesCents`, `alternativeTransportCents`, `observedAt` and
 `validUntil`, then reevaluate. The market key binds source provenance, actual fills, quantity, site, time and declared
-distance assumptions. No fee or transport charge defaults to zero. Changed source bytes/metadata or fills invalidate
+distance assumptions plus the manufacturing origin. Moving the factory requires new freight confirmation,
+even after regenerating the sale key and route endpoints. No fee or transport charge defaults to zero. Changed source bytes/metadata or fills invalidate
 previous charge confirmation. The [collector](industrial-orders.md), not this pure engine, verifies original bytes.
 
 Full-lot depth, freshness, minimum volumes, range and charge admission use [the market core](industrial-market.md).
@@ -65,7 +67,9 @@ This checks declared coverage only. Route safety, cargo capacity and shipping ta
 For a product sale, the market core's field `charges.alternativeTransportCents` represents the **actual outbound
 transport of the produced lot**. The result names it `outboundTransportCents`. The role is explicit; it is not the
 owned-material alternative-sale transport already included in production opportunity costs. `feesCents` is the final
-declared charge for this sale. No raw tax, cost index, skill/standing formula, broker default or implicit percentage
+declared charge for this sale. An immediate sale into existing bids normally incurs sales tax after Accounting.
+Broker fees apply to listing a new order outside this mode. See [CCP’s fee guide](https://support.eveonline.com/hc/en-us/articles/203218962-Broker-Fee-and-Sales-Tax).
+No raw tax, cost index, skill/standing formula, broker default or implicit percentage
 conversion is introduced.
 
 Production logistics in `costInputs` must cover the production inputs/assets to manufacture and exclude this outbound

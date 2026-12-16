@@ -340,3 +340,25 @@ test('the scenario runs as a neutral ES2020 JSON bundle without HTTP, persistenc
     {argsJson:JSON.stringify([f.s,f.p,f.c,f.sale]),Date:NoClockDate},{timeout:5000});
   assert.deepEqual(JSON.parse(result),evaluate(f));
 });
+
+test('reconfirming production and route endpoints cannot reuse freight from a different factory',()=>{
+  const f=ready();f.c.manufacturingSite='far-factory';f.sale.transport.from='far-factory';
+  f.c.jobFees[0].quote.site='far-factory';f.c.logistics.quote.site='far-factory';
+  for(const route of f.c.logistics.routes)route.to='far-factory';
+  f.sale.contextKey=industrialSaleContext(f.s,f.p,f.c);
+  const stale=evaluate(f);assert.equal(stale.costs.status,'estimated');
+  assert.ok(codes(stale).includes('charge_context_mismatch'));assert.equal(stale.sale.accepted,false);
+  assert.equal(stale.totals.outboundTransportCents,null);assert.equal(stale.totals.economicProfitCents,null);
+  f.sale.scenario.charges.contextKey=stale.sale.market.chargeContextKey;
+  f.sale.scenario.charges.alternativeTransportCents=450;
+  const current=evaluate(f);assert.equal(current.status,'estimated');assert.equal(current.totals.outboundTransportCents,450);
+});
+
+test('sale binding skips market depth while final valuation still checks the book',()=>{
+  const f=ready(),packet=book(34);
+  const invalid=()=>{throw Error('book evaluated');};
+  Object.defineProperty(packet,'pages',{get:invalid});
+  f.c.materials[0].purchase={kind:'market-orders',id:'new-buy',book:packet,scenario:{station,repackaged:true}};
+  assert.equal(industrialSaleContext(f.s,f.p,f.c),f.sale.contextKey);
+  assert.throws(()=>evaluate(f),/book evaluated/);
+});
