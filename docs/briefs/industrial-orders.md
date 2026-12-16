@@ -61,8 +61,9 @@ directory before renaming it and bounds retries for busy Windows files. The old 
 when a new write/validation fails. Unpublished immutable blobs may remain after a failure; automatic eviction is not
 implemented. Atomic rename is not a power-loss durability guarantee.
 
-One exclusive `collector.lock` serializes cooperating collectors sharing that directory. It is never stolen on a timer;
-cleanup removes only the current run's proven lock. Changed ownership prevents publication. A stale lock requires an
+One exclusive `collector.lock` serializes cooperating collectors sharing that directory. It is never stolen on a timer. A separate open handle keeps the original file identity alive through
+initialization and failure cleanup, even if the writer closes its handle. Do not replace locks manually during a run.
+Cleanup removes only the current run's proven lock. Changed ownership prevents publication. A stale lock requires an
 operator to establish that its owner is no longer running. Cache/state/lock files belong in a private directory; raw
 public orders can still reveal private planning selections. There is no upload, public log or voluntary sharing flow.
 
