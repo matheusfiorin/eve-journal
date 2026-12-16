@@ -123,7 +123,7 @@ test('a failed owner write releases the new publication lock even after a partia
   assert.equal((await env.build()).pointer.release,env.state.release);
 });
 
-test('failed owner initialization cannot remove a replacement lock',async t=>{
+test('failed owner initialization preserves a replacement lock observed at the identity check',async t=>{
   const env=await environment(t),path=join(env.options.outputDir,'.publish.lock');
   const writeLockImpl=async()=>{
     await rename(path,path+'.old');await writeFile(path,'other owner',{flag:'wx'});
@@ -272,4 +272,33 @@ test('the collector requires explicit valid options and the CLI rejects ambiguou
   await assert.rejects(main(['--cache','same','--output','same']),/must be separate/);
   await assert.rejects(main(['--cache','same','--output','same/..nested']),/must be separate/);
   await assert.rejects(main(['--cache','one','--output','two','--release','x','--release','y']),/Duplicate option/);
+});
+
+test('a rotated validator survives a redirect and a third run without changing acquisition evidence',async t=>{
+  const env=await environment(t),first=resource(await env.build(),'types'),blob='https://sde.evetech.net/blobs/'+first.version+'.jsonl';
+  env.state.release='20261128T110709Z';const seen=[];
+  env.state.intercept=(url,options)=>{
+    if(url.endsWith('/types.jsonl'))return new Response(null,{status:302,headers:{location:blob}});
+    if(url!==blob)return;
+    seen.push(options.headers['If-None-Match']);
+    return new Response(seen.length===1?env.state.bodies['types.jsonl']:null,{status:seen.length===1?200:304,headers:{etag:'"rotated"'}});
+  };
+  for(const status of [200,304]){
+    const row=resource(await env.build({revalidate:true}),'types');
+    assert.equal(row.validationStatus,status);assert.deepEqual(row.headers,first.headers);assert.equal(row.validatedUrl,blob);
+    assert.equal(row.validationRequestedUrl,'https://sde.evetech.net/tranquility/20261128T110709Z/types.jsonl');
+    assert.deepEqual(row.validationRedirects,[{url:row.validationRequestedUrl,to:blob,status:302}]);
+  }
+  assert.deepEqual(seen,[first.headers.etag,'"rotated"']);
+});
+
+test('manifest Date can correct a slow clock only within two minutes',async t=>{
+  const env=await environment(t),at=Date.parse('2026-11-27T11:07:09Z');
+  env.state.intercept=url=>url.endsWith('/')?Response.json({release:env.state.release,tables:Object.fromEntries(
+    Object.entries(env.state.versions).map(([name,version])=>[name,{version}]))},{headers:{date:new Date(at).toUTCString()}}):null;
+  await assert.rejects(env.build({now:()=>new Date(at-121000)}),/local clock/);
+  assert.equal(env.state.calls.length,1);
+  await env.build({now:()=>new Date(at-120000)});
+  const current=await env.current();assert.equal(current.provenance.manifest.clockOffsetMs,120000);
+  assert.equal(current.snapshot.source.retrievedAt,new Date(at).toISOString());
 });

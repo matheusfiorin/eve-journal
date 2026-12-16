@@ -47,7 +47,7 @@ export function buildIndustrialCatalog(snapshot = {}) {
   if (!plain(source) || source.provider !== 'ccp-sde' || source.tenant !== 'tranquility'
       || !validRelease(source.release) || !validRetrievedAt(source.retrievedAt)) fail('invalid_source', 'source needs a provider, tenant, release and retrieval time.');
   const r=source.release, releaseInstant=Date.parse(`${r.slice(0,4)}-${r.slice(4,6)}-${r.slice(6,8)}T${r.slice(9,11)}:${r.slice(11,13)}:${r.slice(13,15)}Z`);
-  if (Date.parse(source.retrievedAt)<releaseInstant) fail('invalid_source', 'snapshot retrieval time must not precede its release.');
+  if (Date.parse(source.retrievedAt)<releaseInstant) fail('invalid_source', 'snapshot retrieval time must not precede its release. Check the source clock.');
   if (!plain(tables) || TABLES.some(name => !Object.prototype.hasOwnProperty.call(tables, name))) fail('missing_table', 'types, groups, categories and blueprints are required.');
   const indexes = Object.fromEntries(TABLES.map(name => [name, records(tables[name], name, source.release)]));
   const {types, groups, categories, blueprints} = indexes;

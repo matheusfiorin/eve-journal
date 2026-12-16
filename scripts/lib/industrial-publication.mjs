@@ -30,7 +30,7 @@ export async function buildIndustrialGeneration({outputDir,policy,writeFileImpl=
   try{lock=await open(lockPath,'wx');}catch(error){if(error.code==='EEXIST')fail('publication_busy','Another publisher owns this output directory.');throw error;}
   try{
     try{await writeLockImpl(lock,owner);}catch(error){
-      // A partial owner token cannot prove ownership. Compare the open file with the path before cleanup.
+      // A partial owner token cannot prove ownership. Check identity before cleanup. An external replacement between stat and unlink is still possible.
       try{
         const created=await lock.stat({bigint:true}),current=await lstat(lockPath,{bigint:true});
         if(created.dev===current.dev&&created.ino===current.ino)await unlink(lockPath);
