@@ -114,7 +114,9 @@ The [market-quotation draft](docs/briefs/industrial-market.md) normalizes suppli
 acquisition/net-sale depth at a declared NPC station, with explicit charges and incomplete-data diagnostics.
 The separate [Node order collector](docs/briefs/industrial-orders.md) supplies validated pages with bounded public GETs,
 exact body hashes, conditional reuse, persistent holds and atomic preservation of the last complete book.
-A reviewed bridge into the financial contract remains a later delivery.
+The [v2 material-cost bridge](docs/briefs/industrial-market-costs.md) reevaluates order packets for the actual purchased
+and consumed-owned quantities, preserving source evidence and explicit charge/transport confirmation. Its v1 declared
+API remains unchanged; financial/client reconciliation and application integration remain pending.
 The [source validation brief](docs/briefs/industrial-source-validation.md) explains the public diagnostic capture tool,
 its provenance report and the source-review acceptance criteria used by the adapter.
 Source-contract tests use provenance-tracked SDE projections and selected official ESI contracts. The classification

@@ -1,8 +1,11 @@
 # Industrial lot costs: phase 2B draft
 
-`industrial-costs.js` values the phase-2A physical plan using explicit, declared cost evidence. It is a pure private
+The v1 API in `industrial-costs.js` values the phase-2A physical plan using explicit, declared cost evidence. It is a pure private
 estimate: no HTTP, clock lookup, inventory read, installation, storage, UI or sharing. The existing starter planner
 and its tax constants are unchanged. Actual financial/client reconciliation and market-adapter approval remain gates.
+
+The separate [v2 material-market entry point](industrial-market-costs.md) reevaluates observed order packets without
+changing this v1 contract or relabelling market evidence as declared. Its acceptance gates remain explicit.
 
 ## API, units and context
 
