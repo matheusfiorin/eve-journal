@@ -105,6 +105,7 @@ economic consumption. For partial use, require an explicit `allocation: {runs, b
 - `runs` must equal the instance's total used runs in this plan.
 - `basisCents` must equal its current accepted full acquisition/net-sale value.
 - `consumedCents` must be known, nonnegative and no greater than that basis; full exhaustion must consume all of it.
+  A caller may explicitly allocate zero to partial use and retain the entire declared basis. Missing amounts stay unknown.
 
 The engine does not invent linear price per run or pool copies with different ME/TE. Allocation is a declared valuation
 policy bound to the current instance/basis, not a prediction of resale depreciation. `retainedValueCents` is the declared
@@ -112,7 +113,8 @@ basis less allocated consumption, not a fresh sell quote. Missing partial alloca
 cash and committed capital remain known. BPO allocation fields are unsupported instead of silently ignored.
 
 If the material bill is unknown, the planner still validates blueprint and job IDs, valuation time and
-manufacturing site. It retains independently known blueprint values and job fees. Material membership checks
+manufacturing site. When the recipe is ready it retains independently known blueprint values and job fees.
+An incomplete recipe emits neither. A charge still requires a referenced, declared blueprint instance. Material membership checks
 wait for the bill, and freight and lot totals stay unknown until the required materials are known.
 
 ### Installation and logistics

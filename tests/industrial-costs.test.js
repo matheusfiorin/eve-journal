@@ -312,3 +312,18 @@ test('neutral ES2020 valuation bundle runs without browser or Node I/O globals',
   const ctx={};runInNewContext(bundled.outputFiles[0].text,ctx);const {s,p,c}=fixture();
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.CostCore.valueIndustrialLot(s,p,c))),valueIndustrialLot(s,p,c));
 });
+
+test('a job reference alone cannot authorize a valuation of an undeclared blueprint',()=>{
+  for(const incomplete of [true,false]){
+    const {s,p,c}=fixture();p.jobs[0].blueprintId='ghost';c.blueprints[0].id='ghost';
+    if(incomplete)s.tables.blueprints.rows[0].manufacturing.timeSeconds=null;
+    c.contextKey=lotCostContext(s,p);
+    assert.throws(()=>valueIndustrialLot(s,p,c),{code:'unexpected_blueprint'});
+  }
+});
+
+test('an explicit zero allocation on a partial copy retains the full declared value',()=>{
+  const result=run(c=>{c.blueprints[0].allocation={runs:1,basisCents:9000,consumedCents:0};},copy);
+  assert.equal(result.status,'estimated');assert.equal(result.blueprints[0].consumedCents,0);
+  assert.equal(result.blueprints[0].retainedValueCents,9000);
+});

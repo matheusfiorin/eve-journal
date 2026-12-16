@@ -3,26 +3,13 @@ export const INDUSTRIAL_MARKET_VERSION=1;
 export const INDUSTRIAL_MARKET_COMPATIBILITY='2026-11-19';
 const MAX=BigInt(Number.MAX_SAFE_INTEGER),PAGE_LIMIT=100,ORDER_LIMIT=10000,DAY=86400000;
 const ranges=['station','region','solarsystem','1','2','3','4','5','10','20','30','40'];
-const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const compare=(a,b)=>a<b?-1:a>b?1:0;
-const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
+import {plain,token,compare,validators} from './industrial-validation.js';
 export class IndustrialMarketError extends Error{
   constructor(code,path){super('Industrial market: '+code+' at '+path+'.');this.name='IndustrialMarketError';this.code=code;this.path=path;}
 }
 const fail=(code,path)=>{throw new IndustrialMarketError(code,path);};
 function object(value,keys,path){if(!plain(value)||Object.keys(value).some(key=>!keys.includes(key)))fail('invalid_market_input',path);}
-function integer(value,min,path){
-  if(value!=null&&(!Number.isSafeInteger(value)||value<min))fail('invalid_market_input',path);
-  return value??null;
-}
-function instant(value,path){
-  if(value==null)return null;
-  const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3})?(Z|[+-](0\d|1[0-3]):[0-5]\d|[+-]14:00)$/;
-  if(typeof value!=='string'||!iso.test(value)||!Number.isFinite(Date.parse(value)))fail('invalid_timestamp',path);
-  const day=Date.parse(value.slice(0,10)+'T00:00:00Z');
-  if(new Date(day).toISOString().slice(0,10)!==value.slice(0,10))fail('invalid_timestamp',path);
-  const result=new Date(Date.parse(value)).toISOString();if(!/^\d{4}-/.test(result))fail('invalid_timestamp',path);return result;
-}
+const {integer,instant}=validators(fail,'invalid_market_input');
 function money(value,path){if(value>MAX||value< -MAX)fail('unsafe_money',path);return Number(value);}
 function priceCents(value,path){
   if(typeof value!=='number'||!Number.isFinite(value)||value<=0)fail('invalid_price',path);
@@ -118,10 +105,13 @@ export function normalizeIndustrialOrderBook(input){
   const observations=new Set(pages.map(page=>page.lastModifiedAt));if(observations.size>1)issue('mixed_page_generation','book.pages');
   const latest=key=>pages.every(page=>page[key]!==null)&&pages.length?pages.map(page=>page[key]).sort()[pages.length-1]:null;
   const earliest=key=>pages.every(page=>page[key]!==null)&&pages.length?pages.map(page=>page[key]).sort()[0]:null;
+  const validatedAt=latest('validatedAt'),validUntil=earliest('expiresAt');
+  if(validatedAt&&validUntil&&validatedAt>=validUntil&&!issues.some(row=>row.code==='expired_during_collection'))
+    issue('expired_during_collection','book.pages');
   issues.sort((a,b)=>compare(a.path,b.path)||compare(a.code,b.code));
   return {version:INDUSTRIAL_MARKET_VERSION,kind:'industrial-order-book',status:issues.length?'incomplete':'observed',
     source:{provider:'esi-orders',query:identity,pages,observedAt:observations.size===1?pages[0]?.lastModifiedAt??null:null,
-      validatedAt:latest('validatedAt'),validUntil:earliest('expiresAt')},orders,issues};
+      validatedAt,validUntil},orders,issues};
 }
 
 function requestInput(value){
@@ -216,7 +206,8 @@ export function quoteIndustrialOrders(packet,request){
   if(remaining)issue('insufficient_depth','depth');if(issues.length)return finish();
   result.grossCents=money(gross,'grossCents');
   const contextKey=JSON.stringify({version:INDUSTRIAL_MARKET_VERSION,policy:result.policy,basis,quantity:input.quantity,asOf,station,
-    repackaged:input.repackaged,distanceProfile:input.distanceProfile,source:book.source,fills});
+    repackaged:input.repackaged,distanceProfile:input.distanceProfile,source:book.source,
+    fills:fills.map(({orderId,page,quantity,unitCents})=>({orderId,page,quantity,unitCents}))});
   if(contextKey.length>2*1024*1024)fail('work_limit','chargeContextKey');result.chargeContextKey=contextKey;
   const charges=input.charges;
   if(!charges){issue('unknown_charges','request.charges');return finish();}
