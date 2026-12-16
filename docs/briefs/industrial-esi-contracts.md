@@ -2,8 +2,11 @@
 
 Status: five specification contracts and five public operational response sets reviewed/validated. Financial unit/client
 reconciliation remains pending. The separate [phase-3A draft](industrial-market.md) adds pure order-book normalization
-and staged-price quotations from supplied pages with declared charges. Production collection, native rates and the
+and staged-price quotations from supplied pages with declared charges. Scheduled/application collection, native rates and the
 reviewed financial bridge remain pending; the observations below do not become live complete books.
+The separate [Node collector draft](industrial-orders.md) now implements the supplied-page boundary with native/schema
+and exact-byte checks, conditional reuse, persisted holds and complete-book publication. Its operational evidence is
+separate from this specification review.
 
 ## Identity and retained evidence
 
@@ -137,5 +140,5 @@ acceptance checks explicit:
 2. Confirm actual units/rate conventions and one reconciled client scenario before approving cost, net proceeds or
    time calculations. The [reported Rifter client-time baseline](industrial-source-validation.md#collaborator-reported-client-check)
    agrees for its declared scenario; schema tests and that single check do not approve broader financial formulas.
-3. Implement the adapters and their semantic tests in the following stages. The current tests validate contracts,
-   not a collector, a cache, business normalization or financial results.
+3. Keep contract tests separate from the implemented normalization/collector tests and their labelled operational
+   evidence. Neither specification validity nor successful collection approves financial results or client formulas.
