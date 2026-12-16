@@ -1,12 +1,10 @@
 // Pure, private planning estimate. No installation, market lookup, taxes or financial result is implied.
 import {buildIndustrialCatalog} from './industrial-catalog.js';
+import {plain,token,compare} from './industrial-validation.js';
 export const LOT_PLAN_VERSION=1;
 export const LOT_FORMULA_VERSION='job-quantities-v2';
 const SCALE=1000000n,MAX=BigInt(Number.MAX_SAFE_INTEGER),LIMIT=1000;
 const HALF_HUNDREDTH=SCALE/200n;
-const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
-const compare=(a,b)=>a<b?-1:a>b?1:0;
 export class LotPlanError extends Error{
   constructor(code,path){super(`Industrial lot: ${code} at ${path}.`);this.name='LotPlanError';this.code=code;this.path=path;}
 }
@@ -96,9 +94,9 @@ export function planIndustrialLot(snapshot,plan){
     if(bp.kind===null)issue('unknown_blueprint_kind',path+'.kind');
     if(bp.mePercent===null)issue('unknown_me',path+'.mePercent');
     if(bp.tePercent===null)issue('unknown_te',path+'.tePercent');
-    if(bp.kind==='bpc'){
+    if(bp.runsRemaining!==null&&minimumRuns>BigInt(bp.runsRemaining))issue('insufficient_blueprint_runs',path+'.runsRemaining');
+    else if(bp.kind==='bpc'){
       if(bp.runsRemaining===null)issue('unknown_blueprint_runs',path+'.runsRemaining');
-      else if(minimumRuns>BigInt(bp.runsRemaining))issue('insufficient_blueprint_runs',path+'.runsRemaining');
       else if(usedRuns!==null)remainingRuns=bp.runsRemaining-usedRuns;
     }
     result.blueprints.push({...bp,usedRuns,remainingRuns});

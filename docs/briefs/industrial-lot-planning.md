@@ -31,7 +31,8 @@ Unrelated skill observations are not copied into the result. Missing required sk
 explicit zero proves insufficiency. Skill observations establish declared prerequisites; they do not derive modifiers.
 
 Each job requires at least one run. If the known runs plus one per unknown job exceed a copy's capacity, the planner
-reports both `insufficient_blueprint_runs` and `unknown_runs`. This lower bound only establishes a shortage.
+reports both `insufficient_blueprint_runs` and `unknown_runs`. This lower bound also detects a shortage with a declared licence limit and unknown blueprint kind.
+The unknown kind still prevents inferring the remaining balance.
 Exact usage and remaining runs for that copy stay unknown, as do lot totals and the schedule.
 
 Multiplier basis points are integer factors 1..10000: **10000 means 1x**, and **9600 means 0.96x**. They cover all
@@ -72,7 +73,7 @@ required = max(r, ceil(roundToHundredthsTiesToEven(raw)))
 Plan version 1 is unchanged. Formula v2 replaces the direct ceiling in v1. Compute the quotient and remainder
 with integer arithmetic. For nonnegative quantities, the final ceiling adds one unit only when the remainder
 exceeds 5000 millionths of a unit. Exactly 0.005 above an integer stays at that integer. Other cent ties
-cannot affect the final ceiling. This policy matches the client previews checked so far. The help pages do
+cannot affect the final ceiling. The 49.005 tie was observed in a preview. Larger ties are synthetic tests. This policy matches the client previews checked so far. The help pages do
 not specify the intermediate operation or guarantee it across profiles.
 
 Apply the minimum per job and aggregate the rounded bills. Splitting a job can increase or decrease the total.
