@@ -1,6 +1,7 @@
 // Private, bounded public-market collection. Only a complete validated book replaces the mutable cache pointer.
 import {mkdir,open,readFile,writeFile,rename,unlink,lstat} from 'node:fs/promises';
-import {createHash,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
+import {atomicWrite as atomic,sha256 as sha} from './industrial-files.mjs';
 import {join,resolve} from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
@@ -17,7 +18,6 @@ export class OrderCollectionError extends Error{
   constructor(code){super('Industrial orders: '+code+'.');this.name='OrderCollectionError';this.code=code;}
 }
 const fail=code=>{throw new OrderCollectionError(code);};
-const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const safe=(n,min=0)=>Number.isSafeInteger(n)&&n>=min;
 const iso=ms=>new Date(ms).toISOString();
@@ -34,19 +34,10 @@ async function boundedFile(path,max){
   const stat=await lstat(path);if(!stat.isFile()||stat.isSymbolicLink()||stat.size>max)fail('invalid_cache_file');
   const bytes=await readFile(path);if(bytes.length>max)fail('size_limit');return bytes;
 }
-async function atomic(path,bytes,write,beforeRename){
-  const pending=path+'.'+randomUUID()+'.pending';
-  try{
-    await write(pending,bytes,{flag:'wx',mode:0o600});
-    for(let attempt=0;;attempt++)try{if(beforeRename)await beforeRename();await rename(pending,path);break;}catch(error){
-      if(!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt===5)throw error;
-      await new Promise(done=>setTimeout(done,10*2**attempt));
-    }
-  }finally{await unlink(pending).catch(error=>{if(error.code!=='ENOENT')throw error;});}
-}
 let contractPromise;
 function contract(){
   return contractPromise??=Promise.resolve().then(async()=>{
+    // The Node CLI ships with this pinned projection until the ESI contract has a separate runtime package.
     const document=JSON.parse(await readFile(new URL('../../tests/fixtures/industrial-esi/2026-11-19/contracts.json',import.meta.url),'utf8'));
     const spec=document.projection;if(document.projectionSha256!==PROFILE||sha(JSON.stringify(spec))!==PROFILE||spec.info.version!==INDUSTRIAL_MARKET_COMPATIBILITY)fail('unreviewed_contract');
     function expand(value,active=new Set()){
@@ -60,7 +51,7 @@ function contract(){
     }
     const ajv=new Ajv2020({strict:true,allErrors:false,coerceTypes:false,useDefaults:false,removeAdditional:false});addFormats(ajv,{mode:'full'});
     return ajv.compile(expand(spec.paths['/markets/{region_id}/orders'].get.responses['200'].content['application/json'].schema));
-  });
+  }).catch(error=>{contractPromise=undefined;throw error;});
 }
 function scaledLiteral(source,scale){
   if(typeof source!=='string'||source.length>128)fail('unsafe_source_number');
@@ -136,7 +127,10 @@ async function cachedBook(path,root,query,limits){
   return {...observed(query,entries),entries};
 }
 async function holdState(path){
-  let state;try{state=JSON.parse((await boundedFile(path,256*1024)).toString('utf8'));}catch(error){if(error.code==='ENOENT')return {version:1,notBefore:null,queries:{},reload:{}};throw error;}
+  let state;try{state=JSON.parse((await boundedFile(path,256*1024)).toString('utf8'));}catch(error){
+    if(error.code==='ENOENT')return {version:1,notBefore:null,queries:{},reload:{}};
+    if(error instanceof SyntaxError)fail('invalid_hold_state');throw error;
+  }
   if(state?.version!==1||!plain(state.queries)||Object.keys(state.queries).length>1000
     ||state.notBefore!==null&&(!Number.isFinite(Date.parse(state.notBefore))||iso(Date.parse(state.notBefore))!==state.notBefore)
     ||Object.entries(state.queries).some(([key,value])=>!HASH.test(key)||typeof value!=='string'||!Number.isFinite(Date.parse(value))||iso(Date.parse(value))!==value))fail('invalid_hold_state');
@@ -146,15 +140,15 @@ async function holdState(path){
 }
 
 export async function collectIndustrialOrders(options={}){
-  if(!plain(options)||Object.keys(options).some(key=>!['cacheDir','selection','fetchImpl','now','limits','writeFileImpl'].includes(key)))fail('invalid_options');
-  const {cacheDir,fetchImpl=globalThis.fetch,now=()=>new Date(),writeFileImpl=writeFile}=options,query=selected(options.selection);
-  if(typeof cacheDir!=='string'||!cacheDir.trim()||typeof fetchImpl!=='function'||typeof now!=='function'||typeof writeFileImpl!=='function')fail('invalid_options');
+  if(!plain(options)||Object.keys(options).some(key=>!['cacheDir','selection','fetchImpl','now','limits','writeFileImpl','writeLockImpl'].includes(key)))fail('invalid_options');
+  const {cacheDir,fetchImpl=globalThis.fetch,now=()=>new Date(),writeFileImpl=writeFile,writeLockImpl=writeFile}=options,query=selected(options.selection);
+  if(typeof cacheDir!=='string'||!cacheDir.trim()||typeof fetchImpl!=='function'||typeof now!=='function'||typeof writeFileImpl!=='function'||typeof writeLockImpl!=='function')fail('invalid_options');
   const limits={...ORDER_COLLECTION_LIMITS,...options.limits};
   if(Object.keys(limits).some(key=>!Object.hasOwn(ORDER_COLLECTION_LIMITS,key)||!safe(limits[key],['intervalMs','minFreshnessMs'].includes(key)?0:1)
     ||limits[key]>(['intervalMs','minFreshnessMs'].includes(key)?60000:ORDER_COLLECTION_LIMITS[key])))fail('invalid_limits');
   const root=resolve(cacheDir),key=sha(JSON.stringify(query)),pointer=join(root,'books',key+'.json'),statePath=join(root,'holds.json');
   for(const path of [root,join(root,'books'),join(root,'blobs')]){await mkdir(path,{recursive:true,mode:0o700});const stat=await lstat(path);if(!stat.isDirectory()||stat.isSymbolicLink())fail('unsafe_cache_directory');}
-  const lockPath=join(root,'collector.lock'),owner=randomUUID();let lock;
+  const lockPath=join(root,'collector.lock'),owner=randomUUID();let lock,owned=false;
   try{lock=await open(lockPath,'wx',0o600);}catch(error){if(error.code==='EEXIST')fail('cache_busy');throw error;}
   const started=performance.now(),report={requests:0,downloaded:0,revalidated:0,reused:0,bytes:0,startedAt:null,finishedAt:null,notBefore:null,issues:[]};
   let prior=null,state=null,lastClock=-Infinity,attemptExpiry=0,pageExpiry=Infinity,lastRequest=-Infinity;
@@ -170,17 +164,22 @@ export async function collectIndustrialOrders(options={}){
     else{if(!Object.hasOwn(state.queries,key)&&Object.keys(state.queries).length>=1000)fail('hold_limit');state.queries[key]=iso(Math.max(Date.parse(state.queries[key]??'')||0,until));}
     report.notBefore=cooldown()>at?iso(cooldown()):null;await persist();
   };
+  const reload=async()=>{
+    if(state.reload[key])return;
+    if(Object.keys(state.reload).length>=1000)fail('hold_limit');
+    state.reload[key]=true;await persist();
+  };
   const remaining=()=>limits.collectionMs-(performance.now()-started);
   const pause=async ms=>{if(remaining()<=ms)fail('collection_timeout');if(ms>0)await new Promise(done=>setTimeout(done,ms));};
   async function rate(headers,status,at){
     let until=0;
-    const retry=integerHeader(headers['retry-after']);
+    const raw=headers['retry-after'],seconds=integerHeader(raw),date=timeHeader(raw);
+    const retry=seconds!==null?at+seconds*1000:date;
     const legacy=integerHeader(headers['x-esi-error-limit-remain']),reset=integerHeader(headers['x-esi-error-limit-reset']);
-    if(headers['retry-after']!==undefined&&retry===null)report.issues.push({code:'invalid_retry_after'});
-    if(retry!==null)until=at+retry*1000;
-    if(status===429||status===420){
-      if(retry===null)until=at+(status===429?900000:(reset??60)*1000); // Conservative fallback, not a server reset claim.
-    }
+    if(raw!==undefined&&retry===null)report.issues.push({code:'invalid_retry_after'});
+    if(retry!==null)until=retry;
+    else if(status===420)until=at+(reset??60)*1000;
+    else if(status===429||status>=500&&raw!==undefined)until=at+900000;
     if(legacy!==null&&legacy<5)until=Math.max(until,at+(reset??60)*1000);
     const group=headers['x-ratelimit-group'],budget=integerHeader(headers['x-ratelimit-remaining']),used=integerHeader(headers['x-ratelimit-used']);
     if(group!==undefined||headers['x-ratelimit-limit']!==undefined||headers['x-ratelimit-remaining']!==undefined||headers['x-ratelimit-used']!==undefined){
@@ -230,14 +229,16 @@ export async function collectIndustrialOrders(options={}){
           const mismatch=freshHeaders.etag!==undefined&&freshHeaders.etag!==cached.etag?'validator_mismatch':
             freshHeaders['last-modified']!==undefined&&timeHeader(freshHeaders['last-modified'])!==Date.parse(cached.lastModifiedAt)?'generation_changed_on_304':null;
           if(mismatch){
-            if(!Object.hasOwn(state.reload,key)&&Object.keys(state.reload).length>=1000)fail('hold_limit');
             // Preserve unconditional recovery if the fresh pass or its publication fails.
-            state.reload[key]=true;await persist();
+            await reload();
             if(mismatch==='validator_mismatch')fail(mismatch);
             report.issues.push({code:mismatch});return null;
           }
         }
         if(merged.etag!==undefined&&!etag(merged.etag))fail('invalid_etag');
+        // A slow host must not make a server-confirmed generation look newer than its own retrieval.
+        const server=timeHeader(freshHeaders.date),modified=Date.parse(times.lastModifiedAt);
+        const floor=modified>received&&modified<=server&&server-received<=120000?server:received;
         let body,orders,bodyRetrievedAt;
         if(response.status===304){body=cached.body;orders=cached.orders;bodyRetrievedAt=cached.bodyRetrievedAt;report.revalidated++;}
         else{
@@ -248,14 +249,16 @@ export async function collectIndustrialOrders(options={}){
             if(part.done){complete=true;break;}size+=part.value.byteLength;report.bytes+=part.value.byteLength;
             if(size>limits.pageBytes||report.bytes>limits.totalBytes)fail('size_limit');chunks.push(Buffer.from(part.value));
           }
-          body=Buffer.concat(chunks);orders=await nativeRows(body);bodyRetrievedAt=iso(clock());report.downloaded++;
+          body=Buffer.concat(chunks);orders=await nativeRows(body);bodyRetrievedAt=iso(Math.max(clock(),floor));report.downloaded++;
         }
-        const entry={query:{...query,page},pageCount,bodyRetrievedAt,validationStartedAt:iso(requestStart),validatedAt:iso(clock()),...times,
+        const entry={query:{...query,page},pageCount,bodyRetrievedAt,validationStartedAt:iso(requestStart),validatedAt:iso(Math.max(clock(),floor)),...times,
           etag:merged.etag??null,bodySha256:sha(body),responseCompatibilityDate:freshHeaders['x-compatibility-date'],headers:merged,bytes:body.length,orders,body};
         const checked=normalizeIndustrialOrderBook({version:1,query,pages:[packetPage(entry)]});
         if(checked.issues.some(issue=>issue.code!=='missing_pages'))fail(checked.issues.find(issue=>issue.code!=='missing_pages').code);
         return entry;
       }catch(error){
+        // A rejected conditional response must not trap this selection behind the same validator.
+        if(response?.status===304&&cached?.etag)await reload();
         const retry=error instanceof OrderCollectionError&&['network_error','request_timeout','server_error'].includes(error.code);
         if(!retry||attempt+1===limits.attempts)throw error;await pause(250*2**attempt);
       }finally{
@@ -284,16 +287,34 @@ export async function collectIndustrialOrders(options={}){
     return entries;
   }
   try{
-    await lock.writeFile(owner);await lock.close();lock=null;report.startedAt=iso(clock());
+    const created=await lock.stat({bigint:true});
+    try{await writeLockImpl(lock,owner);await lock.close();lock=null;owned=true;}
+    catch(error){
+      await lock.close().catch(()=>{});lock=null;
+      const current=await lstat(lockPath,{bigint:true}).catch(()=>null);
+      if(current?.dev===created.dev&&current.ino===created.ino)await unlink(lockPath).catch(()=>{});
+      throw error;
+    }
+    report.startedAt=iso(clock());
     try{prior=await cachedBook(pointer,root,query,limits);}catch(error){
       if(error.code!=='ENOENT'&&!(error instanceof OrderCollectionError)&&!(error instanceof SyntaxError)&&error.name!=='IndustrialMarketError')throw error;
       if(error.code!=='ENOENT')report.issues.push({code:'cache_rejected'});
     }
-    if(prior&&clock()<Date.parse(prior.book.source.validatedAt))fail('future_cache');
-    if(prior&&clock()>=Date.parse(prior.book.source.validatedAt)&&clock()<Date.parse(prior.book.source.validUntil)){
+    if(prior&&clock()<Date.parse(prior.book.source.validatedAt)){
+      for(const entry of prior.entries)if(Date.parse(entry.validatedAt)>lastClock){
+        const server=timeHeader(entry.headers.date);
+        if(Date.parse(entry.validationStartedAt)>lastClock||server!==Date.parse(entry.validatedAt)
+          ||server-lastClock>120000||Date.parse(entry.lastModifiedAt)<=Date.parse(entry.validationStartedAt))fail('future_cache');
+      }
+    }
+    if(prior&&clock()<Date.parse(prior.book.source.validUntil)){
       report.reused=prior.entries.length;return result('cached',prior.packet);
     }
-    state=await holdState(statePath);
+    try{state=await holdState(statePath);}catch(error){
+      if(error.code!=='invalid_hold_state')throw error;
+      state={version:1,notBefore:null,queries:{},reload:{[key]:true}};
+      await defer(clock()+900000,true);throw error;
+    }
     if(cooldown()>clock()){report.notBefore=iso(cooldown());fail('rate_hold');}
     const cached=prior&&!state.reload[key]?new Map(prior.entries.map(entry=>[entry.query.page,entry])):null;
     // Only the partial book resets. Both passes share the deadline, traffic budgets and rate holds.
@@ -327,6 +348,6 @@ export async function collectIndustrialOrders(options={}){
     return result(prior?'retained':'incomplete',prior?.packet??null);
   }finally{
     await lock?.close();
-    if(await readFile(lockPath,'utf8').catch(error=>{if(error.code==='ENOENT')return null;throw error;})===owner)await unlink(lockPath);
+    if(owned&&await readFile(lockPath,'utf8').catch(error=>{if(error.code==='ENOENT')return null;throw error;})===owner)await unlink(lockPath);
   }
 }

@@ -44,7 +44,7 @@ Metadata is an explicit caller assertion, not authentication. This pure module d
 
 Every expected page must exist exactly once, use matching query filters, report the same page count and share a
 known Last-Modified instant. Different page ETags are normal. Missing metadata/body, inconsistent generations or
-expiry during collection leaves the book incomplete. Duplicate/conflicting orders or conflicting location/system
+expiry during collection leaves the book incomplete. The last validation must precede the earliest page expiry. Duplicate/conflicting orders or conflicting location/system
 mappings reject the ambiguous input. A complete empty book means no depth. A common timestamp still does not make
 paginated ESI responses transactional.
 
@@ -106,7 +106,9 @@ or submit it as a single limit price. Without fills, a current book or resolved 
 `charges` requires an evidence ID, exact `contextKey`, `feesCents`, `alternativeTransportCents`, `observedAt` and
 `validUntil`. No rates, tax rounding, skill/standing benefits or free transport are inferred. The context key binds
 the query, source metadata/digests, selected fills, quantity, basis, valuation time, station, item state and declared
-distances. It is a private consistency key, not a signature, authorisation or proof of market authenticity. Changing
+distances. Each fill contributes order ID, page, quantity and unit cents. The page digests cover the original
+bytes. Native records remain in the returned fills. Regenerate older charge keys before confirmation.
+It is a private consistency key, not a signature, authorisation or proof of market authenticity. Changing
 those assumptions requires a new declaration; charges themselves must cover all steps of the current scenario.
 
 | Basis | Final amount |

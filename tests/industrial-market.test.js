@@ -371,3 +371,24 @@ test('the pure engine bundles for ES2020 without Node/DOM/network globals or new
     '\nresult=JSON.stringify(Market.quoteIndustrialOrders(JSON.parse(packet),JSON.parse(input)));',context,{timeout:3000});
   assert.equal(JSON.parse(context.result).totalCents,2000);assert.equal(JSON.parse(context.result).status,'estimated');
 });
+
+test('a full 10000-order book can confirm charges without embedding native rows in the key',()=>{
+  const packet=book(Array.from({length:10000},(_,i)=>order(i+1,{volume_total:1,volume_remain:1})));
+  const input=request({quantity:10000}),confirmed=withCharges(packet,input);
+  const result=quoteIndustrialOrders(packet,confirmed);
+  assert.equal(result.status,'estimated');assert.equal(result.fills.length,10000);
+  assert.deepEqual(result.fills[0].native,packet.pages[0].orders[0]);
+  const key=JSON.parse(result.chargeContextKey);
+  assert.deepEqual(key.fills[0],{orderId:1,page:1,quantity:1,unitCents:200});
+  packet.pages[0].bodySha256='b'.repeat(64);
+  assert.ok(codes(quoteIndustrialOrders(packet,confirmed)).includes('charge_context_mismatch'));
+});
+
+test('every page must still be current when the final page is validated',()=>{
+  for(const time of ['2026-12-02T10:01:30Z','2026-12-02T10:04:00Z']){
+    const packet=book();packet.pages=[page([order(1)],1,2),page([order(2)],2,2)];
+    packet.pages[0].expiresAt='2026-12-02T10:01:30Z';packet.pages[1].validatedAt=time;
+    const result=normalizeIndustrialOrderBook(packet);
+    assert.equal(result.status,'incomplete');assert.deepEqual(codes(result),['expired_during_collection']);
+  }
+});

@@ -521,3 +521,75 @@ test('total resource and collection deadlines also bound bodies that keep produc
     {limits:{attempts:1,headerMs:25,resourceMs:30,collectionMs:30}});
   assert.equal(collected.status,'incomplete');assert.ok(codes(collected).some(code=>['request_timeout','collection_timeout'].includes(code)));
 });
+
+test('invalid 304 metadata schedules an unconditional full book after the hold',async t=>{
+  for(const [name,code] of [['x-pages','invalid_page_count'],['x-compatibility-date','unreviewed_response_version'],['cache-control','unsupported_cache_policy']]){
+    const f=await fixture(t);await f.run(async()=>response());const saved=await current(f.root);f.set(BASE+301000);
+    const bad=await f.run(async()=>{
+      const r=response(null,{'last-modified':headers()['last-modified']},BASE+301000,304);
+      if(name==='cache-control')r.headers.set(name,'no-store');else r.headers.delete(name);
+      return r;
+    });
+    assert.equal(bad.status,'retained');assert.deepEqual(codes(bad),[code]);assert.deepEqual(await current(f.root),saved);
+    f.set(BASE+602000);const requests=[];
+    const fresh=await f.run(async(url,options)=>{requests.push(options.headers['If-None-Match']);return response([order(2)],{},BASE+602000);});
+    assert.deepEqual(requests,[undefined]);assert.equal(fresh.status,'collected');
+    assert.deepEqual(JSON.parse(await readFile(join(f.root,'holds.json'),'utf8')).reload,{});
+  }
+});
+
+test('corrupt holds block traffic, persist a recovery deadline and then allow collection',async t=>{
+  for(const broken of ['', '{"version":1', '{"version":1,"queries":[],"notBefore":null}']){
+    const f=await fixture(t);await writeFile(join(f.root,'holds.json'),broken);
+    const first=await f.run(async()=>assert.fail());assert.deepEqual(codes(first),['invalid_hold_state']);
+    assert.equal(first.report.notBefore,new Date(BASE+900000).toISOString());assert.equal(first.report.requests,0);
+    f.set(BASE+899999);assert.deepEqual(codes(await f.run(async()=>assert.fail())),['rate_hold']);
+    f.set(BASE+900000);assert.equal((await f.run(async()=>response([],{},BASE+900000))).status,'collected');
+  }
+});
+
+test('server holds accept date Retry-After and fail closed on an invalid value',async t=>{
+  for(const [value,wait] of [[new Date(BASE+66000).toUTCString(),66000],['broken',900000]]){
+    const f=await fixture(t),result=await f.run(async()=>response([],{'retry-after':value},BASE,503));
+    assert.equal(result.report.notBefore,new Date(BASE+wait).toISOString());assert.equal(result.report.requests,1);
+    assert.ok(codes(result).includes('server_hold'));f.set(BASE+wait-1);
+    assert.equal((await f.run(async()=>assert.fail())).report.requests,0);
+  }
+});
+
+test('partial owner initialization releases only the lock we created',async t=>{
+  for(const replace of [false,true]){
+    const f=await fixture(t),path=join(f.root,'collector.lock');
+    const writeLockImpl=async handle=>{
+      await handle.writeFile('partial');
+      if(replace){await handle.close();await rm(path);await writeFile(path,'someone-else');}
+      throw Error('disk full');
+    };
+    await assert.rejects(f.run(async()=>assert.fail(),{writeLockImpl}),/disk full/);
+    if(replace)assert.equal(await readFile(path,'utf8'),'someone-else');
+    else assert.equal((await f.run(async()=>response())).status,'collected');
+  }
+});
+
+test('a bounded server Date can anchor retrieval without extending expiry or admitting later orders',async t=>{
+  const f=await fixture(t),result=await f.run(async()=>response([order()],{},BASE+120000));
+  assert.equal(result.status,'collected');const page=result.packet.pages[0];
+  assert.equal(page.bodyRetrievedAt,new Date(BASE+120000).toISOString());
+  assert.equal(page.expiresAt,new Date(BASE+300000).toISOString());
+  assert.equal((await f.run(async()=>assert.fail())).status,'cached');
+  const g=await fixture(t),late=await g.run(async()=>response([],{},BASE+121000));
+  assert.ok(codes(late).includes('invalid_page_window'));
+  const h=await fixture(t),future=await h.run(async()=>response([order(1,{issued:new Date(BASE+119500).toISOString()})],{},BASE+120000));
+  assert.ok(codes(future).includes('future_order'));
+});
+
+test('a transient projection read failure is retryable within the same process',async t=>{
+  const fs=(await import('node:fs/promises')).default,{syncBuiltinESMExports}=await import('node:module');
+  const read=fs.readFile,collector=await import('../scripts/lib/industrial-orders.mjs?retry-contract');
+  const f=await fixture(t),run=()=>collector.collectIndustrialOrders({selection,cacheDir:f.root,now:f.now,fetchImpl:async()=>response([],{},+f.now())});
+  try{
+    fs.readFile=(file,...args)=>String(file).endsWith('/contracts.json')?Promise.reject(Error('EMFILE')):read(file,...args);
+    syncBuiltinESMExports();assert.ok(codes(await run()).includes('cache_io_error'));
+  }finally{fs.readFile=read;syncBuiltinESMExports();}
+  f.set(BASE+301000);assert.equal((await run()).status,'collected');
+});

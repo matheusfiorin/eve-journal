@@ -5,27 +5,16 @@ export const LOT_COST_VERSION=1;
 export const MARKET_LOT_COST_VERSION=2;
 export const LOT_MONEY_UNIT='ISK-cent';
 const MAX=BigInt(Number.MAX_SAFE_INTEGER),LIMIT=1000;
-const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
-const token=value=>typeof value==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(value);
-const compare=(a,b)=>a<b?-1:a>b?1:0;
+import {plain,token,compare,validators} from './industrial-validation.js';
 export class LotCostError extends Error{
   constructor(code,path){super(`Industrial costs: ${code} at ${path}.`);this.name='LotCostError';this.code=code;this.path=path;}
 }
 const fail=(code,path)=>{throw new LotCostError(code,path);};
 function object(value,keys,path){if(!plain(value)||Object.keys(value).some(key=>!keys.includes(key)))fail('invalid_cost_input',path);}
-function integer(value,min,path){
-  if(value!=null&&(!Number.isSafeInteger(value)||value<min))fail('invalid_cost_input',path);
-  return value??null;
-}
+const {integer,instant:validateInstant}=validators(fail,'invalid_cost_input');
 function site(value,path){if(value!=null&&!token(value))fail('invalid_cost_input',path);return value??null;}
-function instant(value,path){
-  if(value==null)return null;
-  const iso=/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,3})?(Z|[+-](0\d|1[0-3]):[0-5]\d|[+-]14:00)$/;
-  if(typeof value!=='string'||!iso.test(value)||!Number.isFinite(Date.parse(value)))fail('invalid_timestamp',path);
-  const date=Date.parse(value.slice(0,10)+'T00:00:00Z');
-  if(!Number.isFinite(date)||new Date(date).toISOString().slice(0,10)!==value.slice(0,10))fail('invalid_timestamp',path);
-  return value;
-}
+// Evidence keeps the original offset supplied by the caller.
+function instant(value,path){validateInstant(value,path);return value??null;}
 function rows(value,path,read){
   if(value==null)return new Map();
   if(!Array.isArray(value)||value.length>LIMIT)fail('invalid_cost_input',path);
@@ -188,7 +177,8 @@ function valueLot(snapshot,plan,valuation,version){
   }
   // An incomplete recipe returns before the planner emits jobs. The input jobs have already been validated.
   const expectedJobs=new Set(plan.jobs.map(row=>row.id));
-  const expectedBlueprints=new Set(physical.jobs.length?physical.blueprints.map(row=>row.id):plan.jobs.map(row=>row.blueprintId));
+  const referenced=new Set(plan.jobs.map(row=>row.blueprintId));
+  const expectedBlueprints=new Set(plan.blueprints.map(row=>row.id).filter(id=>referenced.has(id)));
   if(materials!==null){
     const expectedMaterials=new Set(materials.map(row=>row.typeId));
     for(const id of input.materials.keys())if(!expectedMaterials.has(id))fail('unexpected_material','materials');
