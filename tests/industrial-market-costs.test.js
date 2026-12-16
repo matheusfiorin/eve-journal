@@ -347,3 +347,31 @@ test('the v2 valuation runs in a neutral ES2020 bundle with JSON transport and n
     '\nconst input=JSON.parse(payload);output=JSON.stringify(Costs.valueIndustrialMarketLot(input.s,input.p,input.c));',ctx,{timeout:3000});
   assert.deepEqual(JSON.parse(ctx.output),evaluate(f));
 });
+
+test('changing the stock origin requires fresh freight confirmation even after reallocating',()=>{
+  const f=approve(fixture(),{'owned-34':{alternativeTransportCents:300}}),row=f.c.materials[0];
+  row.inventorySite='other-stock';row.opportunity.transport.from='other-stock';
+  f.c.logistics.routes.push({from:'other-stock',to:'factory'});
+  for(const role of evaluate(f).marketEvidence)
+    row[role.basis==='acquisition'?'purchase':'opportunity'].allocationKey=role.expectedAllocationKey;
+  const stale=evaluate(f),owned=stale.marketEvidence.find(r=>r.basis==='net-sale');
+  assert.ok(owned.valuation.issues.some(issue=>issue.code==='charge_context_mismatch'));
+  assert.equal(stale.materials[0].opportunityCents,null);
+  row.opportunity.scenario.charges.contextKey=owned.valuation.chargeContextKey;
+  assert.equal(evaluate(f).materials[0].opportunityCents,1200);
+});
+
+test('purchase and opportunity share one book budget per material while distinct packets remain bounded',()=>{
+  const f=fixture();
+  f.s.tables.types.rows.push({id:35,groupId:18,name:'Other',published:true});
+  f.s.tables.blueprints.rows[0].manufacturing.materials.push({typeId:35,quantity:31});
+  f.c.contextKey=marketLotCostContext(f.s,f.p);
+  f.c.materials=[34,35].map(typeId=>{
+    const b=book(typeId);
+    b.pages[0].orders=Array.from({length:5100},(_,i)=>order(typeId,i%2===0,{order_id:typeId*10000+i}));
+    return {typeId,ownedQuantity:10,inventorySite:'stock',purchase:envelope('purchase-'+typeId,b),opportunity:envelope('owned-'+typeId,b,true)};
+  });
+  assert.equal(evaluate(approve(f)).status,'estimated');
+  for(const row of f.c.materials)row.opportunity.book=structuredClone(row.purchase.book);
+  reject(()=>evaluate(f),'market_work_limit');
+});

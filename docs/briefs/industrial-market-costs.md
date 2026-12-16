@@ -80,6 +80,12 @@ distance assumptions. The records are private and must not be logged or publishe
 
 ### Alternative-sale transport
 
+For immediate purchases from sell orders, `feesCents` normally covers zero broker fees and zero buyer tax.
+For an immediate sale of owned stock into buy orders, declare the seller's sales tax after Accounting.
+Listing a new order is outside this mode. See [CCP’s fee guide](https://support.eveonline.com/hc/en-us/articles/203218962-Broker-Fee-and-Sales-Tax).
+The net-sale charge key includes the inventory origin. Reconfirm freight after a move even when quantity,
+station and order fills are unchanged.
+
 An opportunity envelope also requires `transport: {from, to}`. `from` must match the used inventory site; `to` must match
 the market station token `station-<id>`. Even same-site/zero-haul scenarios require that declaration plus an explicit
 zero alternative transport charge. A positive charge with identical endpoints raises `market_transport_mismatch`
@@ -116,7 +122,9 @@ filled price cannot affect a fully covered sale. Ties and shortfalls still requi
 
 Malformed financial envelopes raise `LotCostError`; malformed market packets/scenarios retain the market core's error
 type. Unknown but structurally valid observations keep contributions null. Aggregate work is bounded per valuation to
-100 evaluated roles, 1,000 pages, 20,000 rows counted per evaluation and 8 Mi code units of serialized market evidence.
+100 evaluated roles, 1,000 pages, 20,000 rows across distinct packets and 8 Mi code units of serialized market evidence.
+When both roles use the identical packet object for a material, count its pages and rows once.
+Distinct copies count separately. Each role still validates its own fills and consumes evidence space.
 Allocation keys are limited to 4,096 code units. These are application limits, not game limits or a record allowlist.
 
 ## Acceptance and subsequent work

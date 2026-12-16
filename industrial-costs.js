@@ -1,6 +1,7 @@
 // Versioned private estimates. No quote collection, implicit tax rate, inventory lookup or profit claim.
 import {planIndustrialLot} from './industrial-lot.js';
 import {quoteIndustrialOrders} from './industrial-market.js';
+import {npcMarketSite,perUnitFor} from './industrial-valuation.js';
 export const LOT_COST_VERSION=1;
 export const MARKET_LOT_COST_VERSION=2;
 export const LOT_MONEY_UNIT='ISK-cent';
@@ -98,11 +99,11 @@ function valueLot(snapshot,plan,valuation,version){
     contextKey,asOf:input.asOf,manufacturingSite:input.manufacturingSite,status:'incomplete',physical,materials:[],blueprints:[],jobFees:[],logistics:null,
     totals:{economicCostCents:null,cashOutlayCents:null,capitalCommittedCents:null},evidence,issues};
   if(version===MARKET_LOT_COST_VERSION)result.marketEvidence=[];
-  const marketWork={quotes:0,pages:0,rows:0,units:0},marketSites=new Map(),filledOrders=new Set();
+  const marketWork={quotes:0,pages:0,rows:0,units:0},countedBooks=new WeakSet(),marketSites=new Map(),filledOrders=new Set();
   const finish=()=>{
     if(version===MARKET_LOT_COST_VERSION){
       // Unit costs share the actual output count. Preserve fractional cents and independent unknowns.
-      const units=physical.totals.units,perUnit=amount=>units>0&&amount!==null?{numeratorCents:amount,denominatorUnits:units}:null;
+      const perUnit=perUnitFor(physical.totals.units);
       result.perUnit={economicCost:perUnit(result.totals.economicCostCents),cashOutlay:perUnit(result.totals.cashOutlayCents),
         capitalCommitted:perUnit(result.totals.capitalCommittedCents)};
     }
@@ -127,14 +128,17 @@ function valueLot(snapshot,plan,valuation,version){
     if(value.id===null)bad('unknown_quote_id');
     if(value.book===null)bad('unknown_market_book');if(value.scenario===null)bad('unknown_market_scenario');
     if(value.book===null||value.scenario===null)return null;
-    if(Array.isArray(value.book.pages)){
+    // Only the two roles of the same material may share a packet's budget.
+    const shared=value.book.query?.typeId===allocation.typeId;
+    if(Array.isArray(value.book.pages)&&!(shared&&countedBooks.has(value.book))){
+      if(shared)countedBooks.add(value.book);
       marketWork.pages+=value.book.pages.length;if(marketWork.pages>1000)fail('market_work_limit',path);
       for(const page of value.book.pages){marketWork.rows+=Array.isArray(page?.orders)?page.orders.length:0;if(marketWork.rows>20000)fail('market_work_limit',path);}
     }
-    const market=quoteIndustrialOrders(value.book,{version:1,basis,quantity,asOf:input.asOf,...value.scenario});record.valuation=market;
+    const market=quoteIndustrialOrders(value.book,{version:1,basis,quantity,asOf:input.asOf,...value.scenario,
+      transportOrigin:basis==='net-sale'?allocation.inventorySite:null});record.valuation=market;
     marketWork.units+=JSON.stringify(market).length;if(marketWork.units>8*1024*1024)fail('market_work_limit',path);
-    const station=market.station,siteId=station?.kind==='npc-station'&&station.id>=60000000&&station.id<64000000
-      &&station.regionId===market.source.query.regionId?'station-'+station.id:null;
+    const siteId=npcMarketSite(market);
     if(siteId===null)bad('unknown_market_site');
     if(market.source.query.typeId!==allocation.typeId)bad('market_type_mismatch');else marketSites.set(path,siteId);
     const expected=JSON.stringify({version:MARKET_LOT_COST_VERSION,asOf:market.asOf,manufacturingSite:input.manufacturingSite,subject,basis,quantity,allocation,site:siteId});

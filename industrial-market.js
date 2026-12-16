@@ -115,10 +115,11 @@ export function normalizeIndustrialOrderBook(input){
 }
 
 function requestInput(value){
-  object(value,['version','basis','quantity','asOf','station','repackaged','distanceProfile','charges'],'request');
+  object(value,['version','basis','quantity','asOf','station','repackaged','distanceProfile','charges','transportOrigin'],'request');
   if(value.version!==INDUSTRIAL_MARKET_VERSION)fail('unsupported_version','request.version');
   if(value.basis!=='acquisition'&&value.basis!=='net-sale')fail('unsupported_quote_basis','request.basis');
   if(value.repackaged!=null&&typeof value.repackaged!=='boolean')fail('invalid_market_input','request.repackaged');
+  if(value.transportOrigin!=null&&(value.basis!=='net-sale'||!token(value.transportOrigin)))fail('invalid_market_input','request.transportOrigin');
   let station=null;if(value.station!=null){
     object(value.station,['id','systemId','regionId','kind'],'request.station');
     if(value.station.kind!=null&&!['npc-station','structure'].includes(value.station.kind))fail('invalid_market_input','request.station.kind');
@@ -143,7 +144,7 @@ function requestInput(value){
     if(value.basis==='acquisition'&&charges.alternativeTransportCents>0)fail('unexpected_alternative_transport','request.charges.alternativeTransportCents');
   }
   return {basis:value.basis,quantity:integer(value.quantity,1,'request.quantity'),asOf:instant(value.asOf,'request.asOf'),station,
-    repackaged:value.repackaged??null,distanceProfile,charges};
+    repackaged:value.repackaged??null,distanceProfile,charges,transportOrigin:value.transportOrigin??null};
 }
 
 export function quoteIndustrialOrders(packet,request){
@@ -207,7 +208,7 @@ export function quoteIndustrialOrders(packet,request){
   result.grossCents=money(gross,'grossCents');
   const contextKey=JSON.stringify({version:INDUSTRIAL_MARKET_VERSION,policy:result.policy,basis,quantity:input.quantity,asOf,station,
     repackaged:input.repackaged,distanceProfile:input.distanceProfile,source:book.source,
-    fills:fills.map(({orderId,page,quantity,unitCents})=>({orderId,page,quantity,unitCents}))});
+    transportOrigin:input.transportOrigin,fills:fills.map(({orderId,page,quantity,unitCents})=>({orderId,page,quantity,unitCents}))});
   if(contextKey.length>2*1024*1024)fail('work_limit','chargeContextKey');result.chargeContextKey=contextKey;
   const charges=input.charges;
   if(!charges){issue('unknown_charges','request.charges');return finish();}
