@@ -5,20 +5,12 @@ import {createHash,randomUUID} from 'node:crypto';
 import {join} from 'node:path';
 import {SOURCE_TABLES,sourceValidator,projectSource,validRelease,fail,SourceError} from './industrial-source.mjs';
 const ORIGIN='https://sde.evetech.net',HASH=/^[a-f0-9]{64}$/;
-export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+import {atomicWrite,sha256} from './industrial-files.mjs';
+export {sha256};
 export const DEFAULT_LIMITS={tableBytes:256*1024*1024,totalBytes:768*1024*1024,lineBytes:8*1024*1024,rows:1000000,
   timeoutMs:30000,idleTimeoutMs:30000,downloadTimeoutMs:600000};
 export async function atomicJSON(path,value){
-  const temp=path+'.'+randomUUID()+'.pending';
-  try{
-    await writeFile(temp,JSON.stringify(value)+'\n',{flag:'wx'});
-    // A Windows reader can briefly hold the destination open. Keep the old file until replacement succeeds.
-    for(let attempt=0;;attempt++)try{await rename(temp,path);break;}catch(error){
-      if(!['EPERM','EACCES','EBUSY'].includes(error.code)||attempt===5)throw error;
-      await new Promise(resolve=>setTimeout(resolve,10*2**attempt));
-    }
-  }
-  finally{await unlink(temp).catch(error=>{if(error.code!=='ENOENT')throw error;});}
+  await atomicWrite(path,JSON.stringify(value)+'\n',writeFile);
 }
 async function digestFile(path,max){
   const hash=createHash('sha256');let bytes=0;

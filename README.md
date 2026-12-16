@@ -111,7 +111,7 @@ The separate [declared-cost draft](docs/briefs/industrial-lot-costs.md) estimate
 upfront committed capital from explicit cost evidence. Live market/rate adapters and real financial reconciliation
 are still pending; neither draft is connected to the application yet.
 The [market-quotation draft](docs/briefs/industrial-market.md) normalizes supplied ESI order pages and estimates staged
-acquisition/net-sale depth at a declared NPC station, with explicit charges and incomplete-data diagnostics. Bounded
+acquisition/net-sale depth at a declared NPC station, with explicit charges and incomplete-data diagnostics.
 The separate [Node order collector](docs/briefs/industrial-orders.md) supplies validated pages with bounded public GETs,
 exact body hashes, conditional reuse, persistent holds and atomic preservation of the last complete book.
 A reviewed bridge into the financial contract remains a later delivery.

@@ -70,6 +70,7 @@ public orders can still reveal private planning selections. There is no upload, 
 - A fresh complete cache causes zero HTTP requests. There is no cache-busting or force-refresh-before-expiry flag.
 - Each page request retains its validation interval; 304 reuse preserves original body retrieval/Last-Modified times.
   `If-None-Match` is sent only for a verified cached body and valid matching ETag. An orphan 304 fails.
+  Invalid 304 metadata also forces a full download on the next permitted refresh, even after a missing page count.
   A changed ETag on 304 defers unconditional recovery until expiry, even if Last-Modified also changed.
 - If a 304 explicitly changes Last-Modified with no ETag conflict, record `generation_changed_on_304` and
   restart once from page one without validators in this run. The code remains in the report on success.
@@ -105,10 +106,13 @@ public orders can still reveal private planning selections. There is no upload, 
 Defaults space sequential requests by at least 100 ms and require more than 3 seconds of freshness before continuing
 or publishing. Header, idle and total deadlines use monotonic time; wall clocks only record provenance and must not
 regress. Retryable network/5xx errors have bounded backoff; size, identity, schema and semantic failures do not retry.
+For a slow clock, a response Date up to 120 seconds ahead may anchor retrieval and validation when Last-Modified
+is ahead of the local clock and no later than Date. This never extends the expiry or relaxes the quote time check.
 Local filesystem operations still depend on OS completion; timers cannot cancel arbitrary disk operations.
 
-`holds.json` persists conservative shared-cache holds across processes and selections. Retry-After is interpreted in
-seconds; 420/429/server holds return promptly instead of sleeping through them. The legacy error-reset header is also
+`holds.json` persists conservative shared-cache holds across processes and selections. Retry-After accepts seconds or an IMF-fixdate.
+Malformed 5xx Retry-After values trigger a 15-minute hold. Corrupt JSON or an invalid hold schema yields
+`invalid_hold_state` and a replacement 15-minute global hold before recovery. 420/429/server holds return promptly instead of sleeping through them. The legacy error-reset header is also
 honoured. Missing/invalid 429 Retry-After uses a documented 15-minute application cooldown; a 420 without a usable reset
 uses 60 seconds. These are fallback policies, not assertions that an undocumented server limiter has reset.
 
