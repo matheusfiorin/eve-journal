@@ -288,13 +288,18 @@ export async function collectIndustrialOrders(options={}){
   }
   try{
     const created=await lock.stat({bigint:true});
-    try{await writeLockImpl(lock,owner);await lock.close();lock=null;owned=true;}
-    catch(error){
-      await lock.close().catch(()=>{});lock=null;
+    // Pin the inode through cleanup even if the writer closes its handle before failing.
+    let guard;
+    try{
+      guard=await open(lockPath,'r');
+      const held=await guard.stat({bigint:true});
+      if(held.dev!==created.dev||held.ino!==created.ino)fail('cache_lock_changed');
+      await writeLockImpl(lock,owner);await lock.close();lock=null;owned=true;
+    }catch(error){
       const current=await lstat(lockPath,{bigint:true}).catch(()=>null);
       if(current?.dev===created.dev&&current.ino===created.ino)await unlink(lockPath).catch(()=>{});
       throw error;
-    }
+    }finally{await guard?.close();}
     report.startedAt=iso(clock());
     try{prior=await cachedBook(pointer,root,query,limits);}catch(error){
       if(error.code!=='ENOENT'&&!(error instanceof OrderCollectionError)&&!(error instanceof SyntaxError)&&error.name!=='IndustrialMarketError')throw error;
