@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,mkdir,readdir,rm} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,mkdir,readdir,rm,rename} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,sep} from 'node:path';
 import {SOURCE_TABLES} from '../scripts/lib/industrial-source.mjs';
@@ -86,6 +86,53 @@ test('conditional 304 responses require verified cached bytes and do not pretend
   assert.equal(resource(result,'types').retrievedAt,resource(first,'types').retrievedAt);
   assert.equal(resource(result,'types').validatedAt,'2026-11-30T14:00:00.000Z');
 });
+test('an identical conditional 200 preserves acquisition identity and does not rewrite the alias',async t=>{
+  const env=await environment(t),initial=resource(await env.build(),'types');
+  const path=join(env.options.cacheDir,'entries','types-'+initial.version+'-jsonl.json'),before=await readFile(path);
+  env.state.release='20261128T110709Z';env.state.intercept=url=>url.endsWith('/types.jsonl')?
+    new Response(env.state.bodies['types.jsonl'],{headers:{etag:'"new-edge-tag"'}}):null;
+  const row=resource(await env.build({revalidate:true,now:()=>new Date('2026-11-30T14:00:00Z')}),'types');
+  for(const field of ['retrievedAt','requestedUrl','url','sha256','headers'])assert.deepEqual(row[field],initial[field]);
+  assert.equal(row.cache,'not-modified');assert.equal(row.validatedAt,'2026-11-30T14:00:00.000Z');
+  assert.equal(row.validatedUrl,'https://sde.evetech.net/tranquility/20261128T110709Z/types.jsonl');
+  assert.equal(row.validationStatus,200);assert.equal(row.validationHeaders.etag,'"new-edge-tag"');assert.deepEqual(await readFile(path),before);
+});
+
+test('304 provenance separates the current URL and public headers from the original download',async t=>{
+  const env=await environment(t),initial=resource(await env.build(),'types');env.state.release='20261128T110709Z';
+  env.state.intercept=url=>url.endsWith('/types.jsonl')?new Response(null,{status:304,headers:{'cache-control':'public','set-cookie':'private'}}):null;
+  await env.build({revalidate:true});
+  const row=resource((await env.current()).provenance,'types');
+  assert.equal(row.url,initial.url);assert.equal(row.requestedUrl,initial.requestedUrl);assert.deepEqual(row.headers,initial.headers);
+  assert.equal(row.validatedUrl,'https://sde.evetech.net/tranquility/20261128T110709Z/types.jsonl');
+  assert.equal(row.validationStatus,304);assert.deepEqual(row.validationHeaders,{'cache-control':'public'});
+});
+
+test('a schema-valid record that cannot be projected reports invalid_projection',async t=>{
+  const env=await environment(t),schema=JSON.parse(env.state.bodies['blueprints.schema.json']);
+  schema.required=schema.required.filter(key=>key!=='activities');env.state.bodies['blueprints.schema.json']=JSON.stringify(schema);
+  const row={...native['blueprints-691.json'].record};delete row.activities;env.state.bodies['blueprints.jsonl']=JSON.stringify(row);
+  await assert.rejects(env.build(),{code:'invalid_projection'});await assert.rejects(env.current(),{code:'ENOENT'});
+});
+
+test('a failed owner write releases the new publication lock even after a partial write',async t=>{
+  const env=await environment(t);
+  const writeLockImpl=async(lock,owner)=>{await lock.writeFile(owner.slice(0,4));throw Object.assign(new Error('injected'),{code:'ENOSPC'});};
+  await assert.rejects(env.build({writeLockImpl}),{code:'ENOSPC'});
+  assert.equal((await readdir(env.options.outputDir)).includes('.publish.lock'),false);assert.equal(env.state.calls.length,0);
+  assert.equal((await env.build()).pointer.release,env.state.release);
+});
+
+test('failed owner initialization preserves a replacement lock observed at the identity check',async t=>{
+  const env=await environment(t),path=join(env.options.outputDir,'.publish.lock');
+  const writeLockImpl=async()=>{
+    await rename(path,path+'.old');await writeFile(path,'other owner',{flag:'wx'});
+    throw Object.assign(new Error('injected'),{code:'EIO'});
+  };
+  await assert.rejects(env.build({writeLockImpl}),{code:'EIO'});
+  assert.equal(await readFile(path,'utf8'),'other owner');assert.equal(env.state.calls.length,0);
+});
+
 test('orphan 304 and a changed 304 validator reject without publishing',async t=>{
   const env=await environment(t);env.state.intercept=url=>url.endsWith('/types.schema.json')?new Response(null,{status:304}):null;
   await assert.rejects(env.build(),{code:'orphan_304'});await assert.rejects(env.current(),{code:'ENOENT'});
@@ -225,4 +272,33 @@ test('the collector requires explicit valid options and the CLI rejects ambiguou
   await assert.rejects(main(['--cache','same','--output','same']),/must be separate/);
   await assert.rejects(main(['--cache','same','--output','same/..nested']),/must be separate/);
   await assert.rejects(main(['--cache','one','--output','two','--release','x','--release','y']),/Duplicate option/);
+});
+
+test('a rotated validator survives a redirect and a third run without changing acquisition evidence',async t=>{
+  const env=await environment(t),first=resource(await env.build(),'types'),blob='https://sde.evetech.net/blobs/'+first.version+'.jsonl';
+  env.state.release='20261128T110709Z';const seen=[];
+  env.state.intercept=(url,options)=>{
+    if(url.endsWith('/types.jsonl'))return new Response(null,{status:302,headers:{location:blob}});
+    if(url!==blob)return;
+    seen.push(options.headers['If-None-Match']);
+    return new Response(seen.length===1?env.state.bodies['types.jsonl']:null,{status:seen.length===1?200:304,headers:{etag:'"rotated"'}});
+  };
+  for(const status of [200,304]){
+    const row=resource(await env.build({revalidate:true}),'types');
+    assert.equal(row.validationStatus,status);assert.deepEqual(row.headers,first.headers);assert.equal(row.validatedUrl,blob);
+    assert.equal(row.validationRequestedUrl,'https://sde.evetech.net/tranquility/20261128T110709Z/types.jsonl');
+    assert.deepEqual(row.validationRedirects,[{url:row.validationRequestedUrl,to:blob,status:302}]);
+  }
+  assert.deepEqual(seen,[first.headers.etag,'"rotated"']);
+});
+
+test('manifest Date can correct a slow clock only within two minutes',async t=>{
+  const env=await environment(t),at=Date.parse('2026-11-27T11:07:09Z');
+  env.state.intercept=url=>url.endsWith('/')?Response.json({release:env.state.release,tables:Object.fromEntries(
+    Object.entries(env.state.versions).map(([name,version])=>[name,{version}]))},{headers:{date:new Date(at).toUTCString()}}):null;
+  await assert.rejects(env.build({now:()=>new Date(at-121000)}),/local clock/);
+  assert.equal(env.state.calls.length,1);
+  await env.build({now:()=>new Date(at-120000)});
+  const current=await env.current();assert.equal(current.provenance.manifest.clockOffsetMs,120000);
+  assert.equal(current.snapshot.source.retrievedAt,new Date(at).toISOString());
 });

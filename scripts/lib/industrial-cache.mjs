@@ -92,7 +92,11 @@ export async function readSourceRows(path,{table,validate,limits}){
     let row;try{row=JSON.parse(text);}catch{fail('invalid_jsonl','Malformed source record.');}
     validate(row);const id=row[SOURCE_TABLES[table]];
     if(seen.has(id))fail('duplicate_or_invalid_id',`Duplicate native key in ${table}.`);seen.add(id);
-    if(rows.length>=limits.rows)fail('size_limit','Too many source records.');rows.push(projectSource(table,row));
+    if(rows.length>=limits.rows)fail('size_limit','Too many source records.');
+    try{rows.push(projectSource(table,row));}catch(error){
+      if(error instanceof SourceError)throw error;
+      fail('invalid_projection',`Could not project a validated ${table} record.`);
+    }
   };
   try{
     for await(const part of createReadStream(path)){
@@ -119,7 +123,17 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
   const urlRelease=/\/tranquility\/(\d{8}T\d{6}Z)\/$/.exec(new URL(manifestRequest.url).pathname)?.[1];
   if(!manifest||!validRelease(manifest.release)||(release&&manifest.release!==release)||(urlRelease&&urlRelease!==manifest.release))fail('mixed_release','Manifest body and selected URL disagree.');
   release=manifest.release;let totalBytes=manifestData.bytes.length;
-  const tables={},schemas={},resources=[],compile=sourceValidator(),startedAt=now().toISOString();
+  // Do not download every table if the host clock would invalidate the entire generation.
+  const local=now(),date=manifestRequest.response.headers.get('date'),server=Date.parse(date);
+  const stamp=when=>when.toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  let offset=0;
+  if(stamp(local)<release){
+    if(!Number.isFinite(server)||new Date(server).toUTCString()!==date||stamp(new Date(server))<release||server-local>120000)
+      fail('invalid_source','Manifest retrieval precedes the release. Check the local clock and the server Date.');
+    offset=server-local;
+  }
+  const observedAt=()=>new Date(now().getTime()+offset).toISOString();
+  const tables={},schemas={},resources=[],compile=sourceValidator(),startedAt=new Date(local.getTime()+offset).toISOString();
   for(const name of Object.keys(SOURCE_TABLES)){
     const version=manifest.tables?.[name]?.version;if(!HASH.test(version??''))fail('invalid_manifest',`Missing ${name} version.`);
     for(const suffix of ['schema.json','jsonl']){
@@ -150,13 +164,23 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
       }
       let resource=cached?{...cached,cache:'version-reuse'}:null,storeEntry=null;
       if(!cached||revalidate){
-        const received=await request(url,{fetchImpl,...timing,version,suffix},cached?.headers?.etag);
+        // Keep acquisition aliases immutable. A rotated validator belongs to these verified bytes only.
+        const validatorPath=entryPath+'.validator';
+        let validator=cached?.headers.etag;
+        if(cached)try{
+          const latest=JSON.parse(await readFile(validatorPath,'utf8'));
+          if(latest?.sha256===cached.sha256)validator=typeof latest.etag==='string'&&/^(W\/)?"[^"\r\n]*"$/.test(latest.etag)?latest.etag:null;
+        }catch(error){if(error instanceof SyntaxError)validator=null;else if(error.code!=='ENOENT')throw error;}
+        const received=await request(url,{fetchImpl,...timing,version,suffix},validator);
+        const revalidated=headers=>({...cached,cache:'not-modified',validatedAt:observedAt(),
+          validationRequestedUrl:url,validationRedirects:received.redirects,
+          validatedUrl:received.url,validationStatus:received.response.status,validationHeaders:headers});
         if(received.response.status===304){
           received.cancel();if(!cached)fail('orphan_304','304 has no verified cached body.');
-          if(!cached.headers.etag)fail('invalid_304','304 answered a request without a conditional validator.');
+          if(!validator)fail('invalid_304','304 answered a request without a conditional validator.');
           const headers=publicHeaders(received.response);
-          if(headers.etag&&cached.headers?.etag&&headers.etag!==cached.headers.etag)fail('invalid_304','304 changed its body validator.');
-          resource={...cached,cache:'not-modified',validatedAt:now().toISOString()};
+          if(headers.etag&&headers.etag!==validator)fail('invalid_304','304 changed its body validator.');
+          resource=revalidated(headers);
         }else{
           const temp=join(cacheDir,randomUUID()+'.pending'),hash=createHash('sha256');let bytes=0,handle,stage='temporary-open';
           try{
@@ -181,9 +205,17 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
               let existing;try{existing=await digestFile(path,max);}catch{throw error;}
               if(existing.sha256!==digest||existing.bytes!==bytes)fail('cache_corrupt','A content-addressed blob is corrupt.');
             }
-            resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers:publicHeaders(received.response),
-              redirects:received.redirects,retrievedAt:now().toISOString(),cache:'download'};
-            const {path:localPath,cache,...stored}=resource;storeEntry=stored;
+            // A full response with the same digest confirms the original acquisition even when the ETag changes.
+            const headers=publicHeaders(received.response);
+            if(cached){
+              resource=revalidated(headers);
+              if(headers.etag!==validator)await atomicJSON(validatorPath,{sha256:digest,etag:headers.etag??null});
+            }
+            else{
+              resource={table:name,version,suffix,sha256:digest,bytes,path,url:received.url,requestedUrl:url,headers,
+                redirects:received.redirects,retrievedAt:observedAt(),cache:'download'};
+              const {path:localPath,cache,...stored}=resource;storeEntry=stored;
+            }
           }catch(error){
             if(error instanceof SourceError)throw error;
             const code=error?.code??error?.cause?.code,safeCode=typeof code==='string'&&/^[A-Z0-9_]{1,40}$/.test(code)?` (${code})`:'';
@@ -200,5 +232,5 @@ export async function collectIndustrialSource({cacheDir,fetchImpl=globalThis.fet
     }
   }
   return {release,retrievedAt:startedAt,tables,schemas,provenance:{version:1,provider:'ccp-sde',tenant:'tranquility',release,startedAt,
-    manifest:{requestedUrl:initial,url:manifestRequest.url,sha256:sha256(manifestData.bytes),retrievedAt:startedAt},resources}};
+    manifest:{requestedUrl:initial,url:manifestRequest.url,sha256:sha256(manifestData.bytes),retrievedAt:startedAt,...(offset?{clockOffsetMs:offset}:{})},resources}};
 }
