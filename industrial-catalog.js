@@ -1,5 +1,6 @@
 // Internal, normalized SDE contract. HTTP/ZIP adapters must validate their own source schema before calling this.
 // No prices, I/O or automatic research: a recipe being complete does not make production profitable or executable.
+import {plain} from './industrial-validation.js';
 export const CATALOG_VERSION = 1;
 const TABLES = ['types', 'groups', 'categories', 'blueprints'];
 const positive = n => Number.isSafeInteger(n) && n > 0;
@@ -19,7 +20,6 @@ export class CatalogError extends Error {
   constructor(code, detail) { super(`Industrial catalog: ${detail}`); this.name = 'CatalogError'; this.code = code; }
 }
 const fail = (code, detail) => { throw new CatalogError(code, detail); };
-const plain = o => o !== null && typeof o === 'object' && !Array.isArray(o);
 function validRelease(release) {
   if (typeof release !== 'string' || !/^\d{8}T\d{6}Z$/.test(release)) return false;
   const iso = `${release.slice(0,4)}-${release.slice(4,6)}-${release.slice(6,8)}T${release.slice(9,11)}:${release.slice(11,13)}:${release.slice(13,15)}Z`;
