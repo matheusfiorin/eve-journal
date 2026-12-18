@@ -4,7 +4,7 @@ Status: structural validation passed for pinned schemas, complete taxonomy table
 Classification policy v1, five ESI specification contracts and public response samples are documented and tested.
 The single Rifter time baseline is reconciled from a collaborator's client observation; financial unit and broader
 formula checks remain pending. The internal catalog contract is not native CCP JSON; the production source
-adapter belongs to the next phase and is not implemented in this delivery.
+adapter is documented separately in [phase 1](industrial-source-adapter.md).
 
 ## Official sources and capture contract
 
@@ -51,6 +51,8 @@ Hashes cover the exact saved bytes after Fetch decompression, not the gzip/brotl
 the size limit is retained for inspection. Cookies and authentication headers are not recorded. Limits are 30 seconds
 per request, six redirect iterations, 8 MiB decoded per response and 32 MiB saved response bytes per run; no automatic
 429 retry. Network/HTTP/validation failures produce an incomplete report and exit code 1; local write errors abort.
+Unexpected CLI failures retain a bounded safe system error code when present. Only recognized filesystem errors are
+described as local file failures; other errors are identified as unexpected, without printing their raw message/path.
 
 Even `status: captured` keeps `homologation: pending-review`. Select minimal official fixtures after review;
 do not commit bulk captures or treat successful downloads as schema compatibility.

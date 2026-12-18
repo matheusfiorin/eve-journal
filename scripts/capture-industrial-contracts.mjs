@@ -148,6 +148,12 @@ export function parseCaptureArgs(args){
   if(!options.outputRoot)fail('invalid_options','--output DIRECTORY is required; captures are never written to the repository implicitly.');
   return options;
 }
+export function captureErrorMessage(error){
+  if(error instanceof CaptureError)return `${error.code}: ${error.message}`;
+  const code=error?.code,safeCode=typeof code==='string'&&code.length<=40&&/^(E[A-Z0-9]+|ERR_[A-Z0-9_]+)$/.test(code)?` (${code})`:'';
+  return typeof code==='string'&&/^(EACCES|EPERM|ENOSPC|ENOTDIR|ENOENT|EISDIR|EROFS|EMFILE|ENFILE|EIO)$/.test(code)
+    ?`Capture failed while reading or writing local files${safeCode}.`:`Capture failed with an unexpected error${safeCode}.`;
+}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   try{
     const options=parseCaptureArgs(process.argv.slice(2));
@@ -157,5 +163,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
       for(const f of report.failures)console.error(`${f.file}: ${f.code}: ${f.message}`);
       if(report.status!=='captured')process.exitCode=1;
     }
-  }catch(error){console.error(error instanceof CaptureError?`${error.code}: ${error.message}`:'Capture failed while reading or writing local files.');process.exitCode=1;}
+  }catch(error){console.error(captureErrorMessage(error));process.exitCode=1;}
 }

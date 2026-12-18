@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 
 const root=fileURLToPath(new URL('..',import.meta.url));
 let count=0;
-for(const [dir,extension] of [['.','.js'],['ui','.js'],['ui/screens','.js'],['scripts','.mjs'],['worker','.js']]){
+for(const [dir,extension] of [['.','.js'],['ui','.js'],['ui/screens','.js'],['scripts','.mjs'],['scripts/lib','.mjs'],['worker','.js']]){
   const entries=await readdir(join(root,dir),{withFileTypes:true});
   for(const entry of entries.sort((a,b)=>a.name.localeCompare(b.name))){
     if(!entry.isFile()||!entry.name.endsWith(extension))continue;
